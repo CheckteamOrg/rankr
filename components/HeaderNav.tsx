@@ -3,7 +3,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Eye, History, ListOrdered, Menu, Shield, Trophy, X } from "lucide-react";
+import {
+  BarChart3,
+  Eye,
+  History,
+  ListOrdered,
+  Menu,
+  Shield,
+  Trophy,
+  Users,
+  X,
+} from "lucide-react";
 
 interface HeaderNavProps {
   isLoggedIn: boolean;
@@ -76,7 +86,7 @@ export function HeaderNav({
         </span>
       </Link>
 
-      <nav className="hidden lg:flex flex-1 items-center justify-center gap-1.5 xl:gap-2 text-xs font-bold min-w-0 overflow-hidden">
+      <nav className="hidden xl:flex flex-1 items-center justify-center gap-1.5 2xl:gap-2 text-xs font-bold min-w-0 overflow-hidden">
         <Link href="/create" className={desktopLinkClass("/create")}>
           <ListOrdered className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Create</span>
@@ -92,6 +102,10 @@ export function HeaderNav({
         <Link href="/stats" className={desktopLinkClass("/stats")}>
           <BarChart3 className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Stats</span>
+        </Link>
+        <Link href="/team-hub" className={desktopLinkClass("/team-hub")}>
+          <Users className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+          <span>Team Hubs</span>
         </Link>
         {isLoggedIn && (
           <Link href="/my-history" className={desktopLinkClass("/my-history")}>
@@ -114,7 +128,7 @@ export function HeaderNav({
         )}
       </nav>
 
-      <div ref={mobileMenuRef} className="relative ml-auto lg:hidden shrink-0">
+      <div ref={mobileMenuRef} className="relative ml-auto xl:hidden shrink-0">
         <button
           type="button"
           onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -159,6 +173,14 @@ export function HeaderNav({
             >
               <BarChart3 className="w-4 h-4 text-[#f0c020] shrink-0" />
               <span>Stats</span>
+            </Link>
+            <Link
+              href="/team-hub"
+              onClick={() => setMobileMenuOpen(false)}
+              className={mobileLinkClass("/team-hub")}
+            >
+              <Users className="w-4 h-4 text-[#f0c020] shrink-0" />
+              <span>Team Hubs</span>
             </Link>
             {isLoggedIn && (
               <Link

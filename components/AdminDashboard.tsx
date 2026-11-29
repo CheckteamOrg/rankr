@@ -2014,12 +2014,6 @@ export function AdminDashboard({
         ))}
         <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
           <Link
-            href="/team-hub"
-            className="xp-btn text-xs border-[#7cd438]/60 text-[#7cd438]"
-          >
-            <span>Team Hub (preview)</span>
-          </Link>
-          <Link
             href="/admin/stats"
             className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
           >

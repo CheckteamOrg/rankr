@@ -54,9 +54,10 @@ export default function PrivacyPage() {
             3. Cookies &amp; Authentication
           </h2>
           <p>
-            Rankr uses essential session cookies solely to keep you signed in
-            via Supabase / Discord OAuth. We do not use third-party tracking or
-            advertising cookies.
+            Rankr uses essential first-party cookies solely to keep you signed in
+            via Supabase / Discord OAuth and to remember your selected season,
+            division, and team preferences across pages. We do not use
+            third-party tracking or advertising cookies.
           </p>
         </section>
 
