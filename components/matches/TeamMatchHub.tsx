@@ -749,57 +749,57 @@ export function TeamMatchHub({
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-black/35 border text-xs ${
+                    className={`flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded bg-black/35 border text-xs ${
                       isSpotlight
                         ? "border-[#f0c020]/40 bg-[#f0c020]/5"
                         : "border-white/10"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="w-[104px] text-center px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="w-[112px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
                         {m.round_label} · Bo{m.best_of}
                       </span>
                       {isSpotlight ? (
-                        <span className="w-[72px] text-center px-1.5 py-0.5 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[9px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                        <span className="w-[84px] text-center px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
                           Next
                         </span>
                       ) : (
-                        <span className="w-[72px] text-center px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-bold uppercase text-[#a6a89e] shrink-0">
+                        <span className="w-[84px] text-center px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                           Upcoming
                         </span>
                       )}
-                      <div className="w-[185px] shrink-0 flex items-center gap-2 min-w-0">
+                      <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
                         {opp?.logo_url && (
                           <img
                             src={opp.logo_url}
                             alt={opp.name}
-                            className="w-5 h-5 object-contain shrink-0"
+                            className="w-6 h-6 object-contain shrink-0"
                           />
                         )}
                         {oppHref ? (
                           <Link
                             href={oppHref}
                             prefetch={false}
-                            className="font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
                           >
                             vs {opp?.name ?? "TBD"}
                           </Link>
                         ) : (
-                          <span className="font-bold text-[#f0ede0] truncate">
+                          <span className="text-sm font-bold text-[#f0ede0] truncate">
                             vs {opp?.name ?? "TBD"}
                           </span>
                         )}
                       </div>
 
-                      <div className="hidden md:flex items-center gap-4 flex-1 min-w-0">
-                        <span className="w-[165px] shrink-0 text-[11px] text-[#c7c5b8] tabular-nums truncate">
+                      <div className="hidden md:flex items-center gap-5 flex-1 min-w-0 pl-2">
+                        <span className="w-[175px] shrink-0 text-xs text-[#c7c5b8] tabular-nums truncate">
                           {m.scheduled_at ? (
                             <LocalTimestamp iso={m.scheduled_at} />
                           ) : (
                             <span className="text-[#a6a89e]">TBD</span>
                           )}
                         </span>
-                        <span className="w-[130px] shrink-0 text-[11px] text-[#a6a89e] tabular-nums truncate">
+                        <span className="w-[140px] shrink-0 text-xs text-[#a6a89e] tabular-nums truncate">
                           {oppStat
                             ? `${
                                 oppStat.seed != null ? `#${oppStat.seed} · ` : ""
@@ -939,7 +939,7 @@ export function TeamMatchHub({
                         <div className="flex items-center gap-5 shrink-0">
                           {mySide && (
                             <span
-                              className={`w-[48px] text-center px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${
+                              className={`w-[56px] text-center px-2.5 py-1 rounded border text-[11px] font-extrabold uppercase shrink-0 ${
                                 mySide === "Blue"
                                   ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
                                   : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
