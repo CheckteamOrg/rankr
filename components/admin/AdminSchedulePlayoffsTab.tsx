@@ -170,6 +170,24 @@ export function AdminSchedulePlayoffsTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [season.id, activeDiv?.id]);
 
+  useEffect(() => {
+    if (!activeDiv) return;
+    const roundExisting = matches.filter(
+      (m) =>
+        m.season_id === season.id &&
+        m.division_id === activeDiv.id &&
+        m.stage === newStage &&
+        m.round_number === newRoundNum
+    );
+    if (roundExisting.length === 0) return;
+    const dated = roundExisting.find((m) => m.scheduled_at);
+    if (dated?.scheduled_at) {
+      setNewScheduledAt(toDateTimeLocalValue(dated.scheduled_at));
+    }
+    setNewBestOf(roundExisting[0].best_of);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [season.id, activeDiv?.id, newStage, newRoundNum]);
+
   if (!activeDiv) {
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e]">
