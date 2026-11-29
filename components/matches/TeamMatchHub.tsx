@@ -878,7 +878,7 @@ export function TeamMatchHub({
                             {myChamps.map((champ, cIdx) => (
                               <img
                                 key={`${s.seriesKey}-${champ}-${cIdx}`}
-                                src={getChampionIconUrl(ddVersion, champ)}
+                                src={getChampionIconUrl(champ, ddVersion)}
                                 alt={champ}
                                 title={champ}
                                 className="w-6 h-6 rounded border border-white/15 bg-black/60 object-cover"
