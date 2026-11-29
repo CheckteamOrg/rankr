@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   TeamMatchHub,
+  type MatchHubPlayedSeries,
   type MatchHubPlayerKeyMap,
   type MatchHubTeamStatInfo,
 } from "@/components/matches/TeamMatchHub";
@@ -11,7 +12,10 @@ import type {
   Team,
   TournamentCode,
 } from "@/types/database";
-import { fetchScdlSheetStats } from "@/utils/leagueStats";
+import {
+  fetchAllScdlSeries,
+  fetchScdlSheetStats,
+} from "@/utils/leagueStats";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -157,13 +161,30 @@ export default async function TeamHubPage({
 
   const teamStatsMap: Record<string, MatchHubTeamStatInfo> = {};
   const playerKeyByName: MatchHubPlayerKeyMap = {};
+  let playedSeries: MatchHubPlayedSeries[] = [];
 
   if (statsCtx) {
-    const sheetSummary = await fetchScdlSheetStats(
-      statsCtx.players,
-      statsCtx.teams,
-      statsCtx.sheetConfig
-    ).catch(() => null);
+    const [sheetSummary, allSeries] = await Promise.all([
+      fetchScdlSheetStats(
+        statsCtx.players,
+        statsCtx.teams,
+        statsCtx.sheetConfig
+      ).catch(() => null),
+      fetchAllScdlSeries(statsCtx.sheetConfig).catch(() => []),
+    ]);
+
+    playedSeries = allSeries.map((s) => ({
+      seriesKey: s.seriesKey,
+      matchLabel: s.matchLabel,
+      roundLabel: s.roundLabel,
+      teamA: s.teamA,
+      teamB: s.teamB,
+      teamAWins: s.teamAWins,
+      teamBWins: s.teamBWins,
+      isPlayoffs:
+        /playoff|quarter|semi|final|bracket|ub|lb/i.test(s.matchLabel) ||
+        /playoff|quarter|semi|final/i.test(s.roundLabel),
+    }));
 
     const effectiveTeams = sheetSummary?.teams ?? statsCtx.teams;
     const effectivePlayers = sheetSummary?.players ?? statsCtx.players;
@@ -198,6 +219,7 @@ export default async function TeamHubPage({
       initialCodes={codeList}
       teamStatsMap={teamStatsMap}
       playerKeyByName={playerKeyByName}
+      playedSeries={playedSeries}
     />
   );
 }

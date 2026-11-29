@@ -69,6 +69,16 @@ function generateRoundRobinPairings(
   return result;
 }
 
+function toDateTimeLocalValue(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
 export function AdminSchedulePlayoffsTab({
   season,
   divisions,
@@ -555,9 +565,9 @@ export function AdminSchedulePlayoffsTab({
         {/* Add individual match */}
         <form
           onSubmit={handleAddMatch}
-          className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end xp-inset p-2.5"
+          className="flex flex-wrap gap-2 items-end xp-inset p-2.5"
         >
-          <div>
+          <div className="w-24">
             <label className="block text-[10px] font-bold text-[#c7c5b8]">
               Stage
             </label>
@@ -572,7 +582,7 @@ export function AdminSchedulePlayoffsTab({
               <option value="playoffs">Playoffs</option>
             </select>
           </div>
-          <div>
+          <div className="w-16">
             <label className="block text-[10px] font-bold text-[#c7c5b8]">
               {roundTerm} #
             </label>
@@ -584,7 +594,7 @@ export function AdminSchedulePlayoffsTab({
               className="w-full xp-inset px-2 py-1 text-xs"
             />
           </div>
-          <div>
+          <div className="flex-1 min-w-[140px]">
             <label className="block text-[10px] font-bold text-[#c7c5b8]">
               Team A
             </label>
@@ -601,7 +611,7 @@ export function AdminSchedulePlayoffsTab({
               ))}
             </select>
           </div>
-          <div>
+          <div className="flex-1 min-w-[140px]">
             <label className="block text-[10px] font-bold text-[#c7c5b8]">
               Team B
             </label>
@@ -618,32 +628,35 @@ export function AdminSchedulePlayoffsTab({
               ))}
             </select>
           </div>
-          <div>
+          <div className="w-16">
             <label className="block text-[10px] font-bold text-[#c7c5b8]">
-              Format / Date
+              Format
             </label>
-            <div className="flex gap-1">
-              <select
-                value={newBestOf}
-                onChange={(e) => setNewBestOf(Number(e.target.value))}
-                className="w-16 xp-inset px-1 py-1 text-xs"
-              >
-                <option value={1}>Bo1</option>
-                <option value={3}>Bo3</option>
-                <option value={5}>Bo5</option>
-              </select>
-              <input
-                type="datetime-local"
-                value={newScheduledAt}
-                onChange={(e) => setNewScheduledAt(e.target.value)}
-                className="flex-1 min-w-0 xp-inset px-1.5 py-1 text-[11px]"
-              />
-            </div>
+            <select
+              value={newBestOf}
+              onChange={(e) => setNewBestOf(Number(e.target.value))}
+              className="w-full xp-inset px-1 py-1 text-xs"
+            >
+              <option value={1}>Bo1</option>
+              <option value={3}>Bo3</option>
+              <option value={5}>Bo5</option>
+            </select>
+          </div>
+          <div className="w-[215px]">
+            <label className="block text-[10px] font-bold text-[#c7c5b8]">
+              Date &amp; Time
+            </label>
+            <input
+              type="datetime-local"
+              value={newScheduledAt}
+              onChange={(e) => setNewScheduledAt(e.target.value)}
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
           </div>
           <button
             type="submit"
             disabled={isDisabled}
-            className="xp-btn xp-btn-primary text-xs justify-center py-1.5"
+            className="xp-btn xp-btn-primary text-xs justify-center py-1.5 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Match</span>
@@ -674,7 +687,21 @@ export function AdminSchedulePlayoffsTab({
                       {tB?.name ?? "TBD"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="datetime-local"
+                      value={toDateTimeLocalValue(m.scheduled_at)}
+                      disabled={isDisabled}
+                      onChange={(e) =>
+                        handleUpdateMatch(m.id, {
+                          scheduled_at: e.target.value
+                            ? new Date(e.target.value).toISOString()
+                            : null,
+                        })
+                      }
+                      className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
+                      title="Scheduled date & time"
+                    />
                     <select
                       value={m.best_of}
                       disabled={isDisabled}

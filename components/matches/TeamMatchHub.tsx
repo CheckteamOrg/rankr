@@ -18,6 +18,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  History,
   KeyRound,
   Swords,
   Users,
@@ -34,6 +35,19 @@ export interface MatchHubPlayerKeyMap {
   [nameLower: string]: string;
 }
 
+export interface MatchHubPlayedSeries {
+  seriesKey: string;
+  matchLabel: string;
+  roundLabel: string;
+  teamA: string;
+  teamB: string;
+  teamAWins: number;
+  teamBWins: number;
+  isPlayoffs: boolean;
+}
+
+const PAST_GRACE_MS = 4 * 60 * 60 * 1000;
+
 interface TeamMatchHubProps {
   seasons: Season[];
   selectedSeasonSlug: string;
@@ -46,6 +60,7 @@ interface TeamMatchHubProps {
   initialCodes: TournamentCode[];
   teamStatsMap: Record<string, MatchHubTeamStatInfo>;
   playerKeyByName: MatchHubPlayerKeyMap;
+  playedSeries?: MatchHubPlayedSeries[];
 }
 
 export function TeamMatchHub({
@@ -60,6 +75,7 @@ export function TeamMatchHub({
   initialCodes,
   teamStatsMap,
   playerKeyByName,
+  playedSeries = [],
 }: TeamMatchHubProps) {
   const router = useRouter();
   const accessibleTeams = useMemo(
@@ -133,20 +149,95 @@ export function TeamMatchHub({
     ? `?season=${encodeURIComponent(mySeason.slug)}`
     : "";
 
+  const myTeamNameLower = myTeam.name.trim().toLowerCase();
+  const teamByNameLower = new Map(
+    teams.map((t) => [t.name.trim().toLowerCase(), t])
+  );
+
+  function findPlayedSeriesForMatch(
+    m: SeasonMatch
+  ): MatchHubPlayedSeries | null {
+    const tA = m.team_a_id
+      ? teamById.get(m.team_a_id)?.name.trim().toLowerCase()
+      : null;
+    const tB = m.team_b_id
+      ? teamById.get(m.team_b_id)?.name.trim().toLowerCase()
+      : null;
+    if (!tA || !tB) return null;
+    const candidates = playedSeries.filter((s) => {
+      const sA = s.teamA.trim().toLowerCase();
+      const sB = s.teamB.trim().toLowerCase();
+      const teamsMatch = (sA === tA && sB === tB) || (sA === tB && sB === tA);
+      if (!teamsMatch) return false;
+      return m.stage === "playoffs" ? s.isPlayoffs : !s.isPlayoffs;
+    });
+    if (candidates.length === 0) return null;
+    if (candidates.length === 1) return candidates[0];
+    const roundMatch = candidates.find((s) =>
+      s.roundLabel.toLowerCase().includes(String(m.round_number))
+    );
+    return roundMatch ?? candidates[0];
+  }
+
+  function isMatchPastOrDone(m: SeasonMatch): boolean {
+    if (m.status === "completed") return true;
+    if (findPlayedSeriesForMatch(m)) return true;
+    if (m.status === "live") return false;
+    if (m.scheduled_at) {
+      const ts = Date.parse(m.scheduled_at);
+      if (!Number.isNaN(ts) && Date.now() - ts > PAST_GRACE_MS) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   const myMatches = matches
     .filter((m) => m.team_a_id === myTeam.id || m.team_b_id === myTeam.id)
     .sort((a, b) => {
-      if (a.status === "completed" && b.status !== "completed") return 1;
-      if (a.status !== "completed" && b.status === "completed") return -1;
       if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
+      if (a.scheduled_at && b.scheduled_at) {
+        const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
+        if (!Number.isNaN(diff) && diff !== 0) return diff;
+      }
       return a.round_number - b.round_number;
     });
 
-  const upcomingMatches = myMatches.filter((m) => m.status !== "completed");
-  const nextMatch = upcomingMatches[0] ?? myMatches[0] ?? null;
-  const remainingSchedule = nextMatch
-    ? myMatches.filter((m) => m.id !== nextMatch.id)
-    : [];
+  const upcomingMatches = myMatches
+    .filter((m) => !isMatchPastOrDone(m))
+    .sort((a, b) => {
+      if (a.status === "live" && b.status !== "live") return -1;
+      if (b.status === "live" && a.status !== "live") return 1;
+      if (a.scheduled_at && b.scheduled_at) {
+        const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
+        if (!Number.isNaN(diff) && diff !== 0) return diff;
+      } else if (a.scheduled_at && !b.scheduled_at) {
+        return -1;
+      } else if (!a.scheduled_at && b.scheduled_at) {
+        return 1;
+      }
+      return a.round_number - b.round_number;
+    });
+
+  const nextMatch = upcomingMatches[0] ?? null;
+
+  const myPlayedSeries = playedSeries.filter(
+    (s) =>
+      s.teamA.trim().toLowerCase() === myTeamNameLower ||
+      s.teamB.trim().toLowerCase() === myTeamNameLower
+  );
+  const matchedSeriesKeys = new Set<string>();
+  const pastUnlinkedMatches: SeasonMatch[] = [];
+  for (const m of myMatches) {
+    if (!isMatchPastOrDone(m)) continue;
+    const matched = findPlayedSeriesForMatch(m);
+    if (matched) {
+      matchedSeriesKeys.add(matched.seriesKey);
+    } else {
+      pastUnlinkedMatches.push(m);
+    }
+  }
+  const historyCount = myPlayedSeries.length + pastUnlinkedMatches.length;
 
   const myRoster = normalizeRoster(myTeam.roster, myTeam.captain);
   const myStat = teamStatsMap[myTeam.id];
@@ -561,7 +652,7 @@ export function TeamMatchHub({
           </div>
         </div>
 
-        {/* Block 3: Full Upcoming Schedule */}
+        {/* Block 3: Full Schedule */}
         <div className="xp-panel p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
             <div className="flex items-center gap-2">
@@ -572,23 +663,205 @@ export function TeamMatchHub({
             </div>
           </div>
 
-          {remainingSchedule.length === 0 ? (
+          {myMatches.length === 0 ? (
             <div className="text-xs text-[#a6a89e] py-2">
-              {nextMatch
-                ? "No additional scheduled matches beyond the spotlight match above."
-                : "No scheduled matches found."}
+              No scheduled matches found.
             </div>
           ) : (
             <div className="space-y-1.5">
-              {remainingSchedule.map((m) => {
+              {myMatches.map((m) => {
                 const opp = resolveOpponent(m);
                 const matchCodes = codes.filter((c) => c.match_id === m.id);
+                const isSpotlight = nextMatch?.id === m.id;
+                const played = findPlayedSeriesForMatch(m);
+                const isPast = isMatchPastOrDone(m);
+                const myWon = played
+                  ? (played.teamA.trim().toLowerCase() === myTeamNameLower
+                      ? played.teamAWins > played.teamBWins
+                      : played.teamBWins > played.teamAWins)
+                  : false;
+                const scoreText = played
+                  ? played.teamA.trim().toLowerCase() === myTeamNameLower
+                    ? `${played.teamAWins}-${played.teamBWins}`
+                    : `${played.teamBWins}-${played.teamAWins}`
+                  : null;
+
                 return (
                   <div
                     key={m.id}
+                    className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-black/35 border text-xs ${
+                      isSpotlight
+                        ? "border-[#f0c020]/40 bg-[#f0c020]/5"
+                        : "border-white/10"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] shrink-0">
+                        {m.round_label} · Bo{m.best_of}
+                      </span>
+                      {isSpotlight && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[9px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                          Next
+                        </span>
+                      )}
+                      {m.status === "live" && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#7cd438]/20 border border-[#7cd438]/50 text-[9px] font-extrabold uppercase text-[#7cd438] shrink-0">
+                          Live
+                        </span>
+                      )}
+                      {played ? (
+                        <Link
+                          href={`/stats/match/${encodeURIComponent(
+                            played.seriesKey
+                          )}${seasonQuery}`}
+                          prefetch={false}
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-extrabold uppercase shrink-0 ${
+                            myWon
+                              ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
+                              : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
+                          }`}
+                        >
+                          {myWon ? "W" : "L"} {scoreText}
+                        </Link>
+                      ) : isPast ? (
+                        <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/15 text-[9px] font-bold uppercase text-[#a6a89e] shrink-0">
+                          {m.status === "completed" ? "Completed" : "Past"}
+                        </span>
+                      ) : null}
+                      {opp?.logo_url && (
+                        <img
+                          src={opp.logo_url}
+                          alt={opp.name}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="font-bold text-[#f0ede0] truncate">
+                        vs {opp?.name ?? "TBD"}
+                      </span>
+                      {m.scheduled_at && (
+                        <span className="text-[11px] text-[#a6a89e] hidden sm:inline">
+                          <LocalTimestamp iso={m.scheduled_at} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {canManageCodes &&
+                        !isPast &&
+                        (matchCodes.length > 0 ? (
+                          <span className="text-[10px] text-[#7cd438] font-bold">
+                            {matchCodes.length} code(s) ready
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={generatingKey === `${m.id}-1`}
+                            onClick={() => handleGenerateCode(m.id, 1)}
+                            className="xp-btn text-[11px] px-2 py-0.5"
+                          >
+                            <KeyRound className="w-3 h-3" />
+                            <span>Gen G1 Code</span>
+                          </button>
+                        ))}
+                      {opp && (
+                        <Link
+                          href={`/stats/team/${encodeURIComponent(
+                            opp.id
+                          )}${seasonQuery}`}
+                          prefetch={false}
+                          className="xp-btn text-[11px] px-2.5 py-0.5"
+                        >
+                          Scout &rarr;
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Block 4: Match History */}
+        <div className="xp-panel p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-[#f0c020]" />
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
+                Match History ({historyCount})
+              </h2>
+            </div>
+          </div>
+
+          {historyCount === 0 ? (
+            <div className="text-xs text-[#a6a89e] py-2">
+              No completed matches recorded for <strong>{myTeam.name}</strong> yet.
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {myPlayedSeries.map((s) => {
+                const isTeamA =
+                  s.teamA.trim().toLowerCase() === myTeamNameLower;
+                const oppName = isTeamA ? s.teamB : s.teamA;
+                const myWins = isTeamA ? s.teamAWins : s.teamBWins;
+                const oppWins = isTeamA ? s.teamBWins : s.teamAWins;
+                const myWon = myWins > oppWins;
+                const oppTeam = teamByNameLower.get(
+                  oppName.trim().toLowerCase()
+                );
+
+                return (
+                  <div
+                    key={s.seriesKey}
                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-black/35 border border-white/10 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${
+                          myWon
+                            ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
+                            : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
+                        }`}
+                      >
+                        {myWon ? "WIN" : "LOSS"} · {myWins}-{oppWins}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] shrink-0">
+                        {s.roundLabel}
+                      </span>
+                      {oppTeam?.logo_url && (
+                        <img
+                          src={oppTeam.logo_url}
+                          alt={oppName}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="font-bold text-[#f0ede0] truncate">
+                        vs {oppName}
+                      </span>
+                    </div>
+                    <Link
+                      href={`/stats/match/${encodeURIComponent(
+                        s.seriesKey
+                      )}${seasonQuery}`}
+                      prefetch={false}
+                      className="xp-btn text-[11px] px-2.5 py-0.5"
+                    >
+                      Box Score &rarr;
+                    </Link>
+                  </div>
+                );
+              })}
+
+              {pastUnlinkedMatches.map((m) => {
+                const opp = resolveOpponent(m);
+                return (
+                  <div
+                    key={`past-${m.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-black/35 border border-white/10 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
+                        Awaiting Stats
+                      </span>
                       <span className="px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] shrink-0">
                         {m.round_label} · Bo{m.best_of}
                       </span>
@@ -608,37 +881,17 @@ export function TeamMatchHub({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      {canManageCodes &&
-                        (matchCodes.length > 0 ? (
-                          <span className="text-[10px] text-[#7cd438] font-bold">
-                            {matchCodes.length} code(s) ready
-                          </span>
-                        ) : (
-                          m.status !== "completed" && (
-                            <button
-                              type="button"
-                              disabled={generatingKey === `${m.id}-1`}
-                              onClick={() => handleGenerateCode(m.id, 1)}
-                              className="xp-btn text-[11px] px-2 py-0.5"
-                            >
-                              <KeyRound className="w-3 h-3" />
-                              <span>Gen G1 Code</span>
-                            </button>
-                          )
-                        ))}
-                      {opp && (
-                        <Link
-                          href={`/stats/team/${encodeURIComponent(
-                            opp.id
-                          )}${seasonQuery}`}
-                          prefetch={false}
-                          className="xp-btn text-[11px] px-2.5 py-0.5"
-                        >
-                          Scout &rarr;
-                        </Link>
-                      )}
-                    </div>
+                    {opp && (
+                      <Link
+                        href={`/stats/team/${encodeURIComponent(
+                          opp.id
+                        )}${seasonQuery}`}
+                        prefetch={false}
+                        className="xp-btn text-[11px] px-2.5 py-0.5"
+                      >
+                        Scout &rarr;
+                      </Link>
+                    )}
                   </div>
                 );
               })}
