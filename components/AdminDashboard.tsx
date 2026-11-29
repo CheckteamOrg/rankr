@@ -2000,7 +2000,7 @@ export function AdminDashboard({
             ["players", "Draft Player Pool"],
             ["teams", "Teams"],
             ["schedule", "Schedule & Playoffs"],
-            ["moderation", isSiteAdmin ? "Moderation & Safety" : "League Access & Safety"],
+            ["moderation", "Moderation"],
           ] as const
         ).map(([key, label]) => (
           <button
