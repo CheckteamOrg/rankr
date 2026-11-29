@@ -476,10 +476,83 @@ export function AdminSchedulePlayoffsTab({
       logoUrl: tm?.logo_url ?? null,
     };
   });
-  const round1Matches = buildStandardPlayoffBracket(
+  const previewBracket = buildStandardPlayoffBracket(
     bracketFormat,
     previewSlots
-  ).matches.filter((m) => m.roundOrder === 1 && m.bracketSide !== "lower");
+  );
+  const previewMatchById = new Map(
+    previewBracket.matches.map((m) => [m.id, m])
+  );
+  const hasLowerBracket = previewBracket.matches.some(
+    (m) => m.bracketSide === "lower"
+  );
+
+  function resolvePreviewSide(
+    teamId: string | null,
+    seed: number | null,
+    sourceMatchId?: string | null,
+    loserSourceMatchId?: string | null
+  ): { name: string; logo: string | null; seed: number | null; isPlaceholder: boolean } {
+    if (teamId) {
+      const tm = teamById.get(teamId);
+      return {
+        name: tm?.name ?? (seed ? `Seed #${seed}` : "TBD"),
+        logo: tm?.logo_url ?? null,
+        seed,
+        isPlaceholder: !tm,
+      };
+    }
+    if (sourceMatchId) {
+      const srcLabel =
+        previewMatchById.get(sourceMatchId)?.label ?? "Previous Match";
+      return {
+        name: `Winner of ${srcLabel}`,
+        logo: null,
+        seed: null,
+        isPlaceholder: true,
+      };
+    }
+    if (loserSourceMatchId) {
+      const srcLabel =
+        previewMatchById.get(loserSourceMatchId)?.label ?? "Previous Match";
+      return {
+        name: `Loser of ${srcLabel}`,
+        logo: null,
+        seed: null,
+        isPlaceholder: true,
+      };
+    }
+    return {
+      name: seed ? `Seed #${seed}` : "TBD",
+      logo: null,
+      seed,
+      isPlaceholder: true,
+    };
+  }
+
+  function groupPreviewRounds(side: "upper" | "lower") {
+    const map = new Map<
+      number,
+      { roundOrder: number; roundLabel: string; matches: typeof previewBracket.matches }
+    >();
+    for (const m of previewBracket.matches) {
+      const isLower = m.bracketSide === "lower";
+      if ((side === "lower" && !isLower) || (side === "upper" && isLower)) {
+        continue;
+      }
+      const existing = map.get(m.roundOrder) ?? {
+        roundOrder: m.roundOrder,
+        roundLabel: m.roundLabel,
+        matches: [],
+      };
+      existing.matches.push(m);
+      map.set(m.roundOrder, existing);
+    }
+    return [...map.values()].sort((a, b) => a.roundOrder - b.roundOrder);
+  }
+
+  const upperPreviewRounds = groupPreviewRounds("upper");
+  const lowerPreviewRounds = groupPreviewRounds("lower");
 
   return (
     <div className="space-y-4">
@@ -491,9 +564,6 @@ export function AdminSchedulePlayoffsTab({
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
               Match Schedule
             </h3>
-            <span className="text-[11px] text-[#a6a89e]">
-              ({divTeams.length} teams · {divMatches.length} scheduled matches)
-            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {divisions.some(
@@ -727,20 +797,6 @@ export function AdminSchedulePlayoffsTab({
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <input
-                      type="datetime-local"
-                      value={toDateTimeLocalValue(m.scheduled_at)}
-                      disabled={isDisabled}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val) setNewScheduledAt(val);
-                        void handleUpdateMatch(m.id, {
-                          scheduled_at: val ? new Date(val).toISOString() : null,
-                        });
-                      }}
-                      className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
-                      title="Scheduled date & time"
-                    />
                     <select
                       value={m.best_of}
                       disabled={isDisabled}
@@ -755,6 +811,20 @@ export function AdminSchedulePlayoffsTab({
                       <option value={3}>Bo3</option>
                       <option value={5}>Bo5</option>
                     </select>
+                    <input
+                      type="datetime-local"
+                      value={toDateTimeLocalValue(m.scheduled_at)}
+                      disabled={isDisabled}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val) setNewScheduledAt(val);
+                        void handleUpdateMatch(m.id, {
+                          scheduled_at: val ? new Date(val).toISOString() : null,
+                        });
+                      }}
+                      className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
+                      title="Scheduled date & time"
+                    />
                     <button
                       type="button"
                       disabled={isDisabled}
@@ -801,13 +871,13 @@ export function AdminSchedulePlayoffsTab({
           </select>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-          {/* Left Pane: Seeds List */}
+        <div className="space-y-4">
+          {/* Seeds Grid */}
           <div className="space-y-2">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
               Seeds
             </div>
-            <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {seedTeamIds.slice(0, seedCount).map((tid, idx) => (
                 <div key={`seed-${idx + 1}`} className="flex items-center gap-2">
                   <span className="text-xs font-black text-[#f0c020] w-6 shrink-0 tabular-nums">
@@ -836,53 +906,125 @@ export function AdminSchedulePlayoffsTab({
             </div>
           </div>
 
-          {/* Right Pane: Round 1 Matchup Preview List */}
-          <div className="rounded border border-white/10 bg-black/35 px-3 py-2.5 space-y-2">
+          {/* Full Multi-Round Bracket Preview */}
+          <div className="rounded border border-white/10 bg-black/35 p-3 space-y-3">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-              Round 1 Matchup Preview
+              Full Bracket Preview
             </div>
-            <div className="space-y-1.5">
-              {round1Matches.map((m) => {
-                const tA = m.teamAId ? teamById.get(m.teamAId) : null;
-                const tB = m.teamBId ? teamById.get(m.teamBId) : null;
-                return (
-                  <div
-                    key={m.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/50 border border-white/15 text-xs text-[#e5e2d0]"
-                  >
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <span className="text-[#f0c020] font-black tabular-nums shrink-0">
-                        #{m.teamASeed}
-                      </span>
-                      {tA?.logo_url && (
-                        <img
-                          src={tA.logo_url}
-                          alt={tA.name}
-                          className="w-4 h-4 object-contain shrink-0"
-                        />
-                      )}
-                      <span className="font-bold truncate">{tA?.name || "TBD"}</span>
-                    </span>
-                    <span className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
-                      vs
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 min-w-0 justify-end">
-                      <span className="text-[#f0c020] font-black tabular-nums shrink-0">
-                        #{m.teamBSeed}
-                      </span>
-                      {tB?.logo_url && (
-                        <img
-                          src={tB.logo_url}
-                          alt={tB.name}
-                          className="w-4 h-4 object-contain shrink-0"
-                        />
-                      )}
-                      <span className="font-bold truncate">{tB?.name || "TBD"}</span>
-                    </span>
+            {[
+              ...(hasLowerBracket
+                ? [
+                    { title: "Upper Bracket", rounds: upperPreviewRounds },
+                    { title: "Lower Bracket", rounds: lowerPreviewRounds },
+                  ]
+                : [{ title: null as string | null, rounds: upperPreviewRounds }]),
+            ].map((section, sIdx) => (
+              <div key={section.title ?? `sec-${sIdx}`} className="space-y-2">
+                {section.title && (
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#c89b3c]">
+                    {section.title}
                   </div>
-                );
-              })}
-            </div>
+                )}
+                <div className="overflow-x-auto pb-1">
+                  <div className="mx-auto w-max flex flex-row items-stretch">
+                    {section.rounds.map((r, rIdx) => {
+                      const nextRound = section.rounds[rIdx + 1];
+                      const colW =
+                        section.rounds.length <= 2
+                          ? "w-[220px] sm:w-[270px]"
+                          : "w-[200px] sm:w-[235px]";
+                      return (
+                        <React.Fragment key={r.roundLabel}>
+                          <div
+                            className={`flex flex-col justify-around gap-3 shrink-0 ${colW}`}
+                          >
+                            {r.matches.map((m) => {
+                              const sideA = resolvePreviewSide(
+                                m.teamAId,
+                                m.teamASeed,
+                                m.sourceMatchA,
+                                m.loserSourceMatchA
+                              );
+                              const sideB = resolvePreviewSide(
+                                m.teamBId,
+                                m.teamBSeed,
+                                m.sourceMatchB,
+                                m.loserSourceMatchB
+                              );
+                              return (
+                                <div
+                                  key={m.id}
+                                  className="rounded-lg border border-white/15 bg-black/45 overflow-hidden"
+                                >
+                                  <div className="px-2.5 py-1 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                                    <span className="truncate">{m.label}</span>
+                                    <span className="shrink-0">{r.roundLabel}</span>
+                                  </div>
+                                  {[sideA, sideB].map((side, idx) => (
+                                    <div
+                                      key={`${m.id}-${idx}`}
+                                      className={`flex items-center gap-2 px-2.5 py-1.5 text-xs ${
+                                        idx === 0 ? "border-b border-white/10" : ""
+                                      }`}
+                                    >
+                                      <span className="text-[11px] font-black text-[#c89b3c] w-5 text-center shrink-0 tabular-nums">
+                                        {side.seed != null ? `#${side.seed}` : "—"}
+                                      </span>
+                                      {side.logo && (
+                                        <img
+                                          src={side.logo}
+                                          alt={side.name}
+                                          className="w-4 h-4 object-contain shrink-0"
+                                        />
+                                      )}
+                                      <span
+                                        className={`truncate ${
+                                          side.isPlaceholder
+                                            ? "text-[#a6a89e] italic font-normal"
+                                            : "text-[#f0ede0] font-bold"
+                                        }`}
+                                      >
+                                        {side.name}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {nextRound && (
+                            <div className="w-6 sm:w-8 shrink-0 flex flex-col justify-around">
+                              {Array.from({
+                                length: Math.max(1, nextRound.matches.length),
+                              }).map((_, cIdx) => {
+                                const hasPair =
+                                  r.matches.length >=
+                                  nextRound.matches.length * 2;
+                                return (
+                                  <div
+                                    key={cIdx}
+                                    className="flex-1 flex items-center"
+                                  >
+                                    {hasPair ? (
+                                      <div className="w-full h-1/2 flex items-center">
+                                        <div className="w-1/2 h-full border-y border-r border-white/20 rounded-r" />
+                                        <div className="w-1/2 border-t border-white/20" />
+                                      </div>
+                                    ) : (
+                                      <div className="w-full border-t border-white/20" />
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
