@@ -2,10 +2,15 @@
 
 import { useEffect, useState } from "react";
 
-function formatInZone(iso: string, timeZone?: string): string {
+function formatInZone(
+  iso: string,
+  timeZone?: string,
+  includeWeekday = false
+): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("en-US", {
+    ...(includeWeekday ? { weekday: "short" } : {}),
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -32,12 +37,14 @@ function formatUtcTooltip(iso: string): string {
 export function LocalTimestamp({
   iso,
   fallback = "—",
+  includeWeekday = false,
 }: {
   iso: string | null | undefined;
   fallback?: string;
+  includeWeekday?: boolean;
 }) {
   const [label, setLabel] = useState<string>(() =>
-    iso ? formatInZone(iso, "America/New_York") : fallback
+    iso ? formatInZone(iso, "America/New_York", includeWeekday) : fallback
   );
 
   useEffect(() => {
@@ -45,8 +52,8 @@ export function LocalTimestamp({
       setLabel(fallback);
       return;
     }
-    setLabel(formatInZone(iso));
-  }, [iso, fallback]);
+    setLabel(formatInZone(iso, undefined, includeWeekday));
+  }, [iso, fallback, includeWeekday]);
 
   if (!iso) return <span>{fallback}</span>;
 

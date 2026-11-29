@@ -456,7 +456,7 @@ export function TeamMatchHub({
                   </span>
                   {nextMatch.scheduled_at && (
                     <span className="text-[#a6a89e]">
-                      <LocalTimestamp iso={nextMatch.scheduled_at} />
+                      <LocalTimestamp iso={nextMatch.scheduled_at} includeWeekday />
                     </span>
                   )}
                 </div>
@@ -559,7 +559,6 @@ export function TeamMatchHub({
                         <KeyRound className="w-3.5 h-3.5 text-[#7cd438]" />
                         <span>Tournament Lobby Codes</span>
                       </span>
-                      <span>Copy &amp; paste in LoL Custom Lobby</span>
                     </div>
                     <div className="space-y-1.5">
                       {Array.from(
@@ -792,9 +791,9 @@ export function TeamMatchHub({
                       </div>
 
                       <div className="hidden md:flex items-center gap-5 flex-1 min-w-0 pl-2">
-                        <span className="w-[175px] shrink-0 text-xs text-[#c7c5b8] tabular-nums truncate">
+                        <span className="w-[195px] shrink-0 text-xs text-[#c7c5b8] tabular-nums truncate">
                           {m.scheduled_at ? (
-                            <LocalTimestamp iso={m.scheduled_at} />
+                            <LocalTimestamp iso={m.scheduled_at} includeWeekday />
                           ) : (
                             <span className="text-[#a6a89e]">TBD</span>
                           )}
