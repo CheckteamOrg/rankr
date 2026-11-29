@@ -43,40 +43,6 @@ export function ViewAsBanner({ viewAs }: { viewAs: ViewAsState }) {
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {viewAs.mode === "operator" && (
-          <>
-            <Link
-              href="/admin"
-              prefetch={false}
-              className="underline text-[#7cd438] hover:text-white"
-            >
-              Admin Console
-            </Link>
-            <Link
-              href="/admin/stats"
-              prefetch={false}
-              className="underline text-[#f0c020] hover:text-white"
-            >
-              Stats Controls
-            </Link>
-            <Link
-              href="/team-hub"
-              prefetch={false}
-              className="underline text-[#c89b3c] hover:text-white"
-            >
-              Team Hub
-            </Link>
-          </>
-        )}
-        {viewAs.mode === "captain" && (
-          <Link
-            href="/team-hub"
-            prefetch={false}
-            className="underline text-[#7cd438] hover:text-white"
-          >
-            Team Hub
-          </Link>
-        )}
         <button
           type="button"
           disabled={exiting}
