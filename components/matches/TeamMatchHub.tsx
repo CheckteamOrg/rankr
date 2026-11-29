@@ -874,10 +874,7 @@ export function TeamMatchHub({
                 {canManageCodes && (
                   <div className="space-y-1.5 pt-1 border-t border-white/10">
                     <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                      <span className="flex items-center gap-1.5">
-                        <KeyRound className="w-3.5 h-3.5 text-[#7cd438]" />
-                        <span>Tournament Lobby Codes</span>
-                      </span>
+                      <span>Tournament Lobby Codes</span>
                     </div>
                     <div className="space-y-1.5">
                       {Array.from(
@@ -1194,7 +1191,8 @@ export function TeamMatchHub({
                         prefetch={false}
                         className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
                       >
-                        Scout &rarr;
+                        <span>Scout</span>
+                        <ExternalLink className="w-3 h-3" />
                       </Link>
                     )}
                   </div>
