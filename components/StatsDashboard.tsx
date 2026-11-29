@@ -346,6 +346,7 @@ export function StatsDashboard({
   function selectDivision(nextDivision: string) {
     setDivisionFilter(nextDivision);
     if (nextDivision === "all") {
+      setPreferredDivisionCookie("all");
       setActiveSection("division");
       updateUrlParams({ division: nextDivision, tab: "division" });
     } else {

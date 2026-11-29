@@ -298,7 +298,10 @@ const loadCachedHomeStatsBlock = unstable_cache(
 );
 
 const fetchHomeDataStable = unstable_cache(
-  async (focusedSlugKey: string): Promise<HomeData> => {
+  async (
+    focusedSlugKey: string,
+    isExplicitFocus = true
+  ): Promise<HomeData> => {
     const focusedSeasonSlug = focusedSlugKey || undefined;
     const supabase = createPublicClient();
 
@@ -400,7 +403,9 @@ const fetchHomeDataStable = unstable_cache(
   const focusedSeason = isExplicitUnfocus
     ? null
     : focusedSeasonSlug
-    ? allSeasons.find((s) => s.slug === focusedSeasonSlug) ?? null
+    ? (isExplicitFocus ? allSeasons : liveSeasons).find(
+        (s) => s.slug === focusedSeasonSlug
+      ) ?? null
     : liveSeasons.length === 1
     ? liveSeasons[0]
     : autoFocusSeasonRaw
@@ -653,6 +658,7 @@ const fetchHomeDataStable = unstable_cache(
   { revalidate: 300, tags: ["home-stats", "public-stats"] }
 );
 
-export const loadHomeData = cache((focusedSeasonSlug?: string) =>
-  fetchHomeDataStable(focusedSeasonSlug ?? "")
+export const loadHomeData = cache(
+  (focusedSeasonSlug?: string, isExplicitFocus = true) =>
+    fetchHomeDataStable(focusedSeasonSlug ?? "", isExplicitFocus)
 );

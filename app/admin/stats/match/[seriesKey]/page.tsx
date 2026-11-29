@@ -7,12 +7,17 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminMatchSeriesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ seriesKey: string }>;
+  searchParams: Promise<{ season?: string }>;
 }) {
-  const { seriesKey } = await params;
+  const [{ seriesKey }, { season }] = await Promise.all([params, searchParams]);
   const decodedKey = decodeURIComponent(seriesKey);
-  const ctx = await loadAdminStatsContext({ includeRiotStats: false });
+  const ctx = await loadAdminStatsContext({
+    includeRiotStats: false,
+    seasonSlug: season?.trim() || undefined,
+  });
 
   if (!ctx.authorized) {
     return (

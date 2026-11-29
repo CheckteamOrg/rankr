@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllPages } from "@/utils/supabasePagination";
 import { getLatestDdragonVersion } from "@/utils/riotApi";
 import { normalizeChampionKey } from "@/utils/formatters";
 import {
@@ -290,7 +291,9 @@ export async function importMissingDraftsForSeason(
 
   const [uniqueRows, existingRes, normalizeChamp] = await Promise.all([
     loadUniqueSheetRows({ ...config, bypassCache: true }),
-    supabase.from("match_drafts").select("game_id, source_url"),
+    fetchAllPages((from, to) =>
+      supabase.from("match_drafts").select("game_id, source_url").range(from, to)
+    ),
     buildChampionNormalizer(),
   ]);
 

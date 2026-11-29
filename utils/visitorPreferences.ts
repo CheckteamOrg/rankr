@@ -22,7 +22,10 @@ export function setPreferredTeamCookie(
 ): void {
   if (typeof document === "undefined") return;
   const trimmed = teamId?.trim();
-  if (!trimmed) return;
+  if (!trimmed) {
+    document.cookie = `${PREFERRED_TEAM_COOKIE}=; path=/; max-age=0; samesite=lax`;
+    return;
+  }
   document.cookie = `${PREFERRED_TEAM_COOKIE}=${encodeURIComponent(
     trimmed
   )}; path=/; max-age=${SIX_MONTHS_SEC}; samesite=lax`;

@@ -28,22 +28,20 @@ export async function POST(req: Request) {
 
   if (!auth.isAdmin) {
     const seasonId = body?.seasonId?.trim();
-    if (!seasonId) {
-      return NextResponse.json(
-        { error: "seasonId is required for league operators." },
-        { status: 400 }
-      );
-    }
-    const scope = await assertSeasonOperatorAccess(auth, supabase, seasonId);
-    if (!scope.ok) {
-      return NextResponse.json({ error: scope.error }, { status: scope.status });
+    if (seasonId) {
+      const scope = await assertSeasonOperatorAccess(auth, supabase, seasonId);
+      if (!scope.ok) {
+        return NextResponse.json({ error: scope.error }, { status: scope.status });
+      }
+    } else if (auth.operatorLeagueIds.length === 0) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   }
 
-  if (body?.scope === "settings" && auth.isAdmin) {
+  if (body?.scope === "settings") {
     revalidateTag("app-settings");
   }
-  if (body?.scope === "content" && auth.isAdmin) {
+  if (body?.scope === "content") {
     revalidateTag("home-stats");
     revalidateTag("browse-content");
     revalidateTag("consensus-data");

@@ -294,6 +294,9 @@ export async function DELETE(request: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
   if (!auth.isAdmin) {
     return NextResponse.json(
       { error: "Only site admins can purge recovery snapshots." },

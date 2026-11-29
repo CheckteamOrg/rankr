@@ -59,21 +59,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, receivedGameId: gameId, ignored: "no_short_code" });
     }
 
-    const { data: codeRow, error: lookupErr } = await adminDb
+    const { data: codeRows, error: lookupErr } = await adminDb
       .from("tournament_codes")
       .select("id, match_id, game_number, status, riot_game_id, ingested_at")
       .eq("code", shortCode)
-      .neq("status", "superseded")
-      .maybeSingle();
+      .order("created_at", { ascending: false })
+      .limit(1);
 
     if (lookupErr) {
       return NextResponse.json({ error: lookupErr.message }, { status: 500 });
     }
+    const codeRow = codeRows?.[0] ?? null;
     if (!codeRow) {
       return NextResponse.json(
         { error: "Tournament code not found" },
         { status: 404 }
       );
+    }
+
+    if (codeRow.status === "superseded") {
+      return NextResponse.json({ ok: true, ignored: "superseded" });
     }
 
     if (codeRow.status === "completed" && codeRow.ingested_at) {

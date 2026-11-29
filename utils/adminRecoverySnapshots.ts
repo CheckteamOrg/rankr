@@ -97,15 +97,22 @@ async function safeSelectIn(
   optional = false
 ): Promise<Record<string, unknown>[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await adminDb
-    .from(table)
-    .select(selectCols)
-    .in(col, ids);
+  const { data, error } = await fetchAllPages<Record<string, unknown>>(
+    (from, to) =>
+      adminDb
+        .from(table)
+        .select(selectCols)
+        .in(col, ids)
+        .range(from, to) as unknown as PromiseLike<{
+        data: Record<string, unknown>[] | null;
+        error: { message: string } | null;
+      }>
+  );
   if (error) {
     if (optional && isMissingRelationError(error)) return [];
     throw new Error(`Snapshot read failed (${table}): ${error.message}`);
   }
-  return (data ?? []) as unknown as Record<string, unknown>[];
+  return data;
 }
 
 export async function captureEntitySnapshot(

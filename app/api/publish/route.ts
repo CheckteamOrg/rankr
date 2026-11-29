@@ -704,12 +704,14 @@ export async function POST(request: Request) {
         });
       }
     }
-    const { error: profErr } = await adminDb
-      .from("profiles")
-      .update({ username: resolvedAuthor, updated_at: now })
-      .eq("id", user.id);
-    if (profErr) {
-      return NextResponse.json({ error: profErr.message }, { status: 500 });
+    if (!body.existingId) {
+      const { error: profErr } = await adminDb
+        .from("profiles")
+        .update({ username: resolvedAuthor, updated_at: now })
+        .eq("id", user.id);
+      if (profErr) {
+        return NextResponse.json({ error: profErr.message }, { status: 500 });
+      }
     }
   }
 

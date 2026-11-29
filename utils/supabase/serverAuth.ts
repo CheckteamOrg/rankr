@@ -182,9 +182,9 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
     };
   }
 
-  const isAdmin = realIsAdmin;
+  const isAdmin = isBanned ? false : realIsAdmin;
   let operatorLeagueIds: string[] = [];
-  if (discordId) {
+  if (!isBanned && discordId) {
     const opRes = await supabase
       .from("league_operators")
       .select("league_id")
@@ -206,7 +206,7 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
     profile: profile ?? null,
     discordId,
     isAdmin,
-    realIsAdmin,
+    realIsAdmin: isBanned ? false : realIsAdmin,
     viewAs: null,
     isBanned,
     operatorLeagueIds,

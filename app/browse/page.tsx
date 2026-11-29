@@ -7,7 +7,7 @@ import {
   type ContentItem,
 } from "@/components/ContentListGrid";
 import { RetroWindow } from "@/components/RetroWindow";
-import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import { compactRankingCardRow } from "@/utils/recentContentQuery";
@@ -31,7 +31,8 @@ export default async function BrowsePage({
   }>;
 }) {
   const params = await searchParams;
-  const effectiveSeason = await getFocusedSeasonSlug(params.season);
+  const seasonFocus = await getFocusedSeasonContext(params.season);
+  const effectiveSeason = seasonFocus.slug;
   const supabase = createPublicClient();
 
   const [{ data: seasons }, { data: divisions }, { data: editions }] =
@@ -91,7 +92,11 @@ export default async function BrowsePage({
   );
   const visibleSeasonIdSet = new Set(visibleSeasons.map((s) => s.id));
   const focusedSeasonRow = effectiveSeason
-    ? visibleSeasons.find((x) => x.slug === effectiveSeason)
+    ? visibleSeasons.find(
+        (x) =>
+          x.slug === effectiveSeason &&
+          (seasonFocus.isExplicit || !Boolean((x as { is_archived?: boolean | null }).is_archived))
+      )
     : undefined;
 
   if (focusedSeasonRow) {
@@ -141,6 +146,10 @@ export default async function BrowsePage({
 
   if (focusedSeasonRow) {
     blogQuery = blogQuery.eq("season_id", focusedSeasonRow.id);
+  } else if (visibleSeasons.length > 0) {
+    blogQuery = blogQuery.or(
+      `season_id.in.(${visibleSeasons.map((s) => s.id).join(",")}),season_id.is.null`
+    );
   }
 
   const [{ data: rawBallots }, { data: rawBlogs }] = await Promise.all([
@@ -221,7 +230,7 @@ export default async function BrowsePage({
   });
 
   const selectedSeasonObj = effectiveSeason
-    ? (seasons ?? []).find((x) => x.slug === effectiveSeason) ?? null
+    ? visibleSeasons.find((x) => x.slug === effectiveSeason) ?? null
     : null;
   const selectedSeasonLeague = selectedSeasonObj
     ? Array.isArray(selectedSeasonObj.leagues)
@@ -250,13 +259,17 @@ export default async function BrowsePage({
       <BrowseFilterForm
         key={`${params.type ?? ""}|${effectiveSeason ?? ""}|${params.division ?? ""}|${params.edition ?? ""}|${params.author ?? ""}`}
         seasons={seasonOptions}
-        divisions={(divisions ?? []).map((d) => ({
-          id: d.id,
-          slug: d.slug,
-          name: d.name,
-          season_id: d.season_id,
-        }))}
-        editions={(editions ?? []).map((e) => ({
+        divisions={(divisions ?? [])
+          .filter((d) => visibleSeasonIdSet.has(d.season_id))
+          .map((d) => ({
+            id: d.id,
+            slug: d.slug,
+            name: d.name,
+            season_id: d.season_id,
+          }))}
+        editions={(editions ?? [])
+          .filter((e) => visibleSeasonIdSet.has(e.season_id))
+          .map((e) => ({
           id: e.id,
           slug: e.slug,
           name: e.name,

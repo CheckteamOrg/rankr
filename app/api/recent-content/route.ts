@@ -60,13 +60,9 @@ export async function GET(request: Request) {
     .from("blogs")
     .select(RECENT_BLOG_SELECT)
     .eq("status", "published")
+    .or(`season_id.in.(${effectiveSeasonIds.join(",")}),season_id.is.null`)
     .order("published_at", { ascending: false })
     .limit(RECENT_CONTENT_PAGE_SIZE);
-  if (seasonIds.length > 0) {
-    blogsQuery = blogsQuery.or(
-      `season_id.in.(${seasonIds.join(",")}),season_id.is.null`
-    );
-  }
   if (before) {
     blogsQuery = blogsQuery.lt("published_at", before);
   }

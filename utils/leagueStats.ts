@@ -337,15 +337,18 @@ const fetchMergedDraftsFromDb = unstable_cache(
     const sb = getSnapshotClient(false);
     if (!sb) return merged;
     try {
-      let q = sb
-        .from("match_drafts")
-        .select(
-          "game_id, blue_team, red_team, blue_bans, red_bans, blue_picks, red_picks, source_url"
-        );
-      if (seasonId) {
-        q = q.eq("season_id", seasonId);
-      }
-      const { data, error } = await q;
+      const { data, error } = await fetchAllPages((from, to) => {
+        let q = sb
+          .from("match_drafts")
+          .select(
+            "game_id, blue_team, red_team, blue_bans, red_bans, blue_picks, red_picks, source_url"
+          )
+          .range(from, to);
+        if (seasonId) {
+          q = q.eq("season_id", seasonId);
+        }
+        return q;
+      });
       if (error || !Array.isArray(data)) return merged;
       for (const row of data) {
         const gameId = String(row.game_id ?? "").trim();

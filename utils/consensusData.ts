@@ -69,12 +69,14 @@ const fetchConsensusPageData = unstable_cache(
   async (
     season: string,
     division: string,
-    edition: string
+    edition: string,
+    isExplicitSeason = true
   ): Promise<ConsensusDataResult> => {
     const params = {
       season: season || undefined,
       division: division || undefined,
       edition: edition || undefined,
+      isExplicitSeason,
     };
     const supabase = createPublicClient();
 
@@ -107,7 +109,9 @@ const fetchConsensusPageData = unstable_cache(
   const allDivisions = divisions ?? [];
   const allEditions = editions ?? [];
 
-  const activeSeasons = allSeasons.filter((s) => s.is_active);
+  const activeSeasons = allSeasons.filter(
+    (s) => s.is_active && !Boolean((s as { is_archived?: boolean | null }).is_archived)
+  );
   let defaultActiveSeason = activeSeasons[0] ?? null;
   if (!params.season && activeSeasons.length > 1) {
     const activeIds = activeSeasons.map((s) => s.id);
@@ -133,7 +137,12 @@ const fetchConsensusPageData = unstable_cache(
   }
 
   const selectedSeason =
-    (params.season ? allSeasons.find((s) => s.slug === params.season) : null) ??
+    (params.season
+      ? (params.isExplicitSeason !== false || activeSeasons.length === 0
+          ? allSeasons
+          : activeSeasons
+        ).find((s) => s.slug === params.season)
+      : null) ??
     defaultActiveSeason ??
     allSeasons[0] ??
     null;
@@ -381,18 +390,30 @@ const fetchConsensusPageData = unstable_cache(
 );
 
 const loadConsensusPageDataCached = cache(
-  (season?: string, division?: string, edition?: string) =>
-    fetchConsensusPageData(season ?? "", division ?? "", edition ?? "")
+  (
+    season?: string,
+    division?: string,
+    edition?: string,
+    isExplicitSeason = true
+  ) =>
+    fetchConsensusPageData(
+      season ?? "",
+      division ?? "",
+      edition ?? "",
+      isExplicitSeason
+    )
 );
 
 export function loadConsensusPageData(params: {
   season?: string;
+  isExplicitSeason?: boolean;
   division?: string;
   edition?: string;
 }): Promise<ConsensusDataResult> {
   return loadConsensusPageDataCached(
     params.season,
     params.division,
-    params.edition
+    params.edition,
+    params.isExplicitSeason ?? true
   );
 }

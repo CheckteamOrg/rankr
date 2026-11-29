@@ -17,7 +17,7 @@ import {
   fetchScdlSheetStats,
 } from "@/utils/leagueStats";
 import {
-  getFocusedSeasonSlug,
+  getFocusedSeasonContext,
   getPreferredDivisionSlug,
   getPreferredTeamId,
 } from "@/utils/focusedSeasonServer";
@@ -43,14 +43,14 @@ export default async function TeamHubPage({
     params,
     auth,
     supabase,
-    focusedSeasonSlug,
+    seasonFocus,
     preferredDivisionSlug,
     preferredTeamId,
   ] = await Promise.all([
     searchParams,
     getServerAuthContext(),
     createClient(),
-    getFocusedSeasonSlug(),
+    getFocusedSeasonContext(undefined),
     getPreferredDivisionSlug(),
     getPreferredTeamId(),
   ]);
@@ -93,30 +93,39 @@ export default async function TeamHubPage({
   const captainTeamSet = new Set(captainTeamIds);
 
   const requestedSeasonParam = params.season?.trim() ?? "";
-  const captainDefaultTeam = teamList.find((t) => captainTeamSet.has(t.id));
+  const isExplicitAll =
+    requestedSeasonParam === "all" || requestedSeasonParam === "__all__";
+  const liveSeasonList = seasonList.filter(
+    (s) => s.is_active && !Boolean(s.is_archived)
+  );
+  const captainDefaultTeam =
+    teamList.find((t) => {
+      if (!captainTeamSet.has(t.id)) return false;
+      const d = divById.get(t.division_id);
+      const s = d ? seasonById.get(d.season_id) : undefined;
+      return Boolean(s?.is_active && !s?.is_archived);
+    }) ?? teamList.find((t) => captainTeamSet.has(t.id));
   const captainSeason = captainDefaultTeam
     ? seasonById.get(divById.get(captainDefaultTeam.division_id)?.season_id ?? "")
     : undefined;
 
   const selectedSeason =
-    (requestedSeasonParam
+    (requestedSeasonParam && !isExplicitAll
       ? seasonList.find(
           (s) => s.slug === requestedSeasonParam || s.id === requestedSeasonParam
         )
       : undefined) ??
     captainSeason ??
-    (focusedSeasonSlug
-      ? seasonList.find((s) => s.slug === focusedSeasonSlug)
+    (!isExplicitAll && seasonFocus.slug
+      ? (liveSeasonList.length > 0 ? liveSeasonList : seasonList).find(
+          (s) => s.slug === seasonFocus.slug
+        )
       : undefined) ??
-    seasonList.find(
-      (s) => s.is_active && matchList.some((m) => m.season_id === s.id)
+    liveSeasonList.find((s) => matchList.some((m) => m.season_id === s.id)) ??
+    liveSeasonList.find((s) =>
+      Boolean((s as { stats_sheet_id?: string | null }).stats_sheet_id)
     ) ??
-    seasonList.find(
-      (s) =>
-        s.is_active &&
-        Boolean((s as { stats_sheet_id?: string | null }).stats_sheet_id)
-    ) ??
-    seasonList.find((s) => s.is_active) ??
+    liveSeasonList[0] ??
     seasonList[0];
 
   const seasonDivisions = selectedSeason

@@ -7,7 +7,7 @@ import {
 } from "@/utils/riotStatsServer";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
 import {
-  getFocusedSeasonSlug,
+  getFocusedSeasonContext,
   getPreferredDivisionSlug,
 } from "@/utils/focusedSeasonServer";
 import {
@@ -51,9 +51,10 @@ export const metadata: Metadata = {
 };
 
 const loadCachedPublicStatsDashboard = unstable_cache(
-  async (effectiveSeasonKey: string) => {
+  async (effectiveSeasonKey: string, isExplicitSeason = true) => {
     const ctx = await loadPublicStatsContext(effectiveSeasonKey || undefined, {
       includeRiotStats: false,
+      isExplicitSeason,
     });
     const sheetSummary = await fetchScdlSheetStats(
       ctx.players,
@@ -137,11 +138,14 @@ export default async function PublicStatsPage({
     params.tab === "division"
       ? params.tab
       : undefined;
-  const [effectiveSeason, effectiveDivision] = await Promise.all([
-    getFocusedSeasonSlug(params.season),
+  const [seasonFocus, effectiveDivision] = await Promise.all([
+    getFocusedSeasonContext(params.season),
     getPreferredDivisionSlug(params.division),
   ]);
-  const data = await loadCachedPublicStatsDashboard(effectiveSeason ?? "");
+  const data = await loadCachedPublicStatsDashboard(
+    seasonFocus.slug ?? "",
+    seasonFocus.isExplicit
+  );
 
   return (
     <StatsDashboard

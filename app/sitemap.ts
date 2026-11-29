@@ -30,6 +30,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
+      url: `${siteUrl}/team-hub`,
+      changeFrequency: "daily",
+      priority: 0.8,
+    },
+    {
+      url: `${siteUrl}/past-seasons`,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    },
+    {
       url: `${siteUrl}/create`,
       changeFrequency: "weekly",
       priority: 0.6,
@@ -38,24 +48,34 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const supabase = createPublicClient();
-    const [{ data: rankings }, { data: blogs }, { data: activeSeasons }] =
+    const [{ data: rankings }, { data: blogs }, { data: allSeasons }] =
       await Promise.all([
         supabase
           .from("rankings")
-          .select("id, ranking_type, published_at, updated_at")
+          .select("id, ranking_type, season_id, published_at, updated_at")
           .eq("status", "published")
           .order("published_at", { ascending: false })
           .limit(500),
         supabase
           .from("blogs")
-          .select("id, published_at, updated_at")
+          .select("id, season_id, published_at, updated_at")
           .eq("status", "published")
           .order("published_at", { ascending: false })
           .limit(500),
-        supabase.from("seasons").select("id").eq("is_active", true),
+        supabase.from("seasons").select("id, is_active, is_archived"),
       ]);
 
+    const visibleSeasonIdSet = new Set(
+      (allSeasons ?? [])
+        .filter((s) => Boolean(s.is_active) || Boolean(s.is_archived))
+        .map((s) => s.id)
+    );
+    const activeSeasons = (allSeasons ?? []).filter(
+      (s) => Boolean(s.is_active) && !Boolean(s.is_archived)
+    );
+
     for (const r of rankings ?? []) {
+      if (r.season_id && !visibleSeasonIdSet.has(r.season_id)) continue;
       const path =
         r.ranking_type === "player" ? `/tierlist/${r.id}` : `/rankings/${r.id}`;
       const mod = r.updated_at || r.published_at;
@@ -68,6 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     for (const b of blogs ?? []) {
+      if (b.season_id && !visibleSeasonIdSet.has(b.season_id)) continue;
       const mod = b.updated_at || b.published_at;
       entries.push({
         url: `${siteUrl}/blog/${b.id}`,
@@ -88,6 +109,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const { data: teams } = await supabase
           .from("teams")
           .select("id")
+          .eq("is_active", true)
           .in("division_id", divIds);
         for (const t of teams ?? []) {
           entries.push({

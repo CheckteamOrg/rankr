@@ -42,7 +42,6 @@ import {
   type SeasonLifecycleStatus,
 } from "@/components/admin/AdminSeasonsTab";
 import { AdminTeamsTab } from "@/components/admin/AdminTeamsTab";
-import { MatchStatsUploader } from "@/components/admin/AdminDataImportPanel";
 import { RetroWindow } from "@/components/RetroWindow";
 import {
   LEAGUE_ROLES,
@@ -1004,6 +1003,7 @@ export function AdminDashboard({
       slug: slugify(season.name),
       is_active: season.is_active,
       stats_provider: season.stats_provider ?? "google_sheet",
+      riot_tournament_id: season.riot_tournament_id?.trim() || null,
       stats_sheet_id: season.stats_sheet_id?.trim() || null,
       stats_sheet_gids:
         season.stats_sheet_gids && season.stats_sheet_gids.length > 0
@@ -2311,13 +2311,6 @@ export function AdminDashboard({
             busy={busy}
             onSavePlayoffBracket={handleSavePlayoffBracket}
             onRevalidate={() => revalidateStatsCache({ seasonId: selectedSeasonId })}
-            onRefresh={refreshAll}
-            onStatusMsg={(msg) => setStatusMsg(msg)}
-          />
-          <MatchStatsUploader
-            season={selectedSeason}
-            teams={teams}
-            busy={busy}
             onRefresh={refreshAll}
             onStatusMsg={(msg) => setStatusMsg(msg)}
           />

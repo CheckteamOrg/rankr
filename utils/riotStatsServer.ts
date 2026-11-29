@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { fetchAllPages } from "@/utils/supabasePagination";
 import type {
   DivisionTheme,
   SeasonPlayoffBrackets,
@@ -29,6 +30,7 @@ import {
 export interface StatsContextQueryOptions {
   includeRiotStats?: boolean;
   includeInactive?: boolean;
+  isExplicitSeason?: boolean;
   teamIdFilter?: string;
   playerKeyFilter?: string;
   seasonSlug?: string;
@@ -123,12 +125,16 @@ const loadCachedTeamSeasonSlugMap = unstable_cache(
     const supabase = createPublicClient();
     const [{ data: teams }, { data: divisions }, { data: seasons }] =
       await Promise.all([
-        supabase.from("teams").select("id, division_id"),
+        fetchAllPages((from, to) =>
+          supabase.from("teams").select("id, division_id").range(from, to)
+        ),
         supabase.from("divisions").select("id, season_id"),
-        supabase.from("seasons").select("id, slug"),
+        supabase.from("seasons").select("id, slug, is_active, is_archived"),
       ]);
     const seasonSlugById = new Map(
-      (seasons ?? []).map((s) => [String(s.id), String(s.slug)])
+      (seasons ?? [])
+        .filter((s) => Boolean(s.is_active) || Boolean(s.is_archived))
+        .map((s) => [String(s.id), String(s.slug)])
     );
     const seasonSlugByDivId = new Map(
       (divisions ?? []).map((d) => [
@@ -291,6 +297,7 @@ async function loadStatsContextInternal(
     seasonSlug?: string;
     includeRiotStats?: boolean;
     includeInactive?: boolean;
+    isExplicitSeason?: boolean;
     teamIdFilter?: string;
     playerKeyFilter?: string;
   }
@@ -304,6 +311,7 @@ async function loadStatsContextInternal(
     seasonSlug,
     includeRiotStats = true,
     includeInactive = false,
+    isExplicitSeason = true,
     teamIdFilter,
   } = opts;
 
@@ -400,14 +408,25 @@ async function loadStatsContextInternal(
   const activeSeason =
     teamOwnerSeason ??
     (seasonSlug
-      ? visibleSeasons.find((s) => s.slug === seasonSlug)
+      ? visibleSeasons.find(
+          (s) =>
+            s.slug === seasonSlug &&
+            (isExplicitSeason ||
+              includeInactive ||
+              !Boolean((s as { is_archived?: boolean | null }).is_archived))
+        )
       : null) ??
     visibleSeasons.find(
       (s) =>
         s.is_active &&
+        !Boolean((s as { is_archived?: boolean | null }).is_archived) &&
         Boolean((s as { stats_sheet_id?: string | null }).stats_sheet_id)
     ) ??
-    visibleSeasons.find((s) => s.is_active) ??
+    visibleSeasons.find(
+      (s) =>
+        s.is_active &&
+        !Boolean((s as { is_archived?: boolean | null }).is_archived)
+    ) ??
     visibleSeasons[0] ??
     null;
 

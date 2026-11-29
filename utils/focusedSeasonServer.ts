@@ -30,19 +30,26 @@ export async function getFocusedSeasonSlug(
   return ctx.slug;
 }
 
-export async function getHomeFocusPreference(
+export async function getHomeFocusContext(
   explicitSeason?: string
-): Promise<string | undefined> {
+): Promise<{ slug: string | undefined; isExplicit: boolean }> {
   if (explicitSeason !== undefined) {
     const trimmed = explicitSeason.trim();
     if (!trimmed || trimmed === "all" || trimmed === UNFOCUSED_SENTINEL) {
-      return UNFOCUSED_SENTINEL;
+      return { slug: UNFOCUSED_SENTINEL, isExplicit: true };
     }
-    return trimmed;
+    return { slug: trimmed, isExplicit: true };
   }
   const store = await cookies();
   const fromCookie = store.get(FOCUSED_SEASON_COOKIE)?.value?.trim();
-  return fromCookie || undefined;
+  return { slug: fromCookie || undefined, isExplicit: false };
+}
+
+export async function getHomeFocusPreference(
+  explicitSeason?: string
+): Promise<string | undefined> {
+  const ctx = await getHomeFocusContext(explicitSeason);
+  return ctx.slug;
 }
 
 export async function getPreferredDivisionSlug(

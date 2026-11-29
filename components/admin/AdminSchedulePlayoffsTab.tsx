@@ -139,6 +139,11 @@ export function AdminSchedulePlayoffsTab({
   const activeDiv =
     divisions.find((d) => d.id === selectedDivId) ?? divisions[0] ?? null;
 
+  useEffect(() => {
+    setNewTeamAId("");
+    setNewTeamBId("");
+  }, [season.id, activeDiv?.id]);
+
   const savedBracket = activeDiv
     ? season.playoff_brackets?.[activeDiv.id] ?? null
     : null;

@@ -167,6 +167,29 @@ export function AdminSeasonConfigPanel({
           </select>
         </div>
 
+        {provider === "supabase_native" && (
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Riot Tournament ID (Auto-populated on first code)
+            </label>
+            <input
+              type="text"
+              value={s.riot_tournament_id ?? ""}
+              onChange={(e) =>
+                setSeasons((prev) =>
+                  prev.map((item) =>
+                    item.id === s.id
+                      ? { ...item, riot_tournament_id: e.target.value }
+                      : item
+                  )
+                )
+              }
+              placeholder="e.g. 1234567"
+              className="w-full xp-inset px-2 py-1 text-xs font-mono"
+            />
+          </div>
+        )}
+
         <div>
           <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
             Google Sheet ID

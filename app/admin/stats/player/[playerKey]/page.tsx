@@ -7,12 +7,17 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPlayerStatsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ playerKey: string }>;
+  searchParams: Promise<{ season?: string }>;
 }) {
-  const { playerKey } = await params;
+  const [{ playerKey }, { season }] = await Promise.all([params, searchParams]);
   const decodedKey = decodeURIComponent(playerKey).toLowerCase();
-  const ctx = await loadAdminStatsContext({ playerKeyFilter: decodedKey });
+  const ctx = await loadAdminStatsContext({
+    playerKeyFilter: decodedKey,
+    seasonSlug: season?.trim() || undefined,
+  });
 
   if (!ctx.authorized) {
     return (
