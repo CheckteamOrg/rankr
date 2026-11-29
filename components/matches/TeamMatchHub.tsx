@@ -184,7 +184,7 @@ export function TeamMatchHub({
   if (!myTeam) {
     return (
       <RetroWindow
-        title={`Team Hub${activeSeason ? ` — ${activeSeason.name}` : ""}`}
+        title="Team Hub"
         theme="scdl"
       >
         <div className="p-6 text-center text-xs text-[#a6a89e]">
@@ -762,7 +762,7 @@ export function TeamMatchHub({
       </div>
 
       <RetroWindow
-        title={`Team Hub${mySeason ? ` — ${mySeason.name}` : ""}`}
+        title="Team Hub"
         theme={windowTheme}
         customTheme={divTheme}
         statusText={errorMsg ?? undefined}
