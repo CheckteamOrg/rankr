@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
-import { getRoleMeta, normalizeRoster, type LeagueRole } from "@/utils/roles";
+import {
+  CAPTAIN_ICON,
+  getRoleMeta,
+  normalizeRoster,
+  type LeagueRole,
+} from "@/utils/roles";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
 import type {
@@ -22,7 +27,6 @@ import {
   Check,
   ChevronDown,
   Copy,
-  Crown,
   ExternalLink,
   History,
   KeyRound,
@@ -1020,16 +1024,24 @@ export function TeamMatchHub({
                             </span>
                           )}
                           {isCaptain && (
-                            <span title="Team Captain" className="shrink-0">
-                              <Crown className="w-3.5 h-3.5 text-[#f0c020]" />
-                            </span>
+                            <img
+                              src={CAPTAIN_ICON}
+                              alt="Captain"
+                              title="Team Captain"
+                              className="w-3.5 h-3.5 object-contain shrink-0"
+                            />
                           )}
                         </div>
                       );
                     })}
                     {myTeam.captain?.trim() && !captainMatchedInRoster && (
                       <div className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-[#f0c020]/25 text-xs">
-                        <Crown className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+                        <img
+                          src={CAPTAIN_ICON}
+                          alt="Captain"
+                          title="Team Captain"
+                          className="w-3.5 h-3.5 object-contain shrink-0"
+                        />
                         <span className="text-[10px] font-bold uppercase text-[#a6a89e] w-14 shrink-0">
                           Captain
                         </span>
