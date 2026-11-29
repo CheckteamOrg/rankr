@@ -755,6 +755,7 @@ async function main() {
     const entities = await discoverSiteEntities(browser, cfg.baseUrl);
     const publicPages = [
       { alias: "home", path: "/" },
+      { alias: "past-seasons", path: "/past-seasons" },
       { alias: "browse", path: "/browse" },
       { alias: "consensus", path: "/consensus" },
       { alias: "stats", path: "/stats", statsTabs: true },
