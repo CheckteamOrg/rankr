@@ -1147,44 +1147,49 @@ export function TeamMatchHub({
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded bg-black/35 border text-xs ${
+                    className={`flex flex-wrap items-center justify-between gap-2.5 md:gap-3 px-3 py-2.5 md:px-4 rounded bg-black/35 border text-xs ${
                       isSpotlight
                         ? "border-[#f0c020]/40 bg-[#f0c020]/5"
                         : "border-white/10"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="min-w-[136px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                    <div className="flex flex-wrap md:flex-nowrap items-center gap-2 md:gap-3 min-w-0 flex-1">
+                      <span className="md:min-w-[136px] text-center px-2 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {m.round_label} · Bo{m.best_of}
                       </span>
                       {isSpotlight ? (
-                        <span className="w-[84px] text-center px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                        <span className="md:w-[84px] text-center px-2 md:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] md:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
                           Next
                         </span>
                       ) : (
-                        <span className="w-[84px] text-center px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                        <span className="md:w-[84px] text-center px-2 md:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                           Upcoming
                         </span>
                       )}
-                      <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
+                      <div className="w-full md:w-[190px] md:shrink-0 flex items-center gap-2 md:gap-2.5 min-w-0">
                         {opp?.logo_url && (
                           <img
                             src={opp.logo_url}
                             alt={opp.name}
-                            className="w-6 h-6 object-contain shrink-0"
+                            className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
                           />
                         )}
                         {oppHref ? (
                           <Link
                             href={oppHref}
                             prefetch={false}
-                            className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            className="text-xs md:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
                           >
                             vs {opp?.name ?? "TBD"}
                           </Link>
                         ) : (
-                          <span className="text-sm font-bold text-[#f0ede0] truncate">
+                          <span className="text-xs md:text-sm font-bold text-[#f0ede0] truncate">
                             vs {opp?.name ?? "TBD"}
+                          </span>
+                        )}
+                        {m.scheduled_at && (
+                          <span className="md:hidden ml-auto text-[11px] text-[#c7c5b8] tabular-nums shrink-0">
+                            <LocalTimestamp iso={m.scheduled_at} includeWeekday />
                           </span>
                         )}
                       </div>
@@ -1280,11 +1285,11 @@ export function TeamMatchHub({
                         router.push(matchHref);
                       }
                     }}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded bg-black/35 border border-white/10 hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer text-xs"
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-[92px] text-center px-2.5 py-1 rounded border text-[11px] font-extrabold uppercase tabular-nums shrink-0 ${
+                        className={`w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded border text-[10px] md:text-[11px] font-extrabold uppercase tabular-nums shrink-0 ${
                           myWon
                             ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
                             : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
@@ -1292,15 +1297,15 @@ export function TeamMatchHub({
                       >
                         {myWon ? "WIN" : "LOSS"} · {myWins}-{oppWins}
                       </span>
-                      <span className="min-w-[92px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {s.roundLabel}
                       </span>
-                      <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
+                      <div className="flex-1 min-w-0 md:flex-none md:w-[190px] flex items-center gap-1.5 md:gap-2.5">
                         {oppTeam?.logo_url && (
                           <img
                             src={oppTeam.logo_url}
                             alt={oppName}
-                            className="w-6 h-6 object-contain shrink-0"
+                            className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
                           />
                         )}
                         {oppHref ? (
@@ -1308,12 +1313,12 @@ export function TeamMatchHub({
                             href={oppHref}
                             prefetch={false}
                             onClick={(e) => e.stopPropagation()}
-                            className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            className="text-xs md:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
                           >
                             vs {oppName}
                           </Link>
                         ) : (
-                          <span className="text-sm font-bold text-[#f0ede0] truncate">
+                          <span className="text-xs md:text-sm font-bold text-[#f0ede0] truncate">
                             vs {oppName}
                           </span>
                         )}
@@ -1375,33 +1380,33 @@ export function TeamMatchHub({
                 return (
                   <div
                     key={`past-${m.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded bg-black/35 border border-white/10 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 text-xs"
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-[92px] text-center px-2.5 py-1 rounded bg-white/5 border border-white/15 text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                    <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
+                      <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/15 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                         Pending
                       </span>
-                      <span className="min-w-[92px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {m.round_label}
                       </span>
-                      <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
+                      <div className="flex-1 min-w-0 md:flex-none md:w-[190px] flex items-center gap-1.5 md:gap-2.5">
                         {opp?.logo_url && (
                           <img
                             src={opp.logo_url}
                             alt={opp.name}
-                            className="w-6 h-6 object-contain shrink-0"
+                            className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
                           />
                         )}
                         {oppHref ? (
                           <Link
                             href={oppHref}
                             prefetch={false}
-                            className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            className="text-xs md:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
                           >
                             vs {opp?.name ?? "TBD"}
                           </Link>
                         ) : (
-                          <span className="text-sm font-bold text-[#f0ede0] truncate">
+                          <span className="text-xs md:text-sm font-bold text-[#f0ede0] truncate">
                             vs {opp?.name ?? "TBD"}
                           </span>
                         )}

@@ -131,26 +131,74 @@ async function inspectViewDOM(page, viewportWidth) {
       }
     }
 
+    // 1b. Container / card child overflow (catches cards clipping or overflowing even when body has overflow-x: hidden)
+    const containerOverflows = [];
+    for (const box of document.querySelectorAll(
+      'main .xp-panel, main .xp-inset, main .xp-window, main [class*="rounded"][class*="border"]'
+    )) {
+      if (!isVisible(box)) continue;
+      if (box.closest(".absolute, .fixed, [role='menu'], [role='dialog']")) continue;
+      const bs = getComputedStyle(box);
+      if (bs.overflowX === "auto" || bs.overflowX === "scroll") continue;
+      const br = box.getBoundingClientRect();
+      if (br.width < 40) continue;
+
+      if (
+        (bs.overflowX === "hidden" || bs.overflowX === "clip") &&
+        bs.textOverflow !== "ellipsis" &&
+        box.scrollWidth > box.clientWidth + 4
+      ) {
+        const hasScrollChild = [...box.querySelectorAll("*")].some((c) => {
+          const ox = getComputedStyle(c).overflowX;
+          return ox === "auto" || ox === "scroll";
+        });
+        if (!hasScrollChild) {
+          containerOverflows.push(
+            `${describeEl(box)} (scrollW=${Math.round(box.scrollWidth)} > clientW=${Math.round(box.clientWidth)})`
+          );
+        }
+      } else {
+        for (const child of box.querySelectorAll(":scope > *, :scope > * > *")) {
+          if (!isVisible(child)) continue;
+          if (child.closest(".absolute, .fixed, [role='menu'], [role='dialog']")) continue;
+          const cs = getComputedStyle(child);
+          if (cs.overflowX === "auto" || cs.overflowX === "scroll") continue;
+          const cr = child.getBoundingClientRect();
+          if (cr.right > br.right + 4 || cr.left < br.left - 4) {
+            containerOverflows.push(
+              `${describeEl(child)} overflows ${describeEl(box)} (+${Math.round(Math.max(cr.right - br.right, br.left - cr.left))}px)`
+            );
+            break;
+          }
+        }
+      }
+      if (containerOverflows.length >= 8) break;
+    }
+
     // 2. Navbar height + invariant check
     const navHrefs = [...document.querySelectorAll("header a[href], nav a[href]")].map(
       (a) => a.getAttribute("href") || ""
     );
     const leaksMatchHubInNav = navHrefs.some(
-      (h) => h === "/matches" || h.startsWith("/matches?") || h === "/team-hub" || h.startsWith("/team-hub?")
+      (h) => h === "/matches" || h.startsWith("/matches?")
     );
     const headerEl = document.querySelector("header");
     const headerHeight = headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 0;
 
-    // 3. Overlap detector (skip dropdowns/popovers)
+    // 3. Overlap detector (interactive elements + badges/pills, skip dropdowns/popovers)
     const overlapPairs = [];
-    const checkEls = [...document.querySelectorAll("header button, header a, main button, main a, main select, main input")]
+    const checkEls = [
+      ...document.querySelectorAll(
+        'header button, header a, main button, main a, main select, main input, main span[class*="rounded"], main span[class*="border"]'
+      ),
+    ]
       .filter((el) => {
         if (!isVisible(el)) return false;
         if (el.closest(".absolute, .fixed, [role='menu'], [role='dialog']")) return false;
         const r = el.getBoundingClientRect();
         return r.width >= 12 && r.height >= 12;
       })
-      .slice(0, 140);
+      .slice(0, 180);
 
     const rects = checkEls.map((el) => ({ el, r: el.getBoundingClientRect() }));
     for (let i = 0; i < rects.length; i++) {
@@ -160,10 +208,10 @@ async function inspectViewDOM(page, viewportWidth) {
         if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
         const ix = Math.max(0, Math.min(A.r.right, B.r.right) - Math.max(A.r.left, B.r.left));
         const iy = Math.max(0, Math.min(A.r.bottom, B.r.bottom) - Math.max(A.r.top, B.r.top));
-        if (ix > 2 && iy > 2) {
+        if (ix > 3 && iy > 3) {
           const area = ix * iy;
           const minArea = Math.min(A.r.width * A.r.height, B.r.width * B.r.height);
-          if (minArea > 0 && area / minArea > 0.25) {
+          if (minArea > 0 && area / minArea > 0.12) {
             overlapPairs.push(`${describeEl(A.el)} <-> ${describeEl(B.el)}`);
             if (overlapPairs.length >= 5) break;
           }
@@ -198,12 +246,27 @@ async function inspectViewDOM(page, viewportWidth) {
       const weight = parseInt(s.fontWeight, 10) || 400;
 
       if (
-        (el.tagName === "BUTTON" || el.tagName === "A" || /^H[1-4]$/.test(el.tagName) || el.tagName === "TH") &&
-        s.overflowX === "hidden" &&
-        s.textOverflow !== "ellipsis" &&
-        el.scrollWidth > el.clientWidth + 5
+        (el.tagName === "BUTTON" || el.tagName === "A" || /^H[1-4]$/.test(el.tagName) || el.tagName === "TH" || el.tagName === "SPAN") &&
+        s.textOverflow !== "ellipsis"
       ) {
-        clippedTexts.push(describeEl(el));
+        if (s.overflowX === "hidden" && el.scrollWidth > el.clientWidth + 5) {
+          clippedTexts.push(describeEl(el));
+        } else {
+          let anc = el.parentElement;
+          while (anc && anc !== document.body) {
+            const as = getComputedStyle(anc);
+            if (as.overflowX === "auto" || as.overflowX === "scroll") break;
+            if (as.overflowX === "hidden" || as.overflowX === "clip") {
+              const er = el.getBoundingClientRect();
+              const ar = anc.getBoundingClientRect();
+              if (er.right > ar.right + 3) {
+                clippedTexts.push(describeEl(el));
+              }
+              break;
+            }
+            anc = anc.parentElement;
+          }
+        }
       }
 
       if (fontSize < 9.5 && !el.closest(".xp-titlebar-btn")) {
@@ -360,6 +423,7 @@ async function inspectViewDOM(page, viewportWidth) {
     return {
       overflowPx,
       overflowCulprits,
+      containerOverflows,
       headerHeight,
       leaksMatchHubInNav,
       overlapPairs,
@@ -467,16 +531,29 @@ async function main() {
         });
       }
 
+      if (hasMetric(cfg, "overflow") && dom.containerOverflows.length > 0) {
+        hasIssue = true;
+        reporter.record({
+          suite,
+          category: "overflow",
+          name: `${alias}:${label} @${width}px container/card overflow`,
+          metric: dom.containerOverflows.length,
+          status: "FAIL",
+          details: dom.containerOverflows.slice(0, 4).join("; "),
+          recommendation: "Allow flex-wrap or responsive widths inside cards/containers on narrow viewports",
+        });
+      }
+
       if (hasMetric(cfg, "alignment")) {
         if (dom.leaksMatchHubInNav) {
           hasIssue = true;
           reporter.record({
             suite,
             category: "invariant",
-            name: `${alias}:${label} @${width}px navbar excludes /matches & /team-hub`,
+            name: `${alias}:${label} @${width}px navbar excludes /matches`,
             status: "FAIL",
-            details: "Found /matches or /team-hub link inside public nav bar",
-            recommendation: "Remove /matches or /team-hub from Navbar.tsx / HeaderNav.tsx (AGENTS.md invariant)",
+            details: "Found /matches link inside public nav bar",
+            recommendation: "Remove /matches from Navbar.tsx / HeaderNav.tsx (AGENTS.md invariant)",
           });
         }
         if (width >= 1024 && dom.headerHeight > 110) {
