@@ -343,6 +343,30 @@ export function AdminSchedulePlayoffsTab({
     setLocalBusy(false);
   }
 
+  async function handleUpdateRound(
+    roundMatches: SeasonMatch[],
+    patch: Partial<Pick<SeasonMatch, "best_of" | "scheduled_at">>
+  ) {
+    if (roundMatches.length === 0) return;
+    setLocalBusy(true);
+    try {
+      const { error } = await supabase
+        .from("season_matches")
+        .update(patch)
+        .in(
+          "id",
+          roundMatches.map((m) => m.id)
+        );
+      if (error) {
+        onStatusMsg(`Error: ${error.message}`);
+      } else {
+        await onRefresh();
+      }
+    } finally {
+      setLocalBusy(false);
+    }
+  }
+
   async function handleDeleteMatch(matchId: string) {
     if (!window.confirm("Delete this scheduled match?")) return;
     setLocalBusy(true);
@@ -585,28 +609,73 @@ export function AdminSchedulePlayoffsTab({
                       m.season_id === season.id && m.division_id === srcDivId
                   );
                   if (srcMatches.length === 0) return;
-                  if (
-                    divMatches.length > 0 &&
-                    !window.confirm(
-                      `Copy ${srcMatches.length} match slots from ${srcDiv?.name ?? "selected division"} into ${divName}? (Existing schedule will be backed up first.)`
-                    )
-                  ) {
+                  if (divMatches.length > 0) {
+                    if (
+                      !window.confirm(
+                        `Apply ${srcDiv?.name ?? "selected division"}'s round dates & formats onto matching rounds in ${divName}? (Your existing matchups are preserved.)`
+                      )
+                    ) {
+                      return;
+                    }
+                    setLocalBusy(true);
+                    try {
+                      const srcByRound = new Map<
+                        string,
+                        { scheduled_at: string | null; best_of: number }
+                      >();
+                      for (const m of srcMatches) {
+                        const key = `${m.stage}:${m.round_number}`;
+                        if (!srcByRound.has(key)) {
+                          srcByRound.set(key, {
+                            scheduled_at: m.scheduled_at,
+                            best_of: m.best_of,
+                          });
+                        }
+                      }
+                      const updates: Promise<unknown>[] = [];
+                      for (const [key, cfg] of srcByRound.entries()) {
+                        const [stg, rNumStr] = key.split(":");
+                        const targetIds = divMatches
+                          .filter(
+                            (m) =>
+                              m.stage === stg &&
+                              m.round_number === Number(rNumStr)
+                          )
+                          .map((m) => m.id);
+                        if (targetIds.length > 0) {
+                          updates.push(
+                            Promise.resolve(
+                              supabase
+                                .from("season_matches")
+                                .update({
+                                  scheduled_at: cfg.scheduled_at,
+                                  best_of: cfg.best_of,
+                                })
+                                .in("id", targetIds)
+                            )
+                          );
+                        }
+                      }
+                      await Promise.all(updates);
+                      onStatusMsg(
+                        `Synced round dates & formats from ${srcDiv?.name ?? "division"} into ${divName}.`
+                      );
+                      await onRefresh();
+                    } catch (err) {
+                      onStatusMsg(
+                        `Error: ${
+                          err instanceof Error
+                            ? err.message
+                            : "Failed to sync round dates"
+                        }`
+                      );
+                    } finally {
+                      setLocalBusy(false);
+                    }
                     return;
                   }
                   setLocalBusy(true);
                   try {
-                    if (divMatches.length > 0) {
-                      await saveBackupSnapshot(
-                        "schedule",
-                        `Before copying from ${srcDiv?.name ?? "division"}`,
-                        divMatches
-                      );
-                      await supabase
-                        .from("season_matches")
-                        .delete()
-                        .eq("season_id", season.id)
-                        .eq("division_id", divId);
-                    }
                     const copyRows = srcMatches.map((m) => ({
                       season_id: season.id,
                       division_id: divId,
@@ -639,7 +708,7 @@ export function AdminSchedulePlayoffsTab({
                 }}
                 className="xp-inset px-2 py-1 text-xs"
               >
-                <option value="">Copy schedule from...</option>
+                <option value="">Copy round dates from...</option>
                 {divisions
                   .filter(
                     (d) =>
@@ -772,72 +841,157 @@ export function AdminSchedulePlayoffsTab({
           </button>
         </form>
 
-        {/* Matches List */}
+        {/* Matches List Grouped by Round/Week */}
         {divMatches.length === 0 ? (
           <div className="text-xs text-[#a6a89e] text-center py-4 xp-inset">
             No scheduled matches yet. Use <strong>Auto-Generate Round Robin</strong> or add matches above.
           </div>
         ) : (
-          <div className="space-y-1.5 max-h-80 overflow-y-auto">
-            {divMatches.map((m) => {
-              const tA = m.team_a_id ? teamById.get(m.team_a_id) : null;
-              const tB = m.team_b_id ? teamById.get(m.team_b_id) : null;
-              return (
-                <div
-                  key={m.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-white/10 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="px-1.5 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] shrink-0">
-                      {m.round_label}
-                    </span>
-                    <span className="font-bold text-[#f0ede0] truncate">
-                      {tA?.name ?? "TBD"} <span className="text-[#a6a89e]">vs</span>{" "}
-                      {tB?.name ?? "TBD"}
-                    </span>
+          <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            {(() => {
+              const groups = new Map<
+                string,
+                {
+                  key: string;
+                  roundLabel: string;
+                  matches: SeasonMatch[];
+                }
+              >();
+              for (const m of divMatches) {
+                const key = `${m.stage}:${m.round_number}`;
+                const existing = groups.get(key) ?? {
+                  key,
+                  roundLabel: m.round_label,
+                  matches: [],
+                };
+                existing.matches.push(m);
+                groups.set(key, existing);
+              }
+              return [...groups.values()].map((grp) => {
+                const firstDated = grp.matches.find((m) => m.scheduled_at);
+                const roundBestOf = grp.matches[0]?.best_of ?? 1;
+                return (
+                  <div
+                    key={grp.key}
+                    className="rounded border border-white/10 bg-black/25 overflow-hidden"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-white/[0.04] border-b border-white/10 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-black/60 border border-[#c89b3c]/40 text-[10px] font-extrabold text-[#f0c020]">
+                          {grp.roundLabel}
+                        </span>
+                        <span className="text-[11px] text-[#a6a89e]">
+                          {grp.matches.length}{" "}
+                          {grp.matches.length === 1 ? "match" : "matches"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase text-[#a6a89e] mr-0.5">
+                          Round Default:
+                        </span>
+                        <select
+                          value={roundBestOf}
+                          disabled={isDisabled}
+                          onChange={(e) =>
+                            void handleUpdateRound(grp.matches, {
+                              best_of: Number(e.target.value),
+                            })
+                          }
+                          className="xp-inset px-1.5 py-0.5 text-[11px]"
+                          title="Set format for all matches in this round"
+                        >
+                          <option value={1}>Bo1</option>
+                          <option value={3}>Bo3</option>
+                          <option value={5}>Bo5</option>
+                        </select>
+                        <input
+                          type="datetime-local"
+                          value={toDateTimeLocalValue(firstDated?.scheduled_at)}
+                          disabled={isDisabled}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val) setNewScheduledAt(val);
+                            void handleUpdateRound(grp.matches, {
+                              scheduled_at: val
+                                ? new Date(val).toISOString()
+                                : null,
+                            });
+                          }}
+                          className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
+                          title={`Set date & time (${localTzLabel}) for all matches in ${grp.roundLabel}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-white/5">
+                      {grp.matches.map((m) => {
+                        const tA = m.team_a_id
+                          ? teamById.get(m.team_a_id)
+                          : null;
+                        const tB = m.team_b_id
+                          ? teamById.get(m.team_b_id)
+                          : null;
+                        return (
+                          <div
+                            key={m.id}
+                            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-bold text-[#f0ede0] truncate">
+                                {tA?.name ?? "TBD"}{" "}
+                                <span className="text-[#a6a89e]">vs</span>{" "}
+                                {tB?.name ?? "TBD"}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <select
+                                value={m.best_of}
+                                disabled={isDisabled}
+                                onChange={(e) =>
+                                  handleUpdateMatch(m.id, {
+                                    best_of: Number(e.target.value),
+                                  })
+                                }
+                                className="xp-inset px-1.5 py-0.5 text-[11px]"
+                              >
+                                <option value={1}>Bo1</option>
+                                <option value={3}>Bo3</option>
+                                <option value={5}>Bo5</option>
+                              </select>
+                              <input
+                                type="datetime-local"
+                                value={toDateTimeLocalValue(m.scheduled_at)}
+                                disabled={isDisabled}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val) setNewScheduledAt(val);
+                                  void handleUpdateMatch(m.id, {
+                                    scheduled_at: val
+                                      ? new Date(val).toISOString()
+                                      : null,
+                                  });
+                                }}
+                                className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
+                                title="Scheduled date & time"
+                              />
+                              <button
+                                type="button"
+                                disabled={isDisabled}
+                                onClick={() => handleDeleteMatch(m.id)}
+                                className="xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
+                                title="Delete match"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <select
-                      value={m.best_of}
-                      disabled={isDisabled}
-                      onChange={(e) =>
-                        handleUpdateMatch(m.id, {
-                          best_of: Number(e.target.value),
-                        })
-                      }
-                      className="xp-inset px-1.5 py-0.5 text-[11px]"
-                    >
-                      <option value={1}>Bo1</option>
-                      <option value={3}>Bo3</option>
-                      <option value={5}>Bo5</option>
-                    </select>
-                    <input
-                      type="datetime-local"
-                      value={toDateTimeLocalValue(m.scheduled_at)}
-                      disabled={isDisabled}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val) setNewScheduledAt(val);
-                        void handleUpdateMatch(m.id, {
-                          scheduled_at: val ? new Date(val).toISOString() : null,
-                        });
-                      }}
-                      className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
-                      title="Scheduled date & time"
-                    />
-                    <button
-                      type="button"
-                      disabled={isDisabled}
-                      onClick={() => handleDeleteMatch(m.id)}
-                      className="xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
-                      title="Delete match"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         )}
       </div>
