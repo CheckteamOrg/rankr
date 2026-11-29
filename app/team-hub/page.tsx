@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import {
   TeamMatchHub,
   type MatchHubPlayedSeries,
@@ -35,12 +36,14 @@ export default async function TeamHubPage({
 }: {
   searchParams: Promise<{ season?: string; team?: string }>;
 }) {
-  const [params, auth, supabase, focusedSeasonSlug] = await Promise.all([
-    searchParams,
-    getServerAuthContext(),
-    createClient(),
-    getFocusedSeasonSlug(),
-  ]);
+  const [params, auth, supabase, focusedSeasonSlug, cookieStore] =
+    await Promise.all([
+      searchParams,
+      getServerAuthContext(),
+      createClient(),
+      getFocusedSeasonSlug(),
+      cookies(),
+    ]);
 
   const captainTeamIds = auth.user
     ? await getCaptainTeamIds(supabase, auth.discordId, auth)
@@ -151,10 +154,15 @@ export default async function TeamHubPage({
 
   const accessibleTeamIds = seasonTeams.map((t) => t.id);
   const requestedTeamId = params.team?.trim() ?? "";
+  const rememberedTeamId =
+    cookieStore.get("rankr_team_hub_team")?.value?.trim() ?? "";
   const defaultDiv = seasonDivisions[0];
   const defaultTeam =
     (requestedTeamId
       ? seasonTeams.find((t) => t.id === requestedTeamId)
+      : undefined) ??
+    (rememberedTeamId
+      ? seasonTeams.find((t) => t.id === rememberedTeamId)
       : undefined) ??
     seasonTeams.find((t) => captainTeamSet.has(t.id)) ??
     (defaultDiv

@@ -369,6 +369,11 @@ export function TeamMatchHub({
 
   function selectTeamAndSyncUrl(teamId: string) {
     setSelectedTeamId(teamId);
+    if (typeof document !== "undefined") {
+      document.cookie = `rankr_team_hub_team=${encodeURIComponent(
+        teamId
+      )}; path=/; max-age=${60 * 60 * 24 * 180}; samesite=lax`;
+    }
     if (typeof window !== "undefined") {
       const slug = mySeason?.slug ?? selectedSeasonSlug;
       const params = new URLSearchParams();
