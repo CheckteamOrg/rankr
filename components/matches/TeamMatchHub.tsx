@@ -870,49 +870,56 @@ export function TeamMatchHub({
                   </div>
                 )}
 
-                {/* Tournament Codes (Captains / Operators / Admins only) */}
-                {canManageCodes && (
-                  <div className="space-y-1.5 pt-1 border-t border-white/10">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                      <span>Tournament Lobby Codes</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {Array.from(
-                        { length: Math.max(1, nextMatch.best_of) },
-                        (_, i) => i + 1
-                      ).map((gNum) => {
-                        const codeRow = codes.find(
-                          (c) =>
-                            c.match_id === nextMatch.id && c.game_number === gNum
-                        );
-                        const busyKey = `${nextMatch.id}-${gNum}`;
-                        return (
-                          <div
-                            key={busyKey}
-                            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/10 text-xs"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-[#c89b3c] tabular-nums">
-                                Game {gNum}
+                {/* Tournament Codes (Visible to all; codes & actions gated to Captains / Operators / Admins) */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                    <span>Tournament Lobby Codes</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {Array.from(
+                      { length: Math.max(1, nextMatch.best_of) },
+                      (_, i) => i + 1
+                    ).map((gNum) => {
+                      const codeRow = canManageCodes
+                        ? codes.find(
+                            (c) =>
+                              c.match_id === nextMatch.id &&
+                              c.game_number === gNum
+                          )
+                        : undefined;
+                      const busyKey = `${nextMatch.id}-${gNum}`;
+                      return (
+                        <div
+                          key={busyKey}
+                          className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/10 text-xs"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-[#c89b3c] tabular-nums">
+                              Game {gNum}
+                            </span>
+                            {!canManageCodes ? (
+                              <span className="text-[#a6a89e] text-[11px]">
+                                Captains &amp; operators only
                               </span>
-                              {codeRow ? (
-                                <>
-                                  <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px]">
-                                    {codeRow.code}
-                                  </code>
-                                  {codeRow.provider === "placeholder" && (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c]/50 text-[9px] font-bold uppercase text-[#f0c020]">
-                                      Preview Code
-                                    </span>
-                                  )}
-                                </>
-                              ) : (
-                                <span className="text-[#a6a89e] text-[11px]">
-                                  Not generated yet
-                                </span>
-                              )}
-                            </div>
-                            {codeRow ? (
+                            ) : codeRow ? (
+                              <>
+                                <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px]">
+                                  {codeRow.code}
+                                </code>
+                                {codeRow.provider === "placeholder" && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c]/50 text-[9px] font-bold uppercase text-[#f0c020]">
+                                    Preview Code
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-[#a6a89e] text-[11px]">
+                                Not generated yet
+                              </span>
+                            )}
+                          </div>
+                          {canManageCodes &&
+                            (codeRow ? (
                               <button
                                 type="button"
                                 onClick={() => handleCopyCode(codeRow.code)}
@@ -946,13 +953,12 @@ export function TeamMatchHub({
                                     : "Generate Code"}
                                 </span>
                               </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                            ))}
+                        </div>
+                      );
+                    })}
                   </div>
-                )}
+                </div>
               </>
             )}
           </div>
