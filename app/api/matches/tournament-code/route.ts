@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getServiceRoleClient } from "@/utils/moderationServer";
 import { generateTournamentCodeForMatch } from "@/utils/riotTournamentApi";
@@ -62,6 +63,7 @@ export async function GET(req: Request) {
     .from("tournament_codes")
     .select("*")
     .eq("match_id", matchId)
+    .neq("status", "superseded")
     .order("game_number", { ascending: true });
 
   if (error) {
@@ -97,6 +99,7 @@ export async function POST(req: Request) {
       matchId?: string;
       gameNumber?: number;
       regenerate?: boolean;
+      forceReplaceCompleted?: boolean;
     };
 
     const matchId = String(body.matchId ?? "").trim();
@@ -105,6 +108,7 @@ export async function POST(req: Request) {
       ? Math.max(1, Math.min(7, Math.trunc(rawGameNum)))
       : 1;
     const regenerate = Boolean(body.regenerate);
+    const forceReplaceCompleted = Boolean(body.forceReplaceCompleted);
 
     if (!matchId) {
       return NextResponse.json(
@@ -117,7 +121,7 @@ export async function POST(req: Request) {
       supabase
         .from("season_matches")
         .select(
-          "id, season_id, stage, round_number, round_label, scheduled_at, status, team_a_id, team_b_id, seasons ( id, league_id )"
+          "id, season_id, stage, round_number, round_label, scheduled_at, status, team_a_id, team_b_id, seasons ( id, league_id, name, riot_tournament_id )"
         )
         .eq("id", matchId)
         .maybeSingle(),
@@ -230,14 +234,15 @@ export async function POST(req: Request) {
       }
     }
 
-    if (!regenerate) {
-      const { data: existing } = await adminDb
-        .from("tournament_codes")
-        .select("*")
-        .eq("match_id", matchId)
-        .eq("game_number", gameNumber)
-        .maybeSingle();
+    const { data: existing } = await adminDb
+      .from("tournament_codes")
+      .select("*")
+      .eq("match_id", matchId)
+      .eq("game_number", gameNumber)
+      .neq("status", "superseded")
+      .maybeSingle();
 
+    if (!regenerate) {
       if (existing) {
         return NextResponse.json({
           codeRow: existing,
@@ -248,6 +253,16 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "Only operators or admins can regenerate an existing code." },
         { status: 403 }
+      );
+    } else if (existing?.status === "completed" && !forceReplaceCompleted) {
+      return NextResponse.json(
+        {
+          error:
+            "This game already has completed stats. Pass forceReplaceCompleted to replace it.",
+          requiresForce: true,
+          existingGameId: existing.riot_game_id,
+        },
+        { status: 409 }
       );
     }
 
@@ -260,6 +275,12 @@ export async function POST(req: Request) {
         : Promise.resolve({ data: null }),
     ]);
 
+    const existingSeasonRiotTournamentId =
+      (seasonObj as { riot_tournament_id?: string | null } | null)
+        ?.riot_tournament_id ?? null;
+    const seasonName =
+      (seasonObj as { name?: string | null } | null)?.name ?? undefined;
+
     const generated = await generateTournamentCodeForMatch({
       matchId,
       gameNumber,
@@ -267,16 +288,40 @@ export async function POST(req: Request) {
       roundLabel: String(match.round_label || "Match"),
       teamAName: teamA?.name || "Blue",
       teamBName: teamB?.name || "Red",
+      seasonName,
+      existingRiotTournamentId: existingSeasonRiotTournamentId,
     });
 
-    if (regenerate) {
-      const { error: delErr } = await adminDb
+    if (
+      generated.provider === "riot_tournament_v5" &&
+      generated.riotTournamentId &&
+      !existingSeasonRiotTournamentId
+    ) {
+      await adminDb
+        .from("seasons")
+        .update({ riot_tournament_id: generated.riotTournamentId })
+        .eq("id", match.season_id);
+    }
+
+    if (regenerate && existing) {
+      const { error: supErr } = await adminDb
         .from("tournament_codes")
-        .delete()
-        .eq("match_id", matchId)
-        .eq("game_number", gameNumber);
-      if (delErr) {
-        return NextResponse.json({ error: delErr.message }, { status: 500 });
+        .update({
+          status: "superseded",
+          superseded_at: new Date().toISOString(),
+        })
+        .eq("id", existing.id);
+      if (supErr) {
+        return NextResponse.json({ error: supErr.message }, { status: 500 });
+      }
+      if (forceReplaceCompleted && existing.riot_game_id) {
+        await adminDb
+          .from("league_game_participants")
+          .delete()
+          .eq("season_id", match.season_id)
+          .eq("game_id", existing.riot_game_id);
+        revalidateTag("public-stats");
+        revalidateTag("home-stats");
       }
     }
 

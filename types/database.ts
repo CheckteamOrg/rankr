@@ -90,8 +90,11 @@ export interface TournamentCode {
   code: string;
   provider: "placeholder" | "riot_tournament_v5";
   riot_tournament_id: string | null;
-  status: "generated" | "used" | "completed";
+  status: "generated" | "used" | "completed" | "superseded";
   riot_game_id: string | null;
+  superseded_at?: string | null;
+  ingested_at?: string | null;
+  ingest_error?: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -162,6 +165,7 @@ export interface Season {
   season_structure?: SeasonStructure | null;
   default_best_of?: number | null;
   stats_provider?: "google_sheet" | "supabase_native" | "none" | null;
+  riot_tournament_id?: string | null;
   stats_sheet_id?: string | null;
   stats_sheet_gids?: string[] | null;
   stats_playoff_gids?: string[] | null;

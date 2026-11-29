@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getServiceRoleClient } from "@/utils/moderationServer";
+import { ingestRiotMatchById } from "@/utils/riotMatchIngest";
 
 function safeSecretEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -54,20 +55,109 @@ export async function POST(req: Request) {
       );
     }
 
-    if (shortCode) {
-      const { error } = await adminDb
-        .from("tournament_codes")
-        .update({
-          status: "completed",
-          riot_game_id: gameId,
-        })
-        .eq("code", shortCode);
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
-      }
+    if (!shortCode) {
+      return NextResponse.json({ ok: true, receivedGameId: gameId, ignored: "no_short_code" });
     }
 
-    return NextResponse.json({ ok: true, receivedGameId: gameId });
+    const { data: codeRow, error: lookupErr } = await adminDb
+      .from("tournament_codes")
+      .select("id, match_id, game_number, status, riot_game_id, ingested_at")
+      .eq("code", shortCode)
+      .maybeSingle();
+
+    if (lookupErr) {
+      return NextResponse.json({ error: lookupErr.message }, { status: 500 });
+    }
+    if (!codeRow) {
+      return NextResponse.json(
+        { error: "Tournament code not found" },
+        { status: 404 }
+      );
+    }
+
+    if (codeRow.status === "superseded") {
+      return NextResponse.json({ ok: true, ignored: "superseded" });
+    }
+
+    if (
+      codeRow.status === "completed" &&
+      codeRow.ingested_at &&
+      codeRow.riot_game_id === gameId
+    ) {
+      return NextResponse.json({ ok: true, deduplicated: true });
+    }
+
+    const { error: updErr } = await adminDb
+      .from("tournament_codes")
+      .update({
+        status: "completed",
+        riot_game_id: gameId,
+      })
+      .eq("id", codeRow.id);
+    if (updErr) {
+      return NextResponse.json({ error: updErr.message }, { status: 500 });
+    }
+
+    if (!gameId) {
+      return NextResponse.json({ ok: true, ingested: false, reason: "missing_game_id" });
+    }
+
+    const { data: matchRow } = await adminDb
+      .from("season_matches")
+      .select("id, season_id, round_label")
+      .eq("id", codeRow.match_id)
+      .maybeSingle();
+
+    if (!matchRow) {
+      return NextResponse.json({
+        ok: true,
+        receivedGameId: gameId,
+        ingested: false,
+        reason: "match_not_found",
+      });
+    }
+
+    try {
+      const result = await ingestRiotMatchById({
+        adminDb,
+        riotMatchId: gameId,
+        seasonId: String(matchRow.season_id),
+        matchId: matchRow.id,
+        gameNumber: codeRow.game_number,
+        matchLabel: `${matchRow.round_label} - Game ${codeRow.game_number}`,
+        source: "riot_tournament_v5",
+      });
+
+      await adminDb
+        .from("tournament_codes")
+        .update({
+          ingested_at: new Date().toISOString(),
+          ingest_error: null,
+        })
+        .eq("id", codeRow.id);
+
+      return NextResponse.json({
+        ok: true,
+        receivedGameId: gameId,
+        ingested: true,
+        result,
+      });
+    } catch (ingestErr) {
+      const msg =
+        ingestErr instanceof Error ? ingestErr.message : "Match-V5 ingest failed";
+      await adminDb
+        .from("tournament_codes")
+        .update({ ingest_error: msg })
+        .eq("id", codeRow.id);
+
+      // Return 200 so Riot does not disable the webhook; error is recorded for one-click retry
+      return NextResponse.json({
+        ok: true,
+        receivedGameId: gameId,
+        ingested: false,
+        ingestError: msg,
+      });
+    }
   } catch (err) {
     return NextResponse.json(
       {

@@ -161,7 +161,7 @@ export function AdminSeasonConfigPanel({
           >
             <option value="google_sheet">Google Sheet CSV</option>
             <option value="supabase_native">
-              Supabase Native (league_game_participants)
+              Riot Tournament-V5 &amp; Native DB (Automated + Manual)
             </option>
             <option value="none">None (Solo/Duo only)</option>
           </select>

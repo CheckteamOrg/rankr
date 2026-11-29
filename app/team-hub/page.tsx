@@ -146,6 +146,7 @@ export default async function TeamHubPage({
     const codesRes = await supabase
       .from("tournament_codes")
       .select("*")
+      .neq("status", "superseded")
       .in(
         "match_id",
         seasonMatches.map((m) => m.id)

@@ -5,6 +5,8 @@ export interface GenerateTournamentCodeInput {
   roundLabel: string;
   teamAName: string;
   teamBName: string;
+  seasonName?: string;
+  existingRiotTournamentId?: string | null;
   pickType?: "TOURNAMENT_DRAFT" | "BLIND_PICK" | "ALL_RANDOM" | "DRAFT_MODE";
   mapType?: "SUMMONERS_RIFT" | "HOWLING_ABYSS";
   spectatorType?: "ALL" | "LOBBYONLY" | "NONE";
@@ -42,28 +44,31 @@ export async function generateTournamentCodeForMatch(
       process.env.RIOT_TOURNAMENT_REGION_HOST?.trim() ||
       "https://americas.api.riotgames.com";
 
-    // Create/use a dedicated tournament for this match series
-    const tRes = await fetch(`${regionBase}/lol/tournament/v5/tournaments`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Riot-Token": apiKey,
-      },
-      body: JSON.stringify({
-        name: `${input.roundLabel}: ${input.teamAName} vs ${input.teamBName}`.slice(
-          0,
-          120
-        ),
-        providerId,
-      }),
-    });
+    let tournamentId = input.existingRiotTournamentId?.trim() || "";
+    if (!tournamentId) {
+      // Create a per-season tournament once and reuse it for all codes in the season
+      const tRes = await fetch(`${regionBase}/lol/tournament/v5/tournaments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Riot-Token": apiKey,
+        },
+        body: JSON.stringify({
+          name: (
+            input.seasonName ||
+            `${input.roundLabel}: ${input.teamAName} vs ${input.teamBName}`
+          ).slice(0, 120),
+          providerId,
+        }),
+      });
 
-    if (!tRes.ok) {
-      const txt = await tRes.text().catch(() => "");
-      throw new Error(`Riot Tournament creation failed (${tRes.status}): ${txt}`);
+      if (!tRes.ok) {
+        const txt = await tRes.text().catch(() => "");
+        throw new Error(`Riot Tournament creation failed (${tRes.status}): ${txt}`);
+      }
+
+      tournamentId = String(await tRes.json());
     }
-
-    const tournamentId = String(await tRes.json());
     const cRes = await fetch(
       `${regionBase}/lol/tournament/v5/codes?count=1&tournamentId=${encodeURIComponent(
         tournamentId
