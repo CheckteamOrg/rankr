@@ -27,6 +27,7 @@ interface SnapshotListItem {
 }
 
 interface AdminRecoveryPanelProps {
+  isSiteAdmin: boolean;
   seasons: Season[];
   selectedSeasonId: string;
   refreshKey: number;
@@ -78,6 +79,7 @@ function formatSummary(s: Partial<RecoverySnapshotSummary> | null): string {
 }
 
 export function AdminRecoveryPanel({
+  isSiteAdmin,
   seasons,
   selectedSeasonId,
   refreshKey,
@@ -371,15 +373,17 @@ export function AdminRecoveryPanel({
                   >
                     <Download className="w-3 h-3" />
                   </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handlePurge(snap)}
-                    className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                    title="Permanently purge this snapshot"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+                  {isSiteAdmin && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handlePurge(snap)}
+                      className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                      title="Permanently purge this snapshot"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

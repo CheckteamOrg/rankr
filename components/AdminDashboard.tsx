@@ -2243,6 +2243,7 @@ export function AdminDashboard({
           onDeleteSeason={handleDeleteSeason}
         />
           <AdminRecoveryPanel
+            isSiteAdmin={isSiteAdmin}
             seasons={seasons}
             selectedSeasonId={selectedSeasonId}
             refreshKey={recoveryRefreshKey}

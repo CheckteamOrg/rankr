@@ -233,8 +233,11 @@ export async function DELETE(request: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!auth.isAdmin) {
+    return NextResponse.json(
+      { error: "Only site admins can purge recovery snapshots." },
+      { status: 403 }
+    );
   }
 
   const adminDb = getServiceRoleClient();
