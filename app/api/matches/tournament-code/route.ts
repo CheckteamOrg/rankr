@@ -19,6 +19,9 @@ export async function GET(req: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -223,7 +226,7 @@ export async function POST(req: Request) {
           return now <= expiry;
         });
 
-        if (spotlight && spotlight.id !== match.id) {
+        if (!spotlight || spotlight.id !== match.id) {
           return NextResponse.json(
             {
               error:
@@ -301,7 +304,8 @@ export async function POST(req: Request) {
       await adminDb
         .from("seasons")
         .update({ riot_tournament_id: generated.riotTournamentId })
-        .eq("id", match.season_id);
+        .eq("id", match.season_id)
+        .is("riot_tournament_id", null);
     }
 
     if (regenerate && existing) {
@@ -351,6 +355,21 @@ export async function POST(req: Request) {
       .single();
 
     if (insErr) {
+      if (insErr.code === "23505") {
+        const { data: winner } = await adminDb
+          .from("tournament_codes")
+          .select("*")
+          .eq("match_id", matchId)
+          .eq("game_number", gameNumber)
+          .neq("status", "superseded")
+          .maybeSingle();
+        if (winner) {
+          return NextResponse.json({
+            codeRow: winner,
+            isStub: winner.provider === "placeholder",
+          });
+        }
+      }
       return NextResponse.json({ error: insErr.message }, { status: 500 });
     }
 

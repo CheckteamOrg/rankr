@@ -29,15 +29,29 @@ export async function GET(request: Request) {
 
   const supabase = createPublicClient();
 
+  const { data: visibleSeasonsRaw } = await supabase
+    .from("seasons")
+    .select("id, is_active, is_archived");
+  const visibleSeasonIds = (visibleSeasonsRaw ?? [])
+    .filter((s) => Boolean(s.is_active) || Boolean(s.is_archived))
+    .map((s) => String(s.id));
+  const visibleSet = new Set(visibleSeasonIds);
+  const effectiveSeasonIds =
+    seasonIds.length > 0
+      ? seasonIds.filter((id) => visibleSet.has(id))
+      : visibleSeasonIds;
+
+  if (effectiveSeasonIds.length === 0) {
+    return NextResponse.json({ items: [], hasMore: false, nextCursor: null });
+  }
+
   let rankingsQuery = supabase
     .from("rankings")
     .select(RECENT_CONTENT_SELECT)
     .eq("status", "published")
+    .in("season_id", effectiveSeasonIds)
     .order("published_at", { ascending: false })
     .limit(RECENT_CONTENT_PAGE_SIZE);
-  if (seasonIds.length > 0) {
-    rankingsQuery = rankingsQuery.in("season_id", seasonIds);
-  }
   if (before) {
     rankingsQuery = rankingsQuery.lt("published_at", before);
   }

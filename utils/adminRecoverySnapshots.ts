@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllPages } from "@/utils/supabasePagination";
 
 export type RecoveryEntityType =
   | "league"
@@ -528,25 +529,33 @@ export async function captureStatsDataSnapshot(
 
   if (!seasonRow) return null;
 
-  let partQuery = adminDb
-    .from("league_game_participants")
-    .select("*")
-    .eq("season_id", seasonId);
-  if (gameIds && gameIds.length > 0) {
-    partQuery = partQuery.in("game_id", gameIds);
-  }
-  const { data: participants } = await partQuery;
-  const partRows = (participants ?? []) as Record<string, unknown>[];
+  const { data: partRows } = await fetchAllPages<Record<string, unknown>>(
+    (from, to) => {
+      let q = adminDb
+        .from("league_game_participants")
+        .select("*")
+        .eq("season_id", seasonId)
+        .range(from, to);
+      if (gameIds && gameIds.length > 0) {
+        q = q.in("game_id", gameIds);
+      }
+      return q;
+    }
+  );
 
-  let draftsQuery = adminDb
-    .from("match_drafts")
-    .select("*")
-    .eq("season_id", seasonId);
-  if (gameIds && gameIds.length > 0) {
-    draftsQuery = draftsQuery.in("game_id", gameIds);
-  }
-  const { data: drafts } = await draftsQuery;
-  const draftRows = (drafts ?? []) as Record<string, unknown>[];
+  const { data: draftRows } = await fetchAllPages<Record<string, unknown>>(
+    (from, to) => {
+      let q = adminDb
+        .from("match_drafts")
+        .select("*")
+        .eq("season_id", seasonId)
+        .range(from, to);
+      if (gameIds && gameIds.length > 0) {
+        q = q.in("game_id", gameIds);
+      }
+      return q;
+    }
+  );
 
   if (!forceSaveEmpty && partRows.length === 0 && draftRows.length === 0) {
     return null;
@@ -627,12 +636,13 @@ async function upsertRows(
   adminDb: SupabaseClient,
   table: string,
   rows: Record<string, unknown>[],
-  optional = false
+  optional = false,
+  onConflict = "id"
 ): Promise<void> {
   if (!rows || rows.length === 0) return;
   const { error } = await adminDb
     .from(table)
-    .upsert(rows, { onConflict: "id" });
+    .upsert(rows, { onConflict });
   if (error) {
     if (optional && isMissingRelationError(error)) return;
     throw new Error(`Failed restoring ${table}: ${error.message}`);
@@ -763,7 +773,7 @@ export async function restoreEntitySnapshot(
 
     // Re-insert in strict parent -> child order with exact original UUIDs
     await upsertRows(adminDb, "leagues", payload.leagues);
-    await upsertRows(adminDb, "division_themes", payload.division_themes, true);
+    await upsertRows(adminDb, "division_themes", payload.division_themes, true, "key");
     await upsertRows(adminDb, "league_operators", payload.league_operators, true);
     await upsertRows(
       adminDb,

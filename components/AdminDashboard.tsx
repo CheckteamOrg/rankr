@@ -52,15 +52,12 @@ import {
 import { DEFAULT_DIVISION_THEMES } from "@/utils/themes";
 import {
   ArrowRightLeft,
-  Ban,
   ExternalLink,
   Eye,
   Plus,
-  Power,
   Save,
   ShieldAlert,
   Trash2,
-  Upload,
   User,
   X,
 } from "lucide-react";
@@ -308,7 +305,10 @@ export function AdminDashboard({
   useEffect(() => {
     if (leagues.length === 0) {
       if (newSeasonLeagueId !== "") setNewSeasonLeagueId("");
-    } else if (!leagues.some((l) => l.id === newSeasonLeagueId)) {
+    } else if (
+      newSeasonLeagueId !== "" &&
+      !leagues.some((l) => l.id === newSeasonLeagueId)
+    ) {
       setNewSeasonLeagueId(leagues[0].id);
     }
   }, [leagues, newSeasonLeagueId]);
@@ -641,7 +641,7 @@ export function AdminDashboard({
       supabase
         .from("rankings")
         .select(
-          "id, title, status, ranking_type, published_at, user_id, season_id, division_id, edition_id, division_name_snapshot, edition_name_snapshot, profiles ( id, username, discord_id, is_banned )"
+          "id, title, status, ranking_type, tier_variant, published_at, user_id, season_id, division_id, edition_id, division_name_snapshot, edition_name_snapshot, profiles ( id, username, discord_id, is_banned )"
         )
         .eq("status", "published")
         .order("published_at", { ascending: false })
@@ -672,22 +672,106 @@ export function AdminDashboard({
         .order("created_at", { ascending: false })
         .limit(60),
     ]);
-    if (l.data) setLeagues(l.data);
-    if (s.data) setSeasons(s.data);
-    if (d.data) setDivisions(d.data);
+    const opLeagueSet = isSiteAdmin
+      ? null
+      : new Set(initialLeagues.map((row) => row.id));
+    const scopedSeasons = s.data
+      ? opLeagueSet
+        ? s.data.filter((row) => opLeagueSet.has(row.league_id))
+        : s.data
+      : null;
+    const opSeasonSet = opLeagueSet
+      ? new Set((scopedSeasons ?? []).map((row) => row.id))
+      : null;
+    const scopedDivisions = d.data
+      ? opSeasonSet
+        ? d.data.filter((row) => opSeasonSet.has(row.season_id))
+        : d.data
+      : null;
+    const opDivSet = opSeasonSet
+      ? new Set((scopedDivisions ?? []).map((row) => row.id))
+      : null;
+    const scopedTeams = t.data
+      ? opDivSet
+        ? t.data.filter((row) => opDivSet.has(row.division_id))
+        : t.data
+      : null;
+    const opTeamSet = opDivSet
+      ? new Set((scopedTeams ?? []).map((row) => row.id))
+      : null;
+
+    if (l.data) {
+      setLeagues(
+        opLeagueSet
+          ? l.data.filter((row) => opLeagueSet.has(row.id))
+          : l.data
+      );
+    }
+    if (scopedSeasons) setSeasons(scopedSeasons);
+    if (scopedDivisions) setDivisions(scopedDivisions);
     if (th.data && th.data.length > 0) setThemes(th.data);
-    if (e.data) setEditions(e.data);
-    if (t.data) setTeams(t.data);
-    if (sp.data) setSeasonPlayers(sp.data);
+    if (e.data) {
+      setEditions(
+        opSeasonSet
+          ? e.data.filter((row) => opSeasonSet.has(row.season_id))
+          : e.data
+      );
+    }
+    if (scopedTeams) setTeams(scopedTeams);
+    if (sp.data) {
+      setSeasonPlayers(
+        opSeasonSet
+          ? sp.data.filter((row) => opSeasonSet.has(row.season_id))
+          : sp.data
+      );
+    }
     if (cfg.data) setAppSettings(cfg.data);
     if (prof.data) setProfiles(prof.data);
-    if (bal.data) setPublishedBallots(bal.data);
+    if (bal.data) {
+      setPublishedBallots(
+        opSeasonSet
+          ? bal.data.filter(
+              (row) => Boolean(row.season_id && opSeasonSet.has(row.season_id))
+            )
+          : bal.data
+      );
+    }
     if (allow.data) setAllowedUsers(allow.data);
-    if (!lOps.error && lOps.data) setLeagueOperators(lOps.data);
-    if (!lAllow.error && lAllow.data) setLeagueAllowedUsers(lAllow.data);
-    if (!tCaps.error && tCaps.data) setTeamCaptains(tCaps.data);
-    if (!sMatches.error && sMatches.data) setSeasonMatches(sMatches.data);
-    if (!sBackups.error && sBackups.data) setSeasonBackups(sBackups.data);
+    if (!lOps.error && lOps.data) {
+      setLeagueOperators(
+        opLeagueSet
+          ? lOps.data.filter((row) => opLeagueSet.has(row.league_id))
+          : lOps.data
+      );
+    }
+    if (!lAllow.error && lAllow.data) {
+      setLeagueAllowedUsers(
+        opLeagueSet
+          ? lAllow.data.filter((row) => opLeagueSet.has(row.league_id))
+          : lAllow.data
+      );
+    }
+    if (!tCaps.error && tCaps.data) {
+      setTeamCaptains(
+        opTeamSet
+          ? tCaps.data.filter((row) => opTeamSet.has(row.team_id))
+          : tCaps.data
+      );
+    }
+    if (!sMatches.error && sMatches.data) {
+      setSeasonMatches(
+        opSeasonSet
+          ? sMatches.data.filter((row) => opSeasonSet.has(row.season_id))
+          : sMatches.data
+      );
+    }
+    if (!sBackups.error && sBackups.data) {
+      setSeasonBackups(
+        opSeasonSet
+          ? sBackups.data.filter((row) => opSeasonSet.has(row.season_id))
+          : sBackups.data
+      );
+    }
     router.refresh();
   }
 
@@ -2126,7 +2210,12 @@ export function AdminDashboard({
                 return (
                   <option key={s.id} value={s.id}>
                     {prefix ? `${prefix}: ` : ""}
-                    {s.name} {!s.is_active ? "(Inactive)" : ""}
+                    {s.name}{" "}
+                    {s.is_archived
+                      ? "(Archived)"
+                      : !s.is_active
+                      ? "(Inactive)"
+                      : ""}
                   </option>
                 );
               })}
@@ -2302,37 +2391,6 @@ export function AdminDashboard({
       )}
 
       {/* TAB: DIVISIONS OR CONTENT EDITIONS */}
-      {lastDeletedSnapshot && (
-        <div className="xp-inset border border-[#f0c020]/50 bg-[#f0c020]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
-          <span className="text-[#f0ede0]">
-            Deleted {lastDeletedSnapshot.entityType}{" "}
-            <strong className="text-[#f0c020]">
-              &ldquo;{lastDeletedSnapshot.entityName}&rdquo;
-            </strong>
-            . Recovery snapshot saved.
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleUndoLastDelete()}
-              className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
-            >
-              Undo Restore
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setLastDeletedSnapshot(null)}
-              className="text-[#a6a89e] hover:text-white"
-              aria-label="Dismiss"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {(tab === "divisions" || tab === "editions") && (
         <AdminDivisionsEditionsTab
           mode={tab === "divisions" ? "divisions" : "editions"}

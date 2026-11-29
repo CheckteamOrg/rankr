@@ -486,20 +486,32 @@ export async function ingestRiotMatchById(
       )
       .filter((x): x is string => Boolean(x));
 
-  await params.adminDb.from("match_drafts").upsert(
-    {
-      game_id: gameId,
-      season_id: params.seasonId,
-      blue_team: blueTeam,
-      red_team: redTeam,
-      blue_bans: mapBans(blueMeta?.bans),
-      red_bans: mapBans(redMeta?.bans),
-      blue_picks: blueParticipants.map((p) => p.championName?.trim() || "Unknown"),
-      red_picks: redParticipants.map((p) => p.championName?.trim() || "Unknown"),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "game_id" }
-  );
+  const { data: existingDraft } = await params.adminDb
+    .from("match_drafts")
+    .select("game_id, season_id")
+    .eq("game_id", gameId)
+    .maybeSingle();
+
+  if (
+    !existingDraft ||
+    !existingDraft.season_id ||
+    String(existingDraft.season_id) === params.seasonId
+  ) {
+    await params.adminDb.from("match_drafts").upsert(
+      {
+        game_id: gameId,
+        season_id: params.seasonId,
+        blue_team: blueTeam,
+        red_team: redTeam,
+        blue_bans: mapBans(blueMeta?.bans),
+        red_bans: mapBans(redMeta?.bans),
+        blue_picks: blueParticipants.map((p) => p.championName?.trim() || "Unknown"),
+        red_picks: redParticipants.map((p) => p.championName?.trim() || "Unknown"),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "game_id" }
+    );
+  }
 
   // Update season_matches status if this game is linked to a scheduled match
   let matchStatusUpdated: "live" | "completed" | null = null;
@@ -534,6 +546,7 @@ export async function ingestRiotMatchById(
 
   revalidateTag("public-stats");
   revalidateTag("home-stats");
+  revalidateTag("match-drafts");
 
   const winnerTeam = blueMeta?.win ? blueTeam : redTeam;
 

@@ -34,6 +34,9 @@ export async function POST(req: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -76,8 +79,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Forbidden for this league." }, { status: 403 });
     }
 
+    const insertRows = rows.map((r, idx) => {
+      const playerName = String(r.player_name ?? "").trim();
+      const champion = String(r.champion ?? "").trim();
+      if (!playerName || !champion) {
+        throw new Error(`Row ${idx + 1} is missing player_name or champion.`);
+      }
+      const num = (v: unknown) => {
+        const n = Number(v ?? 0);
+        return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+      };
+      return {
+        season_id: seasonId,
+        game_id: String(r.game_id ?? `upload-${idx}`).trim(),
+        match_label: String(r.match_label ?? r.game_id ?? "Match").trim(),
+        team_name: String(r.team_name ?? "").trim() || "Unknown",
+        player_name: playerName,
+        champion,
+        role: String(r.role ?? "mid").trim().toLowerCase(),
+        side: String(r.side ?? "Blue").toLowerCase() === "red" ? "Red" : "Blue",
+        win: Boolean(r.win),
+        game_length: num(r.game_length),
+        kills: num(r.kills),
+        deaths: num(r.deaths),
+        assists: num(r.assists),
+        gold: num(r.gold),
+        cs: num(r.cs),
+        damage_dealt: num(r.damage_dealt),
+        vision_score: num(r.vision_score),
+        row_order: num(r.row_order ?? idx + 1),
+      };
+    });
+
     const gameIds = Array.from(
-      new Set(rows.map((r) => String(r.game_id ?? "").trim()).filter(Boolean))
+      new Set(insertRows.map((r) => r.game_id).filter(Boolean))
     );
 
     if (gameIds.length > 0) {
@@ -103,27 +138,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: delError.message }, { status: 500 });
       }
     }
-
-    const insertRows = rows.map((r, idx) => ({
-      season_id: seasonId,
-      game_id: String(r.game_id ?? `upload-${idx}`).trim(),
-      match_label: String(r.match_label ?? r.game_id ?? "Match").trim(),
-      team_name: String(r.team_name ?? "").trim(),
-      player_name: String(r.player_name ?? "").trim(),
-      champion: String(r.champion ?? "").trim(),
-      role: String(r.role ?? "mid").trim().toLowerCase(),
-      side: String(r.side ?? "Blue").toLowerCase() === "red" ? "Red" : "Blue",
-      win: Boolean(r.win),
-      game_length: Number(r.game_length ?? 0),
-      kills: Number(r.kills ?? 0),
-      deaths: Number(r.deaths ?? 0),
-      assists: Number(r.assists ?? 0),
-      gold: Number(r.gold ?? 0),
-      cs: Number(r.cs ?? 0),
-      damage_dealt: Number(r.damage_dealt ?? 0),
-      vision_score: Number(r.vision_score ?? 0),
-      row_order: Number(r.row_order ?? idx + 1),
-    }));
 
     const { error } = await supabase
       .from("league_game_participants")

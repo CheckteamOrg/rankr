@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { fetchAllPages } from "@/utils/supabasePagination";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { CompactRiotMatch } from "@/utils/riotApi";
 import { normalizeChampionKey } from "@/utils/formatters";
@@ -395,13 +396,16 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
     const sb = getSnapshotClient(false);
     if (!sb) return [];
     try {
-      const { data, error } = await sb
-        .from("league_game_participants")
-        .select(
-          "match_label, game_id, team_name, player_name, champion, role, kills, deaths, assists, gold, cs, damage_dealt, game_length, vision_score, win, side, double_kills, triple_kills, quadra_kills, penta_kills, solo_kills, first_blood, team_kills, damage_taken, damage_mitigated, cc_score, wards_placed, wards_destroyed, control_wards_bought, damage_to_objectives, damage_to_turrets, dragons, barons, largest_killing_spree, gold_diff_15, turret_plates, objectives_stolen, question_pings, flash_key, row_order"
-        )
-        .eq("season_id", seasonId)
-        .order("row_order", { ascending: true });
+      const { data, error } = await fetchAllPages((from, to) =>
+        sb
+          .from("league_game_participants")
+          .select(
+            "match_label, game_id, team_name, player_name, champion, role, kills, deaths, assists, gold, cs, damage_dealt, game_length, vision_score, win, side, double_kills, triple_kills, quadra_kills, penta_kills, solo_kills, first_blood, team_kills, damage_taken, damage_mitigated, cc_score, wards_placed, wards_destroyed, control_wards_bought, damage_to_objectives, damage_to_turrets, dragons, barons, largest_killing_spree, gold_diff_15, turret_plates, objectives_stolen, question_pings, flash_key, row_order"
+          )
+          .eq("season_id", seasonId)
+          .order("row_order", { ascending: true })
+          .range(from, to)
+      );
       if (error || !Array.isArray(data)) return [];
       return data.map((r, idx) => ({
         matchLabel: String(r.match_label ?? r.game_id ?? ""),

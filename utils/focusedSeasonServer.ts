@@ -5,22 +5,29 @@ export const PREFERRED_DIVISION_COOKIE = "rankr_preferred_division";
 export const PREFERRED_TEAM_COOKIE = "rankr_team_hub_team";
 export const UNFOCUSED_SENTINEL = "__all__";
 
-export async function getFocusedSeasonSlug(
+export async function getFocusedSeasonContext(
   explicitSeason?: string
-): Promise<string | undefined> {
+): Promise<{ slug: string | undefined; isExplicit: boolean }> {
   if (explicitSeason !== undefined) {
     const trimmed = explicitSeason.trim();
     if (!trimmed || trimmed === "all" || trimmed === UNFOCUSED_SENTINEL) {
-      return undefined;
+      return { slug: undefined, isExplicit: true };
     }
-    return trimmed;
+    return { slug: trimmed, isExplicit: true };
   }
   const store = await cookies();
   const fromCookie = store.get(FOCUSED_SEASON_COOKIE)?.value?.trim();
   if (!fromCookie || fromCookie === UNFOCUSED_SENTINEL || fromCookie === "all") {
-    return undefined;
+    return { slug: undefined, isExplicit: false };
   }
-  return fromCookie;
+  return { slug: fromCookie, isExplicit: false };
+}
+
+export async function getFocusedSeasonSlug(
+  explicitSeason?: string
+): Promise<string | undefined> {
+  const ctx = await getFocusedSeasonContext(explicitSeason);
+  return ctx.slug;
 }
 
 export async function getHomeFocusPreference(

@@ -22,6 +22,9 @@ export async function GET(request: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

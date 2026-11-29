@@ -208,13 +208,13 @@ export function StatsAdminControls({
                   )
                 : 100;
             const severity: "error" | "warning" | "ok" =
-              sheetData.matchCount === 0 ||
               sheetData.draftIntegrityIssues.length > 0 ||
               sheetData.missingDraftGames.length >= 3 ||
               sheetData.incompleteDataGames.length >= 3 ||
-              draftCoveragePct < 90
+              (sheetData.matchCount > 0 && draftCoveragePct < 90)
                 ? "error"
-                : sheetData.missingDraftGames.length > 0 ||
+                : sheetData.matchCount === 0 ||
+                  sheetData.missingDraftGames.length > 0 ||
                   sheetData.incompleteDataGames.length > 0
                 ? "warning"
                 : "ok";
@@ -466,54 +466,56 @@ export function StatsAdminControls({
             onError={(msg) => setSheetError(msg)}
           />
 
-          <div className="p-2.5 bg-black/30 border border-white/10 rounded space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
-                <Megaphone className="w-3.5 h-3.5" />
-                <span>Stats Dashboard Broadcast Notice</span>
-              </div>
-              {statsNotice && (
-                <span className="text-[10px] text-[#7cd438] font-bold">
-                  {"\u25cf"} Live on /stats
-                </span>
-              )}
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={noticeDraft}
-                onChange={(e) => setNoticeDraft(e.target.value)}
-                maxLength={280}
-                placeholder="e.g., Playoff Week 1 stats are still being collected — recent matches may be incomplete."
-                className="flex-1 xp-inset px-2.5 py-1.5 text-xs"
-              />
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  disabled={savingNotice}
-                  onClick={() => onSaveNotice(noticeDraft)}
-                  className="xp-btn xp-btn-primary text-xs"
-                >
-                  {savingNotice ? "Saving..." : "Publish Notice"}
-                </button>
+          {isSiteAdmin && (
+            <div className="p-2.5 bg-black/30 border border-white/10 rounded space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
+                  <Megaphone className="w-3.5 h-3.5" />
+                  <span>Stats Dashboard Broadcast Notice</span>
+                </div>
                 {statsNotice && (
+                  <span className="text-[10px] text-[#7cd438] font-bold">
+                    {"\u25cf"} Live on /stats
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={noticeDraft}
+                  onChange={(e) => setNoticeDraft(e.target.value)}
+                  maxLength={280}
+                  placeholder="e.g., Playoff Week 1 stats are still being collected — recent matches may be incomplete."
+                  className="flex-1 xp-inset px-2.5 py-1.5 text-xs"
+                />
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     disabled={savingNotice}
-                    onClick={() => onSaveNotice(null)}
-                    className="xp-btn xp-btn-danger text-xs"
+                    onClick={() => onSaveNotice(noticeDraft)}
+                    className="xp-btn xp-btn-primary text-xs"
                   >
-                    Clear
+                    {savingNotice ? "Saving..." : "Publish Notice"}
                   </button>
-                )}
+                  {statsNotice && (
+                    <button
+                      type="button"
+                      disabled={savingNotice}
+                      onClick={() => onSaveNotice(null)}
+                      className="xp-btn xp-btn-danger text-xs"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
+              {noticeError && (
+                <div className="text-[11px] text-[#ff857a] font-bold">
+                  {noticeError}
+                </div>
+              )}
             </div>
-            {noticeError && (
-              <div className="text-[11px] text-[#ff857a] font-bold">
-                {noticeError}
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </RetroWindow>
 

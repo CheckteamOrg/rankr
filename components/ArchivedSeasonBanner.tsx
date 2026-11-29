@@ -27,12 +27,12 @@ export function ArchivedSeasonBanner({
 }: ArchivedSeasonBannerProps) {
   const liveHref =
     activePage === "team-hub"
-      ? "/team-hub"
+      ? "/team-hub?season=all"
       : activePage === "consensus"
-      ? "/consensus"
+      ? "/consensus?season=all"
       : activePage === "browse"
-      ? "/browse"
-      : "/stats";
+      ? "/browse?season=all"
+      : "/stats?season=all";
 
   return (
     <div className="xp-inset border border-[#c89b3c]/50 bg-[#2a2210]/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">

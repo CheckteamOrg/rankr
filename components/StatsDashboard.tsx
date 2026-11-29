@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { exportElementToPng } from "@/utils/exportImage";
@@ -32,11 +33,23 @@ import {
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
-import { StatsAdminControls } from "@/components/stats/StatsAdminControls";
+const StatsAdminControls = dynamic(
+  () =>
+    import("@/components/stats/StatsAdminControls").then(
+      (m) => m.StatsAdminControls
+    ),
+  { ssr: false }
+);
 import { StatsDivisionTab } from "@/components/stats/StatsDivisionTab";
 import { StatsPlayersTab } from "@/components/stats/StatsPlayersTab";
 import { StatsTeamsTab } from "@/components/stats/StatsTeamsTab";
-import { StatsUnrosteredModal } from "@/components/stats/StatsUnrosteredModal";
+const StatsUnrosteredModal = dynamic(
+  () =>
+    import("@/components/stats/StatsUnrosteredModal").then(
+      (m) => m.StatsUnrosteredModal
+    ),
+  { ssr: false }
+);
 import { RoleLeaderboardExportCard } from "@/components/stats/RoleLeaderboardExportCard";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -183,7 +196,11 @@ export function StatsDashboard({
 }: StatsDashboardProps) {
   const router = useRouter();
   const [isSeasonPending, startSeasonTransition] = useTransition();
-  const [showPastSeasons, setShowPastSeasons] = useState(false);
+  const [showPastSeasons, setShowPastSeasons] = useState(
+    () =>
+      isSeasonArchived ||
+      allSeasons.filter((o) => !o.isArchived).length === 0
+  );
   const basePath = isAdminView ? "/admin/stats" : "/stats";
   const playerHref = (playerKey: string) =>
     playerStatsHref(playerKey, basePath, seasonSlug);

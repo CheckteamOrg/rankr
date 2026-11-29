@@ -228,6 +228,21 @@ export default async function RankPage({
     initialBlog = (existingBlog as Blog | null) ?? null;
   }
 
+  const allowedSeasonIdSet = new Set(allowedSeasons.map((s) => s.id));
+  const scopedDivisions = (divisions ?? []).filter((d) =>
+    allowedSeasonIdSet.has(d.season_id)
+  );
+  const scopedDivIdSet = new Set(scopedDivisions.map((d) => d.id));
+  const scopedEditions = (editions ?? []).filter((e) =>
+    allowedSeasonIdSet.has(e.season_id)
+  );
+  const scopedTeams = (teams ?? []).filter((t) =>
+    scopedDivIdSet.has(t.division_id)
+  );
+  const scopedSeasonPlayers = (seasonPlayers ?? []).filter((sp) =>
+    allowedSeasonIdSet.has(sp.season_id)
+  );
+
   return (
     <CreateWorkspace
       userId={user.id}
@@ -240,11 +255,11 @@ export default async function RankPage({
       discordDefaultName={discordDefaultName}
       canCreateUntaggedBlog={access.canCreateUntaggedBlog}
       seasons={allowedSeasons}
-      divisions={divisions ?? []}
+      divisions={scopedDivisions}
       themes={divisionThemes ?? []}
-      editions={editions ?? []}
-      teams={teams ?? []}
-      seasonPlayers={seasonPlayers ?? []}
+      editions={scopedEditions}
+      teams={scopedTeams}
+      seasonPlayers={scopedSeasonPlayers}
       initialType={initialType}
       initialSeasonSlug={effectiveSeason}
       initialDivisionSlug={params.division}

@@ -28,6 +28,7 @@ import {
 
 export interface StatsContextQueryOptions {
   includeRiotStats?: boolean;
+  includeInactive?: boolean;
   teamIdFilter?: string;
   playerKeyFilter?: string;
   seasonSlug?: string;
@@ -112,6 +113,7 @@ export async function loadAdminStatsContext(
     ddVersion,
     stripAdminFields: false,
     allowedLeagueIds: auth.isAdmin ? null : auth.operatorLeagueIds,
+    includeInactive: true,
     ...queryOpts,
   });
 }
@@ -288,6 +290,7 @@ async function loadStatsContextInternal(
     allowedLeagueIds: string[] | null;
     seasonSlug?: string;
     includeRiotStats?: boolean;
+    includeInactive?: boolean;
     teamIdFilter?: string;
     playerKeyFilter?: string;
   }
@@ -300,6 +303,7 @@ async function loadStatsContextInternal(
     allowedLeagueIds,
     seasonSlug,
     includeRiotStats = true,
+    includeInactive = false,
     teamIdFilter,
   } = opts;
 
@@ -356,7 +360,15 @@ async function loadStatsContextInternal(
   const allRawSeasons = seasons ?? [];
   const allowedSet = allowedLeagueIds ? new Set(allowedLeagueIds) : null;
   const visibleSeasons = allowedSet
-    ? allRawSeasons.filter((s) => allowedSet.has(String(s.league_id ?? "")))
+    ? allRawSeasons.filter(
+        (s) =>
+          allowedSet.has(String(s.league_id ?? "")) &&
+          (includeInactive ||
+            Boolean(s.is_active) ||
+            Boolean((s as { is_archived?: boolean | null }).is_archived))
+      )
+    : includeInactive
+    ? allRawSeasons
     : allRawSeasons.filter(
         (s) =>
           Boolean(s.is_active) ||

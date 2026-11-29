@@ -5,7 +5,7 @@ import {
   loadPublicStatsContext,
   loadTeamScoutingData,
 } from "@/utils/riotStatsServer";
-import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
 
 import type { Metadata } from "next";
 
@@ -46,10 +46,13 @@ export default async function PublicTeamStatsPage({
 }) {
   const [{ teamId }, { season }] = await Promise.all([params, searchParams]);
   const decodedId = decodeURIComponent(teamId);
-  const effectiveSeason = await getFocusedSeasonSlug(season);
-  const ctx = await loadPublicStatsContext(effectiveSeason, {
-    teamIdFilter: decodedId,
-  });
+  const seasonFocus = await getFocusedSeasonContext(season);
+  const ctx = await loadPublicStatsContext(
+    seasonFocus.isExplicit ? seasonFocus.slug : undefined,
+    {
+      teamIdFilter: decodedId,
+    }
+  );
 
   const scouting = await loadTeamScoutingData(ctx, decodedId);
   if (!scouting) {

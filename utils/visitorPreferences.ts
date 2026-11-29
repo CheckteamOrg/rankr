@@ -8,7 +8,10 @@ export function setPreferredDivisionCookie(
 ): void {
   if (typeof document === "undefined") return;
   const trimmed = divisionSlug?.trim();
-  if (!trimmed || trimmed === "all") return;
+  if (!trimmed || trimmed === "all") {
+    document.cookie = `${PREFERRED_DIVISION_COOKIE}=; path=/; max-age=0; samesite=lax`;
+    return;
+  }
   document.cookie = `${PREFERRED_DIVISION_COOKIE}=${encodeURIComponent(
     trimmed
   )}; path=/; max-age=${SIX_MONTHS_SEC}; samesite=lax`;

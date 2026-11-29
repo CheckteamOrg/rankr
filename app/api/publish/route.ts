@@ -561,7 +561,7 @@ export async function POST(request: Request) {
     const seasonNameSnapshot = seasonRow?.name ?? null;
 
     const payload = {
-      user_id: user.id,
+      ...(body.existingId ? {} : { user_id: user.id }),
       author_name: displayAuthor,
       title: trimmedTitle,
       subtitle: cleanSubtitle,
@@ -813,7 +813,7 @@ export async function POST(request: Request) {
     }
 
     const payload = {
-      user_id: user.id,
+      ...(targetRankingId ? {} : { user_id: user.id }),
       season_id: seasonId,
       division_id: divisionId,
       edition_id: editionId,
@@ -1009,7 +1009,7 @@ export async function POST(request: Request) {
   }
 
   const payload = {
-    user_id: user.id,
+    ...(targetRankingId ? {} : { user_id: user.id }),
     season_id: seasonId,
     division_id: dbDivisionId,
     edition_id: editionId,

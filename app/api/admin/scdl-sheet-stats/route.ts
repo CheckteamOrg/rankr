@@ -1,5 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { captureStatsDataSnapshot } from "@/utils/adminRecoverySnapshots";
+import { getServiceRoleClient } from "@/utils/moderationServer";
+import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
 import { createClient } from "@/utils/supabase/server";
@@ -16,6 +19,9 @@ export async function GET(req: Request) {
 
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
   }
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -74,6 +80,9 @@ export async function POST(req: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -117,6 +126,22 @@ export async function POST(req: Request) {
       }
     }
 
+    if (seasonId) {
+      const adminDb = getServiceRoleClient();
+      if (adminDb) {
+        try {
+          await captureStatsDataSnapshot(adminDb, {
+            seasonId,
+            gameIds: [gameId],
+            label: `Pre-Draft Override (Game ${gameId})`,
+            createdBy: auth.user.id,
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
+    }
+
     const { error } = await supabase.from("match_drafts").upsert(
       {
         game_id: gameId,
@@ -127,7 +152,7 @@ export async function POST(req: Request) {
         red_bans: Array.isArray(body.redBans) ? body.redBans : [],
         blue_picks: Array.isArray(body.bluePicks) ? body.bluePicks : [],
         red_picks: Array.isArray(body.redPicks) ? body.redPicks : [],
-        source_url: body.sourceUrl?.trim() || null,
+        source_url: body.sourceUrl ? sanitizeExternalUrl(body.sourceUrl) : null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "game_id" }

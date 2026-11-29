@@ -152,8 +152,10 @@ export default async function AdminPage() {
         }
       }
       initialProfiles={profiles ?? []}
-      initialPublishedBallots={(recentBallots ?? []).filter(
-        (b) => !b.season_id || allowedSeasonSet.has(b.season_id)
+      initialPublishedBallots={(recentBallots ?? []).filter((b) =>
+        auth.isAdmin
+          ? !b.season_id || allowedSeasonSet.has(b.season_id)
+          : Boolean(b.season_id && allowedSeasonSet.has(b.season_id))
       )}
       initialAllowedUsers={allowedUsers ?? []}
       initialLeagueOperators={

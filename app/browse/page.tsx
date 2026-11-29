@@ -84,12 +84,23 @@ export default async function BrowsePage({
   if (params.type === "team" || params.type === "player") {
     query = query.eq("ranking_type", params.type);
   }
+  const visibleSeasons = (seasons ?? []).filter(
+    (s) =>
+      Boolean(s.is_active) ||
+      Boolean((s as { is_archived?: boolean | null }).is_archived)
+  );
+  const visibleSeasonIdSet = new Set(visibleSeasons.map((s) => s.id));
   const focusedSeasonRow = effectiveSeason
-    ? seasons?.find((x) => x.slug === effectiveSeason)
+    ? visibleSeasons.find((x) => x.slug === effectiveSeason)
     : undefined;
 
   if (focusedSeasonRow) {
     query = query.eq("season_id", focusedSeasonRow.id);
+  } else if (visibleSeasons.length > 0) {
+    query = query.in(
+      "season_id",
+      visibleSeasons.map((s) => s.id)
+    );
   }
   if (params.division) {
     const matchingDivIds = (divisions ?? [])

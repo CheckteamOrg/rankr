@@ -128,7 +128,11 @@ export function TeamMatchHub({
       ? defaultTeamId
       : accessibleTeams[0]?.id ?? ""
   );
-  const [showPastSeasons, setShowPastSeasons] = useState(false);
+  const [showPastSeasons, setShowPastSeasons] = useState(
+    () =>
+      seasons.filter((s) => !s.is_archived).length === 0 ||
+      seasons.some((s) => s.slug === selectedSeasonSlug && s.is_archived)
+  );
 
   useEffect(() => {
     const nextDefault =
@@ -185,14 +189,32 @@ export function TeamMatchHub({
 
   if (!myTeam) {
     return (
-      <RetroWindow
-        title="Team Hub"
-        theme="scdl"
-      >
-        <div className="p-6 text-center text-xs text-[#a6a89e]">
-          No active teams found.
-        </div>
-      </RetroWindow>
+      <div className="space-y-4">
+        {seasons.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {seasons.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() =>
+                  router.push(`/team-hub?season=${encodeURIComponent(s.slug)}`)
+                }
+                className={`xp-btn text-xs ${
+                  s.slug === selectedSeasonSlug ? "xp-btn-primary" : ""
+                }`}
+              >
+                {s.name}
+                {s.is_archived ? " (Past)" : ""}
+              </button>
+            ))}
+          </div>
+        )}
+        <RetroWindow title="Team Hub" theme="scdl">
+          <div className="p-6 text-center text-xs text-[#a6a89e]">
+            No active teams found for this season.
+          </div>
+        </RetroWindow>
+      </div>
     );
   }
 

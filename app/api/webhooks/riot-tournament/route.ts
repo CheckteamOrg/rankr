@@ -63,6 +63,7 @@ export async function POST(req: Request) {
       .from("tournament_codes")
       .select("id, match_id, game_number, status, riot_game_id, ingested_at")
       .eq("code", shortCode)
+      .neq("status", "superseded")
       .maybeSingle();
 
     if (lookupErr) {
@@ -75,15 +76,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (codeRow.status === "superseded") {
-      return NextResponse.json({ ok: true, ignored: "superseded" });
-    }
-
-    if (
-      codeRow.status === "completed" &&
-      codeRow.ingested_at &&
-      codeRow.riot_game_id === gameId
-    ) {
+    if (codeRow.status === "completed" && codeRow.ingested_at) {
       return NextResponse.json({ ok: true, deduplicated: true });
     }
 

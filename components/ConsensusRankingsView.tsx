@@ -112,7 +112,11 @@ export function ConsensusRankingsView({
   const [openMenu, setOpenMenu] = useState<
     "season" | "division" | "edition" | null
   >(null);
-  const [showPastSeasons, setShowPastSeasons] = useState(false);
+  const [showPastSeasons, setShowPastSeasons] = useState(
+    () =>
+      seasons.filter((s) => !s.isArchived).length === 0 ||
+      seasons.some((s) => s.slug === selectedSeasonSlug && s.isArchived)
+  );
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showChange, setShowChange] = useState(true);

@@ -312,7 +312,7 @@ const fetchHomeDataStable = unstable_cache(
   ] = await Promise.all([
     supabase
       .from("seasons")
-      .select("id, name, slug, is_active, stats_sheet_id, created_at, leagues ( * )")
+      .select("id, name, slug, is_active, is_archived, stats_sheet_id, created_at, leagues ( * )")
       .order("is_active", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
@@ -334,7 +334,13 @@ const fetchHomeDataStable = unstable_cache(
       .order("created_at", { ascending: false }),
   ]);
 
-  const allSeasons: HomeSeasonSummary[] = (seasonsRaw ?? []).map((s) => {
+  const allSeasons: HomeSeasonSummary[] = (seasonsRaw ?? [])
+    .filter(
+      (s) =>
+        Boolean(s.is_active) ||
+        Boolean((s as { is_archived?: boolean | null }).is_archived)
+    )
+    .map((s) => {
     const league = unwrap(
       s.leagues as unknown as
         | { name?: string; short_name?: string; logo_url?: string | null }
@@ -386,6 +392,7 @@ const fetchHomeDataStable = unstable_cache(
       ? (seasonsRaw ?? []).find(
           (sr) =>
             sr.is_active &&
+            !Boolean((sr as { is_archived?: boolean | null }).is_archived) &&
             Boolean((sr as { stats_sheet_id?: string | null }).stats_sheet_id)
         )
       : null;

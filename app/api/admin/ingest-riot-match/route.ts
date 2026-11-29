@@ -13,6 +13,9 @@ export async function POST(req: Request) {
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -62,6 +65,44 @@ export async function POST(req: Request) {
         { error: "Forbidden for this league." },
         { status: 403 }
       );
+    }
+
+    if (body.matchId) {
+      const { data: matchCheck } = await adminDb
+        .from("season_matches")
+        .select("id, season_id")
+        .eq("id", body.matchId)
+        .maybeSingle();
+      if (!matchCheck || String(matchCheck.season_id) !== seasonId) {
+        return NextResponse.json(
+          { error: "Match does not belong to the selected season." },
+          { status: 403 }
+        );
+      }
+    }
+
+    if (body.tournamentCodeId) {
+      const { data: codeCheck } = await adminDb
+        .from("tournament_codes")
+        .select("id, match_id, season_matches ( season_id )")
+        .eq("id", body.tournamentCodeId)
+        .maybeSingle();
+      const codeMatchObj = Array.isArray(codeCheck?.season_matches)
+        ? codeCheck?.season_matches[0]
+        : codeCheck?.season_matches;
+      const codeSeasonId = String(
+        (codeMatchObj as { season_id?: string } | null)?.season_id ?? ""
+      );
+      if (
+        !codeCheck ||
+        codeSeasonId !== seasonId ||
+        (body.matchId && String(codeCheck.match_id) !== body.matchId)
+      ) {
+        return NextResponse.json(
+          { error: "Tournament code does not belong to this season/match." },
+          { status: 403 }
+        );
+      }
     }
 
     const result = await ingestRiotMatchById({
