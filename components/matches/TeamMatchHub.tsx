@@ -173,9 +173,7 @@ export function TeamMatchHub({
     divisionThemes
   );
   const windowTheme =
-    myDiv?.theme_key === "baron" ||
-    myDiv?.theme_key === "dragon" ||
-    myDiv?.theme_key === "elder"
+    myDiv?.theme_key === "baron" || myDiv?.theme_key === "dragon"
       ? myDiv.theme_key
       : "scdl";
   const mySeason = (myDiv ? seasonById.get(myDiv.season_id) : null) ?? activeSeason;
