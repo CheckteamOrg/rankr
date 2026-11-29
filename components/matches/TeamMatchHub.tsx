@@ -134,6 +134,7 @@ export function TeamMatchHub({
   const [codes, setCodes] = useState<TournamentCode[]>(initialCodes);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copiedHubLink, setCopiedHubLink] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState<
     "season" | "division" | "team" | null
@@ -366,6 +367,29 @@ export function TeamMatchHub({
     setTimeout(() => setCopiedCode(null), 1800);
   }
 
+  function selectTeamAndSyncUrl(teamId: string) {
+    setSelectedTeamId(teamId);
+    if (typeof window !== "undefined") {
+      const slug = mySeason?.slug ?? selectedSeasonSlug;
+      const params = new URLSearchParams();
+      if (slug) params.set("season", slug);
+      params.set("team", teamId);
+      window.history.replaceState(null, "", `/team-hub?${params.toString()}`);
+    }
+  }
+
+  function handleCopyHubLink() {
+    if (typeof window === "undefined") return;
+    const slug = mySeason?.slug ?? selectedSeasonSlug;
+    const params = new URLSearchParams();
+    if (slug) params.set("season", slug);
+    params.set("team", myTeam.id);
+    const url = `${window.location.origin}/team-hub?${params.toString()}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedHubLink(true);
+    setTimeout(() => setCopiedHubLink(false), 1800);
+  }
+
   const nextOpponent = nextMatch ? resolveOpponent(nextMatch) : null;
   const nextOppRoster = nextOpponent
     ? normalizeRoster(nextOpponent.roster, nextOpponent.captain)
@@ -574,7 +598,7 @@ export function TeamMatchHub({
                           const firstTeam = accessibleTeams.find(
                             (t) => t.division_id === d.id
                           );
-                          if (firstTeam) setSelectedTeamId(firstTeam.id);
+                          if (firstTeam) selectTeamAndSyncUrl(firstTeam.id);
                         }}
                         className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
                           isSelected
@@ -671,7 +695,7 @@ export function TeamMatchHub({
                         type="button"
                         onClick={() => {
                           setOpenDropdown(null);
-                          setSelectedTeamId(t.id);
+                          selectTeamAndSyncUrl(t.id);
                         }}
                         className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
                           isSelected
@@ -938,11 +962,31 @@ export function TeamMatchHub({
 
           {/* Block 2: My Team Panel */}
           <div className="lg:col-span-4 xp-panel p-4 space-y-3">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-2.5">
-              <Users className="w-4 h-4 text-[#f0c020] shrink-0" />
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020] truncate">
-                My Team
-              </h2>
+            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Users className="w-4 h-4 text-[#f0c020] shrink-0" />
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020] truncate">
+                  My Team
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyHubLink}
+                className="xp-btn text-[11px] px-2 py-0.5 shrink-0"
+                title="Copy shareable link to this team's hub"
+              >
+                {copiedHubLink ? (
+                  <>
+                    <Check className="w-3 h-3 text-[#7cd438]" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>Copy Link</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <Link
