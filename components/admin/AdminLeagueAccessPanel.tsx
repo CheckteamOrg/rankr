@@ -386,7 +386,7 @@ export function AdminLeagueAccessPanel({
 
           {!activeLeague.require_allowlist && (
             <div className="text-[11px] text-[#a6a89e]">
-              League is currently open to any signed-in user.
+              League-associated content creation is currently open to any signed-in user.
             </div>
           )}
 
