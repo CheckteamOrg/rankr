@@ -370,28 +370,61 @@ export function TeamMatchHub({
                 </select>
               </div>
             )}
-            {accessibleTeams.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                  Viewing Team
-                </span>
-                <select
-                  value={myTeam.id}
-                  onChange={(e) => setSelectedTeamId(e.target.value)}
-                  className="xp-inset px-2.5 py-1 text-xs font-bold"
-                >
-                  {accessibleTeams.map((t) => {
-                    const div = divisionById.get(t.division_id);
-                    return (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                        {div ? ` (${div.name})` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            )}
+            {accessibleTeams.length > 1 && (() => {
+              const availableDivisions = divisions.filter((d) =>
+                accessibleTeams.some((t) => t.division_id === d.id)
+              );
+              const showDivSelect = availableDivisions.length > 1;
+              const divFilteredTeams = showDivSelect
+                ? accessibleTeams.filter(
+                    (t) => t.division_id === myTeam.division_id
+                  )
+                : accessibleTeams;
+              return (
+                <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+                  {showDivSelect && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                        Division
+                      </span>
+                      <select
+                        value={myTeam.division_id}
+                        onChange={(e) => {
+                          const nextDivId = e.target.value;
+                          const firstTeam = accessibleTeams.find(
+                            (t) => t.division_id === nextDivId
+                          );
+                          if (firstTeam) setSelectedTeamId(firstTeam.id);
+                        }}
+                        className="xp-inset px-2.5 py-1 text-xs font-bold"
+                      >
+                        {availableDivisions.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                      Viewing Team
+                    </span>
+                    <select
+                      value={myTeam.id}
+                      onChange={(e) => setSelectedTeamId(e.target.value)}
+                      className="xp-inset px-2.5 py-1 text-xs font-bold"
+                    >
+                      {divFilteredTeams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
