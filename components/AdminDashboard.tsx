@@ -25,6 +25,7 @@ import type {
   TeamCaptain,
 } from "@/types/database";
 import { AdminDivisionsEditionsTab } from "@/components/admin/AdminDivisionsEditionsTab";
+import { AdminRecoveryPanel } from "@/components/admin/AdminRecoveryPanel";
 import {
   ConfirmDeleteModal,
   type ConfirmDeleteConfig,
@@ -285,6 +286,12 @@ export function AdminDashboard({
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] =
     useState<ConfirmDeleteConfig | null>(null);
+  const [lastDeletedSnapshot, setLastDeletedSnapshot] = useState<{
+    id: string;
+    entityType: string;
+    entityName: string;
+  } | null>(null);
+  const [recoveryRefreshKey, setRecoveryRefreshKey] = useState(0);
 
   const [newLeagueName, setNewLeagueName] = useState("");
   const [newLeagueShortName, setNewLeagueShortName] = useState("");
@@ -1379,9 +1386,20 @@ export function AdminDashboard({
 
     setBusy(true);
     try {
+      const targetSeasonRow = seasons.find((s) => s.id === targetEd.season_id);
+      const targetLeagueRow = targetSeasonRow
+        ? leagues.find((l) => l.id === targetSeasonRow.league_id)
+        : undefined;
       const res = await executeMoveRankingEdition(supabase, {
         movingRanking: movingBallot,
         targetEdition: targetEd,
+        targetSeason: targetSeasonRow
+          ? {
+              id: targetSeasonRow.id,
+              name: targetSeasonRow.name,
+              leagueName: targetLeagueRow?.name ?? null,
+            }
+          : null,
         moveTitle,
         conflictRanking: conflictBallot,
         confirmOverwrite: confirmOverwriteChecked,
@@ -1645,6 +1663,73 @@ export function AdminDashboard({
   }
 
 
+  async function executeSnapshotDelete(
+    entityType: "league" | "season" | "division" | "edition" | "team",
+    entityId: string,
+    entityName: string
+  ) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/delete-entity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entityType, entityId }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        snapshotId?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.ok) {
+        setStatusMsg(`Error: ${json?.error ?? "Delete failed."}`);
+        return;
+      }
+      if (json.snapshotId) {
+        setLastDeletedSnapshot({
+          id: json.snapshotId,
+          entityType,
+          entityName,
+        });
+      }
+      setRecoveryRefreshKey((k) => k + 1);
+      setStatusMsg(`Deleted ${entityName} (recovery snapshot saved).`);
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUndoLastDelete() {
+    if (!lastDeletedSnapshot) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/snapshots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "restore",
+          snapshotId: lastDeletedSnapshot.id,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.ok) {
+        setStatusMsg(`Restore failed: ${json?.error ?? "Request failed."}`);
+        return;
+      }
+      setStatusMsg(
+        `Restored ${lastDeletedSnapshot.entityType} "${lastDeletedSnapshot.entityName}".`
+      );
+      setLastDeletedSnapshot(null);
+      setRecoveryRefreshKey((k) => k + 1);
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleDeleteLeague(league: League) {
     const leagueSeasons = seasons.filter((s) => s.league_id === league.id);
     const leagueSeasonIds = new Set(leagueSeasons.map((s) => s.id));
@@ -1665,17 +1750,7 @@ export function AdminDashboard({
         "Published rankings and blog posts are preserved as snapshots (unassigned from this league).",
       ],
       onConfirm: async () => {
-        setBusy(true);
-        const { error } = await supabase
-          .from("leagues")
-          .delete()
-          .eq("id", league.id);
-        setStatusMsg(
-          error ? `Error: ${error.message}` : `Deleted ${league.name}.`
-        );
-        if (!error) revalidateStatsCache({ scope: "settings" });
-        await refreshAll();
-        setBusy(false);
+        await executeSnapshotDelete("league", league.id, league.name);
       },
     });
   }
@@ -1699,17 +1774,7 @@ export function AdminDashboard({
         "Published rankings and blog posts are preserved as snapshots (unassigned from this season).",
       ],
       onConfirm: async () => {
-        setBusy(true);
-        const { error } = await supabase
-          .from("seasons")
-          .delete()
-          .eq("id", season.id);
-        setStatusMsg(
-          error ? `Error: ${error.message}` : `Deleted ${season.name}.`
-        );
-        if (!error) revalidateStatsCache({ seasonId: season.id });
-        await refreshAll();
-        setBusy(false);
+        await executeSnapshotDelete("season", season.id, season.name);
       },
     });
   }
@@ -1731,17 +1796,7 @@ export function AdminDashboard({
         "Published rankings are preserved as snapshots.",
       ],
       onConfirm: async () => {
-        setBusy(true);
-        const { error } = await supabase
-          .from("divisions")
-          .delete()
-          .eq("id", division.id);
-        setStatusMsg(
-          error ? `Error: ${error.message}` : `Deleted ${division.name}.`
-        );
-        if (!error) revalidateStatsCache({ seasonId: division.season_id });
-        await refreshAll();
-        setBusy(false);
+        await executeSnapshotDelete("division", division.id, division.name);
       },
     });
   }
@@ -1764,17 +1819,7 @@ export function AdminDashboard({
         "Published rankings and Consensus keep the team's name and roster snapshot.",
       ],
       onConfirm: async () => {
-        setBusy(true);
-        const { error } = await supabase
-          .from("teams")
-          .delete()
-          .eq("id", team.id);
-        setStatusMsg(
-          error ? `Error: ${error.message}` : `Deleted ${team.name}.`
-        );
-        if (!error) revalidateStatsCache();
-        await refreshAll();
-        setBusy(false);
+        await executeSnapshotDelete("team", team.id, team.name);
       },
     });
   }
@@ -1798,14 +1843,7 @@ export function AdminDashboard({
         "However, they become unassigned from this edition and will drop out of Consensus until reassigned using Moderation → Move Ballot.",
       ],
       onConfirm: async () => {
-        setBusy(true);
-        const { error } = await supabase
-          .from("editions")
-          .delete()
-          .eq("id", ed.id);
-        setStatusMsg(error ? `Error: ${error.message}` : `Deleted ${ed.name}.`);
-        await refreshAll();
-        setBusy(false);
+        await executeSnapshotDelete("edition", ed.id, ed.name);
       },
     });
   }
@@ -1990,6 +2028,37 @@ export function AdminDashboard({
         </div>
       </div>
 
+      {lastDeletedSnapshot && (
+        <div className="xp-inset border border-[#f0c020]/50 bg-[#f0c020]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
+          <span className="text-[#f0ede0]">
+            Deleted {lastDeletedSnapshot.entityType}{" "}
+            <strong className="text-[#f0c020]">
+              &ldquo;{lastDeletedSnapshot.entityName}&rdquo;
+            </strong>
+            . Recovery snapshot saved.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleUndoLastDelete()}
+              className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
+            >
+              Undo Restore
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setLastDeletedSnapshot(null)}
+              className="text-[#a6a89e] hover:text-white"
+              aria-label="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {(tab === "divisions" ||
         tab === "editions" ||
         tab === "teams" ||
@@ -2148,7 +2217,8 @@ export function AdminDashboard({
 
       {/* TAB 2: SETUP SEASONS (Leagues & Seasons) */}
       {tab === "seasons" && (
-        <AdminSeasonsTab
+        <>
+          <AdminSeasonsTab
           busy={busy}
           isSiteAdmin={isSiteAdmin}
           leagues={leagues}
@@ -2172,9 +2242,48 @@ export function AdminDashboard({
           onToggleSeasonActive={handleToggleSeasonActive}
           onDeleteSeason={handleDeleteSeason}
         />
+          <AdminRecoveryPanel
+            seasons={seasons}
+            selectedSeasonId={selectedSeasonId}
+            refreshKey={recoveryRefreshKey}
+            onRestored={refreshAll}
+            onStatusMsg={(msg) => setStatusMsg(msg)}
+          />
+        </>
       )}
 
       {/* TAB: DIVISIONS OR CONTENT EDITIONS */}
+      {lastDeletedSnapshot && (
+        <div className="xp-inset border border-[#f0c020]/50 bg-[#f0c020]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
+          <span className="text-[#f0ede0]">
+            Deleted {lastDeletedSnapshot.entityType}{" "}
+            <strong className="text-[#f0c020]">
+              &ldquo;{lastDeletedSnapshot.entityName}&rdquo;
+            </strong>
+            . Recovery snapshot saved.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleUndoLastDelete()}
+              className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
+            >
+              Undo Restore
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setLastDeletedSnapshot(null)}
+              className="text-[#a6a89e] hover:text-white"
+              aria-label="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {(tab === "divisions" || tab === "editions") && (
         <AdminDivisionsEditionsTab
           mode={tab === "divisions" ? "divisions" : "editions"}

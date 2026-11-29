@@ -224,6 +224,7 @@ const fetchConsensusPageData = unstable_cache(
       rank,
       team_id,
       team_name_snapshot,
+      team_logo_snapshot,
       teams ( id, name, logo_url )
     )
   `;

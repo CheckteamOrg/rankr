@@ -2,6 +2,7 @@ export interface ConsensusEntryInput {
   rank: number;
   team_id: string | null;
   team_name_snapshot: string | null;
+  team_logo_snapshot?: string | null;
   teams:
     | { id: string; name: string; logo_url: string | null }
     | { id: string; name: string; logo_url: string | null }[]
@@ -78,17 +79,18 @@ export function computeAverageTeamRankings(
         team?.id ?? entry.team_id ?? `name:${teamName.toLowerCase()}`;
 
       let bucket = buckets.get(teamKey);
+      const fallbackLogo = team?.logo_url ?? entry.team_logo_snapshot ?? null;
       if (!bucket) {
         bucket = {
           teamKey,
           teamName,
-          logoUrl: team?.logo_url ?? null,
+          logoUrl: fallbackLogo,
           ranks: [],
           voterRanks: [],
         };
         buckets.set(teamKey, bucket);
-      } else if (!bucket.logoUrl && team?.logo_url) {
-        bucket.logoUrl = team.logo_url;
+      } else if (!bucket.logoUrl && fallbackLogo) {
+        bucket.logoUrl = fallbackLogo;
       }
 
       bucket.ranks.push(entry.rank);

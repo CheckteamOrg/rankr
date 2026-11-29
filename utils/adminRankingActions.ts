@@ -62,7 +62,7 @@ export function getEligibleTargetEditions(
   return editions
     .filter(
       (e) =>
-        e.season_id === ranking.season_id &&
+        (ranking.season_id === null || e.season_id === ranking.season_id) &&
         e.id !== ranking.edition_id &&
         (rankingType === "player" || !e.is_players_only)
     )
@@ -135,6 +135,11 @@ export async function executeMoveRankingEdition(
   params: {
     movingRanking: AdminRankingItem;
     targetEdition: Edition;
+    targetSeason?: {
+      id: string;
+      name: string;
+      leagueName?: string | null;
+    } | null;
     moveTitle: string;
     conflictRanking: ConflictingRankingInfo | null;
     confirmOverwrite?: boolean;
@@ -145,8 +150,14 @@ export async function executeMoveRankingEdition(
   nextTitle?: string;
   statusMessage?: string;
 }> {
-  const { movingRanking, targetEdition, moveTitle, conflictRanking, confirmOverwrite } =
-    params;
+  const {
+    movingRanking,
+    targetEdition,
+    targetSeason,
+    moveTitle,
+    conflictRanking,
+    confirmOverwrite,
+  } = params;
 
   if (
     (movingRanking.ranking_type ?? "team") === "team" &&
@@ -187,14 +198,24 @@ export async function executeMoveRankingEdition(
   }
 
   const nextTitle = moveTitle.trim() || movingRanking.title || targetEdition.name;
+  const updatePatch: Record<string, unknown> = {
+    edition_id: targetEdition.id,
+    edition_name_snapshot: targetEdition.name,
+    title: nextTitle,
+    updated_at: new Date().toISOString(),
+  };
+  if (movingRanking.season_id !== targetEdition.season_id) {
+    updatePatch.season_id = targetEdition.season_id;
+    if (targetSeason?.name) {
+      updatePatch.season_name_snapshot = targetSeason.name;
+    }
+    if (targetSeason?.leagueName) {
+      updatePatch.league_name_snapshot = targetSeason.leagueName;
+    }
+  }
   const { error: updErr } = await supabase
     .from("rankings")
-    .update({
-      edition_id: targetEdition.id,
-      edition_name_snapshot: targetEdition.name,
-      title: nextTitle,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePatch)
     .eq("id", movingRanking.id);
 
   if (updErr) {
