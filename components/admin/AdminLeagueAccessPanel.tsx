@@ -265,7 +265,6 @@ export function AdminLeagueAccessPanel({
                 </select>
               )}
             </form>
-          )}
 
           <div className="space-y-1 max-h-48 overflow-y-auto">
             {operatorsForLeague.length === 0 ? (
