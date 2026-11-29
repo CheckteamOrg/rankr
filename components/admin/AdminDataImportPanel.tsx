@@ -144,6 +144,49 @@ export function MatchStatsUploader({
   const [rawInput, setRawInput] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [riotMatchIdInput, setRiotMatchIdInput] = useState("");
+  const [riotMatchLabelInput, setRiotMatchLabelInput] = useState("");
+  const [importingRiotId, setImportingRiotId] = useState(false);
+
+  async function handleRiotMatchImport() {
+    const trimmed = riotMatchIdInput.trim();
+    if (!trimmed) return;
+    setImportingRiotId(true);
+    try {
+      const res = await fetch("/api/admin/ingest-riot-match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          riotMatchId: trimmed,
+          matchLabel: riotMatchLabelInput.trim() || undefined,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        gameId?: string;
+        blueTeam?: string;
+        redTeam?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || `Import failed (${res.status})`);
+      }
+      setRiotMatchIdInput("");
+      setRiotMatchLabelInput("");
+      onStatusMsg(
+        `Imported Riot Match ${json.gameId ?? trimmed} (${
+          json.blueTeam ?? "Blue"
+        } vs ${json.redTeam ?? "Red"}) into ${season.name}.`
+      );
+      await onRefresh();
+    } catch (err) {
+      onStatusMsg(
+        `Error: ${err instanceof Error ? err.message : "Failed to import Riot match"}`
+      );
+    } finally {
+      setImportingRiotId(false);
+    }
+  }
 
   const parsedPayload = useMemo(() => {
     const trimmed = rawInput.trim();
@@ -282,12 +325,47 @@ export function MatchStatsUploader({
     <details className="xp-panel p-3 text-xs">
       <summary className="cursor-pointer font-extrabold uppercase tracking-wider text-[#f0c020] select-none flex items-center gap-2">
         <FileSpreadsheet className="w-3.5 h-3.5" />
-        <span>Upload Match Stats (CSV or Match-V5 JSON → Supabase Native)</span>
+        <span>Manual Stats &amp; Riot Match Import</span>
       </summary>
-      <div className="pt-3 space-y-2.5">
+      <div className="pt-3 space-y-3">
+        <div className="xp-inset p-2.5 space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#c89b3c]">
+            Pull Game by Riot Match ID
+          </div>
+          <p className="text-[11px] text-[#a6a89e]">
+            For custom lobbies played without a tournament code or retrying a Match-V5 pull into{" "}
+            <strong>{season.name}</strong>.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={riotMatchIdInput}
+              onChange={(e) => setRiotMatchIdInput(e.target.value)}
+              placeholder="Riot Match ID (e.g. NA1_5680663535 or 5680663535)"
+              className="flex-1 min-w-[200px] xp-inset px-2 py-1 text-xs font-mono"
+            />
+            <input
+              type="text"
+              value={riotMatchLabelInput}
+              onChange={(e) => setRiotMatchLabelInput(e.target.value)}
+              placeholder="Optional Match Label (e.g. Round 3 - Game 2)"
+              className="flex-1 min-w-[180px] xp-inset px-2 py-1 text-xs"
+            />
+            <button
+              type="button"
+              disabled={busy || importingRiotId || !riotMatchIdInput.trim()}
+              onClick={() => void handleRiotMatchImport()}
+              className="xp-btn xp-btn-primary text-xs shrink-0"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{importingRiotId ? "Importing..." : "Import from Riot"}</span>
+            </button>
+          </div>
+        </div>
+
         <div className="space-y-1 text-[11px] text-[#a6a89e]">
           <p>
-            For seasons using the <strong>Supabase Native</strong> stats provider (instead of Google Sheets): imports participant rows into{" "}
+            For seasons using the <strong>Riot Tournament-V5 &amp; Native DB</strong> stats provider: imports participant rows into{" "}
             <code>league_game_participants</code> for <strong>{season.name}</strong> (deduplicated by Game ID).
           </p>
           <p>

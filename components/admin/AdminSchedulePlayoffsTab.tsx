@@ -133,6 +133,8 @@ export function AdminSchedulePlayoffsTab({
   const [codeModalLoading, setCodeModalLoading] = useState(false);
   const [codeModalBusyKey, setCodeModalBusyKey] = useState<string | null>(null);
   const [copiedModalCode, setCopiedModalCode] = useState<string | null>(null);
+  const [importGameNum, setImportGameNum] = useState<number | null>(null);
+  const [importMatchIdInput, setImportMatchIdInput] = useState("");
 
   const activeDiv =
     divisions.find((d) => d.id === selectedDivId) ?? divisions[0] ?? null;
@@ -427,12 +429,14 @@ export function AdminSchedulePlayoffsTab({
   async function handleModalCodeAction(
     matchId: string,
     gameNumber: number,
-    regenerate: boolean
+    regenerate: boolean,
+    forceReplaceCompleted = false
   ) {
     if (
       regenerate &&
+      !forceReplaceCompleted &&
       !window.confirm(
-        `Re-issue Game ${gameNumber} tournament code? The previous code will be replaced.`
+        `Re-issue Game ${gameNumber} tournament code? The previous code will be superseded.`
       )
     ) {
       return;
@@ -443,12 +447,31 @@ export function AdminSchedulePlayoffsTab({
       const res = await fetch("/api/matches/tournament-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ matchId, gameNumber, regenerate }),
+        body: JSON.stringify({
+          matchId,
+          gameNumber,
+          regenerate,
+          forceReplaceCompleted,
+        }),
       });
       const json = (await res.json().catch(() => null)) as {
         codeRow?: TournamentCode;
+        requiresForce?: boolean;
+        existingGameId?: string | null;
         error?: string;
       } | null;
+      if (res.status === 409 && json?.requiresForce) {
+        const confirmed = window.confirm(
+          `Game ${gameNumber} already has completed stats (Game ID: ${
+            json.existingGameId ?? "recorded"
+          }). Re-issuing will supersede the old code and clear its ingested stats. Continue?`
+        );
+        if (confirmed) {
+          setCodeModalBusyKey(null);
+          await handleModalCodeAction(matchId, gameNumber, true, true);
+        }
+        return;
+      }
       if (!res.ok || !json?.codeRow) {
         onStatusMsg(`Error: ${json?.error ?? "Failed to generate code"}`);
         return;
@@ -462,6 +485,54 @@ export function AdminSchedulePlayoffsTab({
           ? `Re-issued Game ${gameNumber} tournament code.`
           : `Generated Game ${gameNumber} tournament code.`
       );
+    } finally {
+      setCodeModalBusyKey(null);
+    }
+  }
+
+  async function handleModalIngestMatch(
+    matchId: string,
+    gameNumber: number,
+    riotMatchId: string,
+    tournamentCodeId?: string
+  ) {
+    const trimmed = riotMatchId.trim();
+    if (!trimmed) return;
+    const key = `${matchId}-${gameNumber}`;
+    setCodeModalBusyKey(key);
+    try {
+      const res = await fetch("/api/admin/ingest-riot-match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          riotMatchId: trimmed,
+          matchId,
+          gameNumber,
+          tournamentCodeId,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        gameId?: string;
+        blueTeam?: string;
+        redTeam?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        onStatusMsg(`Error: ${json?.error ?? "Failed to ingest Riot match"}`);
+        return;
+      }
+      setImportGameNum(null);
+      setImportMatchIdInput("");
+      onStatusMsg(
+        `Ingested Game ${gameNumber} (${json?.blueTeam ?? "Blue"} vs ${
+          json?.redTeam ?? "Red"
+        }, ID ${json?.gameId ?? trimmed}).`
+      );
+      if (codeModalMatch) {
+        await openCodeModal(codeModalMatch);
+      }
+      await onRefresh();
     } finally {
       setCodeModalBusyKey(null);
     }
@@ -1406,51 +1477,116 @@ export function AdminSchedulePlayoffsTab({
                     return (
                       <div
                         key={busyKey}
-                        className="xp-inset px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                        className="xp-inset px-3 py-2 space-y-2"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-bold text-[#c89b3c] shrink-0">
-                            Game {gNum}
-                          </span>
-                          {row ? (
-                            <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px] truncate">
-                              {row.code}
-                            </code>
-                          ) : (
-                            <span className="text-[#a6a89e]">
-                              Not generated yet
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="font-bold text-[#c89b3c] shrink-0">
+                              Game {gNum}
                             </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {row ? (
-                            <>
+                            {row ? (
+                              <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px] truncate">
+                                {row.code}
+                              </code>
+                            ) : (
+                              <span className="text-[#a6a89e]">
+                                Not generated yet
+                              </span>
+                            )}
+                            {row?.ingested_at && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#22c55e]/20 border border-[#22c55e]/40 text-[#86efac] text-[10px] font-bold uppercase whitespace-nowrap">
+                                Ingested
+                              </span>
+                            )}
+                            {row?.ingest_error && (
+                              <span
+                                className="px-1.5 py-0.5 rounded bg-[#dc2626]/20 border border-[#dc2626]/40 text-[#fca5a5] text-[10px] font-bold uppercase whitespace-nowrap"
+                                title={row.ingest_error}
+                              >
+                                Ingest Failed
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {row?.ingest_error && row.riot_game_id && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  navigator.clipboard
-                                    ?.writeText(row.code)
-                                    .catch(() => {});
-                                  setCopiedModalCode(row.code);
-                                  setTimeout(
-                                    () => setCopiedModalCode(null),
-                                    1800
-                                  );
-                                }}
-                                className="xp-btn text-[11px] px-2 py-0.5"
+                                disabled={isRowBusy}
+                                onClick={() =>
+                                  void handleModalIngestMatch(
+                                    codeModalMatch.id,
+                                    gNum,
+                                    row.riot_game_id!,
+                                    row.id
+                                  )
+                                }
+                                className="xp-btn xp-btn-primary text-[11px] px-2 py-0.5"
                               >
-                                {copiedModalCode === row.code ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-[#7cd438]" />
-                                    <span>Copied</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    <span>Copy</span>
-                                  </>
-                                )}
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Retry Ingest</span>
                               </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isRowBusy}
+                              onClick={() => {
+                                setImportGameNum((prev) =>
+                                  prev === gNum ? null : gNum
+                                );
+                                setImportMatchIdInput(row?.riot_game_id ?? "");
+                              }}
+                              className="xp-btn text-[11px] px-2 py-0.5"
+                              title="Import stats from a Riot Match ID (custom lobby without code)"
+                            >
+                              <span>Import ID</span>
+                            </button>
+                            {row ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard
+                                      ?.writeText(row.code)
+                                      .catch(() => {});
+                                    setCopiedModalCode(row.code);
+                                    setTimeout(
+                                      () => setCopiedModalCode(null),
+                                      1800
+                                    );
+                                  }}
+                                  className="xp-btn text-[11px] px-2 py-0.5"
+                                >
+                                  {copiedModalCode === row.code ? (
+                                    <>
+                                      <Check className="w-3 h-3 text-[#7cd438]" />
+                                      <span>Copied</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3 h-3" />
+                                      <span>Copy</span>
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isRowBusy}
+                                  onClick={() =>
+                                    void handleModalCodeAction(
+                                      codeModalMatch.id,
+                                      gNum,
+                                      true
+                                    )
+                                  }
+                                  className="xp-btn xp-btn-danger text-[11px] px-2 py-0.5"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>
+                                    {isRowBusy ? "Re-issuing..." : "Re-issue"}
+                                  </span>
+                                </button>
+                              </>
+                            ) : (
                               <button
                                 type="button"
                                 disabled={isRowBusy}
@@ -1458,37 +1594,52 @@ export function AdminSchedulePlayoffsTab({
                                   void handleModalCodeAction(
                                     codeModalMatch.id,
                                     gNum,
-                                    true
+                                    false
                                   )
                                 }
-                                className="xp-btn xp-btn-danger text-[11px] px-2 py-0.5"
+                                className="xp-btn xp-btn-primary text-[11px] px-2 py-0.5"
                               >
-                                <RotateCcw className="w-3 h-3" />
+                                <KeyRound className="w-3 h-3" />
                                 <span>
-                                  {isRowBusy ? "Re-issuing..." : "Re-issue"}
+                                  {isRowBusy ? "Generating..." : "Generate Code"}
                                 </span>
                               </button>
-                            </>
-                          ) : (
+                            )}
+                          </div>
+                        </div>
+                        {row?.ingest_error && (
+                          <div className="text-[11px] text-[#fca5a5] break-words">
+                            Last ingest error: {row.ingest_error}
+                          </div>
+                        )}
+                        {importGameNum === gNum && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
+                            <input
+                              type="text"
+                              value={importMatchIdInput}
+                              onChange={(e) =>
+                                setImportMatchIdInput(e.target.value)
+                              }
+                              placeholder="Riot Match ID (e.g. NA1_5680663535 or 5680663535)"
+                              className="flex-1 min-w-[200px] xp-inset px-2 py-1 text-[11px] font-mono"
+                            />
                             <button
                               type="button"
-                              disabled={isRowBusy}
+                              disabled={isRowBusy || !importMatchIdInput.trim()}
                               onClick={() =>
-                                void handleModalCodeAction(
+                                void handleModalIngestMatch(
                                   codeModalMatch.id,
                                   gNum,
-                                  false
+                                  importMatchIdInput,
+                                  row?.id
                                 )
                               }
-                              className="xp-btn xp-btn-primary text-[11px] px-2 py-0.5"
+                              className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
                             >
-                              <KeyRound className="w-3 h-3" />
-                              <span>
-                                {isRowBusy ? "Generating..." : "Generate Code"}
-                              </span>
+                              {isRowBusy ? "Importing..." : "Import"}
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })

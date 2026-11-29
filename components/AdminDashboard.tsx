@@ -2252,6 +2252,15 @@ export function AdminDashboard({
             setSeasons={setSeasons}
             onSaveSeason={handleSaveSeason}
           />
+          {selectedSeason && (
+            <MatchStatsUploader
+              season={selectedSeason}
+              teams={teams}
+              busy={busy}
+              onStatusMsg={setStatusMsg}
+              onRefresh={refreshAll}
+            />
+          )}
           <AdminRecoveryPanel
             isSiteAdmin={isSiteAdmin}
             selectedSeason={selectedSeason}
