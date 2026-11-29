@@ -278,6 +278,7 @@ export default async function TeamHubPage({
       playerKeyByName={playerKeyByName}
       playedSeries={playedSeries}
       ddVersion={statsCtx?.ddVersion ?? "15.1.1"}
+      divisionThemes={statsCtx?.divisionThemes ?? []}
       isOperatorOrAdmin={auth.isAdmin || auth.isOperator}
     />
   );

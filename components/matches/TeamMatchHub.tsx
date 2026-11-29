@@ -7,8 +7,10 @@ import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
 import { getRoleMeta, normalizeRoster, type LeagueRole } from "@/utils/roles";
 import { getChampionIconUrl } from "@/utils/riotApi";
+import { resolveDivisionTheme } from "@/utils/themes";
 import type {
   Division,
+  DivisionTheme,
   Season,
   SeasonMatch,
   Team,
@@ -78,6 +80,7 @@ interface TeamMatchHubProps {
   playerKeyByName: MatchHubPlayerKeyMap;
   playedSeries?: MatchHubPlayedSeries[];
   ddVersion?: string;
+  divisionThemes?: DivisionTheme[];
   isOperatorOrAdmin?: boolean;
 }
 
@@ -95,6 +98,7 @@ export function TeamMatchHub({
   playerKeyByName,
   playedSeries = [],
   ddVersion = "15.1.1",
+  divisionThemes = [],
   isOperatorOrAdmin = false,
 }: TeamMatchHubProps) {
   const router = useRouter();
@@ -164,6 +168,16 @@ export function TeamMatchHub({
   const canManageCodes = codeAccessSet.has(myTeam.id);
 
   const myDiv = divisionById.get(myTeam.division_id) ?? null;
+  const divTheme = resolveDivisionTheme(
+    myDiv?.theme_key ?? "scdl",
+    divisionThemes
+  );
+  const windowTheme =
+    myDiv?.theme_key === "baron" ||
+    myDiv?.theme_key === "dragon" ||
+    myDiv?.theme_key === "elder"
+      ? myDiv.theme_key
+      : "scdl";
   const mySeason = (myDiv ? seasonById.get(myDiv.season_id) : null) ?? activeSeason;
   const seasonQuery = mySeason?.slug
     ? `?season=${encodeURIComponent(mySeason.slug)}`
@@ -339,7 +353,8 @@ export function TeamMatchHub({
   return (
     <RetroWindow
       title={`Team Hub${mySeason ? ` — ${mySeason.name}` : ""}`}
-      theme="scdl"
+      theme={windowTheme}
+      customTheme={divTheme}
       statusText={errorMsg ?? undefined}
     >
       <div className="space-y-4">
