@@ -257,6 +257,17 @@ export function AdminDashboard({
     return divs.find((d) => d.season_id === firstSeasonId)?.id ?? "";
   }
 
+  // Ensure selectedSeasonId stays valid if the selected season or its league is deleted
+  useEffect(() => {
+    if (seasons.length === 0) {
+      if (selectedSeasonId !== "") setSelectedSeasonId("");
+    } else if (!seasons.some((s) => s.id === selectedSeasonId)) {
+      const fallback =
+        seasons.find((s) => s.is_active)?.id ?? seasons[0]?.id ?? "";
+      setSelectedSeasonId(fallback);
+    }
+  }, [seasons, selectedSeasonId]);
+
   // Ensure selectedDivisionId never leaks from another season
   useEffect(() => {
     if (seasonDivisions.length === 0) {
@@ -275,6 +286,31 @@ export function AdminDashboard({
   const [newSeasonLeagueId, setNewSeasonLeagueId] = useState(
     initialLeagues[0]?.id ?? ""
   );
+
+  // Ensure league/team ID selectors stay valid if a league or team is deleted
+  useEffect(() => {
+    if (leagues.length === 0) {
+      if (newSeasonLeagueId !== "") setNewSeasonLeagueId("");
+    } else if (!leagues.some((l) => l.id === newSeasonLeagueId)) {
+      setNewSeasonLeagueId(leagues[0].id);
+    }
+  }, [leagues, newSeasonLeagueId]);
+
+  useEffect(() => {
+    if (leagues.length === 0) {
+      if (previewLeagueId !== "") setPreviewLeagueId("");
+    } else if (!leagues.some((l) => l.id === previewLeagueId)) {
+      setPreviewLeagueId(leagues[0].id);
+    }
+  }, [leagues, previewLeagueId]);
+
+  useEffect(() => {
+    if (teams.length === 0) {
+      if (previewTeamId !== "") setPreviewTeamId("");
+    } else if (!teams.some((t) => t.id === previewTeamId)) {
+      setPreviewTeamId(teams[0].id);
+    }
+  }, [teams, previewTeamId]);
   const [newDivName, setNewDivName] = useState("");
   const [newDivTheme, setNewDivTheme] = useState<string>("baron");
   const [newThemeName, setNewThemeName] = useState("");
