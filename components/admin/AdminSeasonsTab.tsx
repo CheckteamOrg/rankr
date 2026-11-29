@@ -122,15 +122,17 @@ export function AdminSeasonsTab({
                   >
                     <Save className="w-3 h-3" />
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onDeleteLeague(l)}
-                    className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                    title="Delete League"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+                  {isSiteAdmin && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onDeleteLeague(l)}
+                      className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                      title="Delete League"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-2">
