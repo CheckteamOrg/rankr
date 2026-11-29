@@ -173,18 +173,75 @@ export default async function TeamHubPage({
       fetchAllScdlSeries(statsCtx.sheetConfig).catch(() => []),
     ]);
 
-    playedSeries = allSeries.map((s) => ({
-      seriesKey: s.seriesKey,
-      matchLabel: s.matchLabel,
-      roundLabel: s.roundLabel,
-      teamA: s.teamA,
-      teamB: s.teamB,
-      teamAWins: s.teamAWins,
-      teamBWins: s.teamBWins,
-      isPlayoffs:
+    playedSeries = allSeries.map((s, idx) => {
+      const isPlayoffs =
         /playoff|quarter|semi|final|bracket|ub|lb/i.test(s.matchLabel) ||
-        /playoff|quarter|semi|final/i.test(s.roundLabel),
-    }));
+        /playoff|quarter|semi|final/i.test(s.roundLabel);
+      const roundMatch = s.roundLabel.match(/(\d+)/);
+      const roundNum = roundMatch ? Number(roundMatch[1]) : idx + 1;
+      const roundOrder = (isPlayoffs ? 1000 : 0) + roundNum;
+
+      const teamALower = s.teamA.trim().toLowerCase();
+      const teamBLower = s.teamB.trim().toLowerCase();
+      let teamAKills = 0;
+      let teamBKills = 0;
+      let totalDur = 0;
+      for (const g of s.games) {
+        totalDur += g.gameDuration || 0;
+        const blueLower = g.blueTeam.trim().toLowerCase();
+        if (blueLower === teamALower) {
+          teamAKills += g.blueKills;
+          teamBKills += g.redKills;
+        } else if (blueLower === teamBLower) {
+          teamBKills += g.blueKills;
+          teamAKills += g.redKills;
+        }
+      }
+
+      const ROLE_ORDER = ["top", "jungle", "mid", "bot", "support"];
+      const lastGame = s.games[s.games.length - 1];
+      const getChampsForTeam = (targetLower: string): string[] => {
+        if (!lastGame) return [];
+        const blueLower = lastGame.blueTeam.trim().toLowerCase();
+        const side = blueLower === targetLower ? "Blue" : "Red";
+        return lastGame.players
+          .filter((p) => p.side === side && p.champion)
+          .sort(
+            (a, b) =>
+              ROLE_ORDER.indexOf(a.role.toLowerCase()) -
+              ROLE_ORDER.indexOf(b.role.toLowerCase())
+          )
+          .slice(0, 5)
+          .map((p) => p.champion);
+      };
+
+      const teamASide: "Blue" | "Red" | null =
+        s.games.length === 1 && lastGame
+          ? lastGame.blueTeam.trim().toLowerCase() === teamALower
+            ? "Blue"
+            : "Red"
+          : null;
+
+      return {
+        seriesKey: s.seriesKey,
+        matchLabel: s.matchLabel,
+        roundLabel: s.roundLabel,
+        roundOrder,
+        teamA: s.teamA,
+        teamB: s.teamB,
+        teamAWins: s.teamAWins,
+        teamBWins: s.teamBWins,
+        isPlayoffs,
+        gamesCount: s.games.length,
+        avgDurationSec:
+          s.games.length > 0 ? Math.round(totalDur / s.games.length) : 0,
+        teamAKills,
+        teamBKills,
+        teamAChamps: getChampsForTeam(teamALower),
+        teamBChamps: getChampsForTeam(teamBLower),
+        teamASide,
+      };
+    });
 
     const effectiveTeams = sheetSummary?.teams ?? statsCtx.teams;
     const effectivePlayers = sheetSummary?.players ?? statsCtx.players;
@@ -220,6 +277,7 @@ export default async function TeamHubPage({
       teamStatsMap={teamStatsMap}
       playerKeyByName={playerKeyByName}
       playedSeries={playedSeries}
+      ddVersion={statsCtx?.ddVersion ?? "15.1.1"}
     />
   );
 }
