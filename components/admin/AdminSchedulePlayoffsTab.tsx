@@ -877,7 +877,13 @@ export function AdminSchedulePlayoffsTab({
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
               Seeds
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <div
+              className={`grid gap-2 ${
+                seedCount <= 4
+                  ? "grid-cols-1 max-w-sm"
+                  : "grid-cols-1 sm:grid-flow-col sm:grid-rows-4 sm:auto-cols-fr"
+              }`}
+            >
               {seedTeamIds.slice(0, seedCount).map((tid, idx) => (
                 <div key={`seed-${idx + 1}`} className="flex items-center gap-2">
                   <span className="text-xs font-black text-[#f0c020] w-6 shrink-0 tabular-nums">
@@ -978,7 +984,7 @@ export function AdminSchedulePlayoffsTab({
                                         />
                                       )}
                                       <span
-                                        className={`truncate ${
+                                        className={`truncate min-w-0 flex-1 pr-1 ${
                                           side.isPlaceholder
                                             ? "text-[#a6a89e] italic font-normal"
                                             : "text-[#f0ede0] font-bold"
