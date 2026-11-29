@@ -298,6 +298,7 @@ export function AdminSchedulePlayoffsTab({
   }
 
   async function handleDeleteMatch(matchId: string) {
+    if (!window.confirm("Delete this scheduled match?")) return;
     setLocalBusy(true);
     const { error } = await supabase
       .from("season_matches")
@@ -350,6 +351,13 @@ export function AdminSchedulePlayoffsTab({
   }
 
   async function handleClearBracketWithBackup() {
+    if (
+      !window.confirm(
+        `Clear the saved playoff bracket for ${divName}? (A backup snapshot will be saved automatically first.)`
+      )
+    ) {
+      return;
+    }
     if (savedBracket) {
       await saveBackupSnapshot(
         "playoff_bracket",

@@ -148,6 +148,13 @@ export function AdminUsersLog({
   }
 
   async function handleRemoveAllowedUser(discordId: string) {
+    if (
+      !window.confirm(
+        `Remove Discord ID ${discordId} from the allowlist?`
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     const { error } = await supabase
       .from("allowed_discord_users")

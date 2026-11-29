@@ -26,6 +26,10 @@ import type {
 } from "@/types/database";
 import { AdminDivisionsEditionsTab } from "@/components/admin/AdminDivisionsEditionsTab";
 import {
+  ConfirmDeleteModal,
+  type ConfirmDeleteConfig,
+} from "@/components/ConfirmDeleteModal";
+import {
   AdminModerationTab,
   type ModerationEventRow,
 } from "@/components/admin/AdminModerationTab";
@@ -279,6 +283,8 @@ export function AdminDashboard({
 
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] =
+    useState<ConfirmDeleteConfig | null>(null);
 
   const [newLeagueName, setNewLeagueName] = useState("");
   const [newLeagueShortName, setNewLeagueShortName] = useState("");
@@ -522,6 +528,14 @@ export function AdminDashboard({
   }
 
   async function handleDeleteModerationRule(ruleId: string) {
+    const rule = moderationRules.find((r) => r.id === ruleId);
+    if (
+      !window.confirm(
+        `Delete moderation rule${rule ? ` "${rule.term}"` : ""}?`
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     const { error } = await supabase
       .from("moderation_rules")
@@ -695,6 +709,7 @@ export function AdminDashboard({
   }
 
   async function handleRemoveTeamCaptain(captainId: string) {
+    if (!window.confirm("Remove this team captain?")) return;
     setBusy(true);
     const { error } = await supabase
       .from("team_captains")
@@ -1243,6 +1258,13 @@ export function AdminDashboard({
   }
 
   async function handleRemoveAllowedUser(discordId: string) {
+    if (
+      !window.confirm(
+        `Remove Discord ID ${discordId} from the global allowlist?`
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     const { error } = await supabase
       .from("allowed_discord_users")
@@ -1481,6 +1503,13 @@ export function AdminDashboard({
   }
 
   async function handleDeleteSeasonPlayer(player: SeasonPlayer) {
+    if (
+      !window.confirm(
+        `Remove "${player.name}" from this season's draft pool?`
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     const { error } = await supabase
       .from("season_players")
@@ -1616,92 +1645,169 @@ export function AdminDashboard({
   }
 
 
-  async function handleDeleteLeague(league: League) {
-    if (
-      !window.confirm(
-        `Delete league "${league.name}" and its seasons/divisions/teams? Existing published rankings will be preserved.`
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.from("leagues").delete().eq("id", league.id);
-    setStatusMsg(error ? `Error: ${error.message}` : `Deleted ${league.name}.`);
-    if (!error) revalidateStatsCache({ scope: "settings" });
-    await refreshAll();
-    setBusy(false);
+  function handleDeleteLeague(league: League) {
+    const leagueSeasons = seasons.filter((s) => s.league_id === league.id);
+    const leagueSeasonIds = new Set(leagueSeasons.map((s) => s.id));
+    const leagueDivs = divisions.filter((d) => leagueSeasonIds.has(d.season_id));
+    const leagueDivIds = new Set(leagueDivs.map((d) => d.id));
+    const leagueTeams = teams.filter((t) => leagueDivIds.has(t.division_id));
+    const hasActiveSeason = leagueSeasons.some((s) => s.is_active);
+
+    setPendingDelete({
+      title: "Delete League",
+      entityLabel: "League",
+      requiredName: league.name,
+      isHighRiskActive: hasActiveSeason,
+      activeWarningText: "This league contains an ACTIVE season on the live site!",
+      summary: `You are about to permanently delete league "${league.name}".`,
+      impacts: [
+        `Permanently deletes ${leagueSeasons.length} season(s), ${leagueDivs.length} division(s), ${leagueTeams.length} team(s), plus all editions, draft pools, schedules, backups, themes, and league access roles.`,
+        "Published rankings and blog posts are preserved as snapshots (unassigned from this league).",
+      ],
+      onConfirm: async () => {
+        setBusy(true);
+        const { error } = await supabase
+          .from("leagues")
+          .delete()
+          .eq("id", league.id);
+        setStatusMsg(
+          error ? `Error: ${error.message}` : `Deleted ${league.name}.`
+        );
+        if (!error) revalidateStatsCache({ scope: "settings" });
+        await refreshAll();
+        setBusy(false);
+      },
+    });
   }
 
+  function handleDeleteSeason(season: Season) {
+    const sDivs = divisions.filter((d) => d.season_id === season.id);
+    const sDivIds = new Set(sDivs.map((d) => d.id));
+    const sEds = editions.filter((e) => e.season_id === season.id);
+    const sTeams = teams.filter((t) => sDivIds.has(t.division_id));
+    const sPlayers = seasonPlayers.filter((p) => p.season_id === season.id);
 
-  async function handleDeleteSeason(season: Season) {
-    if (
-      !window.confirm(
-        `Delete season "${season.name}" and its divisions/editions/teams? Existing published rankings will be preserved.`
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.from("seasons").delete().eq("id", season.id);
-    setStatusMsg(error ? `Error: ${error.message}` : `Deleted ${season.name}.`);
-    if (!error) revalidateStatsCache({ seasonId: season.id });
-    await refreshAll();
-    setBusy(false);
+    setPendingDelete({
+      title: "Delete Season",
+      entityLabel: "Season",
+      requiredName: season.name,
+      isHighRiskActive: season.is_active,
+      activeWarningText: "This season is currently ACTIVE on the live site!",
+      summary: `You are about to permanently delete season "${season.name}".`,
+      impacts: [
+        `Permanently deletes ${sDivs.length} division(s), ${sEds.length} edition(s), ${sTeams.length} team(s), ${sPlayers.length} draft pool player(s), plus schedules, playoff brackets, and config backups.`,
+        "Published rankings and blog posts are preserved as snapshots (unassigned from this season).",
+      ],
+      onConfirm: async () => {
+        setBusy(true);
+        const { error } = await supabase
+          .from("seasons")
+          .delete()
+          .eq("id", season.id);
+        setStatusMsg(
+          error ? `Error: ${error.message}` : `Deleted ${season.name}.`
+        );
+        if (!error) revalidateStatsCache({ seasonId: season.id });
+        await refreshAll();
+        setBusy(false);
+      },
+    });
   }
 
+  function handleDeleteDivision(division: Division) {
+    const divTeams = teams.filter((t) => t.division_id === division.id);
+    const parentSeason = seasons.find((s) => s.id === division.season_id);
 
-  async function handleDeleteDivision(division: Division) {
-    if (
-      !window.confirm(
-        `Delete division "${division.name}" and its teams? Existing published rankings will be preserved.`
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase
-      .from("divisions")
-      .delete()
-      .eq("id", division.id);
-    setStatusMsg(
-      error ? `Error: ${error.message}` : `Deleted ${division.name}.`
-    );
-    if (!error) revalidateStatsCache({ seasonId: division.season_id });
-    await refreshAll();
-    setBusy(false);
+    setPendingDelete({
+      title: "Delete Division",
+      entityLabel: "Division",
+      requiredName: division.name,
+      isHighRiskActive: Boolean(parentSeason?.is_active && divTeams.length > 0),
+      activeWarningText:
+        "This division belongs to an ACTIVE season and has active teams.",
+      summary: `You are about to permanently delete division "${division.name}".`,
+      impacts: [
+        `Permanently deletes ${divTeams.length} team(s), their captains, and scheduled matches in this division.`,
+        "Published rankings are preserved as snapshots.",
+      ],
+      onConfirm: async () => {
+        setBusy(true);
+        const { error } = await supabase
+          .from("divisions")
+          .delete()
+          .eq("id", division.id);
+        setStatusMsg(
+          error ? `Error: ${error.message}` : `Deleted ${division.name}.`
+        );
+        if (!error) revalidateStatsCache({ seasonId: division.season_id });
+        await refreshAll();
+        setBusy(false);
+      },
+    });
   }
 
+  function handleDeleteTeam(team: Team) {
+    const parentDiv = divisions.find((d) => d.id === team.division_id);
+    const parentSeason = parentDiv
+      ? seasons.find((s) => s.id === parentDiv.season_id)
+      : undefined;
 
-  async function handleDeleteTeam(team: Team) {
-    if (
-      !window.confirm(
-        `Delete team "${team.name}"? Existing published rankings will keep their snapshot.`
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.from("teams").delete().eq("id", team.id);
-    setStatusMsg(error ? `Error: ${error.message}` : `Deleted ${team.name}.`);
-    if (!error) revalidateStatsCache();
-    await refreshAll();
-    setBusy(false);
+    setPendingDelete({
+      title: "Delete Team",
+      entityLabel: "Team",
+      requiredName: team.name,
+      isHighRiskActive: Boolean(parentSeason?.is_active),
+      activeWarningText: "This team belongs to an ACTIVE season.",
+      summary: `You are about to permanently delete team "${team.name}".`,
+      impacts: [
+        "Team captains for this team are removed, and the team drops from active Stats standings (historical synced match data is kept and reconnects if the team is re-added).",
+        "Published rankings and Consensus keep the team's name and roster snapshot.",
+      ],
+      onConfirm: async () => {
+        setBusy(true);
+        const { error } = await supabase
+          .from("teams")
+          .delete()
+          .eq("id", team.id);
+        setStatusMsg(
+          error ? `Error: ${error.message}` : `Deleted ${team.name}.`
+        );
+        if (!error) revalidateStatsCache();
+        await refreshAll();
+        setBusy(false);
+      },
+    });
   }
 
+  function handleDeleteEdition(ed: Edition) {
+    const assignedCount = publishedBallots.filter(
+      (b) => b.edition_id === ed.id
+    ).length;
 
-  async function handleDeleteEdition(ed: Edition) {
-    if (
-      !window.confirm(
-        `Delete edition "${ed.name}"? Existing published rankings will be preserved.`
-      )
-    ) {
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.from("editions").delete().eq("id", ed.id);
-    setStatusMsg(error ? `Error: ${error.message}` : `Deleted ${ed.name}.`);
-    await refreshAll();
-    setBusy(false);
+    setPendingDelete({
+      title: "Delete Content Edition",
+      entityLabel: "Edition",
+      requiredName: ed.name,
+      isHighRiskActive: Boolean(ed.is_open && !ed.is_archived),
+      activeWarningText: "This edition is currently OPEN for submissions.",
+      summary: `You are about to permanently delete content edition "${ed.name}".`,
+      impacts: [
+        assignedCount > 0
+          ? `${assignedCount} published ranking(s) in this edition will NOT be deleted — they remain viewable via their links with snapshot metadata.`
+          : "Any published rankings in this edition will NOT be deleted — they remain viewable via their links with snapshot metadata.",
+        "However, they become unassigned from this edition and will drop out of Consensus until reassigned using Moderation → Move Ballot.",
+      ],
+      onConfirm: async () => {
+        setBusy(true);
+        const { error } = await supabase
+          .from("editions")
+          .delete()
+          .eq("id", ed.id);
+        setStatusMsg(error ? `Error: ${error.message}` : `Deleted ${ed.name}.`);
+        await refreshAll();
+        setBusy(false);
+      },
+    });
   }
 
 
@@ -2499,6 +2605,10 @@ export function AdminDashboard({
           </div>
         </div>
       )}
+      <ConfirmDeleteModal
+        config={pendingDelete}
+        onClose={() => setPendingDelete(null)}
+      />
     </RetroWindow>
   );
 }

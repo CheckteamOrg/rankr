@@ -104,7 +104,11 @@ export function OverlayEditorBanner({
             {overlayCount > 0 && (
               <button
                 type="button"
-                onClick={onClearAll}
+                onClick={() => {
+                  if (window.confirm("Remove all overlays from this graphic?")) {
+                    onClearAll();
+                  }
+                }}
                 className="xp-btn xp-btn-danger text-xs"
               >
                 <Trash2 className="w-3.5 h-3.5" />

@@ -113,6 +113,13 @@ export function AdminLeagueAccessPanel({
   }
 
   async function handleRemoveOperator(row: LeagueOperator) {
+    if (
+      !window.confirm(
+        `Remove league operator "${row.label || row.discord_id}"?`
+      )
+    ) {
+      return;
+    }
     const { error } = await supabase
       .from("league_operators")
       .delete()
@@ -154,6 +161,13 @@ export function AdminLeagueAccessPanel({
   }
 
   async function handleRemoveLeagueCreator(row: LeagueAllowedUser) {
+    if (
+      !window.confirm(
+        `Remove league creator approval for "${row.label || row.discord_id}"?`
+      )
+    ) {
+      return;
+    }
     const { error } = await supabase
       .from("league_allowed_users")
       .delete()
