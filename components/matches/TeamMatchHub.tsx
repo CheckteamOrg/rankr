@@ -22,6 +22,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Crown,
   ExternalLink,
   History,
   KeyRound,
@@ -931,12 +932,12 @@ export function TeamMatchHub({
             )}
           </div>
 
-          {/* Block 2: Roster Panel */}
+          {/* Block 2: My Team Panel */}
           <div className="lg:col-span-4 xp-panel p-4 space-y-3">
             <div className="flex items-center gap-2 border-b border-white/10 pb-2.5">
               <Users className="w-4 h-4 text-[#f0c020] shrink-0" />
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020] truncate">
-                Roster
+                My Team
               </h2>
             </div>
 
@@ -973,39 +974,73 @@ export function TeamMatchHub({
             </Link>
 
             <div className="space-y-1">
-              {myRoster.map((slot, idx) => {
-                const meta = getRoleMeta(slot.role as LeagueRole);
-                const pHref = resolvePlayerHref(slot.name);
-                const displayName = slot.name.split("#")[0].trim();
+              {(() => {
+                const captainClean = myTeam.captain?.trim().toLowerCase() ?? "";
+                const captainShort = captainClean.split("#")[0].trim();
+                const captainMatchedInRoster =
+                  Boolean(captainShort) &&
+                  myRoster.some((s) => {
+                    const n = s.name.split("#")[0].trim().toLowerCase();
+                    return n === captainShort || s.name.trim().toLowerCase() === captainClean;
+                  });
                 return (
-                  <div
-                    key={`${slot.role}-${idx}`}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-white/10 text-xs"
-                  >
-                    <img
-                      src={meta.icon}
-                      alt={meta.label}
-                      className="w-4 h-4 object-contain shrink-0"
-                    />
-                    <span className="text-[10px] font-bold uppercase text-[#a6a89e] w-14 shrink-0">
-                      {meta.label}
-                    </span>
-                    {pHref ? (
-                      <Link
-                        href={pHref}
-                        prefetch={false}
-                        className="font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
-                      >
-                        {displayName}
-                      </Link>
-                    ) : (
-                      <span className="font-bold text-[#c7c5b8] truncate">
-                        {displayName}
-                      </span>
+                  <>
+                    {myRoster.map((slot, idx) => {
+                      const meta = getRoleMeta(slot.role as LeagueRole);
+                      const pHref = resolvePlayerHref(slot.name);
+                      const displayName = slot.name.split("#")[0].trim();
+                      const isCaptain =
+                        Boolean(captainShort) &&
+                        (displayName.toLowerCase() === captainShort ||
+                          slot.name.trim().toLowerCase() === captainClean);
+                      return (
+                        <div
+                          key={`${slot.role}-${idx}`}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-white/10 text-xs"
+                        >
+                          <img
+                            src={meta.icon}
+                            alt={meta.label}
+                            className="w-4 h-4 object-contain shrink-0"
+                          />
+                          <span className="text-[10px] font-bold uppercase text-[#a6a89e] w-14 shrink-0">
+                            {meta.label}
+                          </span>
+                          {pHref ? (
+                            <Link
+                              href={pHref}
+                              prefetch={false}
+                              className="font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            >
+                              {displayName}
+                            </Link>
+                          ) : (
+                            <span className="font-bold text-[#c7c5b8] truncate">
+                              {displayName}
+                            </span>
+                          )}
+                          {isCaptain && (
+                            <span title="Team Captain" className="shrink-0">
+                              <Crown className="w-3.5 h-3.5 text-[#f0c020]" />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {myTeam.captain?.trim() && !captainMatchedInRoster && (
+                      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-[#f0c020]/25 text-xs">
+                        <Crown className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+                        <span className="text-[10px] font-bold uppercase text-[#a6a89e] w-14 shrink-0">
+                          Captain
+                        </span>
+                        <span className="font-bold text-[#f0c020] truncate">
+                          {myTeam.captain.split("#")[0].trim()}
+                        </span>
+                      </div>
                     )}
-                  </div>
+                  </>
                 );
-              })}
+              })()}
             </div>
           </div>
         </div>
