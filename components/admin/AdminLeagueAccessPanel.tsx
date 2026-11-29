@@ -215,15 +215,9 @@ export function AdminLeagueAccessPanel({
               <Shield className="w-3.5 h-3.5" />
               <span>League Operators ({operatorsForLeague.length})</span>
             </div>
-            {!isSiteAdmin && (
-              <span className="text-[10px] text-[#a6a89e]">
-                Site Admin managed
-              </span>
-            )}
           </div>
 
-          {isSiteAdmin && (
-            <form onSubmit={handleAddOperator} className="space-y-1.5">
+          <form onSubmit={handleAddOperator} className="space-y-1.5">
               <div className="flex flex-wrap gap-1.5">
                 <input
                   type="text"
@@ -296,17 +290,15 @@ export function AdminLeagueAccessPanel({
                         {op.discord_id}
                       </div>
                     </div>
-                    {isSiteAdmin && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleRemoveOperator(op)}
-                        className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a]"
-                        title="Remove operator"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleRemoveOperator(op)}
+                      className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a]"
+                      title="Remove operator"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                   </div>
                 );
               })
