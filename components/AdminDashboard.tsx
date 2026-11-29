@@ -2030,7 +2030,7 @@ export function AdminDashboard({
           href="/admin/stats"
           className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
         >
-          <span>Stats Console</span>
+          <span>Data Management</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </Link>
         <span className="w-px h-5 bg-white/15 mx-0.5 hidden sm:inline-block" aria-hidden="true" />
@@ -2252,15 +2252,6 @@ export function AdminDashboard({
             setSeasons={setSeasons}
             onSaveSeason={handleSaveSeason}
           />
-          {selectedSeason && (
-            <MatchStatsUploader
-              season={selectedSeason}
-              teams={teams}
-              busy={busy}
-              onStatusMsg={setStatusMsg}
-              onRefresh={refreshAll}
-            />
-          )}
           <AdminRecoveryPanel
             isSiteAdmin={isSiteAdmin}
             selectedSeason={selectedSeason}

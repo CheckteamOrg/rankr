@@ -1644,6 +1644,14 @@ export function AdminSchedulePlayoffsTab({
                     );
                   })
                 )}
+                <div className="pt-2 border-t border-white/10 flex justify-end">
+                  <a
+                    href={`/admin/stats?season=${encodeURIComponent(season.slug)}`}
+                    className="text-[11px] font-bold text-[#f0c020] hover:underline"
+                  >
+                    Open Data Management for dataset health, drafts &amp; bulk uploads &rarr;
+                  </a>
+                </div>
               </div>
             </div>
           </div>

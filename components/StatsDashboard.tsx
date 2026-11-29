@@ -111,6 +111,7 @@ interface StatsDashboardProps {
   seasonId: string | null;
   seasonSlug?: string | null;
   isSeasonArchived?: boolean;
+  statsProvider?: "google_sheet" | "supabase_native" | "none";
   allSeasons?: StatsSeasonOption[];
   currentEditionName: string;
   divisions: DivisionItem[];
@@ -162,6 +163,7 @@ export function StatsDashboard({
   seasonId,
   seasonSlug,
   isSeasonArchived = false,
+  statsProvider = "google_sheet",
   allSeasons = [],
   currentEditionName,
   divisions,
@@ -827,6 +829,8 @@ export function StatsDashboard({
         <StatsAdminControls
           isSiteAdmin={isSiteAdmin}
           seasonId={seasonId}
+          seasonName={seasonName}
+          statsProvider={statsProvider}
           ddVersion={ddVersion}
           missingTable={missingTable}
           sheetData={sheetData}

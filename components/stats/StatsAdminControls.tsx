@@ -13,7 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
-import { MatchDraftForm } from "@/components/stats/MatchDraftForm";
+import { StatsDataHubPanel } from "@/components/stats/StatsDataHubPanel";
 import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
 import type { DraftImportSummary } from "@/utils/draftImporter";
 import type {
@@ -57,6 +57,8 @@ export interface AdminControlsSheetSummary {
 interface StatsAdminControlsProps {
   isSiteAdmin?: boolean;
   seasonId: string | null;
+  seasonName?: string;
+  statsProvider?: "google_sheet" | "supabase_native" | "none";
   ddVersion: string;
   missingTable: boolean;
   sheetData: AdminControlsSheetSummary | null;
@@ -83,6 +85,8 @@ interface StatsAdminControlsProps {
 export function StatsAdminControls({
   isSiteAdmin = true,
   seasonId,
+  seasonName = "Selected Season",
+  statsProvider = "google_sheet",
   ddVersion,
   missingTable,
   sheetData,
@@ -108,7 +112,7 @@ export function StatsAdminControls({
   return (
     <>
       <RetroWindow
-        title={isSiteAdmin ? "Stats Console - Admin" : "Stats Console - Operations"}
+        title={isSiteAdmin ? "Data Management — Admin" : "Data Management — Operations"}
         theme="xp"
       >
         <div className="space-y-2.5">
@@ -151,34 +155,44 @@ export function StatsAdminControls({
                   </span>
                 </button>
               )}
-              <button
-                type="button"
-                disabled={importingDrafts || sheetLoading}
-                onClick={onImportMissingDrafts}
-                title="Auto-import missing drafts from configured Schedule / Draft Links Google Sheet tab"
-                className="xp-btn text-xs justify-center disabled:opacity-50"
-              >
-                <Download
-                  className={`w-3.5 h-3.5 text-[#f0c020] ${
-                    importingDrafts ? "animate-pulse" : ""
-                  }`}
-                />
-                <span>
-                  {importingDrafts ? "Importing Drafts..." : "Import Drafts"}
-                </span>
-              </button>
+              {statsProvider === "google_sheet" && (
+                <button
+                  type="button"
+                  disabled={importingDrafts || sheetLoading}
+                  onClick={onImportMissingDrafts}
+                  title="Auto-import missing drafts from configured Schedule / Draft Links Google Sheet tab"
+                  className="xp-btn text-xs justify-center disabled:opacity-50"
+                >
+                  <Download
+                    className={`w-3.5 h-3.5 text-[#f0c020] ${
+                      importingDrafts ? "animate-pulse" : ""
+                    }`}
+                  />
+                  <span>
+                    {importingDrafts ? "Importing Drafts..." : "Import Drafts"}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={sheetLoading}
                 onClick={onRefreshSheet}
-                title="Fetch latest SCDL League stats from the public Google Sheet"
+                title={
+                  statsProvider === "google_sheet"
+                    ? "Fetch latest league stats from the configured Google Sheet"
+                    : "Reload cached stats from the database"
+                }
                 className="xp-btn xp-btn-primary text-xs justify-center disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${sheetLoading ? "animate-spin" : ""}`}
                 />
                 <span>
-                  {sheetLoading ? "Loading Sheet..." : "Refresh Sheet"}
+                  {sheetLoading
+                    ? "Refreshing..."
+                    : statsProvider === "google_sheet"
+                    ? "Refresh Sheet"
+                    : "Refresh Stats"}
                 </span>
               </button>
             </div>
@@ -224,20 +238,20 @@ export function StatsAdminControls({
                 ? {
                     className:
                       "inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-[#451717]/90 border-[#9e3535] text-[#ff857a] font-bold",
-                    label: "Dataset Issue:",
+                    label: "Action Required:",
                     Icon: XCircle,
                   }
                 : severity === "warning"
                 ? {
                     className:
                       "inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-[#2a2210]/90 border-[#c89b3c]/50 text-[#f0c020] font-bold",
-                    label: "Dataset Warning:",
+                    label: "Needs Attention:",
                     Icon: AlertTriangle,
                   }
                 : {
                     className:
                       "inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-[#143320]/90 border-[#3a804d] text-[#7cd438] font-bold",
-                    label: "Dataset OK:",
+                    label: "All Good:",
                     Icon: CheckCircle2,
                   };
             const StatusIcon = badgeMeta.Icon;
@@ -368,9 +382,11 @@ export function StatsAdminControls({
                 <span>
                   <strong>{missing.length}</strong>{" "}
                   {missing.length === 1 ? "game is" : "games are"} missing draft
-                  info (picks/bans in <code>match_drafts</code> /{" "}
-                  <code>data/scdl_drafts.json</code>): {preview}
-                  {remainder > 0 ? ` +${remainder} more` : ""}
+                  picks/bans ({preview}
+                  {remainder > 0 ? ` +${remainder} more` : ""}).{" "}
+                  {statsProvider === "google_sheet"
+                    ? "Click Import Drafts above, or add them manually in Data Import & Overrides → Manual Draft Override."
+                    : "Add them in Data Import & Overrides → Manual Draft Override below."}
                 </span>
               </div>
             );
@@ -441,10 +457,11 @@ export function StatsAdminControls({
             );
           })()}
 
-          <MatchDraftForm
+          <StatsDataHubPanel
             seasonId={seasonId}
+            seasonName={seasonName}
             ddVersion={ddVersion}
-            onSaved={onRefreshSheet}
+            onDataChanged={onRefreshSheet}
             onError={(msg) => setSheetError(msg)}
           />
 

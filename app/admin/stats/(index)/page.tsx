@@ -7,7 +7,7 @@ import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 
 export const metadata: Metadata = {
-  title: "Admin Stats | Rankr",
+  title: "Data Management | Rankr",
 };
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function AdminStatsPage({
   if (!ctx.authorized) {
     return (
       <AdminAccessDenied
-        title="Stats Controls — Access Denied"
+        title="Data Management — Access Denied"
         heading="Access Denied"
         message="You do not have permission to access this page."
       />
@@ -59,6 +59,7 @@ export default async function AdminStatsPage({
       seasonName={ctx.seasonName}
       seasonId={ctx.seasonId}
       seasonSlug={ctx.seasonSlug}
+      statsProvider={ctx.sheetConfig?.provider ?? "google_sheet"}
       allSeasons={ctx.allSeasons}
       currentEditionName={ctx.currentEditionName}
       divisions={ctx.divisions}

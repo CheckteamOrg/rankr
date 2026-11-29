@@ -53,6 +53,6 @@ Set these in **Vercel → Project Settings → Environment Variables** (Producti
 - **Generate / Re-issue Codes:** Open **Schedule & Playoffs** → click **Codes** on any match.
   - If a game already has completed stats, re-issuing prompts for confirmation before soft-superseding the old code and clearing its prior stats.
 - **Retry Failed Webhook Ingest:** In the **Codes** modal, any game with `Ingest Failed` shows the error and a one-click **Retry Ingest** button.
-- **Custom Lobby Without a Code:**
+- **Custom Lobby Without a Code / Manual Overrides:**
   - Per-game: In the **Codes** modal, click **Import ID** on any game row and paste the Riot Match ID (`NA1_...` or numeric ID).
-  - Season-wide: In **Config & Recovery → Manual Stats & Riot Match Import**, paste any Riot Match ID or upload CSV/TSV/Match-V5 JSON.
+  - Season-wide: Open **Data Management (`/admin/stats`) → Data Import & Overrides** to pull any Riot Match ID, upload CSV/TSV/Match-V5 JSON, or add/override draft picks & bans.
