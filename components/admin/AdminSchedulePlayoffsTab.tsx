@@ -488,8 +488,8 @@ export function AdminSchedulePlayoffsTab({
   );
 
   function resolvePreviewSide(
-    teamId: string | null,
-    seed: number | null,
+    teamId: string | null | undefined,
+    seed: number | null | undefined,
     sourceMatchId?: string | null,
     loserSourceMatchId?: string | null
   ): { name: string; logo: string | null; seed: number | null; isPlaceholder: boolean } {
@@ -498,7 +498,7 @@ export function AdminSchedulePlayoffsTab({
       return {
         name: tm?.name ?? (seed ? `Seed #${seed}` : "TBD"),
         logo: tm?.logo_url ?? null,
-        seed,
+        seed: seed ?? null,
         isPlaceholder: !tm,
       };
     }
@@ -525,7 +525,7 @@ export function AdminSchedulePlayoffsTab({
     return {
       name: seed ? `Seed #${seed}` : "TBD",
       logo: null,
-      seed,
+      seed: seed ?? null,
       isPlaceholder: true,
     };
   }
