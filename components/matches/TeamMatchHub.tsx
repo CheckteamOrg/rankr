@@ -1092,7 +1092,7 @@ export function TeamMatchHub({
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <span className="w-[112px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
+                      <span className="min-w-[136px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {m.round_label} · Bo{m.best_of}
                       </span>
                       {isSpotlight ? (
@@ -1229,7 +1229,7 @@ export function TeamMatchHub({
                       >
                         {myWon ? "WIN" : "LOSS"} · {myWins}-{oppWins}
                       </span>
-                      <span className="w-[82px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
+                      <span className="min-w-[92px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {s.roundLabel}
                       </span>
                       <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
@@ -1318,7 +1318,7 @@ export function TeamMatchHub({
                       <span className="w-[92px] text-center px-2.5 py-1 rounded bg-white/5 border border-white/15 text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                         Pending
                       </span>
-                      <span className="w-[82px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
+                      <span className="min-w-[92px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {m.round_label}
                       </span>
                       <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
