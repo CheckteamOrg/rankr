@@ -4,6 +4,7 @@ import { getServiceRoleClient } from "@/utils/moderationServer";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import {
   captureEntitySnapshot,
+  captureStatsDataSnapshot,
   restoreEntitySnapshot,
   type AdminRecoverySnapshotRow,
 } from "@/utils/adminRecoverySnapshots";
@@ -59,6 +60,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ snapshot: data });
   }
 
+  const scope = url.searchParams.get("scope")?.trim();
+  const filterSeasonId = url.searchParams.get("seasonId")?.trim();
+
   let query = adminDb
     .from("admin_recovery_snapshots")
     .select(
@@ -66,6 +70,15 @@ export async function GET(request: Request) {
     )
     .order("created_at", { ascending: false })
     .limit(40);
+
+  if (scope === "stats") {
+    query = query.eq("entity_type", "stats_data_backup");
+    if (filterSeasonId) {
+      query = query.eq("entity_id", filterSeasonId);
+    }
+  } else if (scope === "config") {
+    query = query.neq("entity_type", "stats_data_backup");
+  }
 
   if (!auth.isAdmin) {
     if (auth.operatorLeagueIds.length === 0) {
@@ -113,6 +126,51 @@ export async function POST(request: Request) {
     seasonId?: string;
     snapshotId?: string;
   } | null;
+
+  if (body?.action === "backup_stats") {
+    const seasonId =
+      typeof body.seasonId === "string" ? body.seasonId.trim() : "";
+    if (!seasonId) {
+      return NextResponse.json({ error: "seasonId is required." }, { status: 400 });
+    }
+    const { data: seasonRow } = await adminDb
+      .from("seasons")
+      .select("id, name, league_id")
+      .eq("id", seasonId)
+      .maybeSingle();
+    if (!seasonRow) {
+      return NextResponse.json({ error: "Season not found." }, { status: 404 });
+    }
+    if (
+      !auth.isAdmin &&
+      (!seasonRow.league_id ||
+        !auth.operatorLeagueIds.includes(String(seasonRow.league_id)))
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    try {
+      const res = await captureStatsDataSnapshot(adminDb, {
+        seasonId,
+        label: `Manual Stats Backup — ${seasonRow.name}`,
+        createdBy: auth.user.id,
+        forceSaveEmpty: true,
+      });
+      return NextResponse.json({
+        ok: true,
+        snapshotId: res?.snapshotId ?? null,
+        games: res?.games ?? 0,
+        drafts: res?.drafts ?? 0,
+      });
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error ? err.message : "Failed to create stats backup",
+        },
+        { status: 500 }
+      );
+    }
+  }
 
   if (body?.action === "backup_season") {
     const seasonId =

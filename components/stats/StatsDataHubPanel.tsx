@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   Database,
+  Download,
   FileSpreadsheet,
   KeyRound,
+  RefreshCw,
+  RotateCcw,
   Swords,
   Upload,
 } from "lucide-react";
@@ -20,7 +24,15 @@ interface StatsDataHubPanelProps {
   onError: (msg: string) => void;
 }
 
-type DataHubTab = "riot_id" | "manual_csv" | "draft_override";
+type DataHubTab = "riot_id" | "manual_csv" | "draft_override" | "backup_restore";
+
+interface StatsSnapshotItem {
+  id: string;
+  entity_name: string;
+  summary: { games?: number; drafts?: number } | null;
+  restored_at: string | null;
+  created_at: string;
+}
 
 interface ParsedManualRow {
   game_id: string;
@@ -83,6 +95,128 @@ export function StatsDataHubPanel({
   const [uploadingManual, setUploadingManual] = useState(false);
   const [manualSuccess, setManualSuccess] = useState<string | null>(null);
   const [manualError, setManualError] = useState<string | null>(null);
+
+  // Tab 4: Stats Backup & Restore
+  const [statsSnapshots, setStatsSnapshots] = useState<StatsSnapshotItem[]>([]);
+  const [loadingSnapshots, setLoadingSnapshots] = useState(false);
+  const [creatingBackup, setCreatingBackup] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [backupSuccess, setBackupSuccess] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+
+  const loadStatsSnapshots = useCallback(async () => {
+    if (!seasonId) return;
+    setLoadingSnapshots(true);
+    setBackupError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/snapshots?scope=stats&seasonId=${encodeURIComponent(seasonId)}`
+      );
+      const json = (await res.json().catch(() => null)) as {
+        snapshots?: StatsSnapshotItem[];
+        error?: string;
+      } | null;
+      if (!res.ok) throw new Error(json?.error || "Failed to load restore points");
+      setStatsSnapshots(json?.snapshots ?? []);
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : "Failed to load restore points"
+      );
+    } finally {
+      setLoadingSnapshots(false);
+    }
+  }, [seasonId]);
+
+  useEffect(() => {
+    if (activeTab === "backup_restore" && seasonId) {
+      void loadStatsSnapshots();
+    }
+  }, [activeTab, seasonId, loadStatsSnapshots]);
+
+  async function handleCreateStatsBackup() {
+    if (!seasonId) return;
+    setCreatingBackup(true);
+    setBackupError(null);
+    setBackupSuccess(null);
+    try {
+      const res = await fetch("/api/admin/snapshots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "backup_stats", seasonId }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        games?: number;
+        drafts?: number;
+        error?: string;
+      } | null;
+      if (!res.ok) throw new Error(json?.error || "Backup failed");
+      setBackupSuccess(
+        `Saved restore point (${json?.games ?? 0} games, ${json?.drafts ?? 0} drafts).`
+      );
+      await loadStatsSnapshots();
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : "Backup failed");
+    } finally {
+      setCreatingBackup(false);
+    }
+  }
+
+  async function handleRestoreStatsSnapshot(snap: StatsSnapshotItem) {
+    if (
+      !window.confirm(
+        `Restore "${snap.entity_name}"? This will replace the affected games' stats and drafts with this restore point.`
+      )
+    ) {
+      return;
+    }
+    setRestoringId(snap.id);
+    setBackupError(null);
+    setBackupSuccess(null);
+    try {
+      const res = await fetch("/api/admin/snapshots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "restore", snapshotId: snap.id }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      if (!res.ok) throw new Error(json?.error || "Restore failed");
+      setBackupSuccess(`Restored "${snap.entity_name}".`);
+      await loadStatsSnapshots();
+      onDataChanged();
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : "Restore failed");
+    } finally {
+      setRestoringId(null);
+    }
+  }
+
+  async function handleDownloadStatsSnapshot(snap: StatsSnapshotItem) {
+    try {
+      const res = await fetch(
+        `/api/admin/snapshots?download=${encodeURIComponent(snap.id)}`
+      );
+      const json = (await res.json().catch(() => null)) as {
+        snapshot?: unknown;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.snapshot) {
+        throw new Error(json?.error || "Download failed");
+      }
+      const blob = new Blob([JSON.stringify(json.snapshot, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `stats-backup-${snap.id.slice(0, 8)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : "Download failed");
+    }
+  }
 
   const parsedManual = useMemo<{
     rows: ParsedManualRow[];
@@ -369,6 +503,7 @@ export function StatsDataHubPanel({
               ["riot_id", "Riot Match ID", KeyRound],
               ["manual_csv", "Manual Stats (CSV / JSON)", FileSpreadsheet],
               ["draft_override", "Manual Draft Override", Swords],
+              ["backup_restore", "Backup & Restore", Archive],
             ] as const
           ).map(([key, label, Icon]) => (
             <button
@@ -548,6 +683,118 @@ export function StatsDataHubPanel({
               onSaved={onDataChanged}
               onError={onError}
             />
+          </div>
+        )}
+
+        {/* TAB 4: BACKUP & RESTORE */}
+        {activeTab === "backup_restore" && (
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="text-[11px] text-[#a6a89e]">
+                Automatic restore points are saved whenever existing match stats
+                are overwritten. You can also create a manual restore point for{" "}
+                <strong>{seasonName}</strong> anytime.
+              </p>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={creatingBackup || !seasonId}
+                  onClick={() => void handleCreateStatsBackup()}
+                  className="xp-btn xp-btn-primary text-xs"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>
+                    {creatingBackup ? "Saving..." : "Snapshot Season Stats Now"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loadingSnapshots || !seasonId}
+                  onClick={() => void loadStatsSnapshots()}
+                  className="xp-btn text-xs"
+                  title="Refresh restore points"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${
+                      loadingSnapshots ? "animate-spin" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {backupSuccess && (
+              <div className="p-2 bg-[#143320]/90 border border-[#3a804d] rounded text-[11px] text-[#7cd438] flex items-center gap-2 font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{backupSuccess}</span>
+              </div>
+            )}
+            {backupError && (
+              <div className="p-2 bg-[#451717]/90 border border-[#9e3535] rounded text-[11px] text-[#ff857a] flex items-center gap-2 font-bold break-words">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>{backupError}</span>
+              </div>
+            )}
+
+            {loadingSnapshots ? (
+              <div className="text-[11px] text-[#a6a89e] py-2">
+                Loading restore points...
+              </div>
+            ) : statsSnapshots.length === 0 ? (
+              <div className="xp-inset p-3 text-[11px] text-[#a6a89e]">
+                No stats restore points saved for this season yet.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {statsSnapshots.map((snap) => (
+                  <div
+                    key={snap.id}
+                    className="xp-inset p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs font-bold text-[#f0ede0] truncate">
+                        {snap.entity_name}
+                      </div>
+                      <div className="text-[10px] text-[#a6a89e] flex flex-wrap gap-x-2">
+                        <span>
+                          {new Date(snap.created_at).toLocaleString()}
+                        </span>
+                        <span>
+                          {snap.summary?.games ?? 0} game(s) ·{" "}
+                          {snap.summary?.drafts ?? 0} draft(s)
+                        </span>
+                        {snap.restored_at && (
+                          <span className="text-[#7cd438] font-bold">
+                            Restored
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={restoringId === snap.id}
+                        onClick={() => void handleRestoreStatsSnapshot(snap)}
+                        className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>
+                          {restoringId === snap.id ? "Restoring..." : "Restore"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadStatsSnapshot(snap)}
+                        className="xp-btn text-[11px] px-2 py-1"
+                        title="Download JSON backup"
+                      >
+                        <Download className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

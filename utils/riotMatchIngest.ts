@@ -5,6 +5,7 @@ import {
   getLatestDdragonVersion,
 } from "@/utils/riotApi";
 import { normalizeRoster } from "@/utils/roles";
+import { captureStatsDataSnapshot } from "@/utils/adminRecoverySnapshots";
 
 export interface IngestRiotMatchParams {
   adminDb: SupabaseClient;
@@ -442,6 +443,17 @@ export async function ingestRiotMatchById(
       source: params.source ?? "riot_tournament_v5",
     };
   });
+
+  // Best-effort pre-overwrite snapshot if this game already exists
+  try {
+    await captureStatsDataSnapshot(params.adminDb, {
+      seasonId: params.seasonId,
+      gameIds: [gameId],
+      label: `Pre-Riot Ingest (Game ${gameId})`,
+    });
+  } catch {
+    // Non-fatal: never block ingest if snapshot fails
+  }
 
   // Deduplicate by (season_id, game_id)
   const { error: delErr } = await params.adminDb

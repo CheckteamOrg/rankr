@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import { getServiceRoleClient } from "@/utils/moderationServer";
+import { captureStatsDataSnapshot } from "@/utils/adminRecoverySnapshots";
 
 interface IncomingParticipantRow {
   game_id: string;
@@ -79,6 +81,19 @@ export async function POST(req: Request) {
     );
 
     if (gameIds.length > 0) {
+      const adminDb = getServiceRoleClient();
+      if (adminDb) {
+        try {
+          await captureStatsDataSnapshot(adminDb, {
+            seasonId,
+            gameIds,
+            label: `Pre-Manual Upload (${gameIds.length} game${gameIds.length === 1 ? "" : "s"})`,
+            createdBy: auth.user.id,
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
       const { error: delError } = await supabase
         .from("league_game_participants")
         .delete()

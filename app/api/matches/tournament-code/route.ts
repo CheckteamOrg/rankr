@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getServiceRoleClient } from "@/utils/moderationServer";
+import { captureStatsDataSnapshot } from "@/utils/adminRecoverySnapshots";
 import { generateTournamentCodeForMatch } from "@/utils/riotTournamentApi";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -315,6 +316,16 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: supErr.message }, { status: 500 });
       }
       if (forceReplaceCompleted && existing.riot_game_id) {
+        try {
+          await captureStatsDataSnapshot(adminDb, {
+            seasonId: String(match.season_id),
+            gameIds: [existing.riot_game_id],
+            label: `Pre-Code Re-issue (Game ${existing.riot_game_id})`,
+            createdBy: auth.user.id,
+          });
+        } catch {
+          // Non-fatal
+        }
         await adminDb
           .from("league_game_participants")
           .delete()

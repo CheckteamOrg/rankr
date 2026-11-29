@@ -16,7 +16,7 @@ const ALLOWED_TYPES = new Set<RecoveryEntityType>([
 ]);
 
 const TABLE_BY_TYPE: Record<
-  Exclude<RecoveryEntityType, "manual_season_backup">,
+  Exclude<RecoveryEntityType, "manual_season_backup" | "stats_data_backup">,
   string
 > = {
   league: "leagues",
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const tableName = TABLE_BY_TYPE[entityType];
+    const tableName = TABLE_BY_TYPE[entityType as keyof typeof TABLE_BY_TYPE];
     const { error: delErr } = await adminDb
       .from(tableName)
       .delete()

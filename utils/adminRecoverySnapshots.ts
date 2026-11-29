@@ -6,7 +6,8 @@ export type RecoveryEntityType =
   | "division"
   | "edition"
   | "team"
-  | "manual_season_backup";
+  | "manual_season_backup"
+  | "stats_data_backup";
 
 export interface RecoverySnapshotSummary {
   seasons: number;
@@ -19,6 +20,8 @@ export interface RecoverySnapshotSummary {
   rankingsLinked: number;
   entriesLinked: number;
   blogsLinked: number;
+  games?: number;
+  drafts?: number;
 }
 
 export interface RecoverySnapshotPayload {
@@ -36,6 +39,7 @@ export interface RecoverySnapshotPayload {
   tournament_codes: Record<string, unknown>[];
   season_config_backups: Record<string, unknown>[];
   league_game_participants: Record<string, unknown>[];
+  match_drafts_rows?: Record<string, unknown>[];
   links: {
     rankings: {
       id: string;
@@ -504,6 +508,121 @@ export async function captureEntitySnapshot(
   return { entityName, leagueId, summary, payload };
 }
 
+export async function captureStatsDataSnapshot(
+  adminDb: SupabaseClient,
+  opts: {
+    seasonId: string;
+    gameIds?: string[];
+    label: string;
+    createdBy?: string | null;
+    forceSaveEmpty?: boolean;
+  }
+): Promise<{ snapshotId: string; games: number; drafts: number } | null> {
+  const { seasonId, gameIds, label, createdBy = null, forceSaveEmpty = false } = opts;
+
+  const { data: seasonRow } = await adminDb
+    .from("seasons")
+    .select("id, name, league_id")
+    .eq("id", seasonId)
+    .maybeSingle();
+
+  if (!seasonRow) return null;
+
+  let partQuery = adminDb
+    .from("league_game_participants")
+    .select("*")
+    .eq("season_id", seasonId);
+  if (gameIds && gameIds.length > 0) {
+    partQuery = partQuery.in("game_id", gameIds);
+  }
+  const { data: participants } = await partQuery;
+  const partRows = (participants ?? []) as Record<string, unknown>[];
+
+  let draftsQuery = adminDb
+    .from("match_drafts")
+    .select("*")
+    .eq("season_id", seasonId);
+  if (gameIds && gameIds.length > 0) {
+    draftsQuery = draftsQuery.in("game_id", gameIds);
+  }
+  const { data: drafts } = await draftsQuery;
+  const draftRows = (drafts ?? []) as Record<string, unknown>[];
+
+  if (!forceSaveEmpty && partRows.length === 0 && draftRows.length === 0) {
+    return null;
+  }
+
+  const distinctGames = new Set(
+    partRows.map((r) => String(r.game_id ?? "")).filter(Boolean)
+  ).size;
+
+  const payload: RecoverySnapshotPayload = {
+    leagues: [],
+    division_themes: [],
+    league_operators: [],
+    league_allowed_users: [],
+    seasons: [],
+    divisions: [],
+    editions: [],
+    teams: [],
+    team_captains: [],
+    season_players: [],
+    season_matches: [],
+    tournament_codes: [],
+    season_config_backups: [],
+    league_game_participants: partRows,
+    match_drafts_rows: draftRows,
+    links: {
+      rankings: [],
+      ranking_entries: [],
+      blogs: [],
+      match_drafts: [],
+      league_match_records: [],
+      season_matches_team_links: [],
+      riot_player_stats_cache: [],
+    },
+  };
+
+  const summary: RecoverySnapshotSummary = {
+    seasons: 1,
+    divisions: 0,
+    editions: 0,
+    teams: 0,
+    captains: 0,
+    seasonPlayers: 0,
+    matches: distinctGames,
+    rankingsLinked: 0,
+    entriesLinked: 0,
+    blogsLinked: 0,
+    games: distinctGames,
+    drafts: draftRows.length,
+  };
+
+  const { data: inserted, error } = await adminDb
+    .from("admin_recovery_snapshots")
+    .insert({
+      entity_type: "stats_data_backup",
+      entity_id: seasonId,
+      entity_name: label,
+      league_id: seasonRow.league_id ?? null,
+      summary,
+      payload,
+      created_by: createdBy,
+    })
+    .select("id")
+    .single();
+
+  if (error || !inserted) {
+    throw new Error(error?.message || "Failed to save stats snapshot");
+  }
+
+  return {
+    snapshotId: String(inserted.id),
+    games: distinctGames,
+    drafts: draftRows.length,
+  };
+}
+
 async function upsertRows(
   adminDb: SupabaseClient,
   table: string,
@@ -527,6 +646,45 @@ export async function restoreEntitySnapshot(
   const { entity_type: entityType, payload } = snapshot;
 
   try {
+    if (entityType === "stats_data_backup") {
+      const partRows = payload.league_game_participants ?? [];
+      const bySeasonGame = new Map<string, { seasonId: string; gameId: string }>();
+      for (const r of partRows) {
+        const sId = String(r.season_id ?? "");
+        const gId = String(r.game_id ?? "");
+        if (sId && gId) bySeasonGame.set(`${sId}::${gId}`, { seasonId: sId, gameId: gId });
+      }
+      for (const { seasonId, gameId } of bySeasonGame.values()) {
+        await adminDb
+          .from("league_game_participants")
+          .delete()
+          .eq("season_id", seasonId)
+          .eq("game_id", gameId);
+      }
+      if (partRows.length > 0) {
+        const { error: insErr } = await adminDb
+          .from("league_game_participants")
+          .insert(partRows);
+        if (insErr) {
+          throw new Error(`Failed restoring league_game_participants: ${insErr.message}`);
+        }
+      }
+      const draftRows = payload.match_drafts_rows ?? [];
+      if (draftRows.length > 0) {
+        const { error: draftErr } = await adminDb
+          .from("match_drafts")
+          .upsert(draftRows, { onConflict: "game_id" });
+        if (draftErr) {
+          throw new Error(`Failed restoring match_drafts: ${draftErr.message}`);
+        }
+      }
+      await adminDb
+        .from("admin_recovery_snapshots")
+        .update({ restored_at: new Date().toISOString() })
+        .eq("id", snapshot.id);
+      return { ok: true };
+    }
+
     // Verify parent existence before restoring child entities
     if (
       (entityType === "season" || entityType === "manual_season_backup") &&

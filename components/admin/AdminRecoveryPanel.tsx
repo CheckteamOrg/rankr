@@ -60,6 +60,10 @@ const ENTITY_BADGE: Record<RecoveryEntityType, { label: string; cls: string }> =
       label: "MANUAL BACKUP",
       cls: "bg-[#22c55e]/20 text-[#86efac] border-[#22c55e]/40",
     },
+    stats_data_backup: {
+      label: "STATS BACKUP",
+      cls: "bg-[#38bdf8]/20 text-[#7dd3fc] border-[#38bdf8]/40",
+    },
   };
 
 function formatSummary(s: Partial<RecoverySnapshotSummary> | null): string {
@@ -94,7 +98,7 @@ export function AdminRecoveryPanel({
   const loadSnapshots = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/snapshots");
+      const res = await fetch("/api/admin/snapshots?scope=config");
       const json = (await res.json().catch(() => null)) as {
         snapshots?: SnapshotListItem[];
         migrationRequired?: boolean;
