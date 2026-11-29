@@ -182,7 +182,6 @@ export function TeamMatchHub({
   function isMatchPastOrDone(m: SeasonMatch): boolean {
     if (m.status === "completed") return true;
     if (findPlayedSeriesForMatch(m)) return true;
-    if (m.status === "live") return false;
     if (m.scheduled_at) {
       const ts = Date.parse(m.scheduled_at);
       if (!Number.isNaN(ts) && Date.now() - ts > PAST_GRACE_MS) {
@@ -206,8 +205,6 @@ export function TeamMatchHub({
   const upcomingMatches = myMatches
     .filter((m) => !isMatchPastOrDone(m))
     .sort((a, b) => {
-      if (a.status === "live" && b.status !== "live") return -1;
-      if (b.status === "live" && a.status !== "live") return 1;
       if (a.scheduled_at && b.scheduled_at) {
         const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
         if (!Number.isNaN(diff) && diff !== 0) return diff;
@@ -702,11 +699,6 @@ export function TeamMatchHub({
                       {isSpotlight && (
                         <span className="px-1.5 py-0.5 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[9px] font-extrabold uppercase text-[#f0c020] shrink-0">
                           Next
-                        </span>
-                      )}
-                      {m.status === "live" && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#7cd438]/20 border border-[#7cd438]/50 text-[9px] font-extrabold uppercase text-[#7cd438] shrink-0">
-                          Live
                         </span>
                       )}
                       {played ? (

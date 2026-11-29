@@ -716,20 +716,6 @@ export function AdminSchedulePlayoffsTab({
                       <option value={3}>Bo3</option>
                       <option value={5}>Bo5</option>
                     </select>
-                    <select
-                      value={m.status}
-                      disabled={isDisabled}
-                      onChange={(e) =>
-                        handleUpdateMatch(m.id, {
-                          status: e.target.value as SeasonMatch["status"],
-                        })
-                      }
-                      className="xp-inset px-1.5 py-0.5 text-[11px]"
-                    >
-                      <option value="scheduled">Scheduled</option>
-                      <option value="live">Live</option>
-                      <option value="completed">Completed</option>
-                    </select>
                     <button
                       type="button"
                       disabled={isDisabled}
