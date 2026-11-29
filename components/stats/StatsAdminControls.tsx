@@ -460,6 +460,7 @@ export function StatsAdminControls({
           <StatsDataHubPanel
             seasonId={seasonId}
             seasonName={seasonName}
+            statsProvider={statsProvider}
             ddVersion={ddVersion}
             onDataChanged={onRefreshSheet}
             onError={(msg) => setSheetError(msg)}

@@ -19,6 +19,7 @@ import { MatchDraftForm } from "@/components/stats/MatchDraftForm";
 interface StatsDataHubPanelProps {
   seasonId: string | null;
   seasonName: string;
+  statsProvider?: "google_sheet" | "supabase_native" | "none";
   ddVersion: string;
   onDataChanged: () => void;
   onError: (msg: string) => void;
@@ -76,6 +77,7 @@ function splitCsvLine(line: string, delim: string): string[] {
 export function StatsDataHubPanel({
   seasonId,
   seasonName,
+  statsProvider = "google_sheet",
   ddVersion,
   onDataChanged,
   onError,
@@ -150,8 +152,13 @@ export function StatsDataHubPanel({
         error?: string;
       } | null;
       if (!res.ok) throw new Error(json?.error || "Backup failed");
+      const gamesCount = json?.games ?? 0;
+      const gamesLabel =
+        statsProvider === "google_sheet" && gamesCount === 0
+          ? "0 native DB games (Google Sheet-backed)"
+          : `${gamesCount} game(s)`;
       setBackupSuccess(
-        `Saved restore point (${json?.games ?? 0} games, ${json?.drafts ?? 0} drafts).`
+        `Saved restore point (${gamesLabel}, ${json?.drafts ?? 0} draft(s)).`
       );
       await loadStatsSnapshots();
     } catch (err) {
@@ -760,8 +767,11 @@ export function StatsDataHubPanel({
                           {new Date(snap.created_at).toLocaleString()}
                         </span>
                         <span>
-                          {snap.summary?.games ?? 0} game(s) ·{" "}
-                          {snap.summary?.drafts ?? 0} draft(s)
+                          {statsProvider === "google_sheet" &&
+                          (snap.summary?.games ?? 0) === 0
+                            ? "0 native DB games (Google Sheet-backed)"
+                            : `${snap.summary?.games ?? 0} game(s)`}{" "}
+                          · {snap.summary?.drafts ?? 0} draft(s)
                         </span>
                         {snap.restored_at && (
                           <span className="text-[#7cd438] font-bold">
