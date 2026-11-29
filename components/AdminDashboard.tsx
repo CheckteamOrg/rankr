@@ -26,6 +26,7 @@ import type {
 } from "@/types/database";
 import { AdminDivisionsEditionsTab } from "@/components/admin/AdminDivisionsEditionsTab";
 import { AdminRecoveryPanel } from "@/components/admin/AdminRecoveryPanel";
+import { AdminSeasonConfigPanel } from "@/components/admin/AdminSeasonConfigPanel";
 import {
   ConfirmDeleteModal,
   type ConfirmDeleteConfig,
@@ -36,7 +37,10 @@ import {
 } from "@/components/admin/AdminModerationTab";
 import { AdminPlayersTab } from "@/components/admin/AdminPlayersTab";
 import { AdminSchedulePlayoffsTab } from "@/components/admin/AdminSchedulePlayoffsTab";
-import { AdminSeasonsTab } from "@/components/admin/AdminSeasonsTab";
+import {
+  AdminSeasonsTab,
+  type SeasonLifecycleStatus,
+} from "@/components/admin/AdminSeasonsTab";
 import { AdminTeamsTab } from "@/components/admin/AdminTeamsTab";
 import { MatchStatsUploader } from "@/components/admin/AdminDataImportPanel";
 import { RetroWindow } from "@/components/RetroWindow";
@@ -129,12 +133,13 @@ export function AdminDashboard({
 
   const validTabs = [
     "seasons",
+    "moderation",
+    "config",
     "divisions",
     "editions",
     "players",
     "teams",
     "schedule",
-    "moderation",
   ] as const;
   type AdminTab = (typeof validTabs)[number];
   const initialTabParam = searchParams.get("tab");
@@ -296,9 +301,7 @@ export function AdminDashboard({
   const [newLeagueName, setNewLeagueName] = useState("");
   const [newLeagueShortName, setNewLeagueShortName] = useState("");
   const [newSeasonName, setNewSeasonName] = useState("");
-  const [newSeasonLeagueId, setNewSeasonLeagueId] = useState(
-    initialLeagues[0]?.id ?? ""
-  );
+  const [newSeasonLeagueId, setNewSeasonLeagueId] = useState("");
 
   // Ensure league/team ID selectors stay valid if a league or team is deleted
   useEffect(() => {
@@ -1030,13 +1033,28 @@ export function AdminDashboard({
   }
 
 
-  async function handleToggleSeasonActive(season: Season) {
+  async function handleSetSeasonStatus(
+    season: Season,
+    nextStatus: SeasonLifecycleStatus
+  ) {
+    if (
+      nextStatus === "archived" &&
+      !window.confirm(
+        `Archive "${season.name}"? Archived seasons become read-only historical snapshots in Past Seasons.`
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     await supabase
       .from("seasons")
-      .update({ is_active: !season.is_active })
+      .update({
+        is_active: nextStatus === "active",
+        is_archived: nextStatus === "archived",
+      })
       .eq("id", season.id);
-    revalidateStatsCache();
+    revalidateStatsCache({ seasonId: season.id });
+    revalidateStatsCache({ scope: "content" });
     await refreshAll();
     setBusy(false);
   }
@@ -1991,16 +2009,31 @@ export function AdminDashboard({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5 mb-4 pb-2 border-b border-white/10">
+      <div className="flex flex-wrap items-center gap-1.5 mb-4 pb-2 border-b border-white/10">
         {(
           [
-            ["seasons", "Seasons"],
+            ["seasons", "Leagues & Seasons"],
+            ["moderation", "Moderation"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => handleSelectTab(key)}
+            className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="w-px h-5 bg-white/15 mx-0.5 hidden sm:inline-block" aria-hidden="true" />
+        {(
+          [
+            ["config", "Config & Recovery"],
             ["divisions", "Divisions"],
             ["editions", "Content Editions"],
             ["players", "Draft Player Pool"],
             ["teams", "Teams"],
             ["schedule", "Schedule & Playoffs"],
-            ["moderation", "Moderation"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -2053,7 +2086,8 @@ export function AdminDashboard({
         </div>
       )}
 
-      {(tab === "divisions" ||
+      {(tab === "config" ||
+        tab === "divisions" ||
         tab === "editions" ||
         tab === "teams" ||
         tab === "schedule" ||
@@ -2209,10 +2243,28 @@ export function AdminDashboard({
         />
       )}
 
+      {/* TAB: CONFIG & RECOVERY */}
+      {tab === "config" && (
+        <div className="space-y-4">
+          <AdminSeasonConfigPanel
+            season={selectedSeason}
+            busy={busy}
+            setSeasons={setSeasons}
+            onSaveSeason={handleSaveSeason}
+          />
+          <AdminRecoveryPanel
+            isSiteAdmin={isSiteAdmin}
+            selectedSeason={selectedSeason}
+            refreshKey={recoveryRefreshKey}
+            onRestored={refreshAll}
+            onStatusMsg={(msg) => setStatusMsg(msg)}
+          />
+        </div>
+      )}
+
       {/* TAB 2: SETUP SEASONS (Leagues & Seasons) */}
       {tab === "seasons" && (
-        <>
-          <AdminSeasonsTab
+        <AdminSeasonsTab
           busy={busy}
           isSiteAdmin={isSiteAdmin}
           leagues={leagues}
@@ -2233,18 +2285,11 @@ export function AdminDashboard({
           onLeagueLogoUpload={handleLeagueLogoUpload}
           onAddSeason={handleAddSeason}
           onSaveSeason={handleSaveSeason}
-          onToggleSeasonActive={handleToggleSeasonActive}
+          onSetSeasonStatus={(s, nextStatus) =>
+            void handleSetSeasonStatus(s, nextStatus)
+          }
           onDeleteSeason={handleDeleteSeason}
         />
-          <AdminRecoveryPanel
-            isSiteAdmin={isSiteAdmin}
-            seasons={seasons}
-            selectedSeasonId={selectedSeasonId}
-            refreshKey={recoveryRefreshKey}
-            onRestored={refreshAll}
-            onStatusMsg={(msg) => setStatusMsg(msg)}
-          />
-        </>
       )}
 
       {/* TAB: DIVISIONS OR CONTENT EDITIONS */}

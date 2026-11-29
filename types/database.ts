@@ -157,6 +157,7 @@ export interface Season {
   name: string;
   slug: string;
   is_active: boolean;
+  is_archived?: boolean;
   roster_type?: SeasonRosterType | null;
   season_structure?: SeasonStructure | null;
   default_best_of?: number | null;

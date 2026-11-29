@@ -236,8 +236,19 @@ export function HomeView({ data }: { data: HomeData }) {
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#a6a89e]">
-                  Past Seasons
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#a6a89e]">
+                    Past Seasons
+                  </div>
+                  {data.archivedSeasons.length > 0 && (
+                    <Link
+                      href="/past-seasons"
+                      prefetch={false}
+                      className="text-[11px] font-bold text-[#f0c020] hover:underline"
+                    >
+                      View All ({data.archivedSeasons.length}) &rarr;
+                    </Link>
+                  )}
                 </div>
                 {data.archivedSeasons.length === 0 ? (
                   <div className="xp-inset p-3 text-xs text-[#a6a89e]">
@@ -245,10 +256,10 @@ export function HomeView({ data }: { data: HomeData }) {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {data.archivedSeasons.map((season) => (
+                    {data.archivedSeasons.slice(0, 4).map((season) => (
                       <div
                         key={season.id}
-                        className="xp-panel p-2.5 flex items-center justify-between gap-2"
+                        className="xp-panel p-2.5 flex flex-wrap items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
@@ -258,23 +269,29 @@ export function HomeView({ data }: { data: HomeData }) {
                             {season.name}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFocus(
-                              focusedSlug === season.slug ? "" : season.slug
-                            )
-                          }
-                          className={`xp-btn text-xs shrink-0 ${
-                            focusedSlug === season.slug
-                              ? "xp-btn-primary"
-                              : shouldGlowFocus
-                              ? "xp-btn-gold shadow-[0_0_14px_rgba(240,192,32,0.5)] animate-pulse"
-                              : ""
-                          }`}
-                        >
-                          {focusedSlug === season.slug ? "Focused ✓" : "Focus"}
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Link
+                            href={`/stats?season=${encodeURIComponent(season.slug)}`}
+                            prefetch={false}
+                            className="xp-btn text-[10px] px-2 py-0.5"
+                          >
+                            Stats
+                          </Link>
+                          <Link
+                            href={`/consensus?season=${encodeURIComponent(season.slug)}`}
+                            prefetch={false}
+                            className="xp-btn text-[10px] px-2 py-0.5"
+                          >
+                            Consensus
+                          </Link>
+                          <Link
+                            href={`/team-hub?season=${encodeURIComponent(season.slug)}`}
+                            prefetch={false}
+                            className="xp-btn text-[10px] px-2 py-0.5"
+                          >
+                            Hubs
+                          </Link>
+                        </div>
                       </div>
                     ))}
                   </div>

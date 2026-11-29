@@ -28,6 +28,7 @@ export interface HomeSeasonSummary {
   name: string;
   slug: string;
   isActive: boolean;
+  isArchived: boolean;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
@@ -367,6 +368,7 @@ const fetchHomeDataStable = unstable_cache(
       name: s.name,
       slug: s.slug,
       isActive: Boolean(s.is_active),
+      isArchived: Boolean((s as { is_archived?: boolean }).is_archived),
       leagueName: league?.name ?? "League",
       leagueShortName: league?.short_name ?? league?.name ?? "League",
       leagueLogoUrl: league?.logo_url ?? null,
@@ -375,8 +377,8 @@ const fetchHomeDataStable = unstable_cache(
     };
   });
 
-  const liveSeasons = allSeasons.filter((s) => s.isActive);
-  const archivedSeasons = allSeasons.filter((s) => !s.isActive);
+  const liveSeasons = allSeasons.filter((s) => s.isActive && !s.isArchived);
+  const archivedSeasons = allSeasons.filter((s) => s.isArchived);
 
   const isExplicitUnfocus = focusedSeasonSlug === "__all__";
   const autoFocusSeasonRaw =

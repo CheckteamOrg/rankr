@@ -99,7 +99,11 @@ const fetchConsensusPageData = unstable_cache(
   ]);
 
   const divisionThemes = (themesData ?? []) as DivisionTheme[];
-  const allSeasons = seasons ?? [];
+  const allSeasons = (seasons ?? []).filter(
+    (s) =>
+      Boolean(s.is_active) ||
+      Boolean((s as { is_archived?: boolean | null }).is_archived)
+  );
   const allDivisions = divisions ?? [];
   const allEditions = editions ?? [];
 
@@ -300,6 +304,7 @@ const fetchConsensusPageData = unstable_cache(
       name: s.name,
       slug: s.slug,
       isActive: s.is_active,
+      isArchived: Boolean((s as { is_archived?: boolean | null }).is_archived),
       leagueName: league?.name ?? "League",
       leagueShortName:
         league?.short_name ||

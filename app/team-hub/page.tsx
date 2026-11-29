@@ -78,7 +78,9 @@ export default async function TeamHubPage({
         .order("round_number", { ascending: true }),
     ]);
 
-  const seasonList = (seasons ?? []) as Season[];
+  const seasonList = ((seasons ?? []) as Season[]).filter(
+    (s) => Boolean(s.is_active) || Boolean(s.is_archived)
+  );
   const divisionList = (divisions ?? []) as Division[];
   const teamList = (teams ?? []) as Team[];
   const matchList = !matchesRes.error

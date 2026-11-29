@@ -8,6 +8,7 @@ import {
 } from "@/components/ContentListGrid";
 import { RetroWindow } from "@/components/RetroWindow";
 import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import { compactRankingCardRow } from "@/utils/recentContentQuery";
 import { createPublicClient } from "@/utils/supabase/server";
@@ -184,7 +185,13 @@ export default async function BrowsePage({
     return tb - ta;
   });
 
-  const seasonOptions = (seasons ?? []).map((s) => {
+  const seasonOptions = (seasons ?? [])
+    .filter(
+      (s) =>
+        Boolean(s.is_active) ||
+        Boolean((s as { is_archived?: boolean | null }).is_archived)
+    )
+    .map((s) => {
     const league = Array.isArray(s.leagues) ? s.leagues[0] : s.leagues;
     const lgObj = league as {
       short_name?: string | null;
@@ -202,8 +209,33 @@ export default async function BrowsePage({
     };
   });
 
+  const selectedSeasonObj = effectiveSeason
+    ? (seasons ?? []).find((x) => x.slug === effectiveSeason) ?? null
+    : null;
+  const selectedSeasonLeague = selectedSeasonObj
+    ? Array.isArray(selectedSeasonObj.leagues)
+      ? selectedSeasonObj.leagues[0]
+      : selectedSeasonObj.leagues
+    : null;
+  const selectedSeasonLeagueShort =
+    (selectedSeasonLeague as { short_name?: string | null; name?: string } | null)
+      ?.short_name ??
+    (selectedSeasonLeague as { name?: string } | null)?.name ??
+    null;
+
   return (
     <RetroWindow title="Browse Content" theme="scdl">
+      {Boolean((selectedSeasonObj as { is_archived?: boolean | null } | null)?.is_archived) &&
+        selectedSeasonObj && (
+          <div className="mb-3">
+            <ArchivedSeasonBanner
+              seasonSlug={selectedSeasonObj.slug}
+              seasonName={selectedSeasonObj.name}
+              leagueShortName={selectedSeasonLeagueShort}
+              activePage="browse"
+            />
+          </div>
+        )}
       <BrowseFilterForm
         key={`${params.type ?? ""}|${effectiveSeason ?? ""}|${params.division ?? ""}|${params.edition ?? ""}|${params.author ?? ""}`}
         seasons={seasonOptions}

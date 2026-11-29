@@ -62,6 +62,7 @@ import {
   type StatsStageBucket,
 } from "@/utils/riotStatsAggregation";
 import type { SoloPrioEntry, StatsSeasonOption } from "@/utils/riotStatsServer";
+import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import type {
   DraftIntegrityIssue,
   IncompleteDataGame,
@@ -109,6 +110,7 @@ interface StatsDashboardProps {
   seasonName: string;
   seasonId: string | null;
   seasonSlug?: string | null;
+  isSeasonArchived?: boolean;
   allSeasons?: StatsSeasonOption[];
   currentEditionName: string;
   divisions: DivisionItem[];
@@ -159,6 +161,7 @@ export function StatsDashboard({
   seasonName,
   seasonId,
   seasonSlug,
+  isSeasonArchived = false,
   allSeasons = [],
   currentEditionName,
   divisions,
@@ -178,6 +181,7 @@ export function StatsDashboard({
 }: StatsDashboardProps) {
   const router = useRouter();
   const [isSeasonPending, startSeasonTransition] = useTransition();
+  const [showPastSeasons, setShowPastSeasons] = useState(false);
   const basePath = isAdminView ? "/admin/stats" : "/stats";
   const playerHref = (playerKey: string) =>
     playerStatsHref(playerKey, basePath, seasonSlug);
@@ -847,6 +851,15 @@ export function StatsDashboard({
         />
       )}
 
+      {!isAdminView && isSeasonArchived && seasonSlug && (
+        <ArchivedSeasonBanner
+          seasonSlug={seasonSlug}
+          seasonName={seasonName}
+          leagueShortName={leagueName}
+          activePage="stats"
+        />
+      )}
+
       {/* Modern Consensus-Style League & Division Selectors */}
       <div
         ref={selectorContainerRef}
@@ -889,48 +902,119 @@ export function StatsDashboard({
 
               {openDropdown === "league" && (
                 <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
-                  {allSeasons.map((opt) => {
-                    const isSelected =
-                      (seasonSlug && opt.slug === seasonSlug) ||
-                      (seasonId && opt.id === seasonId);
+                  {allSeasons
+                    .filter((opt) => !opt.isArchived)
+                    .map((opt) => {
+                      const isSelected =
+                        (seasonSlug && opt.slug === seasonSlug) ||
+                        (seasonId && opt.id === seasonId);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenDropdown(null);
+                            if (!isSelected) {
+                              startSeasonTransition(() => {
+                                router.push(statsHref(basePath, opt.slug));
+                              });
+                            }
+                          }}
+                          className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                            isSelected
+                              ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                              : "hover:bg-white/5 text-[#e8e5d8]"
+                          }`}
+                        >
+                          {opt.leagueLogoUrl ? (
+                            <img
+                              src={opt.leagueLogoUrl}
+                              alt={opt.leagueName}
+                              className="w-7 h-7 object-contain shrink-0"
+                            />
+                          ) : (
+                            <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                              {opt.leagueName}
+                            </div>
+                            <div className="text-xs font-bold truncate">
+                              {opt.name}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  {(() => {
+                    const archivedOpts = allSeasons.filter((o) => o.isArchived);
+                    if (archivedOpts.length === 0) return null;
                     return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setOpenDropdown(null);
-                          if (!isSelected) {
-                            startSeasonTransition(() => {
-                              router.push(statsHref(basePath, opt.slug));
-                            });
-                          }
-                        }}
-                        className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
-                          isSelected
-                            ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
-                            : "hover:bg-white/5 text-[#e8e5d8]"
-                        }`}
-                      >
-                        {opt.leagueLogoUrl ? (
-                          <img
-                            src={opt.leagueLogoUrl}
-                            alt={opt.leagueName}
-                            className="w-7 h-7 object-contain shrink-0"
+                      <div className="pt-1 mt-1 border-t border-white/10">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowPastSeasons((prev) => !prev);
+                          }}
+                          className="w-full text-left rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#a6a89e] hover:bg-white/5 hover:text-[#f0c020] transition cursor-pointer"
+                        >
+                          <span>Past Seasons ({archivedOpts.length})</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${
+                              showPastSeasons ? "rotate-180" : ""
+                            }`}
                           />
-                        ) : (
-                          <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                        </button>
+                        {showPastSeasons && (
+                          <div className="mt-1 space-y-1 pl-1">
+                            {archivedOpts.map((opt) => {
+                              const isSelected =
+                                (seasonSlug && opt.slug === seasonSlug) ||
+                                (seasonId && opt.id === seasonId);
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenDropdown(null);
+                                    if (!isSelected) {
+                                      startSeasonTransition(() => {
+                                        router.push(statsHref(basePath, opt.slug));
+                                      });
+                                    }
+                                  }}
+                                  className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                                    isSelected
+                                      ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                                      : "hover:bg-white/5 text-[#e8e5d8]"
+                                  }`}
+                                >
+                                  {opt.leagueLogoUrl ? (
+                                    <img
+                                      src={opt.leagueLogoUrl}
+                                      alt={opt.leagueName}
+                                      className="w-7 h-7 object-contain shrink-0"
+                                    />
+                                  ) : (
+                                    <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                                      {opt.leagueName}
+                                    </div>
+                                    <div className="text-xs font-bold truncate">
+                                      {opt.name}
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
-                            {opt.leagueName}
-                          </div>
-                          <div className="text-xs font-bold truncate">
-                            {opt.name}
-                          </div>
-                        </div>
-                      </button>
+                      </div>
                     );
-                  })}
+                  })()}
                 </div>
               )}
             </>

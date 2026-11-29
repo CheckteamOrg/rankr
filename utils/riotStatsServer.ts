@@ -38,6 +38,7 @@ export interface StatsSeasonOption {
   name: string;
   slug: string;
   isActive: boolean;
+  isArchived?: boolean;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
@@ -53,6 +54,7 @@ export interface LoadedStatsContext {
   seasonName: string;
   seasonId: string | null;
   seasonSlug: string | null;
+  isSeasonArchived?: boolean;
   currentEditionName: string;
   allSeasons?: StatsSeasonOption[];
   divisions: { id: string; name: string; slug: string; logo_url: string | null; theme_key: string }[];
@@ -355,7 +357,11 @@ async function loadStatsContextInternal(
   const allowedSet = allowedLeagueIds ? new Set(allowedLeagueIds) : null;
   const visibleSeasons = allowedSet
     ? allRawSeasons.filter((s) => allowedSet.has(String(s.league_id ?? "")))
-    : allRawSeasons;
+    : allRawSeasons.filter(
+        (s) =>
+          Boolean(s.is_active) ||
+          Boolean((s as { is_archived?: boolean | null }).is_archived)
+      );
 
   const teamOwnerSeason = teamIdFilter
     ? (() => {
@@ -416,6 +422,7 @@ async function loadStatsContextInternal(
       name: String(s.name),
       slug: String(s.slug),
       isActive: Boolean(s.is_active),
+      isArchived: Boolean((s as { is_archived?: boolean | null }).is_archived),
       leagueName: lgObj?.name ?? "League",
       leagueShortName: lgObj?.short_name || lgObj?.name || "League",
       leagueLogoUrl: lgObj?.logo_url ?? null,
@@ -606,6 +613,9 @@ async function loadStatsContextInternal(
           default_best_of?: number | null;
         } | null
       )?.default_best_of ?? 1,
+    isSeasonArchived: Boolean(
+      (activeSeason as { is_archived?: boolean | null } | null)?.is_archived
+    ),
     sheetConfig,
   };
 }

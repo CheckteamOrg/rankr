@@ -28,8 +28,7 @@ interface SnapshotListItem {
 
 interface AdminRecoveryPanelProps {
   isSiteAdmin: boolean;
-  seasons: Season[];
-  selectedSeasonId: string;
+  selectedSeason: Season | null;
   refreshKey: number;
   onRestored: () => Promise<void>;
   onStatusMsg: (msg: string) => void;
@@ -80,8 +79,7 @@ function formatSummary(s: Partial<RecoverySnapshotSummary> | null): string {
 
 export function AdminRecoveryPanel({
   isSiteAdmin,
-  seasons,
-  selectedSeasonId,
+  selectedSeason,
   refreshKey,
   onRestored,
   onStatusMsg,
@@ -91,17 +89,7 @@ export function AdminRecoveryPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingBackup, setCreatingBackup] = useState(false);
   const [migrationRequired, setMigrationRequired] = useState(false);
-  const [backupSeasonId, setBackupSeasonId] = useState(
-    selectedSeasonId || seasons[0]?.id || ""
-  );
-
-  useEffect(() => {
-    if (selectedSeasonId && seasons.some((s) => s.id === selectedSeasonId)) {
-      setBackupSeasonId(selectedSeasonId);
-    } else if (!seasons.some((s) => s.id === backupSeasonId)) {
-      setBackupSeasonId(seasons[0]?.id ?? "");
-    }
-  }, [selectedSeasonId, seasons, backupSeasonId]);
+  const backupSeasonId = selectedSeason?.id ?? "";
 
   const loadSnapshots = useCallback(async () => {
     setLoading(true);
@@ -245,52 +233,50 @@ export function AdminRecoveryPanel({
   }
 
   return (
-    <div className="xp-panel p-3 space-y-3 mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Archive className="w-4 h-4 text-[#f0c020]" />
-          <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-            Recovery &amp; Backups
-          </h3>
-          <span className="text-[11px] text-[#a6a89e]">
-            ({snapshots.length})
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {seasons.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <select
-                value={backupSeasonId}
-                onChange={(e) => setBackupSeasonId(e.target.value)}
-                disabled={creatingBackup || migrationRequired}
-                className="xp-inset px-2 py-1 text-xs font-bold"
-              >
-                {seasons.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={creatingBackup || !backupSeasonId || migrationRequired}
-                onClick={() => void handleManualBackup()}
-                className="xp-btn xp-btn-primary text-xs"
-              >
-                <Archive className="w-3.5 h-3.5" />
-                <span>
-                  {creatingBackup ? "Saving..." : "Snapshot Season Now"}
-                </span>
-              </button>
-            </div>
-          )}
-
+    <div className="xp-panel p-3 sm:p-4 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Archive className="w-4 h-4 text-[#f0c020]" />
+            <h3 className="font-bold text-xs uppercase text-[#f0c020]">
+              Recovery &amp; Backups
+            </h3>
+            <span className="text-[11px] text-[#a6a89e]">
+              ({snapshots.length})
+            </span>
+          </div>
           <button
             type="button"
             disabled={loading}
             onClick={() => void loadSnapshots()}
-            className="xp-btn text-xs"
+            className="xp-btn text-xs sm:hidden"
+            title="Refresh recovery snapshots"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {selectedSeason && (
+            <button
+              type="button"
+              disabled={creatingBackup || !backupSeasonId || migrationRequired}
+              onClick={() => void handleManualBackup()}
+              className="xp-btn xp-btn-primary text-xs w-full sm:w-auto justify-center"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>
+                {creatingBackup
+                  ? "Saving..."
+                  : `Snapshot ${selectedSeason.name} Now`}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void loadSnapshots()}
+            className="xp-btn text-xs hidden sm:inline-flex"
             title="Refresh recovery snapshots"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -329,12 +315,12 @@ export function AdminRecoveryPanel({
             return (
               <div
                 key={snap.id}
-                className="xp-inset px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                className="xp-inset px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
               >
-                <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 border ${badge.cls}`}
+                      className={`text-[10px] font-bold px-1.5 py-0.5 border whitespace-nowrap shrink-0 ${badge.cls}`}
                     >
                       {badge.label}
                     </span>
@@ -342,7 +328,7 @@ export function AdminRecoveryPanel({
                       {snap.entity_name}
                     </span>
                     {snap.restored_at && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#22c55e]/15 text-[#86efac] border border-[#22c55e]/30">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 bg-[#22c55e]/15 text-[#86efac] border border-[#22c55e]/30 whitespace-nowrap shrink-0">
                         RESTORED
                       </span>
                     )}
@@ -353,12 +339,12 @@ export function AdminRecoveryPanel({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleRestore(snap)}
-                    className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+                    className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1 flex-1 sm:flex-none justify-center"
                     title="Restore with exact original UUIDs and re-link content"
                   >
                     <RotateCcw className="w-3 h-3" />

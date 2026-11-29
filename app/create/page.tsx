@@ -110,10 +110,15 @@ export default async function RankPage({
     (leagues ?? []) as { id: string; require_allowlist?: boolean | null }[]
   );
 
+  const activeNonArchivedSeasons = (seasons ?? []).filter(
+    (s) =>
+      Boolean(s.is_active) &&
+      !Boolean((s as { is_archived?: boolean | null }).is_archived)
+  );
   const allowedSeasons =
     access.allowedLeagueIds === null
-      ? seasons ?? []
-      : (seasons ?? []).filter((s) =>
+      ? activeNonArchivedSeasons
+      : activeNonArchivedSeasons.filter((s) =>
           access.allowedLeagueIds!.includes(s.league_id)
         );
 

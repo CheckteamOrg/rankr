@@ -104,6 +104,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       seasonName: ctx.seasonName,
       seasonId: ctx.seasonId,
       seasonSlug: ctx.seasonSlug,
+      isSeasonArchived: ctx.isSeasonArchived,
       allSeasons: ctx.allSeasons,
       currentEditionName: ctx.currentEditionName,
       divisions: ctx.divisions,
@@ -153,6 +154,7 @@ export default async function PublicStatsPage({
       seasonName={data.seasonName}
       seasonId={data.seasonId}
       seasonSlug={data.seasonSlug}
+      isSeasonArchived={data.isSeasonArchived}
       allSeasons={data.allSeasons}
       currentEditionName={data.currentEditionName}
       divisions={data.divisions}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
+import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import {
   CAPTAIN_ICON,
   getRoleMeta,
@@ -127,6 +128,7 @@ export function TeamMatchHub({
       ? defaultTeamId
       : accessibleTeams[0]?.id ?? ""
   );
+  const [showPastSeasons, setShowPastSeasons] = useState(false);
 
   useEffect(() => {
     const nextDefault =
@@ -428,11 +430,21 @@ export function TeamMatchHub({
           | undefined)
     : null;
   const activeLeagueName = activeSeasonLeague?.name ?? "League";
+  const activeLeagueShortName =
+    activeSeasonLeague?.short_name ?? activeLeagueName;
   const activeLeagueLogo = activeSeasonLeague?.logo_url ?? null;
   const activeDivLogo = myDiv?.logo_url ?? divTheme.default_logo_url ?? null;
 
   return (
     <div className="space-y-4">
+      {mySeason?.is_archived && (
+        <ArchivedSeasonBanner
+          seasonSlug={mySeason.slug}
+          seasonName={mySeason.name}
+          leagueShortName={activeLeagueShortName}
+          activePage="team-hub"
+        />
+      )}
       {/* Consensus/Stats-Style Season, Division & Team Selectors */}
       <div
         ref={selectorContainerRef}
@@ -474,57 +486,135 @@ export function TeamMatchHub({
               </button>
               {openDropdown === "season" && (
                 <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
-                  {seasons.map((s) => {
-                    const lObj = Array.isArray(s.leagues)
-                      ? s.leagues[0]
-                      : (s.leagues as
-                          | {
-                              name?: string;
-                              short_name?: string;
-                              logo_url?: string | null;
+                  {seasons
+                    .filter((s) => !s.is_archived)
+                    .map((s) => {
+                      const lObj = Array.isArray(s.leagues)
+                        ? s.leagues[0]
+                        : (s.leagues as
+                            | {
+                                name?: string;
+                                short_name?: string;
+                                logo_url?: string | null;
+                              }
+                            | null
+                            | undefined);
+                      const isSelected = s.slug === selectedSeasonSlug;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenDropdown(null);
+                            if (!isSelected) {
+                              router.push(
+                                `/team-hub?season=${encodeURIComponent(s.slug)}`
+                              );
                             }
-                          | null
-                          | undefined);
-                    const isSelected = s.slug === selectedSeasonSlug;
+                          }}
+                          className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                            isSelected
+                              ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                              : "hover:bg-white/5 text-[#e8e5d8]"
+                          }`}
+                        >
+                          {lObj?.logo_url ? (
+                            <img
+                              src={lObj.logo_url}
+                              alt={lObj.name ?? "League"}
+                              className="w-7 h-7 object-contain shrink-0"
+                            />
+                          ) : (
+                            <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                              {lObj?.name ?? "League"}
+                            </div>
+                            <div className="text-xs font-bold truncate">
+                              {s.name}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  {(() => {
+                    const archivedSeasons = seasons.filter((s) => s.is_archived);
+                    if (archivedSeasons.length === 0) return null;
                     return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => {
-                          setOpenDropdown(null);
-                          if (!isSelected) {
-                            router.push(
-                              `/team-hub?season=${encodeURIComponent(s.slug)}`
-                            );
-                          }
-                        }}
-                        className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
-                          isSelected
-                            ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
-                            : "hover:bg-white/5 text-[#e8e5d8]"
-                        }`}
-                      >
-                        {lObj?.logo_url ? (
-                          <img
-                            src={lObj.logo_url}
-                            alt={lObj.name ?? "League"}
-                            className="w-7 h-7 object-contain shrink-0"
+                      <div className="pt-1 mt-1 border-t border-white/10">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowPastSeasons((prev) => !prev);
+                          }}
+                          className="w-full text-left rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#a6a89e] hover:bg-white/5 hover:text-[#f0c020] transition cursor-pointer"
+                        >
+                          <span>Past Seasons ({archivedSeasons.length})</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${
+                              showPastSeasons ? "rotate-180" : ""
+                            }`}
                           />
-                        ) : (
-                          <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                        </button>
+                        {showPastSeasons && (
+                          <div className="mt-1 space-y-1 pl-1">
+                            {archivedSeasons.map((s) => {
+                              const lObj = Array.isArray(s.leagues)
+                                ? s.leagues[0]
+                                : (s.leagues as
+                                    | {
+                                        name?: string;
+                                        short_name?: string;
+                                        logo_url?: string | null;
+                                      }
+                                    | null
+                                    | undefined);
+                              const isSelected = s.slug === selectedSeasonSlug;
+                              return (
+                                <button
+                                  key={s.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenDropdown(null);
+                                    if (!isSelected) {
+                                      router.push(
+                                        `/team-hub?season=${encodeURIComponent(s.slug)}`
+                                      );
+                                    }
+                                  }}
+                                  className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                                    isSelected
+                                      ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                                      : "hover:bg-white/5 text-[#e8e5d8]"
+                                  }`}
+                                >
+                                  {lObj?.logo_url ? (
+                                    <img
+                                      src={lObj.logo_url}
+                                      alt={lObj.name ?? "League"}
+                                      className="w-7 h-7 object-contain shrink-0"
+                                    />
+                                  ) : (
+                                    <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                                  )}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                                      {lObj?.name ?? "League"}
+                                    </div>
+                                    <div className="text-xs font-bold truncate">
+                                      {s.name}
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
-                            {lObj?.name ?? "League"}
-                          </div>
-                          <div className="text-xs font-bold truncate">
-                            {s.name}
-                            {!s.is_active ? " (Inactive)" : ""}
-                          </div>
-                        </div>
-                      </button>
+                      </div>
                     );
-                  })}
+                  })()}
                 </div>
               )}
             </>
