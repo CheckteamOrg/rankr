@@ -235,25 +235,14 @@ export function AdminRecoveryPanel({
   return (
     <div className="xp-panel p-3 sm:p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Archive className="w-4 h-4 text-[#f0c020]" />
-            <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-              Recovery &amp; Backups
-            </h3>
-            <span className="text-[11px] text-[#a6a89e]">
-              ({snapshots.length})
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void loadSnapshots()}
-            className="xp-btn text-xs sm:hidden"
-            title="Refresh recovery snapshots"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
+        <div className="flex items-center gap-2">
+          <Archive className="w-4 h-4 text-[#f0c020]" />
+          <h3 className="font-bold text-xs uppercase text-[#f0c020]">
+            Recovery &amp; Backups
+          </h3>
+          <span className="text-[11px] text-[#a6a89e]">
+            ({snapshots.length})
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -262,7 +251,7 @@ export function AdminRecoveryPanel({
               type="button"
               disabled={creatingBackup || !backupSeasonId || migrationRequired}
               onClick={() => void handleManualBackup()}
-              className="xp-btn xp-btn-primary text-xs w-full sm:w-auto justify-center"
+              className="xp-btn xp-btn-primary text-xs flex-1 sm:flex-initial justify-center"
             >
               <Archive className="w-3.5 h-3.5" />
               <span>
@@ -276,7 +265,7 @@ export function AdminRecoveryPanel({
             type="button"
             disabled={loading}
             onClick={() => void loadSnapshots()}
-            className="xp-btn text-xs hidden sm:inline-flex"
+            className="xp-btn text-xs shrink-0"
             title="Refresh recovery snapshots"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />

@@ -49,7 +49,7 @@ export function AdminSeasonConfigPanel({
         <div className="flex items-center gap-2">
           <Settings className="w-4 h-4 text-[#f0c020]" />
           <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-            Season Configuration — {s.name}
+            Season Configuration
           </h3>
         </div>
         <button

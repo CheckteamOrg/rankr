@@ -267,34 +267,60 @@ export function ConsensusRankingsView({
         >
           {/* Season Selector Card */}
           <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenMenu((prev) => (prev === "season" ? null : "season"))
-              }
-              className="w-full text-left rounded-xl border border-white/15 bg-[#151d1a]/95 hover:border-[#c89b3c]/70 px-3.5 py-3 flex items-center justify-between gap-3 transition shadow-md cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {currentSeason?.leagueLogoUrl ? (
-                  <img
-                    src={currentSeason.leagueLogoUrl}
-                    alt={currentSeason.leagueName}
-                    className="w-10 h-10 object-contain shrink-0"
-                  />
-                ) : (
-                  <Award className="w-9 h-9 text-[#f0c020] shrink-0" />
-                )}
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] truncate">
-                    {currentSeason?.leagueName ?? "Season"}
+            {seasons.length > 1 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenMenu((prev) => (prev === "season" ? null : "season"))
+                  }
+                  className="w-full text-left rounded-xl border border-white/15 bg-[#151d1a]/95 hover:border-[#c89b3c]/70 px-3.5 py-3 flex items-center justify-between gap-3 transition shadow-md cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {currentSeason?.leagueLogoUrl ? (
+                      <img
+                        src={currentSeason.leagueLogoUrl}
+                        alt={currentSeason.leagueName}
+                        className="w-10 h-10 object-contain shrink-0"
+                      />
+                    ) : (
+                      <Award className="w-9 h-9 text-[#f0c020] shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] truncate">
+                        {currentSeason?.leagueName ?? "Season"}
+                      </div>
+                      <div className="text-sm font-extrabold text-white truncate">
+                        {currentSeason?.name ?? "Select Season"}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-sm font-extrabold text-white truncate">
-                    {currentSeason?.name ?? "Select Season"}
+                  <ChevronDown className="w-4 h-4 text-[#c89b3c] shrink-0" />
+                </button>
+              </>
+            ) : (
+              <div className="w-full text-left rounded-xl border border-white/15 bg-[#151d1a]/95 px-3.5 py-3 flex items-center justify-between gap-3 shadow-md">
+                <div className="flex items-center gap-3 min-w-0">
+                  {currentSeason?.leagueLogoUrl ? (
+                    <img
+                      src={currentSeason.leagueLogoUrl}
+                      alt={currentSeason.leagueName}
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                  ) : (
+                    <Award className="w-9 h-9 text-[#f0c020] shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] truncate">
+                      {currentSeason?.leagueName ?? "Season"}
+                    </div>
+                    <div className="text-sm font-extrabold text-white truncate">
+                      {currentSeason?.name ?? "Select Season"}
+                    </div>
                   </div>
                 </div>
               </div>
-              <ChevronDown className="w-4 h-4 text-[#c89b3c] shrink-0" />
-            </button>
+            )}
 
             {openMenu === "season" && (
               <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">

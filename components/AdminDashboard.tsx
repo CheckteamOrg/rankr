@@ -53,6 +53,7 @@ import { DEFAULT_DIVISION_THEMES } from "@/utils/themes";
 import {
   ArrowRightLeft,
   Ban,
+  ExternalLink,
   Eye,
   Plus,
   Power,
@@ -2025,6 +2026,13 @@ export function AdminDashboard({
             {label}
           </button>
         ))}
+        <Link
+          href="/admin/stats"
+          className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
+        >
+          <span>Stats Console</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </Link>
         <span className="w-px h-5 bg-white/15 mx-0.5 hidden sm:inline-block" aria-hidden="true" />
         {(
           [
@@ -2045,14 +2053,6 @@ export function AdminDashboard({
             {label}
           </button>
         ))}
-        <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-          <Link
-            href="/admin/stats"
-            className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
-          >
-            <span>Stats Controls</span>
-          </Link>
-        </div>
       </div>
 
       {lastDeletedSnapshot && (
