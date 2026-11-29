@@ -2010,49 +2010,58 @@ export function AdminDashboard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-1.5 mb-4 pb-2 border-b border-white/10">
-        {(
-          [
-            ["seasons", "Leagues & Seasons"],
-            ["moderation", "Moderation"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => handleSelectTab(key)}
-            className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
+      <div className="space-y-2.5 mb-4 pb-3 border-b border-white/10">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ["seasons", "Leagues & Seasons"],
+              ["moderation", "Moderation"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => handleSelectTab(key)}
+              className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
+            >
+              {label}
+            </button>
+          ))}
+          <Link
+            href="/admin/stats"
+            className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
           >
-            {label}
-          </button>
-        ))}
-        <Link
-          href="/admin/stats"
-          className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
-        >
-          <span>Data Management</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
-        <span className="w-px h-5 bg-white/15 mx-0.5 hidden sm:inline-block" aria-hidden="true" />
-        {(
-          [
-            ["config", "Config & Recovery"],
-            ["divisions", "Divisions"],
-            ["editions", "Content Editions"],
-            ["players", "Draft Player Pool"],
-            ["teams", "Teams"],
-            ["schedule", "Schedule & Playoffs"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => handleSelectTab(key)}
-            className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
-          >
-            {label}
-          </button>
-        ))}
+            <span>Data Management</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="border-t border-white/10 pt-2.5 space-y-1.5">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+            Season Setup
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                ["config", "Config & Recovery"],
+                ["divisions", "Divisions"],
+                ["editions", "Content Editions"],
+                ["players", "Draft Player Pool"],
+                ["teams", "Teams"],
+                ["schedule", "Schedule & Playoffs"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => handleSelectTab(key)}
+                className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {lastDeletedSnapshot && (

@@ -1414,7 +1414,7 @@ export function TeamMatchHub({
                         )}
                       </div>
 
-                      <div className="hidden md:flex items-center justify-between gap-4 flex-1 min-w-0 pl-2">
+                      <div className="hidden lg:flex items-center justify-between gap-4 flex-1 min-w-0 pl-2">
                         {myChamps.length > 0 ? (
                           <div className="flex items-center gap-1.5 shrink-0">
                             {myChamps.map((champ, cIdx) => (

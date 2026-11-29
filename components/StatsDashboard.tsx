@@ -1355,7 +1355,7 @@ export function StatsDashboard({
               </div>
 
               <div className="p-3">
-                <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 md:grid md:grid-cols-5 md:overflow-visible md:pb-0">
+                <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
                   {firstTeamAllPro.map(({ roleMeta, player }) => {
                     const soloEntry = soloPrioMap?.[player.playerKey];
                     const soloPlayerFallback =

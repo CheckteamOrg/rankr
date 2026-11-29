@@ -487,7 +487,7 @@ export function HomeView({ data }: { data: HomeData }) {
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
                     Top Performers
                   </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {data.divisionTopPerformers.map((div) => (
                       <div
                         key={div.divisionId}
@@ -614,7 +614,7 @@ export function HomeView({ data }: { data: HomeData }) {
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
                     Standings (Top 4)
                   </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {data.divisionStandings.map((div) => (
                       <div
                         key={div.divisionId}
