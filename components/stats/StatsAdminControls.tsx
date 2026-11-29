@@ -55,6 +55,7 @@ export interface AdminControlsSheetSummary {
 }
 
 interface StatsAdminControlsProps {
+  isSiteAdmin?: boolean;
   seasonId: string | null;
   ddVersion: string;
   missingTable: boolean;
@@ -80,6 +81,7 @@ interface StatsAdminControlsProps {
 }
 
 export function StatsAdminControls({
+  isSiteAdmin = true,
   seasonId,
   ddVersion,
   missingTable,
@@ -105,7 +107,10 @@ export function StatsAdminControls({
 }: StatsAdminControlsProps) {
   return (
     <>
-      <RetroWindow title="Admin Controls" theme="xp">
+      <RetroWindow
+        title={isSiteAdmin ? "Admin Controls" : "Operations Controls"}
+        theme="xp"
+      >
         <div className="space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center">
@@ -115,7 +120,11 @@ export function StatsAdminControls({
                 className="xp-btn text-xs justify-center sm:justify-start"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Admin Console</span>
+                <span>
+                  {isSiteAdmin
+                    ? "Back to Admin Console"
+                    : "Back to Operations Console"}
+                </span>
               </Link>
             </div>
 

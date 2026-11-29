@@ -115,6 +115,7 @@ interface StatsDashboardProps {
   teams: AggregatedTeamStats[];
   soloPrioMap?: Record<string, SoloPrioEntry>;
   isAdminView?: boolean;
+  isSiteAdmin?: boolean;
   initialStatsNotice?: string | null;
   divisionThemes?: DivisionTheme[];
   seasonStructure?: SeasonStructure;
@@ -164,6 +165,7 @@ export function StatsDashboard({
   teams,
   soloPrioMap,
   isAdminView = true,
+  isSiteAdmin = true,
   initialStatsNotice = null,
   divisionThemes = [],
   seasonStructure = "regular_playoffs",
@@ -814,6 +816,7 @@ export function StatsDashboard({
       {/* Admin Controls WinXP Window (Admin View Only) */}
       {isAdminView && (
         <StatsAdminControls
+          isSiteAdmin={isSiteAdmin}
           seasonId={seasonId}
           ddVersion={ddVersion}
           missingTable={missingTable}

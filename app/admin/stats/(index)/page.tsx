@@ -4,6 +4,7 @@ import { StatsDashboard } from "@/components/StatsDashboard";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
+import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 
 export const metadata: Metadata = {
   title: "Admin Stats | Rankr",
@@ -23,9 +24,12 @@ export default async function AdminStatsPage({
     params.tab === "division"
       ? params.tab
       : undefined;
-  const ctx = await loadAdminStatsContext({
-    seasonSlug: params.season?.trim() || undefined,
-  });
+  const [ctx, auth] = await Promise.all([
+    loadAdminStatsContext({
+      seasonSlug: params.season?.trim() || undefined,
+    }),
+    getServerAuthContext(),
+  ]);
 
   if (!ctx.authorized) {
     return (
@@ -46,6 +50,7 @@ export default async function AdminStatsPage({
   return (
     <StatsDashboard
       key={ctx.seasonId}
+      isSiteAdmin={auth.isAdmin}
       missingTable={ctx.missingTable}
       hasRiotKey={ctx.hasRiotKey}
       ddVersion={ctx.ddVersion}
