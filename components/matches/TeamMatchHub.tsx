@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
@@ -17,8 +17,10 @@ import type {
   TournamentCode,
 } from "@/types/database";
 import {
+  Award,
   Calendar,
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   History,
@@ -128,6 +130,23 @@ export function TeamMatchHub({
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<
+    "season" | "division" | "team" | null
+  >(null);
+  const selectorContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (
+        selectorContainerRef.current &&
+        !selectorContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenDropdown(null);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   const myTeam =
     accessibleTeams.find((t) => t.id === selectedTeamId) ??
@@ -348,108 +367,366 @@ export function TeamMatchHub({
     : [];
   const nextOppStat = nextOpponent ? teamStatsMap[nextOpponent.id] : undefined;
 
+  const availableDivisions = divisions.filter((d) =>
+    accessibleTeams.some((t) => t.division_id === d.id)
+  );
+  const divFilteredTeams =
+    availableDivisions.length > 1
+      ? accessibleTeams.filter((t) => t.division_id === myTeam.division_id)
+      : accessibleTeams;
+  const activeSeasonLeague = mySeason
+    ? Array.isArray(mySeason.leagues)
+      ? mySeason.leagues[0]
+      : (mySeason.leagues as
+          | {
+              name?: string;
+              short_name?: string;
+              logo_url?: string | null;
+            }
+          | null
+          | undefined)
+    : null;
+  const activeLeagueName = activeSeasonLeague?.name ?? "League";
+  const activeLeagueLogo = activeSeasonLeague?.logo_url ?? null;
+  const activeDivLogo = myDiv?.logo_url ?? divTheme.default_logo_url ?? null;
+
   return (
-    <RetroWindow
-      title={`Team Hub${mySeason ? ` — ${mySeason.name}` : ""}`}
-      theme={windowTheme}
-      customTheme={divTheme}
-      statusText={errorMsg ?? undefined}
-    >
-      <div className="space-y-4">
-        {/* Season & Team Switchers */}
-        {(seasons.length > 1 || accessibleTeams.length > 1) && (
-          <div className="xp-panel p-2.5 flex flex-wrap items-center justify-between gap-3">
-            {seasons.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                  League / Season
-                </span>
-                <select
-                  value={selectedSeasonSlug}
-                  onChange={(e) => {
-                    const slug = e.target.value;
-                    router.push(
-                      slug ? `/team-hub?season=${encodeURIComponent(slug)}` : "/team-hub"
-                    );
-                  }}
-                  className="xp-inset px-2.5 py-1 text-xs font-bold"
-                >
+    <div className="space-y-4">
+      {/* Consensus/Stats-Style Season, Division & Team Selectors */}
+      <div
+        ref={selectorContainerRef}
+        className="grid grid-cols-1 md:grid-cols-3 gap-3"
+      >
+        {/* Season Selector Card */}
+        <div className="relative">
+          {seasons.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenDropdown((prev) =>
+                    prev === "season" ? null : "season"
+                  )
+                }
+                className="w-full text-left rounded-xl border border-white/15 bg-[#151d1a]/95 hover:border-[#c89b3c]/70 px-3.5 py-3 flex items-center justify-between gap-3 transition shadow-md cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {activeLeagueLogo ? (
+                    <img
+                      src={activeLeagueLogo}
+                      alt={activeLeagueName}
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                  ) : (
+                    <Award className="w-9 h-9 text-[#f0c020] shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] truncate">
+                      {activeLeagueName}
+                    </div>
+                    <div className="text-sm font-extrabold text-white truncate">
+                      {mySeason?.name ?? "Season"}
+                    </div>
+                  </div>
+                </div>
+                <ChevronDown className="w-4 h-4 text-[#c89b3c] shrink-0" />
+              </button>
+              {openDropdown === "season" && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
                   {seasons.map((s) => {
-                    const leagueObj = Array.isArray(s.leagues)
+                    const lObj = Array.isArray(s.leagues)
                       ? s.leagues[0]
                       : (s.leagues as
-                          | { name?: string; short_name?: string }
+                          | {
+                              name?: string;
+                              short_name?: string;
+                              logo_url?: string | null;
+                            }
                           | null
                           | undefined);
-                    const prefix = leagueObj?.short_name || leagueObj?.name;
+                    const isSelected = s.slug === selectedSeasonSlug;
                     return (
-                      <option key={s.id} value={s.slug}>
-                        {prefix ? `${prefix}: ` : ""}
-                        {s.name}
-                        {!s.is_active ? " (Inactive)" : ""}
-                      </option>
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setOpenDropdown(null);
+                          if (!isSelected) {
+                            router.push(
+                              `/team-hub?season=${encodeURIComponent(s.slug)}`
+                            );
+                          }
+                        }}
+                        className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                            : "hover:bg-white/5 text-[#e8e5d8]"
+                        }`}
+                      >
+                        {lObj?.logo_url ? (
+                          <img
+                            src={lObj.logo_url}
+                            alt={lObj.name ?? "League"}
+                            className="w-7 h-7 object-contain shrink-0"
+                          />
+                        ) : (
+                          <Award className="w-6 h-6 text-[#f0c020] shrink-0" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                            {lObj?.name ?? "League"}
+                          </div>
+                          <div className="text-xs font-bold truncate">
+                            {s.name}
+                            {!s.is_active ? " (Inactive)" : ""}
+                          </div>
+                        </div>
+                      </button>
                     );
                   })}
-                </select>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="w-full rounded-xl border border-white/15 bg-[#151d1a]/95 px-3.5 py-3 flex items-center gap-3 shadow-md">
+              {activeLeagueLogo ? (
+                <img
+                  src={activeLeagueLogo}
+                  alt={activeLeagueName}
+                  className="w-10 h-10 object-contain shrink-0"
+                />
+              ) : (
+                <Award className="w-9 h-9 text-[#f0c020] shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] truncate">
+                  {activeLeagueName}
+                </div>
+                <div className="text-sm font-extrabold text-white truncate">
+                  {mySeason?.name ?? "Season"}
+                </div>
               </div>
-            )}
-            {accessibleTeams.length > 1 && (() => {
-              const availableDivisions = divisions.filter((d) =>
-                accessibleTeams.some((t) => t.division_id === d.id)
-              );
-              const showDivSelect = availableDivisions.length > 1;
-              const divFilteredTeams = showDivSelect
-                ? accessibleTeams.filter(
-                    (t) => t.division_id === myTeam.division_id
+            </div>
+          )}
+        </div>
+
+        {/* Division Selector Card */}
+        <div className="relative">
+          {availableDivisions.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenDropdown((prev) =>
+                    prev === "division" ? null : "division"
                   )
-                : accessibleTeams;
-              return (
-                <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-                  {showDivSelect && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                        Division
-                      </span>
-                      <select
-                        value={myTeam.division_id}
-                        onChange={(e) => {
-                          const nextDivId = e.target.value;
+                }
+                style={{ borderColor: `${divTheme.primary_color}88` }}
+                className="w-full text-left rounded-xl border bg-[#151d1a]/95 hover:brightness-110 px-3.5 py-3 flex items-center justify-between gap-3 transition shadow-md cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {activeDivLogo ? (
+                    <img
+                      src={activeDivLogo}
+                      alt={myDiv?.name ?? "Division"}
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                  ) : (
+                    <Users className="w-8 h-8 text-[#c89b3c] shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                      Division
+                    </div>
+                    <div
+                      className="text-sm font-extrabold truncate"
+                      style={{ color: divTheme.accent_text_color }}
+                    >
+                      {myDiv?.name ?? "Division"}
+                    </div>
+                  </div>
+                </div>
+                <ChevronDown
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: divTheme.accent_text_color }}
+                />
+              </button>
+              {openDropdown === "division" && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
+                  {availableDivisions.map((d) => {
+                    const dTheme = resolveDivisionTheme(
+                      d.theme_key,
+                      divisionThemes
+                    );
+                    const dLogo = d.logo_url ?? dTheme.default_logo_url ?? null;
+                    const isSelected = d.id === myTeam.division_id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setOpenDropdown(null);
                           const firstTeam = accessibleTeams.find(
-                            (t) => t.division_id === nextDivId
+                            (t) => t.division_id === d.id
                           );
                           if (firstTeam) setSelectedTeamId(firstTeam.id);
                         }}
-                        className="xp-inset px-2.5 py-1 text-xs font-bold"
+                        className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-[#2a2210] border border-[#c89b3c]/70"
+                            : "hover:bg-white/5"
+                        }`}
                       >
-                        {availableDivisions.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                        {dLogo && (
+                          <img
+                            src={dLogo}
+                            alt={d.name}
+                            className="w-6 h-6 object-contain shrink-0"
+                          />
+                        )}
+                        <span
+                          className="text-xs font-extrabold truncate"
+                          style={{ color: dTheme.accent_text_color }}
+                        >
+                          {d.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <div
+              style={{ borderColor: `${divTheme.primary_color}88` }}
+              className="w-full rounded-xl border bg-[#151d1a]/95 px-3.5 py-3 flex items-center gap-3 shadow-md"
+            >
+              {activeDivLogo && (
+                <img
+                  src={activeDivLogo}
+                  alt={myDiv?.name ?? "Division"}
+                  className="w-10 h-10 object-contain shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                  Division
+                </div>
+                <div
+                  className="text-sm font-extrabold truncate"
+                  style={{ color: divTheme.accent_text_color }}
+                >
+                  {myDiv?.name ?? "Division"}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Viewing Team Selector Card */}
+        <div className="relative">
+          {divFilteredTeams.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenDropdown((prev) => (prev === "team" ? null : "team"))
+                }
+                className="w-full text-left rounded-xl border border-white/15 bg-[#151d1a]/95 hover:border-[#c89b3c]/70 px-3.5 py-3 flex items-center justify-between gap-3 transition shadow-md cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {myTeam.logo_url ? (
+                    <img
+                      src={myTeam.logo_url}
+                      alt={myTeam.name}
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                  ) : (
+                    <Users className="w-8 h-8 text-[#c89b3c] shrink-0" />
                   )}
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
                       Viewing Team
-                    </span>
-                    <select
-                      value={myTeam.id}
-                      onChange={(e) => setSelectedTeamId(e.target.value)}
-                      className="xp-inset px-2.5 py-1 text-xs font-bold"
-                    >
-                      {divFilteredTeams.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
+                    </div>
+                    <div className="text-sm font-extrabold text-white truncate">
+                      {myTeam.name}
+                    </div>
                   </div>
                 </div>
-              );
-            })()}
-          </div>
-        )}
+                <ChevronDown className="w-4 h-4 text-[#c89b3c] shrink-0" />
+              </button>
+              {openDropdown === "team" && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
+                  {divFilteredTeams.map((t) => {
+                    const isSelected = t.id === myTeam.id;
+                    const tStat = teamStatsMap[t.id];
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setOpenDropdown(null);
+                          setSelectedTeamId(t.id);
+                        }}
+                        className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                            : "hover:bg-white/5 text-[#e8e5d8]"
+                        }`}
+                      >
+                        {t.logo_url && (
+                          <img
+                            src={t.logo_url}
+                            alt={t.name}
+                            className="w-6 h-6 object-contain shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">
+                            {t.name}
+                          </div>
+                          {tStat && (
+                            <div className="text-[10px] text-[#a6a89e]">
+                              {tStat.seed != null ? `#${tStat.seed} · ` : ""}
+                              {tStat.wins}W - {tStat.losses}L
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="w-full rounded-xl border border-white/15 bg-[#151d1a]/95 px-3.5 py-3 flex items-center gap-3 shadow-md">
+              {myTeam.logo_url && (
+                <img
+                  src={myTeam.logo_url}
+                  alt={myTeam.name}
+                  className="w-10 h-10 object-contain shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                  Viewing Team
+                </div>
+                <div className="text-sm font-extrabold text-white truncate">
+                  {myTeam.name}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <RetroWindow
+        title={`Team Hub${mySeason ? ` — ${mySeason.name}` : ""}`}
+        theme={windowTheme}
+        customTheme={divTheme}
+        statusText={errorMsg ?? undefined}
+      >
+        <div className="space-y-4">
 
         {/* Block 1: Next Match Spotlight + Block 2: My Team */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -982,47 +1259,49 @@ export function TeamMatchHub({
 
               {pastUnlinkedMatches.map((m) => {
                 const opp = resolveOpponent(m);
+                const oppHref = opp
+                  ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
+                  : null;
                 return (
                   <div
                     key={`past-${m.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-black/35 border border-white/10 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded bg-black/35 border border-white/10 text-xs"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-[84px] text-center px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
-                        Awaiting
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="w-[92px] text-center px-2.5 py-1 rounded bg-white/5 border border-white/15 text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                        Pending
                       </span>
-                      <span className="w-[74px] text-center px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
+                      <span className="w-[82px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
                         {m.round_label}
                       </span>
-                      <div className="w-[170px] shrink-0 flex items-center gap-2 min-w-0">
+                      <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
                         {opp?.logo_url && (
                           <img
                             src={opp.logo_url}
                             alt={opp.name}
-                            className="w-5 h-5 object-contain shrink-0"
+                            className="w-6 h-6 object-contain shrink-0"
                           />
                         )}
-                        <span className="font-bold text-[#f0ede0] truncate">
-                          vs {opp?.name ?? "TBD"}
-                        </span>
+                        {oppHref ? (
+                          <Link
+                            href={oppHref}
+                            prefetch={false}
+                            className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                          >
+                            vs {opp?.name ?? "TBD"}
+                          </Link>
+                        ) : (
+                          <span className="text-sm font-bold text-[#f0ede0] truncate">
+                            vs {opp?.name ?? "TBD"}
+                          </span>
+                        )}
                       </div>
                       {m.scheduled_at && (
-                        <span className="text-[11px] text-[#a6a89e] hidden sm:inline">
-                          <LocalTimestamp iso={m.scheduled_at} />
+                        <span className="text-xs text-[#a6a89e] hidden md:inline pl-2 tabular-nums">
+                          <LocalTimestamp iso={m.scheduled_at} includeWeekday />
                         </span>
                       )}
                     </div>
-                    {opp && (
-                      <Link
-                        href={`/stats/team/${encodeURIComponent(
-                          opp.id
-                        )}${seasonQuery}`}
-                        prefetch={false}
-                        className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
-                      >
-                        Scout &rarr;
-                      </Link>
-                    )}
                   </div>
                 );
               })}
@@ -1031,5 +1310,6 @@ export function TeamMatchHub({
         </div>
       </div>
     </RetroWindow>
+    </div>
   );
 }

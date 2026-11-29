@@ -16,6 +16,7 @@ import {
   fetchAllScdlSeries,
   fetchScdlSheetStats,
 } from "@/utils/leagueStats";
+import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -34,10 +35,11 @@ export default async function TeamHubPage({
 }: {
   searchParams: Promise<{ season?: string; team?: string }>;
 }) {
-  const [params, auth, supabase] = await Promise.all([
+  const [params, auth, supabase, focusedSeasonSlug] = await Promise.all([
     searchParams,
     getServerAuthContext(),
     createClient(),
+    getFocusedSeasonSlug(),
   ]);
 
   const captainTeamIds = auth.user
@@ -48,7 +50,7 @@ export default async function TeamHubPage({
     await Promise.all([
       supabase
         .from("seasons")
-        .select("*, leagues ( id, name, short_name, slug )")
+        .select("*, leagues ( id, name, short_name, slug, logo_url )")
         .order("is_active", { ascending: false })
         .order("created_at", { ascending: false }),
       supabase.from("divisions").select("*").order("name"),
@@ -88,6 +90,9 @@ export default async function TeamHubPage({
         )
       : undefined) ??
     captainSeason ??
+    (focusedSeasonSlug
+      ? seasonList.find((s) => s.slug === focusedSeasonSlug)
+      : undefined) ??
     seasonList.find(
       (s) => s.is_active && matchList.some((m) => m.season_id === s.id)
     ) ??
@@ -146,11 +151,15 @@ export default async function TeamHubPage({
 
   const accessibleTeamIds = seasonTeams.map((t) => t.id);
   const requestedTeamId = params.team?.trim() ?? "";
+  const defaultDiv = seasonDivisions[0];
   const defaultTeam =
     (requestedTeamId
       ? seasonTeams.find((t) => t.id === requestedTeamId)
       : undefined) ??
     seasonTeams.find((t) => captainTeamSet.has(t.id)) ??
+    (defaultDiv
+      ? seasonTeams.find((t) => t.division_id === defaultDiv.id)
+      : undefined) ??
     seasonTeams.find((t) => codeAccessTeamSet.has(t.id)) ??
     seasonTeams[0];
   const defaultTeamId = defaultTeam?.id ?? "";
@@ -174,9 +183,14 @@ export default async function TeamHubPage({
     ]);
 
     playedSeries = allSeries.map((s, idx) => {
+      const roundPrefix = (s.matchLabel.split("_")[0] ?? "").trim();
       const isPlayoffs =
-        /playoff|quarter|semi|final|bracket|ub|lb/i.test(s.matchLabel) ||
-        /playoff|quarter|semi|final/i.test(s.roundLabel);
+        /\b(playoff|playoffs|po|quarter|quarters|qf|semi|semis|sf|final|finals|bracket|ub|lb)\b/i.test(
+          roundPrefix
+        ) ||
+        /\b(playoff|playoffs|quarter|quarters|semi|semis|final|finals)\b/i.test(
+          s.roundLabel
+        );
       const roundMatch = s.roundLabel.match(/(\d+)/);
       const roundNum = roundMatch ? Number(roundMatch[1]) : idx + 1;
       const roundOrder = (isPlayoffs ? 1000 : 0) + roundNum;
