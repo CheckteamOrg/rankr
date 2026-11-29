@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { Archive, Award } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
@@ -7,22 +8,32 @@ import { createPublicClient } from "@/utils/supabase/server";
 export const metadata: Metadata = {
   title: "Past Seasons | Rankr",
   description: "Read-only archive of completed league seasons.",
+  alternates: { canonical: "/past-seasons" },
 };
 
 export const dynamic = "force-dynamic";
 
+const loadPastSeasonsCached = unstable_cache(
+  async () => {
+    const supabase = createPublicClient();
+    const [{ data: seasonsRaw }, { data: divisionsRaw }] = await Promise.all([
+      supabase
+        .from("seasons")
+        .select(
+          "id, name, slug, is_active, is_archived, created_at, leagues ( id, name, short_name, logo_url )"
+        )
+        .eq("is_archived", true)
+        .order("created_at", { ascending: false }),
+      supabase.from("divisions").select("id, season_id"),
+    ]);
+    return { seasonsRaw: seasonsRaw ?? [], divisionsRaw: divisionsRaw ?? [] };
+  },
+  ["past-seasons-v1"],
+  { revalidate: 3600, tags: ["home-stats", "public-stats"] }
+);
+
 export default async function PastSeasonsPage() {
-  const supabase = createPublicClient();
-  const [{ data: seasonsRaw }, { data: divisionsRaw }] = await Promise.all([
-    supabase
-      .from("seasons")
-      .select(
-        "id, name, slug, is_active, is_archived, created_at, leagues ( id, name, short_name, logo_url )"
-      )
-      .eq("is_archived", true)
-      .order("created_at", { ascending: false }),
-    supabase.from("divisions").select("id, season_id"),
-  ]);
+  const { seasonsRaw, divisionsRaw } = await loadPastSeasonsCached();
 
   const divCountBySeason = new Map<string, number>();
   for (const d of divisionsRaw ?? []) {

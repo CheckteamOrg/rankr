@@ -30,6 +30,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Team Hub | Rankr",
+  alternates: { canonical: "/team-hub" },
 };
 
 export const dynamic = "force-dynamic";

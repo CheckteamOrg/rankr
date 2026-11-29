@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Create Content | Rankr",
+  robots: { index: false, follow: false },
 };
 
 export const dynamic = "force-dynamic";

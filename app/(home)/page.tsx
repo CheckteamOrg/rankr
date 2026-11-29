@@ -1,5 +1,10 @@
 import { RetroWindow } from "@/components/RetroWindow";
+import type { Metadata } from "next";
 import { HomeView } from "@/components/HomeView";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 import { loadHomeData } from "@/utils/homeData";
 import { getHomeFocusContext } from "@/utils/focusedSeasonServer";
 import { ShieldAlert } from "lucide-react";

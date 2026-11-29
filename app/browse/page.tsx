@@ -15,6 +15,7 @@ import { createPublicClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
   title: "Browse Content | Rankr",
+  alternates: { canonical: "/browse" },
 };
 
 export const dynamic = "force-dynamic";
