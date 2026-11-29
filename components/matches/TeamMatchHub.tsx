@@ -905,14 +905,17 @@ export function TeamMatchHub({
                           key={busyKey}
                           className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/10 text-xs"
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#c89b3c] tabular-nums">
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <span className="font-bold text-[#c89b3c] tabular-nums shrink-0">
                               Game {gNum}
                             </span>
                             {!canManageCodes ? (
-                              <span className="text-[#a6a89e] text-[11px]">
-                                Captains &amp; operators only
-                              </span>
+                              gNum === 1 ? (
+                                <span className="flex-1 text-center italic text-[#a6a89e] text-[11px]">
+                                  Tournament codes accessible only by team
+                                  captains and league admins.
+                                </span>
+                              ) : null
                             ) : codeRow ? (
                               <>
                                 <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px]">
