@@ -220,8 +220,10 @@ async function inspectViewDOM(page, viewportWidth) {
       if (overlapPairs.length >= 5) break;
     }
 
-    // 4. Text clipping & tiny font & WCAG contrast & white light-mode leaks
+    // 4. Text clipping & ellipsis truncation & tiny font & WCAG contrast & white light-mode leaks
     const clippedTexts = [];
+    const severeTruncations = [];
+    const ellipsisTruncations = [];
     const tinyFonts = [];
     const lowContrast = [];
     const lightThemeLeaks = [];
@@ -244,6 +246,23 @@ async function inspectViewDOM(page, viewportWidth) {
       const s = getComputedStyle(el);
       const fontSize = parseFloat(s.fontSize) || 14;
       const weight = parseInt(s.fontWeight, 10) || 400;
+
+      if (
+        s.textOverflow === "ellipsis" &&
+        (s.overflowX === "hidden" || s.overflowX === "clip") &&
+        el.clientWidth > 0 &&
+        el.scrollWidth > el.clientWidth + 4
+      ) {
+        const visibleRatio = el.clientWidth / el.scrollWidth;
+        const visiblePct = Math.round(visibleRatio * 100);
+        const isPill = el.matches('span[class*="rounded"], span[class*="border"]');
+        const isHeadingOrBtn = el.tagName === "BUTTON" || /^H[1-4]$/.test(el.tagName);
+        if (visibleRatio < 0.55 || isPill || isHeadingOrBtn) {
+          severeTruncations.push(`${describeEl(el)} (${visiblePct}% visible)`);
+        } else if (el.scrollWidth > el.clientWidth + 6) {
+          ellipsisTruncations.push(`${describeEl(el)} (${visiblePct}% visible)`);
+        }
+      }
 
       if (
         (el.tagName === "BUTTON" || el.tagName === "A" || /^H[1-4]$/.test(el.tagName) || el.tagName === "TH" || el.tagName === "SPAN") &&
@@ -428,6 +447,8 @@ async function inspectViewDOM(page, viewportWidth) {
       leaksMatchHubInNav,
       overlapPairs,
       clippedTexts: clippedTexts.slice(0, 6),
+      severeTruncations: severeTruncations.slice(0, 8),
+      ellipsisTruncations: ellipsisTruncations.slice(0, 8),
       tinyFonts: tinyFonts.slice(0, 6),
       lowContrast: lowContrast.slice(0, 6),
       lightThemeLeaks,
@@ -528,6 +549,30 @@ async function main() {
           metric: dom.clippedTexts.length,
           status: "WARN",
           details: dom.clippedTexts.join(", "),
+        });
+      }
+
+      if (hasMetric(cfg, "clipping") && dom.severeTruncations.length > 0) {
+        hasIssue = true;
+        reporter.record({
+          suite,
+          category: "clipping",
+          name: `${alias}:${label} @${width}px severe text truncation`,
+          metric: dom.severeTruncations.length,
+          status: "FAIL",
+          details: dom.severeTruncations.join("; "),
+          recommendation: "Remove truncate or give headings, pills, buttons, and key labels enough width",
+        });
+      }
+
+      if (hasMetric(cfg, "clipping") && dom.ellipsisTruncations.length > 0) {
+        reporter.record({
+          suite,
+          category: "clipping",
+          name: `${alias}:${label} @${width}px truncated text (review)`,
+          metric: dom.ellipsisTruncations.length,
+          status: "WARN",
+          details: dom.ellipsisTruncations.join("; "),
         });
       }
 
