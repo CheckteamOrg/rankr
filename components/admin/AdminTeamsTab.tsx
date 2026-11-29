@@ -147,9 +147,9 @@ export function AdminTeamsTab({
                           )
                         }
                         placeholder="Logo URL"
-                        className="flex-1 xp-inset px-2 py-1 text-[11px]"
+                        className="flex-1 min-w-0 xp-inset px-2 py-1 text-[11px]"
                       />
-                      <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer">
+                      <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                         <Upload className="w-3 h-3" />
                         <span>Upload</span>
                         <input

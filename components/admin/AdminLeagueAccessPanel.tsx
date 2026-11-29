@@ -186,7 +186,7 @@ export function AdminLeagueAccessPanel({
         <div className="flex items-center gap-2">
           <Shield className="w-4 h-4 text-[#f0c020]" />
           <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
-            Assign League Operators &amp; Manage Creators
+            Access Control
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
