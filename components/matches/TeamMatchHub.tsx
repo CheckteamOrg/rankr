@@ -1187,12 +1187,12 @@ export function TeamMatchHub({
                             vs {opp?.name ?? "TBD"}
                           </span>
                         )}
-                        {m.scheduled_at && (
-                          <span className="md:hidden ml-auto text-[11px] text-[#c7c5b8] tabular-nums shrink-0">
-                            <LocalTimestamp iso={m.scheduled_at} includeWeekday />
-                          </span>
-                        )}
                       </div>
+                      {m.scheduled_at && (
+                        <div className="w-full md:hidden text-[11px] text-[#c7c5b8] tabular-nums">
+                          <LocalTimestamp iso={m.scheduled_at} includeWeekday />
+                        </div>
+                      )}
 
                       <div className="hidden md:flex items-center gap-5 flex-1 min-w-0 pl-2">
                         <span className="w-[195px] shrink-0 text-xs text-[#c7c5b8] tabular-nums truncate">
