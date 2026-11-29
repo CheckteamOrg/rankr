@@ -13,6 +13,10 @@ import {
 } from "@/utils/roles";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  setPreferredDivisionCookie,
+  setPreferredTeamCookie,
+} from "@/utils/visitorPreferences";
 import type {
   Division,
   DivisionTheme,
@@ -369,10 +373,13 @@ export function TeamMatchHub({
 
   function selectTeamAndSyncUrl(teamId: string) {
     setSelectedTeamId(teamId);
-    if (typeof document !== "undefined") {
-      document.cookie = `rankr_team_hub_team=${encodeURIComponent(
-        teamId
-      )}; path=/; max-age=${60 * 60 * 24 * 180}; samesite=lax`;
+    setPreferredTeamCookie(teamId);
+    const selectedTeamObj = teamById.get(teamId);
+    const selectedDivObj = selectedTeamObj
+      ? divisionById.get(selectedTeamObj.division_id)
+      : undefined;
+    if (selectedDivObj?.slug) {
+      setPreferredDivisionCookie(selectedDivObj.slug);
     }
     if (typeof window !== "undefined") {
       const slug = mySeason?.slug ?? selectedSeasonSlug;

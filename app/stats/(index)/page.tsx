@@ -6,7 +6,10 @@ import {
   loadPublicStatsContext,
 } from "@/utils/riotStatsServer";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
-import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import {
+  getFocusedSeasonSlug,
+  getPreferredDivisionSlug,
+} from "@/utils/focusedSeasonServer";
 import {
   computeRoleNormalizedRatings,
   filterPlayersByStage,
@@ -133,7 +136,10 @@ export default async function PublicStatsPage({
     params.tab === "division"
       ? params.tab
       : undefined;
-  const effectiveSeason = await getFocusedSeasonSlug(params.season);
+  const [effectiveSeason, effectiveDivision] = await Promise.all([
+    getFocusedSeasonSlug(params.season),
+    getPreferredDivisionSlug(params.division),
+  ]);
   const data = await loadCachedPublicStatsDashboard(effectiveSeason ?? "");
 
   return (
@@ -159,7 +165,7 @@ export default async function PublicStatsPage({
       seasonStructure={data.seasonStructure}
       playoffBrackets={data.playoffBrackets}
       statsRoundLabel={data.statsRoundLabel}
-      initialDivision={params.division}
+      initialDivision={effectiveDivision}
       initialTab={initialTab}
       initialSheetData={data.initialSheetData}
     />

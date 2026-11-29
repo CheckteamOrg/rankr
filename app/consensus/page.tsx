@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { loadConsensusPageData } from "@/utils/consensusData";
 import { ConsensusRankingsView } from "@/components/ConsensusRankingsView";
-import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import {
+  getFocusedSeasonSlug,
+  getPreferredDivisionSlug,
+} from "@/utils/focusedSeasonServer";
 
 export const dynamic = "force-dynamic";
 
@@ -125,10 +128,14 @@ export default async function ConsensusPage({
   }>;
 }) {
   const params = await searchParams;
-  const effectiveSeason = await getFocusedSeasonSlug(params.season);
+  const [effectiveSeason, effectiveDivision] = await Promise.all([
+    getFocusedSeasonSlug(params.season),
+    getPreferredDivisionSlug(params.division),
+  ]);
   const data = await loadConsensusPageData({
     ...params,
     season: effectiveSeason,
+    division: effectiveDivision,
   });
 
   return (

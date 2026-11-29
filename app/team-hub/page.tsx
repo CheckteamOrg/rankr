@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import {
   TeamMatchHub,
   type MatchHubPlayedSeries,
@@ -17,7 +16,11 @@ import {
   fetchAllScdlSeries,
   fetchScdlSheetStats,
 } from "@/utils/leagueStats";
-import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import {
+  getFocusedSeasonSlug,
+  getPreferredDivisionSlug,
+  getPreferredTeamId,
+} from "@/utils/focusedSeasonServer";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -36,14 +39,21 @@ export default async function TeamHubPage({
 }: {
   searchParams: Promise<{ season?: string; team?: string }>;
 }) {
-  const [params, auth, supabase, focusedSeasonSlug, cookieStore] =
-    await Promise.all([
-      searchParams,
-      getServerAuthContext(),
-      createClient(),
-      getFocusedSeasonSlug(),
-      cookies(),
-    ]);
+  const [
+    params,
+    auth,
+    supabase,
+    focusedSeasonSlug,
+    preferredDivisionSlug,
+    preferredTeamId,
+  ] = await Promise.all([
+    searchParams,
+    getServerAuthContext(),
+    createClient(),
+    getFocusedSeasonSlug(),
+    getPreferredDivisionSlug(),
+    getPreferredTeamId(),
+  ]);
 
   const captainTeamIds = auth.user
     ? await getCaptainTeamIds(supabase, auth.discordId, auth)
@@ -154,9 +164,11 @@ export default async function TeamHubPage({
 
   const accessibleTeamIds = seasonTeams.map((t) => t.id);
   const requestedTeamId = params.team?.trim() ?? "";
-  const rememberedTeamId =
-    cookieStore.get("rankr_team_hub_team")?.value?.trim() ?? "";
-  const defaultDiv = seasonDivisions[0];
+  const rememberedTeamId = preferredTeamId ?? "";
+  const defaultDiv =
+    (preferredDivisionSlug
+      ? seasonDivisions.find((d) => d.slug === preferredDivisionSlug)
+      : undefined) ?? seasonDivisions[0];
   const defaultTeam =
     (requestedTeamId
       ? seasonTeams.find((t) => t.id === requestedTeamId)

@@ -23,6 +23,7 @@ import { getThemeGradients } from "@/utils/themes";
 import type { AverageTeamRow } from "@/utils/averageRankings";
 import { teamStatsHref } from "@/utils/statsLinks";
 import type { DivisionTheme } from "@/types/database";
+import { setPreferredDivisionCookie } from "@/utils/visitorPreferences";
 
 interface SeasonOption {
   id: string;
@@ -153,7 +154,10 @@ export function ConsensusRankingsView({
     const s = next.season ?? selectedSeasonSlug;
     if (s) params.set("season", s);
     if (next.division !== undefined) {
-      if (next.division) params.set("division", next.division);
+      if (next.division) {
+        setPreferredDivisionCookie(next.division);
+        params.set("division", next.division);
+      }
     } else if (!next.season && selectedDivisionSlug) {
       params.set("division", selectedDivisionSlug);
     }

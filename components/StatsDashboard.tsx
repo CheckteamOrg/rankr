@@ -41,6 +41,7 @@ import { RoleLeaderboardExportCard } from "@/components/stats/RoleLeaderboardExp
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import { setPreferredDivisionCookie } from "@/utils/visitorPreferences";
 import { playerStatsHref, statsHref } from "@/utils/statsLinks";
 import {
   computeDivisionOverview,
@@ -325,6 +326,10 @@ export function StatsDashboard({
       setActiveSection("division");
       updateUrlParams({ division: nextDivision, tab: "division" });
     } else {
+      const matched = divisions.find((d) => d.id === nextDivision);
+      if (matched?.slug) {
+        setPreferredDivisionCookie(matched.slug);
+      }
       updateUrlParams({ division: nextDivision });
     }
   }
