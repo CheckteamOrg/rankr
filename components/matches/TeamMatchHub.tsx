@@ -902,10 +902,7 @@ export function TeamMatchHub({
                             className="w-[72px] text-center text-[11px] font-bold text-[#d6d3c4] tabular-nums shrink-0"
                             title="Team Kills vs Opponent Kills"
                           >
-                            {myKills} - {oppKills}{" "}
-                            <span className="text-[9px] font-normal text-[#a6a89e]">
-                              K
-                            </span>
+                            {myKills} - {oppKills}
                           </span>
                         )}
                         {s.avgDurationSec > 0 && (
