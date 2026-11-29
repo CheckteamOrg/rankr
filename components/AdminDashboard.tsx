@@ -1925,7 +1925,7 @@ export function AdminDashboard({
 
   return (
     <RetroWindow
-      title="Admin Console"
+      title={isSiteAdmin ? "Admin Console" : "Operations Console"}
       theme="scdl"
       statusText={statusMsg ?? undefined}
     >

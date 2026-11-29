@@ -109,7 +109,7 @@ export function HeaderNav({
             }`}
           >
             <Shield className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
-            <span>{isAdmin ? "Admin" : "League Ops"}</span>
+            <span>{isAdmin ? "Admin" : "Operations"}</span>
           </Link>
         )}
       </nav>
@@ -177,7 +177,7 @@ export function HeaderNav({
                 className="flex items-center gap-2 px-3 py-2 rounded bg-black/35 hover:bg-black/50 text-[#ffe57f] border border-[#f0c020]/60"
               >
                 <Shield className="w-4 h-4 text-[#f0c020] shrink-0" />
-                <span>{isAdmin ? "Admin" : "League Ops"}</span>
+                <span>{isAdmin ? "Admin" : "Operations"}</span>
               </Link>
             )}
           </div>
