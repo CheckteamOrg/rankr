@@ -79,6 +79,12 @@ function toDateTimeLocalValue(iso: string | null | undefined): string {
   )}:${pad(d.getMinutes())}`;
 }
 
+function defaultEightPmLocalValue(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T20:00`;
+}
+
 export function AdminSchedulePlayoffsTab({
   season,
   divisions,
@@ -129,9 +135,40 @@ export function AdminSchedulePlayoffsTab({
     );
   }, [activeDiv?.id, savedBracket]);
 
+  const [localTzLabel, setLocalTzLabel] = useState<string>("Local");
+
+  useEffect(() => {
+    try {
+      const tz =
+        new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+          .formatToParts(new Date())
+          .find((p) => p.type === "timeZoneName")?.value ?? "Local";
+      setLocalTzLabel(tz);
+    } catch {
+      setLocalTzLabel("Local");
+    }
+  }, []);
+
   useEffect(() => {
     setNewBestOf(season.default_best_of ?? 1);
   }, [season.id, season.default_best_of]);
+
+  useEffect(() => {
+    if (!activeDiv) return;
+    const divWithDates = matches.filter(
+      (m) =>
+        m.season_id === season.id &&
+        m.division_id === activeDiv.id &&
+        Boolean(m.scheduled_at)
+    );
+    const latest = divWithDates[divWithDates.length - 1];
+    setNewScheduledAt(
+      latest?.scheduled_at
+        ? toDateTimeLocalValue(latest.scheduled_at)
+        : defaultEightPmLocalValue()
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [season.id, activeDiv?.id]);
 
   if (!activeDiv) {
     return (
@@ -278,7 +315,6 @@ export function AdminSchedulePlayoffsTab({
       if (error) throw new Error(error.message);
       setNewTeamAId("");
       setNewTeamBId("");
-      setNewScheduledAt("");
       onStatusMsg(`Added ${label} match.`);
       await onRefresh();
     } catch (err) {
@@ -643,8 +679,11 @@ export function AdminSchedulePlayoffsTab({
             </select>
           </div>
           <div className="w-[215px]">
-            <label className="block text-[10px] font-bold text-[#c7c5b8]">
-              Date &amp; Time
+            <label
+              className="block text-[10px] font-bold text-[#c7c5b8]"
+              title="Uses your browser's local timezone; stored in UTC and automatically converted to each viewer's local timezone on Team Hub."
+            >
+              Date &amp; Time ({localTzLabel})
             </label>
             <input
               type="datetime-local"
@@ -692,13 +731,13 @@ export function AdminSchedulePlayoffsTab({
                       type="datetime-local"
                       value={toDateTimeLocalValue(m.scheduled_at)}
                       disabled={isDisabled}
-                      onChange={(e) =>
-                        handleUpdateMatch(m.id, {
-                          scheduled_at: e.target.value
-                            ? new Date(e.target.value).toISOString()
-                            : null,
-                        })
-                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val) setNewScheduledAt(val);
+                        void handleUpdateMatch(m.id, {
+                          scheduled_at: val ? new Date(val).toISOString() : null,
+                        });
+                      }}
                       className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
                       title="Scheduled date & time"
                     />
