@@ -62,7 +62,7 @@ function formatDurationClock(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const PAST_GRACE_MS = 4 * 60 * 60 * 1000;
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
 interface TeamMatchHubProps {
   seasons: Season[];
@@ -78,6 +78,7 @@ interface TeamMatchHubProps {
   playerKeyByName: MatchHubPlayerKeyMap;
   playedSeries?: MatchHubPlayedSeries[];
   ddVersion?: string;
+  isOperatorOrAdmin?: boolean;
 }
 
 export function TeamMatchHub({
@@ -94,6 +95,7 @@ export function TeamMatchHub({
   playerKeyByName,
   playedSeries = [],
   ddVersion = "15.1.1",
+  isOperatorOrAdmin = false,
 }: TeamMatchHubProps) {
   const router = useRouter();
   const accessibleTeams = useMemo(
@@ -202,32 +204,10 @@ export function TeamMatchHub({
     return candidates[0] ?? null;
   }
 
-  function isMatchPastOrDone(m: SeasonMatch): boolean {
-    if (m.status === "completed") return true;
-    if (findPlayedSeriesForMatch(m)) return true;
-    if (m.scheduled_at) {
-      const ts = Date.parse(m.scheduled_at);
-      if (!Number.isNaN(ts) && Date.now() - ts > PAST_GRACE_MS) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   const myMatches = matches
     .filter((m) => m.team_a_id === myTeam.id || m.team_b_id === myTeam.id)
     .sort((a, b) => {
       if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
-      if (a.scheduled_at && b.scheduled_at) {
-        const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
-        if (!Number.isNaN(diff) && diff !== 0) return diff;
-      }
-      return a.round_number - b.round_number;
-    });
-
-  const upcomingMatches = myMatches
-    .filter((m) => !isMatchPastOrDone(m))
-    .sort((a, b) => {
       if (a.scheduled_at && b.scheduled_at) {
         const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
         if (!Number.isNaN(diff) && diff !== 0) return diff;
@@ -238,6 +218,35 @@ export function TeamMatchHub({
       }
       return a.round_number - b.round_number;
     });
+
+  function isMatchPastOrDone(m: SeasonMatch, idx: number): boolean {
+    if (m.status === "completed") return true;
+    if (findPlayedSeriesForMatch(m)) return true;
+    if (m.scheduled_at) {
+      const start = Date.parse(m.scheduled_at);
+      if (!Number.isNaN(start)) {
+        const nextDated = myMatches.slice(idx + 1).find((n) => n.scheduled_at);
+        const nextStart = nextDated?.scheduled_at
+          ? Date.parse(nextDated.scheduled_at)
+          : null;
+        let expiry = start + SIX_HOURS_MS;
+        if (nextStart !== null && !Number.isNaN(nextStart)) {
+          expiry =
+            nextStart - SIX_HOURS_MS > start
+              ? Math.min(start + SIX_HOURS_MS, nextStart - SIX_HOURS_MS)
+              : nextStart;
+        }
+        if (Date.now() > expiry) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const upcomingMatches = myMatches.filter(
+    (m, idx) => !isMatchPastOrDone(m, idx)
+  );
 
   const nextMatch = upcomingMatches[0] ?? null;
 
@@ -251,17 +260,13 @@ export function TeamMatchHub({
       if (a.isPlayoffs !== b.isPlayoffs) return a.isPlayoffs ? -1 : 1;
       return b.roundOrder - a.roundOrder;
     });
-  const matchedSeriesKeys = new Set<string>();
   const pastUnlinkedMatches: SeasonMatch[] = [];
-  for (const m of myMatches) {
-    if (!isMatchPastOrDone(m)) continue;
-    const matched = findPlayedSeriesForMatch(m);
-    if (matched) {
-      matchedSeriesKeys.add(matched.seriesKey);
-    } else {
+  myMatches.forEach((m, idx) => {
+    if (!isMatchPastOrDone(m, idx)) return;
+    if (!findPlayedSeriesForMatch(m)) {
       pastUnlinkedMatches.push(m);
     }
-  }
+  });
   pastUnlinkedMatches.sort((a, b) => {
     if (a.scheduled_at && b.scheduled_at) {
       return Date.parse(b.scheduled_at) - Date.parse(a.scheduled_at);
@@ -716,53 +721,30 @@ export function TeamMatchHub({
           </div>
         </div>
 
-        {/* Block 3: Full Schedule */}
+        {/* Block 3: Upcoming Schedule */}
         <div className="xp-panel p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[#f0c020]" />
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
-                Schedule ({myMatches.length})
+                Schedule ({upcomingMatches.length})
               </h2>
             </div>
           </div>
 
-          {myMatches.length === 0 ? (
+          {upcomingMatches.length === 0 ? (
             <div className="text-xs text-[#a6a89e] py-2">
-              No scheduled matches found.
+              No upcoming scheduled matches for <strong>{myTeam.name}</strong>.
             </div>
           ) : (
             <div className="space-y-1.5">
-              {myMatches.map((m) => {
+              {upcomingMatches.map((m) => {
                 const opp = resolveOpponent(m);
                 const oppStat = opp ? teamStatsMap[opp.id] : undefined;
-                const matchCodes = codes.filter((c) => c.match_id === m.id);
                 const isSpotlight = nextMatch?.id === m.id;
-                const played = findPlayedSeriesForMatch(m);
-                const isPast = isMatchPastOrDone(m);
-                const isPlayedTeamA = played
-                  ? played.teamA.trim().toLowerCase() === myTeamNameLower
-                  : false;
-                const myWon = played
-                  ? isPlayedTeamA
-                    ? played.teamAWins > played.teamBWins
-                    : played.teamBWins > played.teamAWins
-                  : false;
-                const scoreText = played
-                  ? isPlayedTeamA
-                    ? `${played.teamAWins}-${played.teamBWins}`
-                    : `${played.teamBWins}-${played.teamAWins}`
+                const oppHref = opp
+                  ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
                   : null;
-                const myKills = played
-                  ? isPlayedTeamA
-                    ? played.teamAKills
-                    : played.teamBKills
-                  : 0;
-                const oppKills = played
-                  ? isPlayedTeamA
-                    ? played.teamBKills
-                    : played.teamAKills
-                  : 0;
 
                 return (
                   <div
@@ -777,34 +759,16 @@ export function TeamMatchHub({
                       <span className="w-[104px] text-center px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
                         {m.round_label} · Bo{m.best_of}
                       </span>
-                      {played ? (
-                        <Link
-                          href={`/stats/match/${encodeURIComponent(
-                            played.seriesKey
-                          )}${seasonQuery}`}
-                          prefetch={false}
-                          className={`w-[72px] text-center px-1.5 py-0.5 rounded border text-[9px] font-extrabold uppercase tabular-nums shrink-0 ${
-                            myWon
-                              ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
-                              : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
-                          }`}
-                        >
-                          {myWon ? "W" : "L"} {scoreText}
-                        </Link>
-                      ) : isSpotlight ? (
+                      {isSpotlight ? (
                         <span className="w-[72px] text-center px-1.5 py-0.5 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[9px] font-extrabold uppercase text-[#f0c020] shrink-0">
                           Next
-                        </span>
-                      ) : isPast ? (
-                        <span className="w-[72px] text-center px-1.5 py-0.5 rounded bg-white/5 border border-white/15 text-[9px] font-bold uppercase text-[#a6a89e] shrink-0">
-                          {m.status === "completed" ? "Done" : "Past"}
                         </span>
                       ) : (
                         <span className="w-[72px] text-center px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-bold uppercase text-[#a6a89e] shrink-0">
                           Upcoming
                         </span>
                       )}
-                      <div className="w-[175px] shrink-0 flex items-center gap-2 min-w-0">
+                      <div className="w-[185px] shrink-0 flex items-center gap-2 min-w-0">
                         {opp?.logo_url && (
                           <img
                             src={opp.logo_url}
@@ -812,13 +776,23 @@ export function TeamMatchHub({
                             className="w-5 h-5 object-contain shrink-0"
                           />
                         )}
-                        <span className="font-bold text-[#f0ede0] truncate">
-                          vs {opp?.name ?? "TBD"}
-                        </span>
+                        {oppHref ? (
+                          <Link
+                            href={oppHref}
+                            prefetch={false}
+                            className="font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                          >
+                            vs {opp?.name ?? "TBD"}
+                          </Link>
+                        ) : (
+                          <span className="font-bold text-[#f0ede0] truncate">
+                            vs {opp?.name ?? "TBD"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="hidden md:flex items-center gap-4 flex-1 min-w-0">
-                        <span className="w-[160px] shrink-0 text-[11px] text-[#c7c5b8] tabular-nums truncate">
+                        <span className="w-[165px] shrink-0 text-[11px] text-[#c7c5b8] tabular-nums truncate">
                           {m.scheduled_at ? (
                             <LocalTimestamp iso={m.scheduled_at} />
                           ) : (
@@ -832,59 +806,17 @@ export function TeamMatchHub({
                               }${oppStat.wins}W - ${oppStat.losses}L`
                             : ""}
                         </span>
-                        {played && (myKills > 0 || oppKills > 0) && (
-                          <span className="w-[64px] text-center text-[11px] font-bold text-[#d6d3c4] tabular-nums shrink-0">
-                            {myKills} - {oppKills}
-                          </span>
-                        )}
-                        {played && played.avgDurationSec > 0 && (
-                          <span className="w-[46px] text-right text-[11px] text-[#a6a89e] tabular-nums shrink-0">
-                            {formatDurationClock(played.avgDurationSec)}
-                          </span>
-                        )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {canManageCodes &&
-                        !isPast &&
-                        (matchCodes.length > 0 ? (
-                          <span className="text-[10px] text-[#7cd438] font-bold">
-                            {matchCodes.length} code(s) ready
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={generatingKey === `${m.id}-1`}
-                            onClick={() => handleGenerateCode(m.id, 1)}
-                            className="xp-btn text-[11px] px-2 py-0.5"
-                          >
-                            <KeyRound className="w-3 h-3" />
-                            <span>Gen G1 Code</span>
-                          </button>
-                        ))}
-                      {played && (
-                        <Link
-                          href={`/stats/match/${encodeURIComponent(
-                            played.seriesKey
-                          )}${seasonQuery}`}
-                          prefetch={false}
-                          className="xp-btn text-[11px] px-2 py-0.5"
-                        >
-                          Box Score
-                        </Link>
-                      )}
-                      {opp && (
-                        <Link
-                          href={`/stats/team/${encodeURIComponent(
-                            opp.id
-                          )}${seasonQuery}`}
-                          prefetch={false}
-                          className="xp-btn text-[11px] px-2.5 py-0.5"
-                        >
-                          Scout &rarr;
-                        </Link>
-                      )}
-                    </div>
+                    {oppHref && (
+                      <Link
+                        href={oppHref}
+                        prefetch={false}
+                        className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
+                      >
+                        Scout &rarr;
+                      </Link>
+                    )}
                   </div>
                 );
               })}
@@ -908,7 +840,7 @@ export function TeamMatchHub({
               No completed matches recorded for <strong>{myTeam.name}</strong> yet.
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {myPlayedSeries.map((s) => {
                 const isTeamA =
                   s.teamA.trim().toLowerCase() === myTeamNameLower;
@@ -930,15 +862,30 @@ export function TeamMatchHub({
                     : s.teamASide === "Blue"
                     ? "Red"
                     : "Blue";
+                const matchHref = `/stats/match/${encodeURIComponent(
+                  s.seriesKey
+                )}${seasonQuery}`;
+                const oppHref = oppTeam
+                  ? `/stats/team/${encodeURIComponent(oppTeam.id)}${seasonQuery}`
+                  : null;
 
                 return (
                   <div
                     key={s.seriesKey}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-black/35 border border-white/10 text-xs"
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(matchHref)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(matchHref);
+                      }
+                    }}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded bg-black/35 border border-white/10 hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer text-xs"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-[84px] text-center px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase tabular-nums shrink-0 ${
+                        className={`w-[92px] text-center px-2.5 py-1 rounded border text-[11px] font-extrabold uppercase tabular-nums shrink-0 ${
                           myWon
                             ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
                             : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
@@ -946,71 +893,77 @@ export function TeamMatchHub({
                       >
                         {myWon ? "WIN" : "LOSS"} · {myWins}-{oppWins}
                       </span>
-                      <span className="w-[74px] text-center px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
+                      <span className="w-[82px] text-center px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[11px] font-bold text-[#c89b3c] tabular-nums shrink-0 truncate">
                         {s.roundLabel}
                       </span>
-                      <div className="w-[170px] shrink-0 flex items-center gap-2 min-w-0">
+                      <div className="w-[190px] shrink-0 flex items-center gap-2.5 min-w-0">
                         {oppTeam?.logo_url && (
                           <img
                             src={oppTeam.logo_url}
                             alt={oppName}
-                            className="w-5 h-5 object-contain shrink-0"
+                            className="w-6 h-6 object-contain shrink-0"
                           />
                         )}
-                        <span className="font-bold text-[#f0ede0] truncate">
-                          vs {oppName}
-                        </span>
+                        {oppHref ? (
+                          <Link
+                            href={oppHref}
+                            prefetch={false}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                          >
+                            vs {oppName}
+                          </Link>
+                        ) : (
+                          <span className="text-sm font-bold text-[#f0ede0] truncate">
+                            vs {oppName}
+                          </span>
+                        )}
                       </div>
 
-                      <div className="hidden md:flex items-center gap-4 flex-1 min-w-0">
-                        {myChamps.length > 0 && (
-                          <div className="flex items-center gap-1 shrink-0">
+                      <div className="hidden md:flex items-center justify-between gap-4 flex-1 min-w-0 pl-2">
+                        {myChamps.length > 0 ? (
+                          <div className="flex items-center gap-1.5 shrink-0">
                             {myChamps.map((champ, cIdx) => (
                               <img
                                 key={`${s.seriesKey}-${champ}-${cIdx}`}
                                 src={getChampionIconUrl(champ, ddVersion)}
                                 alt={champ}
                                 title={champ}
-                                className="w-6 h-6 rounded border border-white/15 bg-black/60 object-cover"
+                                className="w-7 h-7 sm:w-8 sm:h-8 rounded border border-white/15 bg-black/60 object-cover"
                               />
                             ))}
                           </div>
+                        ) : (
+                          <div />
                         )}
-                        {mySide && (
-                          <span
-                            className={`w-[42px] text-center px-1.5 py-0.5 rounded border text-[9px] font-extrabold uppercase shrink-0 ${
-                              mySide === "Blue"
-                                ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
-                                : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
-                            }`}
-                          >
-                            {mySide}
-                          </span>
-                        )}
-                        {(myKills > 0 || oppKills > 0) && (
-                          <span
-                            className="w-[72px] text-center text-[11px] font-bold text-[#d6d3c4] tabular-nums shrink-0"
-                            title="Team Kills vs Opponent Kills"
-                          >
-                            {myKills} - {oppKills}
-                          </span>
-                        )}
-                        {s.avgDurationSec > 0 && (
-                          <span className="w-[46px] text-right text-[11px] text-[#a6a89e] tabular-nums shrink-0">
-                            {formatDurationClock(s.avgDurationSec)}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-5 shrink-0">
+                          {mySide && (
+                            <span
+                              className={`w-[48px] text-center px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${
+                                mySide === "Blue"
+                                  ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                  : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                              }`}
+                            >
+                              {mySide}
+                            </span>
+                          )}
+                          {(myKills > 0 || oppKills > 0) && (
+                            <span
+                              className="w-[80px] text-center text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
+                              title="Team Kills vs Opponent Kills"
+                            >
+                              {myKills} - {oppKills}
+                            </span>
+                          )}
+                          {s.avgDurationSec > 0 && (
+                            <span className="w-[56px] text-right text-xs text-[#a6a89e] tabular-nums shrink-0">
+                              {formatDurationClock(s.avgDurationSec)}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <Link
-                      href={`/stats/match/${encodeURIComponent(
-                        s.seriesKey
-                      )}${seasonQuery}`}
-                      prefetch={false}
-                      className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
-                    >
-                      Box Score &rarr;
-                    </Link>
                   </div>
                 );
               })}

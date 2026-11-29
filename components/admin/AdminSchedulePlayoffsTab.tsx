@@ -11,12 +11,24 @@ import type {
   SeasonConfigBackup,
   SeasonMatch,
   Team,
+  TournamentCode,
 } from "@/types/database";
 import {
   buildStandardPlayoffBracket,
   getSeedCountForFormat,
 } from "@/utils/playoffBrackets";
-import { Calendar, Plus, RotateCcw, Save, Trash2, Trophy } from "lucide-react";
+import {
+  Calendar,
+  Check,
+  Copy,
+  KeyRound,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  Trophy,
+  X,
+} from "lucide-react";
 
 interface AdminSchedulePlayoffsTabProps {
   season: Season;
@@ -116,6 +128,11 @@ export function AdminSchedulePlayoffsTab({
   const [bracketFormat, setBracketFormat] =
     useState<PlayoffBracketFormat>("4-team");
   const [seedTeamIds, setSeedTeamIds] = useState<string[]>(["", "", "", ""]);
+  const [codeModalMatch, setCodeModalMatch] = useState<SeasonMatch | null>(null);
+  const [codeModalRows, setCodeModalRows] = useState<TournamentCode[]>([]);
+  const [codeModalLoading, setCodeModalLoading] = useState(false);
+  const [codeModalBusyKey, setCodeModalBusyKey] = useState<string | null>(null);
+  const [copiedModalCode, setCopiedModalCode] = useState<string | null>(null);
 
   const activeDiv =
     divisions.find((d) => d.id === selectedDivId) ?? divisions[0] ?? null;
@@ -382,6 +399,71 @@ export function AdminSchedulePlayoffsTab({
       }
     } finally {
       setLocalBusy(false);
+    }
+  }
+
+  async function openCodeModal(match: SeasonMatch) {
+    setCodeModalMatch(match);
+    setCodeModalRows([]);
+    setCodeModalLoading(true);
+    try {
+      const res = await fetch(
+        `/api/matches/tournament-code?matchId=${encodeURIComponent(match.id)}`
+      );
+      const json = (await res.json().catch(() => null)) as {
+        codes?: TournamentCode[];
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        onStatusMsg(`Error loading codes: ${json?.error ?? "Request failed"}`);
+        return;
+      }
+      setCodeModalRows(json?.codes ?? []);
+    } finally {
+      setCodeModalLoading(false);
+    }
+  }
+
+  async function handleModalCodeAction(
+    matchId: string,
+    gameNumber: number,
+    regenerate: boolean
+  ) {
+    if (
+      regenerate &&
+      !window.confirm(
+        `Re-issue Game ${gameNumber} tournament code? The previous code will be replaced.`
+      )
+    ) {
+      return;
+    }
+    const key = `${matchId}-${gameNumber}`;
+    setCodeModalBusyKey(key);
+    try {
+      const res = await fetch("/api/matches/tournament-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matchId, gameNumber, regenerate }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        codeRow?: TournamentCode;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.codeRow) {
+        onStatusMsg(`Error: ${json?.error ?? "Failed to generate code"}`);
+        return;
+      }
+      setCodeModalRows((prev) => [
+        ...prev.filter((c) => c.game_number !== gameNumber),
+        json.codeRow!,
+      ]);
+      onStatusMsg(
+        regenerate
+          ? `Re-issued Game ${gameNumber} tournament code.`
+          : `Generated Game ${gameNumber} tournament code.`
+      );
+    } finally {
+      setCodeModalBusyKey(null);
     }
   }
 
@@ -995,6 +1077,15 @@ export function AdminSchedulePlayoffsTab({
                               <button
                                 type="button"
                                 disabled={isDisabled}
+                                onClick={() => void openCodeModal(m)}
+                                className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
+                                title="View / generate / re-issue tournament codes"
+                              >
+                                <KeyRound className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDisabled}
                                 onClick={() => handleDeleteMatch(m.id)}
                                 className="xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
                                 title="Delete match"
@@ -1264,6 +1355,149 @@ export function AdminSchedulePlayoffsTab({
           </details>
         )}
       </div>
+
+      {codeModalMatch && (() => {
+        const mA = codeModalMatch.team_a_id
+          ? teamById.get(codeModalMatch.team_a_id)?.name ?? "TBD"
+          : "TBD";
+        const mB = codeModalMatch.team_b_id
+          ? teamById.get(codeModalMatch.team_b_id)?.name ?? "TBD"
+          : "TBD";
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            onClick={() => setCodeModalMatch(null)}
+          >
+            <div
+              className="xp-window w-full max-w-lg shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="xp-titlebar">
+                <div className="flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-[#7cd438]" />
+                  <span>
+                    Tournament Codes — {codeModalMatch.round_label} ({mA} vs {mB})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCodeModalMatch(null)}
+                  className="text-[#a6a89e] hover:text-white"
+                  aria-label="Close"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="xp-panel p-4 space-y-2.5 text-xs">
+                {codeModalLoading ? (
+                  <div className="xp-inset p-3 text-center text-[#a6a89e]">
+                    Loading tournament codes...
+                  </div>
+                ) : (
+                  Array.from(
+                    { length: Math.max(1, codeModalMatch.best_of) },
+                    (_, i) => i + 1
+                  ).map((gNum) => {
+                    const row = codeModalRows.find(
+                      (c) => c.game_number === gNum
+                    );
+                    const busyKey = `${codeModalMatch.id}-${gNum}`;
+                    const isRowBusy = codeModalBusyKey === busyKey;
+                    return (
+                      <div
+                        key={busyKey}
+                        className="xp-inset px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-bold text-[#c89b3c] shrink-0">
+                            Game {gNum}
+                          </span>
+                          {row ? (
+                            <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px] truncate">
+                              {row.code}
+                            </code>
+                          ) : (
+                            <span className="text-[#a6a89e]">
+                              Not generated yet
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {row ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard
+                                    ?.writeText(row.code)
+                                    .catch(() => {});
+                                  setCopiedModalCode(row.code);
+                                  setTimeout(
+                                    () => setCopiedModalCode(null),
+                                    1800
+                                  );
+                                }}
+                                className="xp-btn text-[11px] px-2 py-0.5"
+                              >
+                                {copiedModalCode === row.code ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-[#7cd438]" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isRowBusy}
+                                onClick={() =>
+                                  void handleModalCodeAction(
+                                    codeModalMatch.id,
+                                    gNum,
+                                    true
+                                  )
+                                }
+                                className="xp-btn xp-btn-danger text-[11px] px-2 py-0.5"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>
+                                  {isRowBusy ? "Re-issuing..." : "Re-issue"}
+                                </span>
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isRowBusy}
+                              onClick={() =>
+                                void handleModalCodeAction(
+                                  codeModalMatch.id,
+                                  gNum,
+                                  false
+                                )
+                              }
+                              className="xp-btn xp-btn-primary text-[11px] px-2 py-0.5"
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              <span>
+                                {isRowBusy ? "Generating..." : "Generate Code"}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

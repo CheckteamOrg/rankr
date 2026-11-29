@@ -7,6 +7,70 @@ import {
   getServerAuthContext,
 } from "@/utils/supabase/serverAuth";
 
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
+export async function GET(req: Request) {
+  const [auth, supabase] = await Promise.all([
+    getServerAuthContext(),
+    createClient(),
+  ]);
+  if (!auth.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!auth.isAdmin && !auth.isOperator) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const url = new URL(req.url);
+  const matchId = url.searchParams.get("matchId")?.trim() ?? "";
+  if (!matchId) {
+    return NextResponse.json({ error: "matchId is required." }, { status: 400 });
+  }
+
+  const { data: match } = await supabase
+    .from("season_matches")
+    .select("id, seasons ( league_id )")
+    .eq("id", matchId)
+    .maybeSingle();
+
+  if (!match) {
+    return NextResponse.json({ error: "Match not found." }, { status: 404 });
+  }
+
+  const seasonObj = Array.isArray(match.seasons)
+    ? match.seasons[0]
+    : match.seasons;
+  const leagueId = String(
+    (seasonObj as { league_id?: string } | null)?.league_id ?? ""
+  );
+  if (
+    !auth.isAdmin &&
+    (!leagueId || !auth.operatorLeagueIds.includes(leagueId))
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const adminDb = getServiceRoleClient();
+  if (!adminDb) {
+    return NextResponse.json(
+      { error: "Server configuration missing service role." },
+      { status: 500 }
+    );
+  }
+
+  const { data: codes, error } = await adminDb
+    .from("tournament_codes")
+    .select("*")
+    .eq("match_id", matchId)
+    .order("game_number", { ascending: true });
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ codes: codes ?? [] });
+}
+
 export async function POST(req: Request) {
   const [auth, supabase] = await Promise.all([
     getServerAuthContext(),
@@ -53,7 +117,7 @@ export async function POST(req: Request) {
       supabase
         .from("season_matches")
         .select(
-          "id, season_id, round_label, team_a_id, team_b_id, seasons ( id, league_id )"
+          "id, season_id, stage, round_number, round_label, scheduled_at, status, team_a_id, team_b_id, seasons ( id, league_id )"
         )
         .eq("id", matchId)
         .maybeSingle(),
@@ -103,6 +167,67 @@ export async function POST(req: Request) {
         },
         { status: 403 }
       );
+    }
+
+    // Captains may only generate codes for their current spotlight match
+    if (!isLeagueOperator) {
+      if (match.status === "completed") {
+        return NextResponse.json(
+          { error: "Cannot generate codes for a completed match." },
+          { status: 403 }
+        );
+      }
+      const capTeamId =
+        match.team_a_id && captainTeamIds.includes(match.team_a_id)
+          ? match.team_a_id
+          : match.team_b_id;
+      if (capTeamId) {
+        const { data: teamMatches } = await supabase
+          .from("season_matches")
+          .select("id, stage, round_number, scheduled_at, status")
+          .eq("season_id", match.season_id)
+          .or(`team_a_id.eq.${capTeamId},team_b_id.eq.${capTeamId}`)
+          .neq("status", "completed");
+
+        const sorted = (teamMatches ?? []).sort((a, b) => {
+          if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
+          if (a.scheduled_at && b.scheduled_at) {
+            const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
+            if (!Number.isNaN(diff) && diff !== 0) return diff;
+          } else if (a.scheduled_at && !b.scheduled_at) return -1;
+          else if (!a.scheduled_at && b.scheduled_at) return 1;
+          return a.round_number - b.round_number;
+        });
+
+        const now = Date.now();
+        const spotlight = sorted.find((m, idx) => {
+          if (!m.scheduled_at) return true;
+          const start = Date.parse(m.scheduled_at);
+          if (Number.isNaN(start)) return true;
+          const nextDated = sorted.slice(idx + 1).find((n) => n.scheduled_at);
+          const nextStart = nextDated?.scheduled_at
+            ? Date.parse(nextDated.scheduled_at)
+            : null;
+          let expiry = start + SIX_HOURS_MS;
+          if (nextStart !== null && !Number.isNaN(nextStart)) {
+            expiry =
+              nextStart - SIX_HOURS_MS > start
+                ? Math.min(start + SIX_HOURS_MS, nextStart - SIX_HOURS_MS)
+                : nextStart;
+          }
+          return now <= expiry;
+        });
+
+        if (spotlight && spotlight.id !== match.id) {
+          return NextResponse.json(
+            {
+              error:
+                "Captains can only generate tournament codes for their current spotlight match.",
+            },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     if (!regenerate) {
