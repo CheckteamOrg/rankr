@@ -21,6 +21,7 @@ import {
   getPreferredDivisionSlug,
   getPreferredTeamId,
 } from "@/utils/focusedSeasonServer";
+import { loadCachedTeamHubPublicData } from "@/utils/cachedConfig";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -60,33 +61,15 @@ export default async function TeamHubPage({
     ? await getCaptainTeamIds(supabase, auth.discordId, auth)
     : [];
 
-  const [{ data: seasons }, { data: divisions }, { data: teams }, matchesRes] =
-    await Promise.all([
-      supabase
-        .from("seasons")
-        .select("*, leagues ( id, name, short_name, slug, logo_url )")
-        .order("is_active", { ascending: false })
-        .order("created_at", { ascending: false }),
-      supabase.from("divisions").select("*").order("name"),
-      supabase
-        .from("teams")
-        .select("*")
-        .eq("is_active", true)
-        .order("default_order", { ascending: true }),
-      supabase
-        .from("season_matches")
-        .select("*")
-        .order("round_number", { ascending: true }),
-    ]);
+  const { seasons, divisions, teams, matches } =
+    await loadCachedTeamHubPublicData();
 
-  const seasonList = ((seasons ?? []) as Season[]).filter(
+  const seasonList = (seasons as Season[]).filter(
     (s) => Boolean(s.is_active) || Boolean(s.is_archived)
   );
-  const divisionList = (divisions ?? []) as Division[];
-  const teamList = (teams ?? []) as Team[];
-  const matchList = !matchesRes.error
-    ? ((matchesRes.data ?? []) as SeasonMatch[])
-    : [];
+  const divisionList = divisions as Division[];
+  const teamList = teams as Team[];
+  const matchList = matches as SeasonMatch[];
 
   const divById = new Map(divisionList.map((d) => [d.id, d]));
   const seasonById = new Map(seasonList.map((s) => [s.id, s]));

@@ -1,3 +1,5 @@
+import { computeSoloTopPrioByRole } from "@/utils/riotStatsAggregation";
+
 export interface CompactRiotMatch {
   matchId: string;
   gameCreation: number;
@@ -91,6 +93,7 @@ export interface SyncedPlayerResult {
   solo_losses: number | null;
   matches: CompactRiotMatch[];
   mastery_top4?: ChampionMasteryEntry[];
+  solo_top_prio_by_role?: Record<string, string | null>;
   deep_synced_at?: string | null;
   sync_error: string | null;
   synced_at: string;
@@ -557,6 +560,7 @@ export async function syncPlayerFromRiot(
       solo_losses: soloEntry?.losses ?? null,
       matches,
       ...(masteryTop4 ? { mastery_top4: masteryTop4 } : {}),
+      solo_top_prio_by_role: computeSoloTopPrioByRole(matches, masteryTop4),
       ...(options?.fetchMastery ? { deep_synced_at: nowIso } : {}),
       sync_error: null,
       synced_at: nowIso,

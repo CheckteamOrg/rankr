@@ -11,6 +11,7 @@ import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import { compactRankingCardRow } from "@/utils/recentContentQuery";
+import { loadCachedPublicBrowseMeta } from "@/utils/cachedConfig";
 import { createPublicClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
@@ -36,18 +37,7 @@ export default async function BrowsePage({
   const effectiveSeason = seasonFocus.slug;
   const supabase = createPublicClient();
 
-  const [{ data: seasons }, { data: divisions }, { data: editions }] =
-    await Promise.all([
-      supabase
-        .from("seasons")
-        .select("*, leagues ( * )")
-        .order("created_at", { ascending: false }),
-      supabase.from("divisions").select("*").order("name"),
-      supabase
-        .from("editions")
-        .select("*")
-        .order("sort_order", { ascending: true }),
-    ]);
+  const { seasons, divisions, editions } = await loadCachedPublicBrowseMeta();
 
   const includeBallots = params.type !== "blog";
   const includeBlogs =

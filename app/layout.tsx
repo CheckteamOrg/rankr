@@ -70,7 +70,7 @@ const loadCachedAppSettings = unstable_cache(
     return data ?? null;
   },
   ["app-settings-v1"],
-  { revalidate: 300, tags: ["app-settings"] }
+  { revalidate: 1800, tags: ["app-settings"] }
 );
 
 export default async function RootLayout({

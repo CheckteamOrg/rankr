@@ -412,7 +412,67 @@ for (let idx = 0; idx < players.length; idx++) {
       .sort((a, b) => (b.gameCreation ?? 0) - (a.gameCreation ?? 0))
       .slice(0, MATCH_COUNT);
 
-    const { error } = await supabase.from("riot_player_stats").upsert(
+function computeSoloTopPrioByRole(matches, masteryTop4) {
+  const roleMap = {
+    top: "TOP",
+    jungle: "JUNGLE",
+    mid: "MIDDLE",
+    bot: "BOTTOM",
+    support: "UTILITY",
+  };
+  const positioned = matches.filter((m) => Boolean(m.teamPosition));
+  const masteryMap = new Map();
+  for (const m of masteryTop4 ?? []) {
+    masteryMap.set(String(m.championName ?? "").toLowerCase(), Number(m.championPoints ?? 0));
+  }
+  const byRole = {};
+  for (const [roleKey, targetPos] of Object.entries(roleMap)) {
+    const scoped =
+      positioned.length > 0
+        ? matches.filter((m) => String(m.teamPosition ?? "").toUpperCase() === targetPos)
+        : matches;
+    const champMap = new Map();
+    for (const m of scoped) {
+      const cur = champMap.get(m.championName) ?? { games: 0, wins: 0 };
+      cur.games += 1;
+      if (m.win) cur.wins += 1;
+      champMap.set(m.championName, cur);
+    }
+    const champs = [...champMap.entries()]
+      .map(([name, val]) => ({ name, games: val.games, wins: val.wins }))
+      .sort((a, b) => b.games - a.games || b.wins - a.wins)
+      .slice(0, 7);
+    const totalGames = champs.reduce((s, c) => s + c.games, 0);
+    if (totalGames < 12 || champs.length < 2) {
+      byRole[roleKey] = null;
+      continue;
+    }
+    const sortedCounts = champs.map((c) => c.games).sort((a, b) => a - b);
+    const median = sortedCounts[Math.floor(sortedCounts.length / 2)];
+    const scored = [];
+    for (const c of champs) {
+      if (c.games < 4) continue;
+      const wr = c.wins / c.games;
+      if (wr < 0.45) continue;
+      const share = c.games / totalGames;
+      if (share < 0.14) continue;
+      const relToMedian = median > 0 ? c.games / median : 1;
+      const wrScore = (wr - 0.5) * 1.5;
+      const pts = masteryMap.get(c.name.toLowerCase()) ?? 0;
+      const masteryBonus =
+        pts >= 100_000
+          ? Math.min(0.25, 0.1 + Math.max(0, Math.log10(pts / 100_000)) * 0.15)
+          : 0;
+      const score = share * 2.5 + Math.min(2.2, relToMedian) * 0.35 + wrScore + masteryBonus;
+      if (score >= 1.15) scored.push({ name: c.name, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    byRole[roleKey] = scored[0]?.name ?? null;
+  }
+  return byRole;
+}
+
+const { error } = await supabase.from("riot_player_stats").upsert(
       {
         player_key: p.playerKey,
         riot_id: `${account.gameName}#${account.tagLine}`,
@@ -428,6 +488,7 @@ for (let idx = 0; idx < players.length; idx++) {
         solo_losses: soloEntry?.losses ?? null,
         matches,
         mastery_top4,
+        solo_top_prio_by_role: computeSoloTopPrioByRole(matches, mastery_top4),
         deep_synced_at: nowIso,
         sync_error: null,
         synced_at: nowIso,

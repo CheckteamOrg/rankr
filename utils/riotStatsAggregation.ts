@@ -2,6 +2,7 @@ import type {
   ChampionMasteryEntry,
   CompactRiotMatch,
 } from "@/utils/riotApi";
+import { LEAGUE_ROLES } from "@/utils/roles";
 
 export interface RiotPlayerStatRow {
   player_key: string;
@@ -18,6 +19,7 @@ export interface RiotPlayerStatRow {
   solo_losses: number | null;
   matches: CompactRiotMatch[];
   mastery_top4?: ChampionMasteryEntry[];
+  solo_top_prio_by_role?: Record<string, string | null> | null;
   deep_synced_at?: string | null;
   sync_error: string | null;
   synced_at: string;
@@ -506,6 +508,26 @@ export function getPriorityPickRanks(
     result.set(entry.name, (idx + 1) as 1 | 2 | 3);
   });
   return result;
+}
+
+export function computeSoloTopPrioByRole(
+  matches: CompactRiotMatch[],
+  masteryTop4?: ChampionMasteryEntry[]
+): Record<string, string | null> {
+  const byRole: Record<string, string | null> = {};
+  for (const roleDef of LEAGUE_ROLES) {
+    const soloChamps = getRoleFilteredSoloChampions(matches, roleDef.key, 7);
+    const soloPrio = getPriorityPickRanks(soloChamps, masteryTop4, "solo");
+    let topChamp: string | null = null;
+    for (const [champ, rank] of soloPrio.entries()) {
+      if (rank === 1) {
+        topChamp = champ;
+        break;
+      }
+    }
+    byRole[roleDef.key] = topChamp;
+  }
+  return byRole;
 }
 
 export function getPriorityPickClass(rank: 1 | 2 | 3 | undefined): string {

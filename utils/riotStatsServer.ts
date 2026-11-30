@@ -9,12 +9,11 @@ import type {
 } from "@/types/database";
 import { createClient, createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
-import { LEAGUE_ROLES, normalizeRoster } from "@/utils/roles";
+import { normalizeRoster } from "@/utils/roles";
 import { getLatestDdragonVersion } from "@/utils/riotApi";
 import {
   aggregatePlayerStats,
   computeRoleNormalizedRatings,
-  getPriorityPickRanks,
   getRoleFilteredSoloChampions,
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
@@ -195,7 +194,7 @@ const loadCachedSoloPrioForKeys = unstable_cache(
     const supabase = createPublicClient();
     const { data, error } = await supabase
       .from("riot_player_stats")
-      .select("player_key, role, matches, mastery_top4")
+      .select("player_key, mastery_top4, solo_top_prio_by_role")
       .in("player_key", keys);
 
     if (error) {
@@ -206,36 +205,20 @@ const loadCachedSoloPrioForKeys = unstable_cache(
     for (const r of data ?? []) {
       const key = String(r.player_key ?? "").toLowerCase();
       if (!key) continue;
-      const matches = Array.isArray(r.matches)
-        ? (r.matches as RiotPlayerStatRow["matches"])
-        : [];
       const masteryTop4 = Array.isArray(r.mastery_top4)
         ? (r.mastery_top4 as { championName: string; championPoints: number }[])
         : undefined;
-
-      const byRole: Record<string, string | null> = {};
-      for (const roleDef of LEAGUE_ROLES) {
-        const soloChamps = getRoleFilteredSoloChampions(
-          matches,
-          roleDef.key,
-          7
-        );
-        const soloPrio = getPriorityPickRanks(soloChamps, masteryTop4, "solo");
-        let topChamp: string | null = null;
-        for (const [champ, rank] of soloPrio.entries()) {
-          if (rank === 1) {
-            topChamp = champ;
-            break;
-          }
-        }
-        byRole[roleDef.key] = topChamp;
-      }
+      const rawByRole = r.solo_top_prio_by_role;
+      const byRole: Record<string, string | null> =
+        rawByRole && typeof rawByRole === "object" && !Array.isArray(rawByRole)
+          ? (rawByRole as Record<string, string | null>)
+          : {};
 
       index[key] = { masteryTop4, byRole };
     }
     return index;
   },
-  ["public-solo-prio-keys-v4"],
+  ["public-solo-prio-keys-v5"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
