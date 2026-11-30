@@ -28,6 +28,7 @@ const statsOgUrl = `/stats/opengraph-image?v=${deploySha}`;
 export const metadata: Metadata = {
   title: statsTitle,
   description: statsDescription,
+  alternates: { canonical: "/stats" },
   openGraph: {
     type: "website",
     siteName: "Rankr",

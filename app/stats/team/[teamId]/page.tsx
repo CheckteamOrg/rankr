@@ -23,6 +23,7 @@ export async function generateMetadata({
 
   return {
     title,
+    alternates: { canonical: `/stats/team/${encodedId}` },
     openGraph: {
       type: "website",
       siteName: "Rankr",

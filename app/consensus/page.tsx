@@ -31,6 +31,7 @@ export async function generateMetadata({
     return {
       title: genericTitle,
       description: genericDescription,
+      alternates: { canonical: "/consensus" },
       openGraph: {
         type: "website",
         siteName: "Rankr",
@@ -95,6 +96,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: { canonical: "/consensus" },
     openGraph: {
       type: "article",
       siteName: "Rankr",
