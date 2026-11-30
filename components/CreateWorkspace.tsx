@@ -7,6 +7,7 @@ import { FileText, Lock, User } from "lucide-react";
 import { ChampionHelmetIcon } from "@/components/ChampionHelmetIcon";
 import { AllowlistBlockedWindow } from "@/components/AllowlistBlockedWindow";
 import { SignInRequiredWindow } from "@/components/SignInRequiredWindow";
+import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import type {
   Blog,
@@ -108,19 +109,11 @@ export function CreateWorkspace({
 }: CreateWorkspaceProps) {
   const [contentType, setContentType] = useState<CreateContentType>(initialType);
   const [activeTabDirty, setActiveTabDirty] = useState(false);
+  const [pendingTab, setPendingTab] = useState<CreateContentType | null>(null);
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  function handleSelectContentType(nextType: CreateContentType) {
-    if (nextType === contentType) return;
-    if (
-      activeTabDirty &&
-      !window.confirm(
-        "You have unsaved changes. Switch tabs and discard your unsaved work?"
-      )
-    ) {
-      return;
-    }
+  function commitContentTypeSwitch(nextType: CreateContentType) {
     setActiveTabDirty(false);
     setContentType(nextType);
     const params = new URLSearchParams(
@@ -146,6 +139,15 @@ export function CreateWorkspace({
     const qs = params.toString();
     const nextUrl = qs ? `${pathname}?${qs}` : pathname;
     window.history.replaceState(null, "", nextUrl);
+  }
+
+  function handleSelectContentType(nextType: CreateContentType) {
+    if (nextType === contentType) return;
+    if (activeTabDirty) {
+      setPendingTab(nextType);
+      return;
+    }
+    commitContentTypeSwitch(nextType);
   }
 
   return (
@@ -327,6 +329,18 @@ export function CreateWorkspace({
           canCreateUntaggedBlog={canCreateUntaggedBlog}
         />
       )}
+      <RetroConfirmModal
+        open={pendingTab !== null}
+        title="Discard Unsaved Changes?"
+        message="You have unsaved changes. Switch tabs and discard your unsaved work?"
+        confirmLabel="Switch Tab"
+        danger
+        onConfirm={() => {
+          if (pendingTab) commitContentTypeSwitch(pendingTab);
+          setPendingTab(null);
+        }}
+        onCancel={() => setPendingTab(null)}
+      />
     </div>
   );
 }

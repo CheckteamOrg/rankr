@@ -48,6 +48,7 @@ export async function generateMetadata({
   return {
     title: `${blog.title} — Rankr`,
     description,
+    alternates: { canonical: `/blog/${id}` },
     openGraph: {
       title: blog.title,
       description,

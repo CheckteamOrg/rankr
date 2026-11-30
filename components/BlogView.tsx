@@ -8,6 +8,7 @@ import { createClient } from "@/utils/supabase/client";
 import { cleanupBlogMedia } from "@/utils/blogMedia";
 import { unwrap } from "@/utils/formatters";
 import { RetroWindow } from "@/components/RetroWindow";
+import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import { BlogMarkdown } from "@/components/BlogMarkdown";
 import type { Blog } from "@/types/database";
 
@@ -21,6 +22,7 @@ export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const profile = unwrap(blog.profiles);
@@ -67,7 +69,6 @@ export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
   }
 
   async function handleDelete() {
-    if (!confirm("Delete this blog post? This cannot be undone.")) return;
     setDeleting(true);
     setErrorMsg(null);
     const supabase = createClient();
@@ -131,7 +132,7 @@ export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
             {(isOwner || isAdmin) && (
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => setConfirmDeleteOpen(true)}
                 disabled={deleting}
                 className="xp-btn text-xs text-[#ff857a]"
               >
@@ -223,6 +224,17 @@ export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
           </div>
         </article>
       </div>
+      <RetroConfirmModal
+        open={confirmDeleteOpen}
+        title="Delete Blog Post"
+        message="Delete this blog post? This cannot be undone."
+        confirmLabel={deleting ? "Deleting..." : "Delete"}
+        danger
+        loading={deleting}
+        error={errorMsg}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </RetroWindow>
   );
 }

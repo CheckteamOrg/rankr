@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { checkUserAllowlistedForLeague } from "@/utils/allowlist";
 import { unwrap } from "@/utils/formatters";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
+import { loadCachedDivisionThemes } from "@/utils/cachedConfig";
 import { createClient, createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import type {
@@ -23,21 +24,21 @@ const RANKING_SELECT = `
 
 const loadPublishedRankingCached = cache(async (id: string) => {
   const supabase = createPublicClient();
-  const [{ data: ballot }, { data: divisionThemes }] = await Promise.all([
+  const [{ data: ballot }, divisionThemes] = await Promise.all([
     supabase
       .from("rankings")
       .select(RANKING_SELECT)
       .eq("id", id)
       .eq("status", "published")
       .maybeSingle(),
-    supabase.from("division_themes").select("*").order("name"),
+    loadCachedDivisionThemes(),
   ]);
 
   if (!ballot) return null;
   const [hydrated] = await attachPublicProfiles(supabase, [ballot]);
   return {
     ballot: hydrated ?? null,
-    divisionThemes: (divisionThemes ?? []) as DivisionTheme[],
+    divisionThemes: divisionThemes as DivisionTheme[],
   };
 });
 
@@ -140,6 +141,7 @@ export async function generateRankingMetadata(
   return {
     title: fullTitle,
     description,
+    alternates: { canonical: `/${ogBase}/${id}` },
     openGraph: {
       type: "article",
       siteName: "Rankr",

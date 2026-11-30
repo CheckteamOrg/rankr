@@ -57,3 +57,16 @@ export const loadCachedTeamHubPublicData = unstable_cache(
   ["team-hub-public-data-v1"],
   { revalidate: 300, tags: ["public-stats", "app-settings"] }
 );
+
+export const loadCachedDivisionThemes = unstable_cache(
+  async () => {
+    const supabase = createPublicClient();
+    const { data } = await supabase
+      .from("division_themes")
+      .select("*")
+      .order("name");
+    return data ?? [];
+  },
+  ["division-themes-v1"],
+  { revalidate: 1800, tags: ["public-stats", "app-settings"] }
+);
