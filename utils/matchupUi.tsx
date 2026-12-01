@@ -10,6 +10,95 @@ import {
   Swords,
 } from "lucide-react";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
+import type { LeagueRole } from "@/utils/roles";
+import type { MatchupContestedPick } from "@/utils/matchupAnalysis";
+
+export const ROLE_ORDER: Record<LeagueRole, number> = {
+  top: 0,
+  jungle: 1,
+  mid: 2,
+  bot: 3,
+  support: 4,
+};
+
+export function getSpotlightTitle(role: LeagueRole): string {
+  switch (role) {
+    case "top":
+      return "Top Lane Spotlight";
+    case "jungle":
+      return "Jungle Spotlight";
+    case "mid":
+      return "Mid Lane Spotlight";
+    case "bot":
+      return "Bot Lane Spotlight";
+    case "support":
+      return "Support Spotlight";
+  }
+}
+
+export interface ContestedPairingGroup {
+  key: string;
+  role: LeagueRole;
+  teamALabel: string;
+  teamBLabel: string;
+  champions: string[];
+}
+
+export function groupContestedByPairing(
+  contested: MatchupContestedPick[]
+): ContestedPairingGroup[] {
+  const map = new Map<string, ContestedPairingGroup>();
+
+  for (const c of contested) {
+    const sortedA = [...c.teamAPlayers].sort(
+      (x, y) =>
+        (ROLE_ORDER[x.role] ?? 99) - (ROLE_ORDER[y.role] ?? 99) ||
+        x.name.localeCompare(y.name)
+    );
+    const sortedB = [...c.teamBPlayers].sort(
+      (x, y) =>
+        (ROLE_ORDER[x.role] ?? 99) - (ROLE_ORDER[y.role] ?? 99) ||
+        x.name.localeCompare(y.name)
+    );
+    const labelA = sortedA.map((p) => p.name).join(", ");
+    const labelB = sortedB.map((p) => p.name).join(", ");
+    const key = `${labelA}|||${labelB}`;
+
+    const rolesA = new Set(sortedA.map((p) => p.role));
+    const sharedRole = sortedB.find((p) => rolesA.has(p.role))?.role;
+    const allRoles = [...sortedA, ...sortedB]
+      .map((p) => p.role)
+      .sort((x, y) => (ROLE_ORDER[x] ?? 99) - (ROLE_ORDER[y] ?? 99));
+    const role: LeagueRole = sharedRole ?? allRoles[0] ?? "mid";
+
+    const existing = map.get(key);
+    if (existing) {
+      if (!existing.champions.includes(c.name)) {
+        existing.champions.push(c.name);
+      }
+    } else {
+      map.set(key, {
+        key,
+        role,
+        teamALabel: labelA,
+        teamBLabel: labelB,
+        champions: [c.name],
+      });
+    }
+  }
+
+  return [...map.values()]
+    .map((g) => ({
+      ...g,
+      champions: [...g.champions].sort((a, b) => a.localeCompare(b)),
+    }))
+    .sort(
+      (a, b) =>
+        (ROLE_ORDER[a.role] ?? 99) - (ROLE_ORDER[b.role] ?? 99) ||
+        b.champions.length - a.champions.length ||
+        a.teamALabel.localeCompare(b.teamALabel)
+    );
+}
 
 export const RANK_COLOR_MAP: Record<string, string> = {
   CHALLENGER: "text-[#38bdf8]",

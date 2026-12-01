@@ -26,6 +26,7 @@ import {
   formatSoloRank,
   getMutedRoleStatColor,
   getRoleRankRgb,
+  groupContestedByPairing,
   renderStatIcons,
 } from "@/utils/matchupUi";
 import {
@@ -564,11 +565,39 @@ export function TaleOfTheTapeView({
                   <div className="text-[11px] font-bold uppercase tracking-widest text-[#c7c5b8]">
                     Matchup Breakdown
                   </div>
-                  {breakdown.h2h.series.length > 0 && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/50 border border-[#f0c020]/50 text-xs sm:text-sm font-extrabold text-[#f0c020] tabular-nums">
-                      H2H: {breakdown.h2h.teamAWins}–{breakdown.h2h.teamBWins}
-                    </div>
-                  )}
+                  {breakdown.h2h.series.length > 0 && (() => {
+                    const aWins = breakdown.h2h.teamAWins;
+                    const bWins = breakdown.h2h.teamBWins;
+                    const leaderLogo =
+                      aWins > bWins
+                        ? tA.logoUrl
+                        : bWins > aWins
+                        ? tB.logoUrl
+                        : null;
+                    const leaderName =
+                      aWins > bWins
+                        ? tA.teamName
+                        : bWins > aWins
+                        ? tB.teamName
+                        : null;
+                    const scoreStr =
+                      aWins !== bWins
+                        ? `${Math.max(aWins, bWins)}–${Math.min(aWins, bWins)}`
+                        : `${aWins}–${bWins}`;
+                    return (
+                      <div className="mt-2.5 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/55 border border-[#f0c020]/60 text-sm sm:text-base font-extrabold text-[#f0c020] tabular-nums">
+                        <span>H2H:</span>
+                        {leaderLogo && (
+                          <img
+                            src={leaderLogo}
+                            alt={leaderName ?? "Leader"}
+                            className="w-5 h-5 object-contain shrink-0"
+                          />
+                        )}
+                        <span>{scoreStr}</span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Team B */}
@@ -1065,7 +1094,7 @@ export function TaleOfTheTapeView({
                 )}
               </div>
 
-              {/* Contested Champions */}
+              {/* Contested Champions (grouped by role & pairing, icon-only tiles) */}
               <div className="xp-panel p-4 space-y-2.5">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2">
                   Contested Champions
@@ -1075,34 +1104,56 @@ export function TaleOfTheTapeView({
                     No shared priority picks detected.
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
-                    {breakdown.draftIntel.contestedChampions.slice(0, 6).map((c) => (
-                      <div
-                        key={c.name}
-                        className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 py-1.5 rounded bg-black/40 border border-white/10 text-xs sm:text-[13px]"
-                      >
-                        <span className="text-[#e8e5d8] font-semibold text-left leading-snug">
-                          {c.teamAPlayers.map((p) => p.name).join(", ")}
-                        </span>
-                        <Link
-                          href={championStatsHref(c.name, "/stats", seasonSlug)}
-                          prefetch={false}
-                          title={c.name}
-                          className="w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0"
+                  <div className="space-y-2">
+                    {groupContestedByPairing(
+                      breakdown.draftIntel.contestedChampions
+                    ).map((group) => {
+                      const roleMeta = getRoleMeta(group.role);
+                      return (
+                        <div
+                          key={group.key}
+                          className="rounded bg-black/40 border border-white/10 px-3 py-2 space-y-1.5"
                         >
-                          <img
-                            src={getChampionIconUrl(c.name, ddVersion)}
-                            alt={c.name}
-                            width={32}
-                            height={32}
-                            className="w-full h-full object-cover"
-                          />
-                        </Link>
-                        <span className="text-[#e8e5d8] font-semibold text-right leading-snug">
-                          {c.teamBPlayers.map((p) => p.name).join(", ")}
-                        </span>
-                      </div>
-                    ))}
+                          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs sm:text-[13px]">
+                            <span className="text-[#e8e5d8] font-bold text-left leading-tight">
+                              {group.teamALabel}
+                            </span>
+                            <img
+                              src={roleMeta.icon}
+                              alt={roleMeta.label}
+                              title={roleMeta.label}
+                              className="w-4 h-4 object-contain shrink-0 opacity-90"
+                            />
+                            <span className="text-[#e8e5d8] font-bold text-right leading-tight">
+                              {group.teamBLabel}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            {group.champions.map((champ) => (
+                              <Link
+                                key={champ}
+                                href={championStatsHref(
+                                  champ,
+                                  "/stats",
+                                  seasonSlug
+                                )}
+                                prefetch={false}
+                                title={champ}
+                                className="w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0"
+                              >
+                                <img
+                                  src={getChampionIconUrl(champ, ddVersion)}
+                                  alt={champ}
+                                  width={32}
+                                  height={32}
+                                  className="w-full h-full object-cover"
+                                />
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

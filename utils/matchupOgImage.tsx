@@ -442,24 +442,49 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
             >
               VS
             </span>
-            {breakdown.h2h.series.length > 0 && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  marginTop: "28px",
-                  padding: "8px 24px",
-                  borderRadius: "9999px",
-                  background: "rgba(0,0,0,0.55)",
-                  border: "2px solid rgba(240,192,32,0.6)",
-                  color: "#f0c020",
-                  fontSize: "24px",
-                  fontWeight: 800,
-                }}
-              >
-                H2H: {breakdown.h2h.teamAWins}–{breakdown.h2h.teamBWins}
-              </div>
-            )}
+            {breakdown.h2h.series.length > 0 && (() => {
+              const aWins = breakdown.h2h.teamAWins;
+              const bWins = breakdown.h2h.teamBWins;
+              const leaderLogoSrc =
+                aWins > bWins
+                  ? teamALogoSrc
+                  : bWins > aWins
+                  ? teamBLogoSrc
+                  : null;
+              const scoreStr =
+                aWins !== bWins
+                  ? `${Math.max(aWins, bWins)}–${Math.min(aWins, bWins)}`
+                  : `${aWins}–${bWins}`;
+              return (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    marginTop: "24px",
+                    padding: "10px 28px",
+                    borderRadius: "9999px",
+                    background: "rgba(0,0,0,0.6)",
+                    border: "2px solid rgba(240,192,32,0.65)",
+                    color: "#f0c020",
+                    fontSize: "28px",
+                    fontWeight: 800,
+                  }}
+                >
+                  <span>H2H:</span>
+                  {leaderLogoSrc && (
+                    <img
+                      src={leaderLogoSrc}
+                      alt=""
+                      width={30}
+                      height={30}
+                      style={{ objectFit: "contain" }}
+                    />
+                  )}
+                  <span>{scoreStr}</span>
+                </div>
+              );
+            })()}
             {breakdown.isPreMatchSnapshot && (
               <div
                 style={{

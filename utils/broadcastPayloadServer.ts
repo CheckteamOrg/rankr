@@ -1,6 +1,13 @@
-import type { DivisionTheme } from "@/types/database";
+import type {
+  DivisionPlayoffBracket,
+  DivisionTheme,
+} from "@/types/database";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
-import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import {
+  fetchAllScdlSeries,
+  fetchScdlSheetStats,
+  type PlayoffSeriesMatchup,
+} from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { sortTeamsForStandings } from "@/utils/statsOverview";
 import {
@@ -34,6 +41,8 @@ export interface BroadcastOverlayPayload {
   theme: DivisionTheme;
   matchup: MatchupBreakdown | null;
   standings: BroadcastStandingRow[];
+  playoffBracket: DivisionPlayoffBracket | null;
+  playoffSeries: PlayoffSeriesMatchup[];
 }
 
 export async function loadBroadcastPayload(params: {
@@ -133,6 +142,14 @@ export async function loadBroadcastPayload(params: {
     seriesStreak: t.seriesStreak ?? 0,
   }));
 
+  const playoffBracket =
+    resolvedDivisionId && ctx.playoffBrackets
+      ? ctx.playoffBrackets[resolvedDivisionId] ?? null
+      : null;
+  const playoffSeries = (sheetSummary?.playoffSeries ?? []).filter(
+    (s) => !resolvedDivisionId || s.divisionId === resolvedDivisionId
+  );
+
   return {
     ddVersion: ctx.ddVersion,
     leagueName: ctx.leagueName,
@@ -146,5 +163,7 @@ export async function loadBroadcastPayload(params: {
     theme,
     matchup,
     standings,
+    playoffBracket,
+    playoffSeries,
   };
 }

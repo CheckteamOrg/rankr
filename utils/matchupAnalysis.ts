@@ -511,8 +511,7 @@ function collectTeamBannedAgainst(
   }
   return [...map.entries()]
     .map(([name, val]) => ({ name, ...val }))
-    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
-    .slice(0, 6);
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
 function collectTeamChampPool(

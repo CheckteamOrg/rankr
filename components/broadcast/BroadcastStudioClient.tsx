@@ -8,6 +8,7 @@ import {
   Copy,
   EyeOff,
   ExternalLink,
+  Palette,
   Plus,
   Radio,
   Trash2,
@@ -281,7 +282,16 @@ export function BroadcastStudioClient({
           sceneConfig: { laneFocus: "all" },
         });
       else if (k === "3") void patchChannel({ activeScene: "draft" });
-      else if (k === "4") void patchChannel({ activeScene: "standings" });
+      else if (k === "4")
+        void patchChannel({
+          activeScene: "standings",
+          sceneConfig: { standingsView: "table" },
+        });
+      else if (k === "5")
+        void patchChannel({
+          activeScene: "standings",
+          sceneConfig: { standingsView: "bracket" },
+        });
       else if (k === "q")
         void patchChannel({ activeScene: "lanes", sceneConfig: { laneFocus: "top" } });
       else if (k === "w")
@@ -450,6 +460,9 @@ export function BroadcastStudioClient({
 
   const isOnAir = activeChannel && activeChannel.active_scene !== "hidden";
   const currentLaneFocus = activeChannel?.scene_config?.laneFocus ?? "all";
+  const currentStandingsView =
+    activeChannel?.scene_config?.standingsView ?? "table";
+  const isRankrBackdrop = activeChannel?.scene_config?.backdrop === "rankr";
 
   return (
     <RetroWindow title="Broadcast Studio" theme="scdl">
@@ -903,61 +916,125 @@ export function BroadcastStudioClient({
                       <span className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
                         Scene Deck
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void patchChannel({ activeScene: "hidden" })}
-                        className={`xp-btn text-xs font-extrabold ${
-                          activeChannel.active_scene === "hidden"
-                            ? "border-[#ff857a] text-[#ff857a] bg-[#451717]"
-                            : "text-[#ff857a]"
-                        }`}
-                      >
-                        <EyeOff className="w-3.5 h-3.5" />
-                        <span>HIDE OVERLAY [0]</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void patchChannel({
+                              sceneConfig: {
+                                backdrop: isRankrBackdrop
+                                  ? "transparent"
+                                  : "rankr",
+                              },
+                            })
+                          }
+                          title="Toggle full-frame Rankr gradient background behind the overlay (transparent by default)"
+                          className={`xp-btn text-xs font-bold ${
+                            isRankrBackdrop ? "xp-btn-primary" : ""
+                          }`}
+                        >
+                          <Palette className="w-3.5 h-3.5 text-[#f0c020]" />
+                          <span>
+                            {isRankrBackdrop ? "Rankr BG: ON" : "Rankr BG"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void patchChannel({ activeScene: "hidden" })
+                          }
+                          className={`xp-btn text-xs font-extrabold ${
+                            activeChannel.active_scene === "hidden"
+                              ? "border-[#ff857a] text-[#ff857a] bg-[#451717]"
+                              : "text-[#ff857a]"
+                          }`}
+                        >
+                          <EyeOff className="w-3.5 h-3.5" />
+                          <span>HIDE OVERLAY [0]</span>
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {(
                         [
-                          { key: "overview", label: "Overview", hotkey: "1" },
-                          { key: "lanes", label: "Lane Matchups", hotkey: "2" },
-                          { key: "draft", label: "Draft Intel", hotkey: "3" },
-                          { key: "standings", label: "Standings", hotkey: "4" },
-                        ] as { key: BroadcastScene; label: string; hotkey: string }[]
-                      ).map((s) => {
-                        const active = activeChannel.active_scene === s.key;
-                        return (
-                          <button
-                            key={s.key}
-                            type="button"
-                            onClick={() =>
+                          {
+                            id: "overview",
+                            label: "Overview",
+                            hotkey: "1",
+                            active: activeChannel.active_scene === "overview",
+                            onClick: () =>
+                              void patchChannel({ activeScene: "overview" }),
+                          },
+                          {
+                            id: "lanes",
+                            label: "Positional Matchups",
+                            hotkey: "2",
+                            active: activeChannel.active_scene === "lanes",
+                            onClick: () =>
                               void patchChannel({
-                                activeScene: s.key,
-                                ...(s.key === "lanes"
-                                  ? { sceneConfig: { laneFocus: "all" } }
-                                  : {}),
-                              })
-                            }
-                            className={`xp-btn py-2.5 text-xs font-extrabold justify-between ${
-                              active
-                                ? "xp-btn-primary ring-2 ring-[#f0c020]/70"
-                                : ""
-                            }`}
-                          >
-                            <span>{s.label}</span>
-                            <kbd className="px-1.5 py-0.5 rounded bg-black/45 text-[10px] font-mono">
-                              {s.hotkey}
-                            </kbd>
-                          </button>
-                        );
-                      })}
+                                activeScene: "lanes",
+                                sceneConfig: { laneFocus: "all" },
+                              }),
+                          },
+                          {
+                            id: "draft",
+                            label: "Draft Intel",
+                            hotkey: "3",
+                            active: activeChannel.active_scene === "draft",
+                            onClick: () =>
+                              void patchChannel({ activeScene: "draft" }),
+                          },
+                          {
+                            id: "standings",
+                            label: "Standings",
+                            hotkey: "4",
+                            active:
+                              activeChannel.active_scene === "standings" &&
+                              currentStandingsView !== "bracket",
+                            onClick: () =>
+                              void patchChannel({
+                                activeScene: "standings",
+                                sceneConfig: { standingsView: "table" },
+                              }),
+                          },
+                          {
+                            id: "bracket",
+                            label: "Playoff Bracket",
+                            hotkey: "5",
+                            active:
+                              activeChannel.active_scene === "standings" &&
+                              currentStandingsView === "bracket",
+                            onClick: () =>
+                              void patchChannel({
+                                activeScene: "standings",
+                                sceneConfig: { standingsView: "bracket" },
+                              }),
+                          },
+                        ] as const
+                      ).map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={s.onClick}
+                          className={`xp-btn py-2.5 text-xs font-extrabold justify-between ${
+                            s.active
+                              ? "xp-btn-primary ring-2 ring-[#f0c020]/70"
+                              : ""
+                          }`}
+                        >
+                          <span className="truncate">{s.label}</span>
+                          <kbd className="px-1.5 py-0.5 rounded bg-black/45 text-[10px] font-mono shrink-0">
+                            {s.hotkey}
+                          </kbd>
+                        </button>
+                      ))}
                     </div>
 
-                    {/* Single-Lane Spotlight Pills */}
+                    {/* Positional Spotlight Pills */}
                     <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-[#a6a89e] mr-1">
-                        Lane Spotlight:
+                        Positional Spotlights:
                       </span>
                       <button
                         type="button"

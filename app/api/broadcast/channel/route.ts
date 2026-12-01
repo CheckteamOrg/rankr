@@ -188,7 +188,11 @@ export async function PATCH(request: Request) {
     bestOf?: number;
     roundLabel?: string | null;
     activeScene?: BroadcastScene;
-    sceneConfig?: { laneFocus?: string };
+    sceneConfig?: {
+      laneFocus?: string;
+      standingsView?: string;
+      backdrop?: string;
+    };
   } | null;
 
   const id = body?.id?.trim();
@@ -245,6 +249,18 @@ export async function PATCH(request: Request) {
       VALID_LANE_FOCUS.has(body.sceneConfig.laneFocus)
     ) {
       nextConfig.laneFocus = body.sceneConfig.laneFocus;
+    }
+    if (
+      body.sceneConfig.standingsView === "table" ||
+      body.sceneConfig.standingsView === "bracket"
+    ) {
+      nextConfig.standingsView = body.sceneConfig.standingsView;
+    }
+    if (
+      body.sceneConfig.backdrop === "transparent" ||
+      body.sceneConfig.backdrop === "rankr"
+    ) {
+      nextConfig.backdrop = body.sceneConfig.backdrop;
     }
     updates.scene_config = nextConfig;
   }

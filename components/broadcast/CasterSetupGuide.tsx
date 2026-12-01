@@ -108,10 +108,11 @@ export function CasterSetupGuide({ channelUrl }: CasterSetupGuideProps) {
             {[
               ["0", "Hide Overlay (Transparent)"],
               ["1", "Overview (Tale of the Tape)"],
-              ["2", "All 5 Lane Matchups"],
-              ["3", "Draft Intel (Bans & Overlaps)"],
+              ["2", "All 5 Positional Matchups"],
+              ["3", "Draft Intel (Bans & Contested)"],
               ["4", "Division Standings"],
-              ["Q / W / E / R / T", "Top / Jgl / Mid / Bot / Sup Spotlight"],
+              ["5", "Playoff Bracket"],
+              ["Q / W / E / R / T", "Positional Spotlights (Top–Sup)"],
             ].map(([key, desc]) => (
               <div
                 key={key}
