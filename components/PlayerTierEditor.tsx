@@ -1013,6 +1013,7 @@ export function PlayerTierEditor({
     if (!seasonId || !divisionScope || !editionId) {
       lastLoadedKeyRef.current = "";
       lastScopeKeyRef.current = "";
+      loadedSnapshotRef.current = "";
       setExistingBallotId(null);
       setBallotStatus(null);
       setLoadingBallot(false);
@@ -1084,36 +1085,43 @@ export function PlayerTierEditor({
             setSelectedSplitByRole(resolvedSplit);
           }
 
+          const loadedNotes = currentBallot.author_notes ?? "";
           setExistingBallotId(currentBallot.id);
           setBallotStatus(currentBallot.status);
-          setAuthorNotes(currentBallot.author_notes ?? "");
+          setAuthorNotes(loadedNotes);
           setShowGeneralNotes(false);
 
           const savedTierData = currentBallot.tier_data as
             | PlayerTierListPayload
             | null
             | undefined;
-          if (
+          const loadedPayload =
             savedTierData &&
             Array.isArray(savedTierData.sections) &&
             savedTierData.sections.length > 0
-          ) {
-            setTierPayload(savedTierData);
-          } else {
-            setTierPayload(
-              createInitialTierPayload(resolvedPreset, resolvedSplit)
-            );
-          }
+              ? savedTierData
+              : createInitialTierPayload(resolvedPreset, resolvedSplit);
+          setTierPayload(loadedPayload);
+          loadedSnapshotRef.current = JSON.stringify({
+            tierPayload: loadedPayload,
+            authorNotes: loadedNotes,
+          });
 
           lastLoadedKeyRef.current = `${scopeKey}:${resolvedVariant}`;
         } else {
+          const emptyPayload = createInitialTierPayload(
+            selectedPreset,
+            selectedSplitByRole
+          );
           setExistingBallotId(null);
           setBallotStatus(null);
           setAuthorNotes("");
           setShowGeneralNotes(false);
-          setTierPayload(
-            createInitialTierPayload(selectedPreset, selectedSplitByRole)
-          );
+          setTierPayload(emptyPayload);
+          loadedSnapshotRef.current = JSON.stringify({
+            tierPayload: emptyPayload,
+            authorNotes: "",
+          });
           lastLoadedKeyRef.current = selectionKey;
         }
       } finally {
@@ -1163,22 +1171,25 @@ export function PlayerTierEditor({
     [tierPayload]
   );
 
-  const hasTierWork = useMemo(() => {
-    if (totalPlacedPlayers > 0) return true;
-    if (authorNotes.trim().length > 0) return true;
-    return tierPayload.sections.some((sec) =>
-      sec.tiers.some((t) => Boolean(t.commentary?.trim()))
-    );
-  }, [totalPlacedPlayers, authorNotes, tierPayload]);
+  const loadedSnapshotRef = useRef<string>("");
+  const currentSnapshot = useMemo(
+    () => JSON.stringify({ tierPayload, authorNotes }),
+    [tierPayload, authorNotes]
+  );
+  const hasUnsavedChanges = Boolean(
+    !loadingBallot &&
+      loadedSnapshotRef.current &&
+      currentSnapshot !== loadedSnapshotRef.current
+  );
 
-  useUnsavedChangesGuard(hasTierWork);
+  useUnsavedChangesGuard(hasUnsavedChanges);
 
   useEffect(() => {
-    onUnsavedChange?.(hasTierWork);
-  }, [hasTierWork, onUnsavedChange]);
+    onUnsavedChange?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges, onUnsavedChange]);
 
   function confirmSwitchScope(): boolean {
-    if (!hasTierWork) return true;
+    if (!hasUnsavedChanges) return true;
     return window.confirm(
       "Changing this will clear any unsaved or unpublished tier assignments and commentary. Continue?"
     );
@@ -1575,6 +1586,10 @@ export function PlayerTierEditor({
         }
         setExistingBallotId(json.id);
         setBallotStatus((json.status as "draft" | "published") ?? targetStatus);
+        loadedSnapshotRef.current = JSON.stringify({
+          tierPayload,
+          authorNotes,
+        });
         setMessage({
           type: "success",
           text:
@@ -1680,6 +1695,10 @@ export function PlayerTierEditor({
 
       setExistingBallotId(savedBallot.id);
       setBallotStatus(savedBallot.status as "draft" | "published");
+      loadedSnapshotRef.current = JSON.stringify({
+        tierPayload,
+        authorNotes,
+      });
 
       setMessage({
         type: "success",
@@ -2143,7 +2162,7 @@ export function PlayerTierEditor({
               <span>
                 {saving
                   ? "Saving..."
-                  : `Save Draft${hasTierWork ? "*" : ""}${
+                  : `Save Draft${hasUnsavedChanges ? "*" : ""}${
                       ballotStatus === "published" ? " (Unpublish)" : ""
                     }`}
               </span>
@@ -2162,7 +2181,7 @@ export function PlayerTierEditor({
                       ballotStatus === "published"
                         ? "Update Tier List"
                         : "Publish Tier List"
-                    }${hasTierWork ? "*" : ""}`}
+                    }${hasUnsavedChanges ? "*" : ""}`}
               </span>
             </button>
           </div>

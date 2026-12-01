@@ -242,52 +242,45 @@ export async function loadRankingPageView(
   if (!loaded?.ballot) {
     if (auth.user) {
       const supabase = await createClient();
-      const { data: draftRow } = await supabase
-        .from("rankings")
-        .select(
-          `
-          user_id,
-          ranking_type,
-          tier_variant,
-          status,
-          seasons ( slug ),
-          divisions ( slug ),
-          editions ( slug )
-        `
-        )
-        .eq("id", id)
-        .maybeSingle();
+      const [{ data: draftRow }, divisionThemes] = await Promise.all([
+        supabase
+          .from("rankings")
+          .select(RANKING_SELECT)
+          .eq("id", id)
+          .maybeSingle(),
+        loadCachedDivisionThemes(),
+      ]);
 
-      if (draftRow && draftRow.status !== "published" && draftRow.user_id === auth.user.id) {
-        const season = unwrap(draftRow.seasons);
-        const division = unwrap(draftRow.divisions);
-        const edition = unwrap(draftRow.editions);
-        const qp = new URLSearchParams();
-        if (draftRow.ranking_type === "player") qp.set("type", "player");
-        if (season?.slug) qp.set("season", season.slug);
-        if (draftRow.ranking_type === "player") {
-          qp.set("division", division?.slug ?? "all");
-        } else if (division?.slug) {
-          qp.set("division", division.slug);
+      if (
+        draftRow &&
+        (draftRow.user_id === auth.user.id || auth.isAdmin)
+      ) {
+        const [hydrated] = await attachPublicProfiles(supabase, [draftRow]);
+        if (hydrated) {
+          loaded = {
+            ballot: hydrated,
+            divisionThemes: divisionThemes as DivisionTheme[],
+          };
+          isDraftPreview = hydrated.status !== "published";
         }
-        if (edition?.slug) qp.set("edition", edition.slug);
-        if (draftRow.ranking_type === "player" && draftRow.tier_variant) {
-          qp.set("variant", draftRow.tier_variant);
-        }
-        redirect(`/create?${qp.toString()}`);
       }
     }
-    notFound();
+    if (!loaded?.ballot) {
+      notFound();
+    }
   }
 
   const ballot = loaded.ballot;
   const isPlayerTierList = ballot.ranking_type === "player";
+  const previewSuffix = previewToken
+    ? `?preview=${encodeURIComponent(previewToken)}`
+    : "";
 
   if (expectedType === "team" && isPlayerTierList) {
-    redirect(`/tierlist/${encodeURIComponent(id)}`);
+    redirect(`/tierlist/${encodeURIComponent(id)}${previewSuffix}`);
   }
   if (expectedType === "player" && !isPlayerTierList) {
-    redirect(`/rankings/${encodeURIComponent(id)}`);
+    redirect(`/rankings/${encodeURIComponent(id)}${previewSuffix}`);
   }
 
   const entries = isPlayerTierList
