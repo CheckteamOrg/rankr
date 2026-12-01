@@ -493,20 +493,29 @@ export async function MatchSeriesContent({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Stats Dashboard</span>
         </Link>
-        {teamAData && teamBData && (
-          <Link
-            href={matchupStatsHref(ctx.seasonSlug, {
-              teamA: teamAData.teamId,
-              teamB: teamBData.teamId,
-              beforeSeries: series.seriesKey,
-            })}
-            prefetch={false}
-            className="xp-btn inline-flex items-center gap-1.5 text-xs"
-          >
-            <Swords className="w-3.5 h-3.5 text-white" />
-            <span>Matchup Breakdown</span>
-          </Link>
-        )}
+        {teamAData && teamBData && (() => {
+          const firstGame = series.games[0];
+          const blueTeamData = firstGame
+            ? teamByName.get(firstGame.blueTeam.toLowerCase()) ?? teamAData
+            : teamAData;
+          const redTeamData = firstGame
+            ? teamByName.get(firstGame.redTeam.toLowerCase()) ?? teamBData
+            : teamBData;
+          return (
+            <Link
+              href={matchupStatsHref(ctx.seasonSlug, {
+                teamA: blueTeamData.teamId,
+                teamB: redTeamData.teamId,
+                beforeSeries: series.seriesKey,
+              })}
+              prefetch={false}
+              className="xp-btn inline-flex items-center gap-1.5 text-xs"
+            >
+              <Swords className="w-3.5 h-3.5 text-white" />
+              <span>Matchup Breakdown</span>
+            </Link>
+          );
+        })()}
       </div>
 
       <RetroWindow title="Match Results" theme={windowTheme} customTheme={divTheme}>

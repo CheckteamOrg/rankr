@@ -54,6 +54,77 @@ function formatSeedRecord(stat: MatchHubTeamStatInfo): string {
   return `${seedPart}${stat.wins}-${stat.losses} Record`;
 }
 
+function getMyMatchSide(
+  m: SeasonMatch,
+  myTeamId: string
+): {
+  label: string;
+  shortLabel: string;
+  tone: "blue" | "red" | "tbd";
+  title: string;
+} {
+  const isSeries = (m.best_of ?? 1) > 1;
+  if (!m.game1_blue_team_id) {
+    return {
+      label: "Side TBD",
+      shortLabel: "Side TBD",
+      tone: "tbd",
+      title: isSeries
+        ? "Game 1 side selection has not been confirmed yet"
+        : "Side assignment has not been confirmed yet",
+    };
+  }
+  if (m.game1_blue_team_id === myTeamId) {
+    return {
+      label: isSeries ? "G1 Blue Side" : "Blue Side",
+      shortLabel: isSeries ? "G1 Blue" : "Blue",
+      tone: "blue",
+      title: isSeries
+        ? "Your team starts on Blue Side in Game 1"
+        : "Your team is on Blue Side",
+    };
+  }
+  return {
+    label: isSeries ? "G1 Red Side" : "Red Side",
+    shortLabel: isSeries ? "G1 Red" : "Red",
+    tone: "red",
+    title: isSeries
+      ? "Your team starts on Red Side in Game 1"
+      : "Your team is on Red Side",
+  };
+}
+
+function getSideBadgeClasses(tone: "blue" | "red" | "tbd"): string {
+  if (tone === "blue") {
+    return "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]";
+  }
+  if (tone === "red") {
+    return "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]";
+  }
+  return "bg-white/5 border-white/15 text-[#a6a89e]";
+}
+
+function getScheduledMatchupParams(
+  m: SeasonMatch,
+  fallbackA: string,
+  fallbackB: string
+): { teamA: string; teamB: string; matchId: string } {
+  const g1Blue = m.game1_blue_team_id;
+  if (g1Blue && (g1Blue === m.team_a_id || g1Blue === m.team_b_id)) {
+    const other = g1Blue === m.team_a_id ? m.team_b_id : m.team_a_id;
+    return {
+      teamA: g1Blue,
+      teamB: other ?? fallbackB,
+      matchId: m.id,
+    };
+  }
+  return {
+    teamA: m.team_a_id ?? fallbackA,
+    teamB: m.team_b_id ?? fallbackB,
+    matchId: m.id,
+  };
+}
+
 export interface MatchHubPlayerKeyMap {
   [nameLower: string]: string;
 }
@@ -938,18 +1009,29 @@ export function TeamMatchHub({
                   Next Match Spotlight
                 </h2>
               </div>
-              {nextMatch && (
-                <div className="flex items-center gap-2 text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-black/50 border border-[#c89b3c]/50 text-[#f0c020] font-bold">
-                    {nextMatch.round_label} · Bo{nextMatch.best_of}
-                  </span>
-                  {nextMatch.scheduled_at && (
-                    <span className="text-[#a6a89e]">
-                      <LocalTimestamp iso={nextMatch.scheduled_at} includeWeekday />
+              {nextMatch && (() => {
+                const spotlightSide = getMyMatchSide(nextMatch, myTeam.id);
+                return (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="px-2 py-0.5 rounded bg-black/50 border border-[#c89b3c]/50 text-[#f0c020] font-bold">
+                      {nextMatch.round_label} · Bo{nextMatch.best_of}
                     </span>
-                  )}
-                </div>
-              )}
+                    <span
+                      title={spotlightSide.title}
+                      className={`px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase tracking-wider ${getSideBadgeClasses(
+                        spotlightSide.tone
+                      )}`}
+                    >
+                      {spotlightSide.label}
+                    </span>
+                    {nextMatch.scheduled_at && (
+                      <span className="text-[#a6a89e]">
+                        <LocalTimestamp iso={nextMatch.scheduled_at} includeWeekday />
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {!nextMatch ? (
@@ -985,11 +1067,14 @@ export function TeamMatchHub({
                   {nextOpponent && (
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Link
-                        href={matchupStatsHref(selectedSeasonSlug, {
-                          teamA: myTeam.id,
-                          teamB: nextOpponent.id,
-                          matchId: nextMatch.id,
-                        })}
+                        href={matchupStatsHref(
+                          selectedSeasonSlug,
+                          getScheduledMatchupParams(
+                            nextMatch,
+                            myTeam.id,
+                            nextOpponent.id
+                          )
+                        )}
                         prefetch={false}
                         className="xp-btn text-xs"
                       >
@@ -1308,29 +1393,30 @@ export function TeamMatchHub({
                 const oppHref = opp
                   ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
                   : null;
+                const rowSide = getMyMatchSide(m, myTeam.id);
 
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-wrap items-center justify-between gap-2.5 md:gap-3 px-3 py-2.5 md:px-4 rounded bg-black/35 border text-xs ${
+                    className={`flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border text-xs ${
                       isSpotlight
                         ? "border-[#f0c020]/40 bg-[#f0c020]/5"
                         : "border-white/10"
                     }`}
                   >
-                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:gap-3 min-w-0 flex-1">
-                      <span className="lg:min-w-[120px] text-center px-2 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
-                        {m.round_label} · Bo{m.best_of}
-                      </span>
+                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 md:gap-3 min-w-0 flex-1">
                       {isSpotlight ? (
-                        <span className="lg:w-[76px] text-center px-2 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] lg:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                        <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] md:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
                           Next
                         </span>
                       ) : (
-                        <span className="lg:w-[76px] text-center px-2 py-1 rounded bg-white/5 border border-white/10 text-[10px] lg:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                        <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                           Upcoming
                         </span>
                       )}
+                      <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                        {m.round_label} · Bo{m.best_of}
+                      </span>
                       <div className="w-full sm:w-auto lg:w-[175px] lg:shrink-0 flex items-center gap-2 min-w-0">
                         {opp?.logo_url && (
                           <img
@@ -1353,7 +1439,15 @@ export function TeamMatchHub({
                           </span>
                         )}
                       </div>
-                      <div className="w-full lg:hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#c7c5b8] tabular-nums">
+                      <div className="w-full lg:hidden flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#c7c5b8] tabular-nums">
+                        <span
+                          title={rowSide.title}
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${getSideBadgeClasses(
+                            rowSide.tone
+                          )}`}
+                        >
+                          {rowSide.shortLabel}
+                        </span>
                         {m.scheduled_at && (
                           <LocalTimestamp iso={m.scheduled_at} includeWeekday />
                         )}
@@ -1364,7 +1458,7 @@ export function TeamMatchHub({
                         )}
                       </div>
 
-                      <div className="hidden lg:flex items-center gap-4 flex-1 min-w-0 pl-1">
+                      <div className="hidden lg:flex items-center gap-3.5 flex-1 min-w-0 pl-1">
                         <span className="text-xs text-[#c7c5b8] tabular-nums truncate">
                           {m.scheduled_at ? (
                             <LocalTimestamp iso={m.scheduled_at} includeWeekday />
@@ -1375,17 +1469,24 @@ export function TeamMatchHub({
                         <span className="text-xs text-[#a6a89e] tabular-nums whitespace-nowrap shrink-0">
                           {oppStat ? formatSeedRecord(oppStat) : ""}
                         </span>
+                        <span
+                          title={rowSide.title}
+                          className={`min-w-[56px] text-center px-2 py-1 rounded border text-[11px] font-extrabold uppercase shrink-0 whitespace-nowrap ${getSideBadgeClasses(
+                            rowSide.tone
+                          )}`}
+                        >
+                          {rowSide.shortLabel}
+                        </span>
                       </div>
                     </div>
                     {oppHref && (
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         {nextWeekMatchIds.has(m.id) && opp && (
                           <Link
-                            href={matchupStatsHref(selectedSeasonSlug, {
-                              teamA: myTeam.id,
-                              teamB: opp.id,
-                              matchId: m.id,
-                            })}
+                            href={matchupStatsHref(
+                              selectedSeasonSlug,
+                              getScheduledMatchupParams(m, myTeam.id, opp.id)
+                            )}
                             prefetch={false}
                             className="xp-btn text-[11px] px-2.5 py-1 shrink-0"
                           >

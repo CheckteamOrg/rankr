@@ -81,12 +81,22 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
     const pub = createPublicClient();
     const { data: matchRow } = await pub
       .from("season_matches")
-      .select("team_a_id, team_b_id, round_label, best_of")
+      .select("team_a_id, team_b_id, game1_blue_team_id, round_label, best_of")
       .eq("id", params.matchId.trim())
       .maybeSingle();
     if (matchRow) {
-      if (!teamAId && matchRow.team_a_id) teamAId = String(matchRow.team_a_id);
-      if (!teamBId && matchRow.team_b_id) teamBId = String(matchRow.team_b_id);
+      const mA = matchRow.team_a_id ? String(matchRow.team_a_id) : "";
+      const mB = matchRow.team_b_id ? String(matchRow.team_b_id) : "";
+      const g1Blue = matchRow.game1_blue_team_id
+        ? String(matchRow.game1_blue_team_id)
+        : null;
+      if (!teamAId && !teamBId && g1Blue && (g1Blue === mA || g1Blue === mB)) {
+        teamAId = g1Blue;
+        teamBId = g1Blue === mA ? mB : mA;
+      } else {
+        if (!teamAId && mA) teamAId = mA;
+        if (!teamBId && mB) teamBId = mB;
+      }
       roundLabel = matchRow.round_label ? String(matchRow.round_label) : null;
       bestOf = typeof matchRow.best_of === "number" ? matchRow.best_of : null;
     }

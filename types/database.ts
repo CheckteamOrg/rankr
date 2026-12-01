@@ -76,6 +76,7 @@ export interface SeasonMatch {
   best_of: number;
   team_a_id: string | null;
   team_b_id: string | null;
+  game1_blue_team_id?: string | null;
   scheduled_at: string | null;
   status: "scheduled" | "live" | "completed";
   bracket_slot_id: string | null;

@@ -117,6 +117,8 @@ export interface MajorKeyAlert {
   text: string;
 }
 
+export type MatchupSideMode = "bo1" | "game1" | "neutral";
+
 export interface MatchupBreakdown {
   teamA: MatchupTeamSummary;
   teamB: MatchupTeamSummary;
@@ -129,6 +131,7 @@ export interface MatchupBreakdown {
   beforeSeriesKey: string | null;
   roundLabel: string | null;
   bestOf: number | null;
+  sideMode: MatchupSideMode;
 }
 
 function normalizeTeamName(name: string): string {
@@ -494,6 +497,7 @@ export function buildMatchupBreakdown(params: {
   beforeSeriesKey?: string | null;
   roundLabel?: string | null;
   bestOf?: number | null;
+  sideMode?: MatchupSideMode;
 }): MatchupBreakdown {
   const {
     teamA: soloTeamA,
@@ -505,6 +509,7 @@ export function buildMatchupBreakdown(params: {
     beforeSeriesKey = null,
     roundLabel = null,
     bestOf = null,
+    sideMode = "bo1",
   } = params;
 
   let activeSeries = allSeries;
@@ -550,14 +555,18 @@ export function buildMatchupBreakdown(params: {
     ratedDivPlayers.map((p) => [p.playerKey, p])
   );
 
-  // Role ranks within division
+  // Role ranks within division (tie-aware)
   const roleRankByKey = new Map<string, { rank: number; total: number }>();
   for (const r of LEAGUE_ROLES) {
     const group = ratedDivPlayers
       .filter((p) => p.role.toLowerCase() === r.key)
       .sort((a, b) => b.leagueRating - a.leagueRating);
     group.forEach((p, idx) => {
-      roleRankByKey.set(p.playerKey, { rank: idx + 1, total: group.length });
+      let rank = idx + 1;
+      while (rank > 1 && group[rank - 2].leagueRating === p.leagueRating) {
+        rank--;
+      }
+      roleRankByKey.set(p.playerKey, { rank, total: group.length });
     });
   }
 
@@ -774,7 +783,7 @@ export function buildMatchupBreakdown(params: {
       tag: "Headliner",
       text: `${hl.roleLabel} Lane Clash: ${rankStrA}${pA.displayName} (${pA.leagueRating.toFixed(
         1
-      )}) vs ${rankStrB}${pB.displayName} (${pB.leagueRating.toFixed(1)} rating).`,
+      )}) vs ${rankStrB}${pB.displayName} (${pB.leagueRating.toFixed(1)}).`,
     });
   }
 
@@ -821,25 +830,14 @@ export function buildMatchupBreakdown(params: {
       tag: "Momentum",
       text: `${hotTeam.teamName} enters on a ${hotTeam.seriesStreak}-match win streak.`,
     });
-  } else {
+  } else if (sideMode !== "neutral") {
+    // Evaluate only each team's assigned side (Team A = Blue Side, Team B = Red Side)
     const sideCandidates = [
       {
         team: summaryA.teamName,
         side: "Blue",
         wins: summaryA.blueWins,
         games: summaryA.blueGames,
-      },
-      {
-        team: summaryA.teamName,
-        side: "Red",
-        wins: summaryA.redWins,
-        games: summaryA.redGames,
-      },
-      {
-        team: summaryB.teamName,
-        side: "Blue",
-        wins: summaryB.blueWins,
-        games: summaryB.blueGames,
       },
       {
         team: summaryB.teamName,
@@ -881,11 +879,15 @@ export function buildMatchupBreakdown(params: {
     const topB = teamBBannedAgainst[0];
     const pick =
       topA && (!topB || topA.total >= topB.total)
-        ? { team: summaryA.teamName, ban: topA }
-        : { team: summaryB.teamName, ban: topB! };
+        ? { team: summaryA.teamName, ban: topA, side: "Blue", sideBans: topA.vsBlue }
+        : { team: summaryB.teamName, ban: topB!, side: "Red", sideBans: topB!.vsRed };
+    const sideNote =
+      sideMode !== "neutral" && pick.sideBans >= 2
+        ? ` (${pick.sideBans} on ${pick.side} Side)`
+        : "";
     majorKeyAlerts.push({
       tag: "Target Ban",
-      text: `${pick.ban.name} has been banned ${pick.ban.total} times against ${pick.team}.`,
+      text: `${pick.ban.name} has been banned ${pick.ban.total} times against ${pick.team}${sideNote}.`,
     });
   }
 
@@ -911,5 +913,6 @@ export function buildMatchupBreakdown(params: {
     beforeSeriesKey,
     roundLabel,
     bestOf,
+    sideMode,
   };
 }

@@ -18,6 +18,7 @@ import {
   getSeedCountForFormat,
 } from "@/utils/playoffBrackets";
 import {
+  ArrowLeftRight,
   Calendar,
   Check,
   Copy,
@@ -122,6 +123,7 @@ export function AdminSchedulePlayoffsTab({
   );
   const [newTeamAId, setNewTeamAId] = useState<string>("");
   const [newTeamBId, setNewTeamBId] = useState<string>("");
+  const [newSideChoice, setNewSideChoice] = useState<"a_blue" | "b_blue" | "tbd">("a_blue");
   const [newScheduledAt, setNewScheduledAt] = useState<string>("");
 
   // Playoff bracket draft state per division
@@ -303,6 +305,7 @@ export function AdminSchedulePlayoffsTab({
         best_of: season.default_best_of ?? 1,
         team_a_id: p.teamAId,
         team_b_id: p.teamBId,
+        game1_blue_team_id: p.teamAId,
         status: "scheduled" as const,
       }));
 
@@ -349,6 +352,12 @@ export function AdminSchedulePlayoffsTab({
         best_of: newBestOf,
         team_a_id: newTeamAId,
         team_b_id: newTeamBId,
+        game1_blue_team_id:
+          newSideChoice === "a_blue"
+            ? newTeamAId
+            : newSideChoice === "b_blue"
+            ? newTeamBId
+            : null,
         scheduled_at: newScheduledAt
           ? new Date(newScheduledAt).toISOString()
           : null,
@@ -370,7 +379,12 @@ export function AdminSchedulePlayoffsTab({
 
   async function handleUpdateMatch(
     matchId: string,
-    patch: Partial<Pick<SeasonMatch, "status" | "best_of" | "scheduled_at">>
+    patch: Partial<
+      Pick<
+        SeasonMatch,
+        "status" | "best_of" | "scheduled_at" | "team_a_id" | "team_b_id" | "game1_blue_team_id"
+      >
+    >
   ) {
     setLocalBusy(true);
     const { error } = await supabase
@@ -643,6 +657,8 @@ export function AdminSchedulePlayoffsTab({
           best_of: m.best_of,
           team_a_id: m.team_a_id,
           team_b_id: m.team_b_id,
+          game1_blue_team_id:
+            m.game1_blue_team_id ?? (m.stage === "regular" ? m.team_a_id : null),
           scheduled_at: m.scheduled_at,
           status: m.status,
           bracket_slot_id: m.bracket_slot_id,
@@ -924,9 +940,11 @@ export function AdminSchedulePlayoffsTab({
             </label>
             <select
               value={newStage}
-              onChange={(e) =>
-                setNewStage(e.target.value as "regular" | "playoffs")
-              }
+              onChange={(e) => {
+                const nextStage = e.target.value as "regular" | "playoffs";
+                setNewStage(nextStage);
+                setNewSideChoice(nextStage === "playoffs" ? "tbd" : "a_blue");
+              }}
               className="w-full xp-inset px-2 py-1 text-xs"
             >
               <option value="regular">Regular</option>
@@ -946,15 +964,23 @@ export function AdminSchedulePlayoffsTab({
             />
           </div>
           <div className="flex-1 min-w-[140px]">
-            <label className="block text-[10px] font-bold text-[#c7c5b8]">
-              Team A
+            <label
+              className={`block text-[10px] font-bold ${
+                newStage === "regular" ? "text-[#93c5fd]" : "text-[#c7c5b8]"
+              }`}
+            >
+              {newStage === "regular" ? "Blue Side" : "Team A"}
             </label>
             <select
               value={newTeamAId}
               onChange={(e) => setNewTeamAId(e.target.value)}
-              className="w-full xp-inset px-2 py-1 text-xs"
+              className={`w-full xp-inset px-2 py-1 text-xs ${
+                newStage === "regular" ? "border-[#3b82f6]/50" : ""
+              }`}
             >
-              <option value="">Select Team A</option>
+              <option value="">
+                {newStage === "regular" ? "Select Blue Side" : "Select Team A"}
+              </option>
               {divTeams.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -962,16 +988,38 @@ export function AdminSchedulePlayoffsTab({
               ))}
             </select>
           </div>
+          {newStage === "regular" && (
+            <button
+              type="button"
+              onClick={() => {
+                const prevA = newTeamAId;
+                setNewTeamAId(newTeamBId);
+                setNewTeamBId(prevA);
+              }}
+              title="Swap Blue / Red sides"
+              className="xp-btn px-2 py-1.5 text-xs shrink-0"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#f0c020]" />
+            </button>
+          )}
           <div className="flex-1 min-w-[140px]">
-            <label className="block text-[10px] font-bold text-[#c7c5b8]">
-              Team B
+            <label
+              className={`block text-[10px] font-bold ${
+                newStage === "regular" ? "text-[#fca5a5]" : "text-[#c7c5b8]"
+              }`}
+            >
+              {newStage === "regular" ? "Red Side" : "Team B"}
             </label>
             <select
               value={newTeamBId}
               onChange={(e) => setNewTeamBId(e.target.value)}
-              className="w-full xp-inset px-2 py-1 text-xs"
+              className={`w-full xp-inset px-2 py-1 text-xs ${
+                newStage === "regular" ? "border-[#ef4444]/50" : ""
+              }`}
             >
-              <option value="">Select Team B</option>
+              <option value="">
+                {newStage === "regular" ? "Select Red Side" : "Select Team B"}
+              </option>
               {divTeams.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -979,6 +1027,24 @@ export function AdminSchedulePlayoffsTab({
               ))}
             </select>
           </div>
+          {newStage === "playoffs" && (
+            <div className="w-28">
+              <label className="block text-[10px] font-bold text-[#c7c5b8]">
+                G1 Side
+              </label>
+              <select
+                value={newSideChoice}
+                onChange={(e) =>
+                  setNewSideChoice(e.target.value as "a_blue" | "b_blue" | "tbd")
+                }
+                className="w-full xp-inset px-1.5 py-1 text-xs"
+              >
+                <option value="tbd">Side TBD</option>
+                <option value="a_blue">Team A Blue</option>
+                <option value="b_blue">Team B Blue</option>
+              </select>
+            </div>
+          )}
           <div className="w-16">
             <label className="block text-[10px] font-bold text-[#c7c5b8]">
               Format
@@ -1016,6 +1082,10 @@ export function AdminSchedulePlayoffsTab({
             <span>Add Match</span>
           </button>
         </form>
+        <p className="text-[11px] text-[#a6a89e]">
+          Regular-season matches assign Blue Side first. Playoffs &amp; Bo3/Bo5 series stay{" "}
+          <span className="font-bold text-[#c7c5b8]">Side TBD</span> until Game 1 side selection is confirmed.
+        </p>
 
         {/* Matches List Grouped by Round/Week */}
         {divMatches.length === 0 ? (
@@ -1107,19 +1177,93 @@ export function AdminSchedulePlayoffsTab({
                         const tB = m.team_b_id
                           ? teamById.get(m.team_b_id)
                           : null;
+                        const isSeries = (m.best_of ?? 1) > 1;
+                        const g1Blue = m.game1_blue_team_id ?? null;
+                        const aIsBlue = Boolean(g1Blue && g1Blue === m.team_a_id);
+                        const bIsBlue = Boolean(g1Blue && g1Blue === m.team_b_id);
+                        const hasSide = aIsBlue || bIsBlue;
+                        const blueLbl = isSeries ? "G1 Blue" : "Blue";
+                        const redLbl = isSeries ? "G1 Red" : "Red";
                         return (
                           <div
                             key={m.id}
                             className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-xs"
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {hasSide && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border text-[9px] font-extrabold uppercase shrink-0 ${
+                                    aIsBlue
+                                      ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                      : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                  }`}
+                                >
+                                  {aIsBlue ? blueLbl : redLbl}
+                                </span>
+                              )}
                               <span className="font-bold text-[#f0ede0] truncate">
                                 {tA?.name ?? "TBD"}{" "}
                                 <span className="text-[#a6a89e]">vs</span>{" "}
                                 {tB?.name ?? "TBD"}
                               </span>
+                              {hasSide ? (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border text-[9px] font-extrabold uppercase shrink-0 ${
+                                    bIsBlue
+                                      ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                      : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                  }`}
+                                >
+                                  {bIsBlue ? blueLbl : redLbl}
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/15 text-[9px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                                  Side TBD
+                                </span>
+                              )}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
+                              {m.stage === "playoffs" || isSeries ? (
+                                <select
+                                  value={g1Blue ?? ""}
+                                  disabled={isDisabled || !m.team_a_id || !m.team_b_id}
+                                  onChange={(e) =>
+                                    void handleUpdateMatch(m.id, {
+                                      game1_blue_team_id: e.target.value || null,
+                                    })
+                                  }
+                                  className="xp-inset px-1.5 py-0.5 text-[11px]"
+                                  title="Assign Game 1 Blue Side"
+                                >
+                                  <option value="">Side TBD</option>
+                                  {m.team_a_id && (
+                                    <option value={m.team_a_id}>
+                                      G1 Blue: {tA?.name ?? "Team A"}
+                                    </option>
+                                  )}
+                                  {m.team_b_id && (
+                                    <option value={m.team_b_id}>
+                                      G1 Blue: {tB?.name ?? "Team B"}
+                                    </option>
+                                  )}
+                                </select>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isDisabled || !m.team_a_id || !m.team_b_id}
+                                  onClick={() =>
+                                    void handleUpdateMatch(m.id, {
+                                      team_a_id: m.team_b_id,
+                                      team_b_id: m.team_a_id,
+                                      game1_blue_team_id: m.team_b_id,
+                                    })
+                                  }
+                                  className="xp-btn px-1.5 py-0.5 text-[11px] text-[#93c5fd]"
+                                  title="Swap Blue / Red sides"
+                                >
+                                  <ArrowLeftRight className="w-3 h-3" />
+                                </button>
+                              )}
                               <select
                                 value={m.best_of}
                                 disabled={isDisabled}
