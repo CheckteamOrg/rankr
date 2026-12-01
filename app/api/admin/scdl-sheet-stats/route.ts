@@ -142,16 +142,73 @@ export async function POST(req: Request) {
       }
     }
 
+    const cleanBans = (arr: unknown): string[] =>
+      Array.isArray(arr)
+        ? arr
+            .map((x) => String(x ?? "").trim())
+            .filter(
+              (s) =>
+                s.length > 0 && !/^(nothing|none|no\s*ban|-|—|n\/a)$/i.test(s)
+            )
+        : [];
+    const cleanPicks = (arr: unknown): string[] =>
+      Array.isArray(arr)
+        ? arr.map((x) => String(x ?? "").trim()).filter((s) => s.length > 0)
+        : [];
+    const canonKey = (s: string) => {
+      const k = s.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (k === "wukong") return "monkeyking";
+      if (k === "renataglasc") return "renata";
+      return k;
+    };
+
+    const blueBans = cleanBans(body.blueBans);
+    const redBans = cleanBans(body.redBans);
+    const bluePicks = cleanPicks(body.bluePicks);
+    const redPicks = cleanPicks(body.redPicks);
+
+    const allBans = [...blueBans, ...redBans];
+    const allPicks = [...bluePicks, ...redPicks];
+    const seenBan = new Set<string>();
+    const dupBans: string[] = [];
+    for (const b of allBans) {
+      const k = canonKey(b);
+      if (seenBan.has(k)) dupBans.push(b);
+      else seenBan.add(k);
+    }
+    const seenPick = new Set<string>();
+    const dupPicks: string[] = [];
+    for (const p of allPicks) {
+      const k = canonKey(p);
+      if (seenPick.has(k)) dupPicks.push(p);
+      else seenPick.add(k);
+    }
+    const overlap = allBans.filter((b) => seenPick.has(canonKey(b)));
+
+    if (dupBans.length > 0 || dupPicks.length > 0 || overlap.length > 0) {
+      const errs: string[] = [];
+      if (overlap.length > 0)
+        errs.push(`banned & picked in same game (${overlap.join(", ")})`);
+      if (dupBans.length > 0)
+        errs.push(`duplicate ban(s) (${dupBans.join(", ")})`);
+      if (dupPicks.length > 0)
+        errs.push(`duplicate pick(s) (${dupPicks.join(", ")})`);
+      return NextResponse.json(
+        { error: `Invalid draft: ${errs.join("; ")}.` },
+        { status: 400 }
+      );
+    }
+
     const { error } = await supabase.from("match_drafts").upsert(
       {
         game_id: gameId,
         season_id: seasonId,
         blue_team: blueTeam,
         red_team: redTeam,
-        blue_bans: Array.isArray(body.blueBans) ? body.blueBans : [],
-        red_bans: Array.isArray(body.redBans) ? body.redBans : [],
-        blue_picks: Array.isArray(body.bluePicks) ? body.bluePicks : [],
-        red_picks: Array.isArray(body.redPicks) ? body.redPicks : [],
+        blue_bans: blueBans,
+        red_bans: redBans,
+        blue_picks: bluePicks,
+        red_picks: redPicks,
         source_url: body.sourceUrl ? sanitizeExternalUrl(body.sourceUrl) : null,
         updated_at: new Date().toISOString(),
       },

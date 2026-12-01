@@ -476,6 +476,35 @@ export async function importMissingDraftsForSeason(
         continue;
       }
 
+      const allBans = [...parsed.blueBans, ...parsed.redBans];
+      const seenBans = new Set<string>();
+      const dupBans: string[] = [];
+      for (const b of allBans) {
+        const k = normalizeChampionKey(b);
+        if (!k || k === "nothing" || k === "none") continue;
+        if (seenBans.has(k)) dupBans.push(b);
+        else seenBans.add(k);
+      }
+      const pickKeySet = new Set([
+        ...g.playedChamps,
+        ...allPicks.map(normalizeChampionKey),
+      ]);
+      const bannedAndPicked = allBans.filter((b) =>
+        pickKeySet.has(normalizeChampionKey(b))
+      );
+      if (dupBans.length > 0 || bannedAndPicked.length > 0) {
+        warnings.push({
+          gameId: g.gameId,
+          matchLabel: g.matchLabel,
+          url,
+          reason:
+            bannedAndPicked.length > 0
+              ? `Invalid draft: banned & picked in same game (${bannedAndPicked.join(", ")})`
+              : `Invalid draft: duplicate ban(s) (${dupBans.join(", ")})`,
+        });
+        continue;
+      }
+
       usedSourceUrls.set(normalizedUrl, g.gameId);
       upsertMap.set(g.gameId, {
         game_id: g.gameId,

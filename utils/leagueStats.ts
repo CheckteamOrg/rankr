@@ -86,28 +86,83 @@ export interface SheetSyncSummary {
   matchCount: number;
 }
 
-function parseCsvLine(line: string): string[] {
-  const out: string[] = [];
+function parseCsvRecords(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let cur = "";
   let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
+      if (inQuotes && csvText[i + 1] === '"') {
         cur += '"';
         i++;
       } else {
         inQuotes = !inQuotes;
       }
     } else if (ch === "," && !inQuotes) {
-      out.push(cur);
+      row.push(cur);
       cur = "";
+    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+      if (ch === "\r" && csvText[i + 1] === "\n") i++;
+      row.push(cur);
+      cur = "";
+      if (row.some((c) => c.trim().length > 0)) {
+        rows.push(row);
+      }
+      row = [];
     } else {
       cur += ch;
     }
   }
-  out.push(cur);
-  return out;
+  if (cur.length > 0 || row.length > 0) {
+    row.push(cur);
+    if (row.some((c) => c.trim().length > 0)) {
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
+function cleanBanName(raw: string): string | undefined {
+  const s = raw.trim();
+  if (!s || /^(nothing|none|no\s*ban|-|—|n\/a)$/i.test(s)) return undefined;
+  return s;
+}
+
+function canonicalChampKey(raw: string): string {
+  const k = normalizeChampionKey(raw);
+  if (k === "wukong") return "monkeyking";
+  if (k === "renataglasc") return "renata";
+  if (k === "nunuwillump") return "nunu";
+  return k;
+}
+
+function buildSheetFallbackDraft(gRows: ParsedSheetRow[]): DraftRecord | null {
+  const blueBans: string[] = [];
+  const redBans: string[] = [];
+  let blueTeam = "Blue";
+  let redTeam = "Red";
+  for (const r of gRows) {
+    if (r.side === "Blue") {
+      if (r.teamName) blueTeam = r.teamName;
+      if (r.ban) blueBans.push(r.ban);
+    } else if (r.side === "Red") {
+      if (r.teamName) redTeam = r.teamName;
+      if (r.ban) redBans.push(r.ban);
+    }
+  }
+  if (blueBans.length === 0 && redBans.length === 0) return null;
+  return {
+    blueTeam,
+    redTeam,
+    blueBans,
+    redBans,
+    bluePicks: [],
+    redPicks: [],
+    bans: [...blueBans, ...redBans],
+    sourceUrl: "",
+  };
 }
 
 function parseNum(raw: string | undefined): number {
@@ -174,22 +229,22 @@ interface ParsedSheetRow {
   objectivesStolen: number;
   questionPings: number;
   flashKey?: "D" | "F";
+  ban?: string;
   missingFields?: string[];
   isPlayoff?: boolean;
   rowOrder: number;
 }
 
 function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((l) => l.trimEnd())
-    .filter((l) => l.length > 0);
-  if (lines.length < 2) return [];
+  const records = parseCsvRecords(csvText);
+  if (records.length < 2) return [];
 
-  const headers = parseCsvLine(lines[0]).map((h) => h.trim());
+  const headers = records[0].map((h) => h.trim());
   const colIndex = new Map<string, number>();
+  let banColIdx: number | undefined;
   headers.forEach((h, idx) => {
     if (!colIndex.has(h)) colIndex.set(h, idx);
+    if (banColIdx === undefined && /^ban$/i.test(h)) banColIdx = idx;
   });
 
   const get = (cols: string[], name: string): string => {
@@ -198,8 +253,8 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
   };
 
   const rows: ParsedSheetRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = parseCsvLine(lines[i]);
+  for (let i = 1; i < records.length; i++) {
+    const cols = records[i];
     const gameId = get(cols, "Game ID");
     const playerName = get(cols, "Player Name");
     const champion = get(cols, "Champion");
@@ -304,6 +359,10 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
           ? "D"
           : get(cols, "Summoner F").toLowerCase() === "flash"
           ? "F"
+          : undefined,
+      ban:
+        banColIdx !== undefined
+          ? cleanBanName(cols[banColIdx] ?? "")
           : undefined,
       missingFields: missingFields.length > 0 ? missingFields : undefined,
       rowOrder: startOrder + i,
@@ -961,7 +1020,7 @@ export async function fetchScdlSheetStats(
       largestKillingSpree: r.largestKillingSpree,
       dragonKills: r.dragons,
       baronKills: r.barons,
-      bans: draftsByGameId[r.gameId]?.bans,
+      bans: (draftsByGameId[r.gameId] ?? buildSheetFallbackDraft(gameRows))?.bans,
       flashKey: r.flashKey,
       goldDiff15: r.goldDiff15,
       questionPings: r.questionPings,
@@ -1521,10 +1580,10 @@ export async function fetchScdlSheetStats(
       gamesBySourceUrl.set(src, list);
     }
     const draftPicks = [...draft.bluePicks, ...draft.redPicks]
-      .map(normalizeChampionKey)
+      .map(canonicalChampKey)
       .filter(Boolean);
     const playedSet = new Set(
-      gRows.map((r) => normalizeChampionKey(r.champion))
+      gRows.map((r) => canonicalChampKey(r.champion))
     );
     if (draftPicks.length >= 10 && playedSet.size >= 8) {
       const matchesCount = draftPicks.filter((c) => playedSet.has(c)).length;
@@ -1533,6 +1592,81 @@ export async function fetchScdlSheetStats(
           gameId,
           matchLabel,
           issue: `Pick mismatch: only ${matchesCount}/10 draft picks match played champions`,
+        });
+      }
+    }
+
+    // Check banned-and-picked overlaps & duplicate bans
+    const rawAllBans = [...draft.blueBans, ...draft.redBans];
+    const banKeys = rawAllBans.map(canonicalChampKey).filter(Boolean);
+    const seenBan = new Set<string>();
+    const dupBans: string[] = [];
+    for (let i = 0; i < banKeys.length; i++) {
+      if (seenBan.has(banKeys[i])) dupBans.push(rawAllBans[i]);
+      else seenBan.add(banKeys[i]);
+    }
+    if (dupBans.length > 0) {
+      draftIntegrityIssues.push({
+        gameId,
+        matchLabel,
+        issue: `Duplicate ban(s): ${dupBans.join(", ")}`,
+      });
+    }
+    const pickUnion = new Set([...playedSet, ...draftPicks]);
+    const bannedAndPicked = rawAllBans.filter((b) =>
+      pickUnion.has(canonicalChampKey(b))
+    );
+    if (bannedAndPicked.length > 0) {
+      draftIntegrityIssues.push({
+        gameId,
+        matchLabel,
+        issue: `Banned & picked in same game: ${bannedAndPicked.join(", ")}`,
+      });
+    }
+
+    // Cross-check against Sheet Column CG bans when populated
+    const sheetFallback = buildSheetFallbackDraft(gRows);
+    if (sheetFallback) {
+      const sBlueKeys = sheetFallback.blueBans.map(canonicalChampKey).filter(Boolean);
+      const sRedKeys = sheetFallback.redBans.map(canonicalChampKey).filter(Boolean);
+      const dBlueKeys = draft.blueBans.map(canonicalChampKey).filter(Boolean);
+      const dRedKeys = draft.redBans.map(canonicalChampKey).filter(Boolean);
+      const blueMatch =
+        [...sBlueKeys].sort().join(",") === [...dBlueKeys].sort().join(",");
+      const redMatch =
+        [...sRedKeys].sort().join(",") === [...dRedKeys].sort().join(",");
+      if (!blueMatch || !redMatch) {
+        const parts: string[] = [];
+        if (!blueMatch) {
+          const onlySheet = sheetFallback.blueBans.filter(
+            (b) => !dBlueKeys.includes(canonicalChampKey(b))
+          );
+          const onlyDraft = draft.blueBans.filter(
+            (b) => !sBlueKeys.includes(canonicalChampKey(b))
+          );
+          parts.push(
+            `Blue (Sheet: ${onlySheet.join("/") || "none"} vs Draft: ${
+              onlyDraft.join("/") || "none"
+            })`
+          );
+        }
+        if (!redMatch) {
+          const onlySheet = sheetFallback.redBans.filter(
+            (b) => !dRedKeys.includes(canonicalChampKey(b))
+          );
+          const onlyDraft = draft.redBans.filter(
+            (b) => !sRedKeys.includes(canonicalChampKey(b))
+          );
+          parts.push(
+            `Red (Sheet: ${onlySheet.join("/") || "none"} vs Draft: ${
+              onlyDraft.join("/") || "none"
+            })`
+          );
+        }
+        draftIntegrityIssues.push({
+          gameId,
+          matchLabel,
+          issue: `Sheet CG ban mismatch — ${parts.join("; ")}`,
         });
       }
     }
@@ -1706,7 +1840,7 @@ export async function fetchAllScdlSeries(
       redAssists: redRows.reduce((s, r) => s + r.assists, 0),
       redDragons: redRows.reduce((s, r) => s + r.dragons, 0),
       redBarons: redRows.reduce((s, r) => s + r.barons, 0),
-      draft: draftsByGameId[gameId] ?? null,
+      draft: draftsByGameId[gameId] ?? buildSheetFallbackDraft(gRows),
       players,
     };
 
