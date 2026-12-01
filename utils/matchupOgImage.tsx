@@ -21,8 +21,8 @@ export interface MatchupOgParams {
 function FlameSvg() {
   return (
     <svg
-      width="22"
-      height="22"
+      width="26"
+      height="26"
       viewBox="0 0 24 24"
       fill="rgba(251, 146, 60, 0.28)"
       stroke="#fb923c"
@@ -190,16 +190,14 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
   const tA = breakdown.teamA;
   const tB = breakdown.teamB;
 
-  const subtitleParts = [
-    "Matchup Breakdown",
-    `${leaguePrefix} ${ctx.seasonName}`.trim(),
-    activeDiv?.name || null,
-    breakdown.isPreMatchSnapshot
-      ? breakdown.snapshotLabel?.replace("Pre-Match Snapshot ", "") || "Pre-Match"
-      : roundLabel
-      ? `${roundLabel}${bestOf ? ` • Bo${bestOf}` : ""}`
-      : null,
-  ].filter(Boolean);
+  const subtitleText = breakdown.isPreMatchSnapshot
+    ? breakdown.snapshotLabel?.replace("Pre-Match Snapshot ", "Pre-Match ") ||
+      "Pre-Match Snapshot"
+    : roundLabel
+    ? [roundLabel, bestOf ? `Bo${bestOf}` : null].filter(Boolean).join(" • ")
+    : [activeDiv?.name || null, `${leaguePrefix} ${ctx.seasonName}`.trim()]
+        .filter(Boolean)
+        .join(" • ");
 
   return new ImageResponse(
     (
@@ -220,8 +218,8 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
           style={{
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            padding: "24px 40px",
+            justifyContent: "flex-start",
+            padding: "22px 40px",
             gap: "20px",
             background: bannerGradient,
             borderBottom: "3px solid #39443f",
@@ -231,7 +229,7 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "16px",
+              gap: "18px",
               flex: 1,
               minWidth: 0,
             }}
@@ -240,8 +238,8 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
               <img
                 src={leagueLogoSrc}
                 alt={ctx.leagueName}
-                width={74}
-                height={60}
+                width={78}
+                height={64}
                 style={{ objectFit: "contain", flexShrink: 0 }}
               />
             )}
@@ -249,8 +247,8 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
               <img
                 src={divLogoSrc}
                 alt={activeDiv?.name ?? "Division"}
-                width={64}
-                height={64}
+                width={68}
+                height={68}
                 style={{ objectFit: "contain", flexShrink: 0 }}
               />
             )}
@@ -265,37 +263,28 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
               <span
                 style={{
                   fontFamily: "WowHeading, serif",
-                  fontSize: "44px",
+                  fontSize: "48px",
                   fontWeight: 700,
                   color: "#ffffff",
                   lineHeight: 1.05,
                   letterSpacing: "0.02em",
                 }}
               >
-                TALE OF THE TAPE
+                Matchup Breakdown
               </span>
-              <span
-                style={{
-                  fontSize: "20px",
-                  fontWeight: 700,
-                  color: "#f0c020",
-                }}
-              >
-                {subtitleParts.join(" • ")}
-              </span>
+              {subtitleText && (
+                <span
+                  style={{
+                    fontSize: "24px",
+                    fontWeight: 700,
+                    color: "#f0c020",
+                  }}
+                >
+                  {subtitleText}
+                </span>
+              )}
             </div>
           </div>
-
-          <span
-            style={{
-              fontSize: "16px",
-              fontWeight: 800,
-              letterSpacing: "0.1em",
-              color: "rgba(255,255,255,0.8)",
-            }}
-          >
-            LEAGUERANKR.COM
-          </span>
         </div>
 
         {/* Center Side-by-Side Team A vs Team B */}
@@ -305,8 +294,8 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
             flex: 1,
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "32px 48px",
-            gap: "24px",
+            padding: "24px 36px",
+            gap: "20px",
           }}
         >
           {/* Team A */}
@@ -325,19 +314,19 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
               <img
                 src={teamALogoSrc}
                 alt={tA.teamName}
-                width={168}
-                height={168}
+                width={215}
+                height={215}
                 style={{ objectFit: "contain" }}
               />
             )}
             <span
               style={{
                 fontFamily: "WowHeading, serif",
-                fontSize: "42px",
+                fontSize: "52px",
                 fontWeight: 700,
                 color: "#ffffff",
                 textAlign: "center",
-                lineHeight: 1.1,
+                lineHeight: 1.08,
               }}
             >
               {tA.teamName}
@@ -347,8 +336,8 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: "14px",
-                fontSize: "24px",
+                gap: "16px",
+                fontSize: "29px",
                 fontWeight: 800,
                 color: "#e8e5d8",
               }}
@@ -364,7 +353,7 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: "4px",
+                    gap: "5px",
                     color: "#fb923c",
                   }}
                 >
@@ -382,15 +371,15 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              gap: "12px",
+              gap: "10px",
               flexShrink: 0,
-              padding: "0 12px",
+              padding: "0 10px",
             }}
           >
             <span
               style={{
                 fontFamily: "WowHeading, serif",
-                fontSize: "68px",
+                fontSize: "84px",
                 fontWeight: 900,
                 color: "#f0c020",
                 letterSpacing: "0.06em",
@@ -404,12 +393,13 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  padding: "6px 18px",
+                  marginTop: "28px",
+                  padding: "8px 24px",
                   borderRadius: "9999px",
                   background: "rgba(0,0,0,0.55)",
                   border: "2px solid rgba(240,192,32,0.6)",
                   color: "#f0c020",
-                  fontSize: "20px",
+                  fontSize: "24px",
                   fontWeight: 800,
                 }}
               >
@@ -421,12 +411,13 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  padding: "5px 14px",
+                  marginTop: breakdown.h2h.series.length > 0 ? "8px" : "24px",
+                  padding: "6px 16px",
                   borderRadius: "6px",
                   background: "#2a2210",
                   border: "2px solid rgba(240,192,32,0.5)",
                   color: "#f0c020",
-                  fontSize: "15px",
+                  fontSize: "16px",
                   fontWeight: 800,
                   letterSpacing: "0.06em",
                 }}
@@ -452,19 +443,19 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
               <img
                 src={teamBLogoSrc}
                 alt={tB.teamName}
-                width={168}
-                height={168}
+                width={215}
+                height={215}
                 style={{ objectFit: "contain" }}
               />
             )}
             <span
               style={{
                 fontFamily: "WowHeading, serif",
-                fontSize: "42px",
+                fontSize: "52px",
                 fontWeight: 700,
                 color: "#ffffff",
                 textAlign: "center",
-                lineHeight: 1.1,
+                lineHeight: 1.08,
               }}
             >
               {tB.teamName}
@@ -474,8 +465,8 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: "14px",
-                fontSize: "24px",
+                gap: "16px",
+                fontSize: "29px",
                 fontWeight: 800,
                 color: "#e8e5d8",
               }}
@@ -491,7 +482,7 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: "4px",
+                    gap: "5px",
                     color: "#fb923c",
                   }}
                 >
