@@ -4,6 +4,7 @@ import { championStatsHref, matchStatsHref, statsHref, teamStatsHref } from "@/u
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
+import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -310,13 +311,14 @@ export async function PlayerStatsContent({
               className="w-12 h-12 object-contain shrink-0"
             />
             <div>
-              <div className="flex flex-wrap items-baseline gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
                   {soloPlayer.displayName}
                 </h1>
                 <span className="text-sm tabular-nums text-[#a6a89e]">
                   {soloPlayer.riotId}
                 </span>
+                <OffroleBadge status={soloPlayer.offroleStatus} />
               </div>
               <div className="mt-1 space-y-0.5 text-sm">
                 {soloPlayer.teamId ? (

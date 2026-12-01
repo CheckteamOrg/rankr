@@ -67,6 +67,19 @@ export function BlogView({
       })
     : null;
 
+  const editedDate =
+    blog.status === "published" &&
+    blog.published_at &&
+    blog.updated_at &&
+    Date.parse(blog.updated_at) - Date.parse(blog.published_at) > 5 * 60 * 1000
+      ? new Date(blog.updated_at).toLocaleDateString("en-US", {
+          timeZone: "America/New_York",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : null;
+
   async function handleCopyLink() {
     try {
       const url = `${window.location.origin}/blog/${blog.id}`;
@@ -228,7 +241,13 @@ export function BlogView({
               {publishedDate && (
                 <>
                   <span>•</span>
-                  <span>{publishedDate}</span>
+                  <span>Published {publishedDate}</span>
+                </>
+              )}
+              {editedDate && (
+                <>
+                  <span>•</span>
+                  <span className="text-[#8e9286]">Edited {editedDate}</span>
                 </>
               )}
             </div>

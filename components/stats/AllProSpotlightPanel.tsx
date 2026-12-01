@@ -163,13 +163,6 @@ export function AllProSpotlightPanel({
       ? `Weekly All-Pro — ${activeBucket?.label ?? ""}`
       : `Top 5 of the Week — ${activeBucket?.label ?? ""}`;
 
-  const subtitleText =
-    effectiveMode === "season_all_pro"
-      ? "Top-rated player per role"
-      : effectiveMode === "weekly_all_pro"
-      ? `Top-rated player per role • ${activeBucket?.sublabel ?? ""}`
-      : `Top 5 players across all roles • ${activeBucket?.sublabel ?? ""}`;
-
   const weeklyPlayers: WeeklySpotlightPlayer[] =
     effectiveMode === "weekly_all_pro"
       ? activeBucket?.allProByRole ?? []
@@ -181,7 +174,9 @@ export function AllProSpotlightPanel({
     <div
       ref={exportRef}
       style={
-        selectedDivisionTheme
+        exporting
+          ? undefined
+          : selectedDivisionTheme
           ? {
               borderColor: `${selectedDivisionTheme.primary_color}66`,
               borderTopWidth: "3px",
@@ -189,41 +184,42 @@ export function AllProSpotlightPanel({
             }
           : undefined
       }
-      className="mb-6 xp-panel overflow-hidden"
+      className={
+        exporting
+          ? "mb-6 rounded-xl border-[3px] border-[#c89b3c] bg-[#101513] overflow-hidden shadow-2xl"
+          : "mb-6 xp-panel overflow-hidden"
+      }
     >
       {/* Header Bar */}
       <div
         style={
           selectedDivisionTheme
             ? {
-                background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}38 0%, #121615 70%)`,
+                background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, #121615 70%)`,
               }
             : undefined
         }
-        className="bg-[#121615] border-b border-white/10 px-4 py-2.5 min-h-[54px] flex flex-wrap items-center justify-between gap-2"
+        className="bg-[#121615] border-b border-white/10 px-4 py-2.5 min-h-[52px] flex flex-wrap items-center justify-between gap-2"
       >
-        <div className="min-w-0">
-          <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
-            {effectiveMode === "weekly_top5" ? (
-              <Flame className="w-4 h-4 shrink-0" />
-            ) : (
-              <Crown className="w-4 h-4 shrink-0" />
-            )}
-            <span className="truncate">{titleText}</span>
-          </h2>
-          <div className="flex flex-wrap items-center gap-2 mt-0.5">
-            <span className="text-[11px] text-[#a6a89e]">{subtitleText}</span>
-            {exporting && (
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#c7c5b8]">
-                • {leagueName} {seasonName}
-                {divisionName ? ` • ${divisionName}` : ""}
-              </span>
-            )}
-          </div>
-        </div>
+        <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2 min-w-0">
+          {effectiveMode === "weekly_top5" ? (
+            <Flame className="w-4 h-4 shrink-0" />
+          ) : (
+            <Crown className="w-4 h-4 shrink-0" />
+          )}
+          <span className="truncate">{titleText}</span>
+        </h2>
 
-        {/* Controls (hidden during PNG export so exported graphic is clean) */}
-        {!exporting && (
+        {exporting ? (
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#d7d4c8]">
+            <span>
+              {leagueName} {seasonName}
+              {divisionName ? ` • ${divisionName}` : ""}
+            </span>
+            <span className="text-[#c89b3c]">•</span>
+            <span className="text-[#a6a89e]">leaguerankr.com</span>
+          </div>
+        ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             {weeklyBuckets.length > 0 && (
               <div className="inline-flex items-center rounded bg-black/40 border border-white/15 p-0.5">
@@ -302,9 +298,6 @@ export function AllProSpotlightPanel({
           }`}
         >
           <span>{preliminaryBadgeText}</span>
-          {exporting && (
-            <span className="text-[#a6a89e] font-semibold">leaguerankr.com</span>
-          )}
         </div>
       )}
 
@@ -340,7 +333,7 @@ export function AllProSpotlightPanel({
                       <span>{roleMeta.label}</span>
                     </span>
                     <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020]">
-                      {player.leagueRating.toFixed(1)}
+                      {player.leagueRating.toFixed(1)} rating
                     </span>
                   </div>
 
@@ -428,9 +421,6 @@ export function AllProSpotlightPanel({
                       />
                       <span>{roleMeta.label}</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020]">
-                      {p.leagueRating.toFixed(1)}
-                    </span>
                   </div>
 
                   <div className="relative z-10 min-w-0">
@@ -450,9 +440,9 @@ export function AllProSpotlightPanel({
                         {p.teamName}
                       </span>
                     </div>
-                    <div className="mt-1 text-[10px] font-semibold text-[#d7d4c8] truncate">
+                    <div className="mt-1 text-[10px] font-semibold text-[#f0c020] truncate">
                       {p.wins}–{p.losses} ({p.games} {gamesWord}) •{" "}
-                      {p.kda.toFixed(1)} KDA
+                      {p.leagueRating.toFixed(1)} rating
                     </div>
                   </div>
                 </Link>

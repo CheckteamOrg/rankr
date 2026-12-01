@@ -570,12 +570,27 @@ export function PlayerTierShareView({
         {/* Top Action Bar */}
         <div className="flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-2 mb-4 pb-3 border-b border-white/10">
           <div className="text-xs text-[#a6a89e]">
-            {ballot.status === "published" && ballot.published_at
-              ? `Published ${new Date(ballot.published_at).toLocaleDateString(
-                  "en-US",
-                  { timeZone: "America/New_York" }
-                )}`
-              : "Draft Preview"}
+            {ballot.status === "published" && ballot.published_at ? (
+              <>
+                Published{" "}
+                {new Date(ballot.published_at).toLocaleDateString("en-US", {
+                  timeZone: "America/New_York",
+                })}
+                {ballot.updated_at &&
+                  Date.parse(ballot.updated_at) -
+                    Date.parse(ballot.published_at) >
+                    5 * 60 * 1000 && (
+                    <span className="ml-1.5 text-[#8e9286]">
+                      • Edited{" "}
+                      {new Date(ballot.updated_at).toLocaleDateString("en-US", {
+                        timeZone: "America/New_York",
+                      })}
+                    </span>
+                  )}
+              </>
+            ) : (
+              "Draft Preview"
+            )}
           </div>
           <div className="w-full sm:w-auto ml-auto flex flex-col items-end gap-2">
             <div className="flex flex-wrap items-center justify-end gap-2">

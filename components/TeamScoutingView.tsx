@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Ban, Calendar, Clock, HelpCircle } from "lucide-react";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
+import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -446,9 +447,12 @@ export function TeamScoutingView({
                       </span>
                     </Link>
                     <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1.5">
-                      <span className={`text-xs font-bold whitespace-nowrap ${styledRank.className}`}>
-                        {styledRank.label}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`text-xs font-bold whitespace-nowrap ${styledRank.className}`}>
+                          {styledRank.label}
+                        </span>
+                        <OffroleBadge status={soloPlayer.offroleStatus} compact />
+                      </div>
                       {roleRank !== null && (
                         <span
                           style={getRoleRankBadgeStyle(

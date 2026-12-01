@@ -25,6 +25,16 @@ export interface RiotPlayerStatRow {
   synced_at: string;
 }
 
+export interface OffroleStatus {
+  severity: "yellow" | "red";
+  assignedRolePct: number;
+  assignedRoleGames: number;
+  totalSoloGames: number;
+  primarySoloRole: string | null;
+  primarySoloPct: number;
+  tooltip: string;
+}
+
 export interface AggregatedPlayerStats {
   playerKey: string;
   riotId: string;
@@ -69,6 +79,7 @@ export interface AggregatedPlayerStats {
   topChampions: { name: string; games: number; wins: number }[];
   masteryTop4: ChampionMasteryEntry[];
   matches: CompactRiotMatch[];
+  offroleStatus?: OffroleStatus | null;
   syncedAt: string | null;
   deepSyncedAt: string | null;
   syncError: string | null;
@@ -294,6 +305,73 @@ const LEAGUE_TO_RIOT_POSITION: Record<string, string> = {
   bot: "BOTTOM",
   support: "UTILITY",
 };
+
+const RIOT_POSITION_LABEL: Record<string, string> = {
+  TOP: "Top",
+  JUNGLE: "Jungle",
+  MIDDLE: "Mid",
+  BOTTOM: "Bot",
+  UTILITY: "Support",
+};
+
+/**
+ * Detects whether a player's assigned league role accounts for <50% (yellow)
+ * or <25% (red) of their synced SoloQ games (main + alts).
+ */
+export function computeOffroleStatus(
+  matches: CompactRiotMatch[],
+  assignedRole: string
+): OffroleStatus | null {
+  const targetPos = LEAGUE_TO_RIOT_POSITION[assignedRole.toLowerCase()];
+  if (!targetPos) return null;
+
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const m of matches) {
+    const pos = m.teamPosition?.toUpperCase();
+    if (!pos || !(pos in RIOT_POSITION_LABEL)) continue;
+    total += 1;
+    counts.set(pos, (counts.get(pos) ?? 0) + 1);
+  }
+
+  if (total < 5) return null;
+
+  const assignedGames = counts.get(targetPos) ?? 0;
+  const assignedRolePct = (assignedGames / total) * 100;
+  if (assignedRolePct >= 50) return null;
+
+  let primaryPos: string | null = null;
+  let primaryGames = 0;
+  for (const [pos, cnt] of counts.entries()) {
+    if (cnt > primaryGames) {
+      primaryGames = cnt;
+      primaryPos = pos;
+    }
+  }
+
+  const assignedLabel = RIOT_POSITION_LABEL[targetPos] ?? assignedRole;
+  const primarySoloRole = primaryPos ? RIOT_POSITION_LABEL[primaryPos] ?? null : null;
+  const primarySoloPct = total > 0 ? (primaryGames / total) * 100 : 0;
+  const severity: "yellow" | "red" = assignedRolePct < 25 ? "red" : "yellow";
+
+  const tooltip = `Assigned ${assignedLabel}, but only ${Math.round(
+    assignedRolePct
+  )}% (${assignedGames} of ${total} synced SoloQ games) are in ${assignedLabel}${
+    primarySoloRole && primaryPos !== targetPos
+      ? ` — most played: ${primarySoloRole} (${Math.round(primarySoloPct)}%)`
+      : ""
+  }.`;
+
+  return {
+    severity,
+    assignedRolePct,
+    assignedRoleGames: assignedGames,
+    totalSoloGames: total,
+    primarySoloRole,
+    primarySoloPct,
+    tooltip,
+  };
+}
 
 /**
  * Returns top SoloQ champions filtered strictly to the player's league role

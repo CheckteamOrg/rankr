@@ -14,6 +14,7 @@ import { normalizeRoster } from "@/utils/roles";
 import { getLatestDdragonVersion } from "@/utils/riotApi";
 import {
   aggregatePlayerStats,
+  computeOffroleStatus,
   computeRoleNormalizedRatings,
   getRoleFilteredSoloChampions,
   type AggregatedPlayerStats,
@@ -489,6 +490,23 @@ async function loadStatsContextInternal(
         role: slot.role,
         altAccounts: slot.alt_accounts ?? [],
       });
+
+      const seenSoloMatchIds = new Set<string>();
+      const combinedSoloMatches = [];
+      const candidateRows = [
+        row,
+        ...(slot.alt_accounts ?? []).map((alt) =>
+          statByKey.get(alt.trim().toLowerCase())
+        ),
+      ];
+      for (const rItem of candidateRows) {
+        for (const m of rItem?.matches ?? []) {
+          if (m.matchId && seenSoloMatchIds.has(m.matchId)) continue;
+          if (m.matchId) seenSoloMatchIds.add(m.matchId);
+          combinedSoloMatches.push(m);
+        }
+      }
+      agg.offroleStatus = computeOffroleStatus(combinedSoloMatches, slot.role);
 
       if (stripAdminFields) {
         agg.syncError = null;
