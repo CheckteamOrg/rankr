@@ -1319,8 +1319,62 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
 
           {/* SCENE 2A: POSITIONAL MATCHUPS (ALL 5 LANES) */}
           {scene === "lanes" && matchup && laneFocus === "all" && (
-            <div className="flex-1 flex flex-col justify-between gap-3">
-              {matchup.lanes.map((lane) => {
+            <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+              {/* Team & Side Header Bar */}
+              <div
+                style={{
+                  backgroundImage:
+                    "linear-gradient(90deg, rgba(16, 20, 22, 0.92) 0%, rgba(16, 20, 22, 0.92) 9%, rgba(29, 78, 216, 0.48) 15%, rgba(18, 30, 54, 0.88) 42%, rgba(20, 22, 24, 0.95) 54%, rgba(56, 20, 24, 0.88) 68%, rgba(185, 28, 28, 0.48) 100%)",
+                }}
+                className="px-6 py-2.5 rounded-xl border-2 border-white/20 grid grid-cols-[148px_1fr_500px_1fr] items-center gap-6 shrink-0"
+              >
+                <div className="border-r-2 border-white/15 pr-4 text-center text-[13px] font-black uppercase tracking-[0.2em] text-[#a6a89e]">
+                  Role
+                </div>
+
+                <div className="flex items-center gap-3.5 min-w-0 px-2">
+                  {matchup.teamA.logoUrl && (
+                    <img
+                      src={matchup.teamA.logoUrl}
+                      alt={matchup.teamA.teamName}
+                      className="w-12 h-12 object-contain drop-shadow shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="wow-heading text-[30px] font-black text-white leading-none truncate">
+                      {matchup.teamA.teamName}
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#3b82f6]/25 border border-[#3b82f6]/60 text-[12px] font-extrabold uppercase tracking-wider text-[#93c5fd] shrink-0">
+                      {bestOf && bestOf > 1 ? "G1 Blue" : "Blue Side"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-center text-[24px] font-black text-[#f0c020] tracking-[0.22em] leading-none">
+                  VS
+                </div>
+
+                <div className="flex items-center justify-end gap-3.5 min-w-0 px-2">
+                  <div className="min-w-0 flex items-center justify-end gap-3">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#ef4444]/25 border border-[#ef4444]/60 text-[12px] font-extrabold uppercase tracking-wider text-[#fca5a5] shrink-0">
+                      {bestOf && bestOf > 1 ? "G1 Red" : "Red Side"}
+                    </span>
+                    <span className="wow-heading text-[30px] font-black text-white leading-none truncate text-right">
+                      {matchup.teamB.teamName}
+                    </span>
+                  </div>
+                  {matchup.teamB.logoUrl && (
+                    <img
+                      src={matchup.teamB.logoUrl}
+                      alt={matchup.teamB.teamName}
+                      className="w-12 h-12 object-contain drop-shadow shrink-0"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="flex-1 flex flex-col justify-between gap-2.5 min-h-0">
+                {matchup.lanes.map((lane) => {
                 const meta = getRoleMeta(lane.role);
                 const pA = lane.playerA;
                 const pB = lane.playerB;
@@ -1517,6 +1571,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
 
