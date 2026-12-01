@@ -12,7 +12,7 @@ import { ChampionHelmetIcon } from "@/components/ChampionHelmetIcon";
 import { getLeaguePrefix } from "@/components/ContentCard";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { resolveDivisionTheme } from "@/utils/themes";
-import { Award, Edit3, Eye, FileText, Lock, User } from "lucide-react";
+import { Award, Edit3, FileText, Lock, User } from "lucide-react";
 
 import type { Metadata } from "next";
 
@@ -239,9 +239,7 @@ export default async function MyRankingsPage() {
               : `Updated ${new Date(blog.updated_at).toLocaleDateString("en-US", {
                   timeZone: "America/New_York",
                 })}`;
-            const cardHref = isPublished
-              ? `/blog/${blog.id}`
-              : `/create?type=blog&edit=${blog.id}`;
+            const cardHref = `/blog/${blog.id}`;
 
             return (
               <div
@@ -345,16 +343,7 @@ export default async function MyRankingsPage() {
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>
                     </Link>
-                    {!isPublished ? (
-                      <Link
-                        href={`/blog/${blog.id}`}
-                        prefetch={false}
-                        className="xp-btn text-xs w-[108px] justify-center"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-[#f0c020]" />
-                        <span>Preview</span>
-                      </Link>
-                    ) : (
+                    {isPublished && (
                       <UnpublishButton
                         kind="blog"
                         id={blog.id}
@@ -429,11 +418,9 @@ export default async function MyRankingsPage() {
             const leagueSeasonLabel = `${leaguePrefix ? `${leaguePrefix}: ` : ""}${sName}`;
             const isPublished = b.status === "published";
             const editHref = `/create?${editParams.toString()}`;
-            const primaryHref = isPublished
-              ? isPlayer
-                ? `/tierlist/${b.id}`
-                : `/rankings/${b.id}`
-              : editHref;
+            const primaryHref = isPlayer
+              ? `/tierlist/${b.id}`
+              : `/rankings/${b.id}`;
             const canEdit =
               !edition?.is_archived && (edition?.is_open || !isPublished);
 
@@ -608,22 +595,13 @@ export default async function MyRankingsPage() {
                         );
                       })()
                     )}
-                    {!isPublished ? (
-                      <Link
-                        href={isPlayer ? `/tierlist/${b.id}` : `/rankings/${b.id}`}
-                        prefetch={false}
-                        className="xp-btn text-xs w-[108px] justify-center"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-[#f0c020]" />
-                        <span>Preview</span>
-                      </Link>
-                    ) : (auth.isAdmin || canEdit) ? (
+                    {isPublished && (auth.isAdmin || canEdit) && (
                       <UnpublishButton
                         kind="ranking"
                         id={b.id}
                         className="w-[108px] justify-center"
                       />
-                    ) : null}
+                    )}
                     {(!isPublished || auth.isAdmin || canEdit) && (
                       <DeleteDraftButton
                         ballotId={b.id}
