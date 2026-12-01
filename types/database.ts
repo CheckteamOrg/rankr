@@ -434,6 +434,7 @@ export interface BroadcastSceneConfig {
   laneFocus?: "all" | "top" | "jungle" | "mid" | "bot" | "support";
   standingsView?: "table" | "bracket";
   backdrop?: "transparent" | "rankr";
+  subbedOut?: string[];
 }
 
 export interface BroadcastChannel {

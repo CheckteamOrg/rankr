@@ -92,18 +92,32 @@ export interface MatchupTargetBan {
 
 export interface MatchupContestedPick {
   name: string;
-  teamAPlayers: { name: string; role: LeagueRole }[];
-  teamBPlayers: { name: string; role: LeagueRole }[];
+  teamAPlayers: { name: string; role: LeagueRole; playerKey?: string }[];
+  teamBPlayers: { name: string; role: LeagueRole; playerKey?: string }[];
 }
 
 export interface MatchupFlexPick {
   name: string;
-  players: { name: string; role: LeagueRole }[];
+  players: { name: string; role: LeagueRole; playerKey?: string }[];
+}
+
+export interface MatchupB1Pick {
+  champ: string;
+  vs: string;
+  round: string;
+}
+
+export interface MatchupR12Pick {
+  champs: string[];
+  vs: string;
+  round: string;
 }
 
 export interface MatchupDraftIntel {
   teamABannedAgainst: MatchupTargetBan[];
   teamBBannedAgainst: MatchupTargetBan[];
+  teamAB1Picks: MatchupB1Pick[];
+  teamBR12Picks: MatchupR12Pick[];
   contestedChampions: MatchupContestedPick[];
   teamAFlexPicks: MatchupFlexPick[];
   teamBFlexPicks: MatchupFlexPick[];
@@ -514,11 +528,47 @@ function collectTeamBannedAgainst(
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }
 
+function collectTeamDraftOpenings(
+  teamName: string,
+  seriesList: ScdlSeriesDetail[]
+): { b1Picks: MatchupB1Pick[]; r12Picks: MatchupR12Pick[] } {
+  const norm = normalizeTeamName(teamName);
+  const b1Picks: MatchupB1Pick[] = [];
+  const r12Picks: MatchupR12Pick[] = [];
+  for (const s of seriesList) {
+    for (const g of s.games) {
+      if (!g.draft) continue;
+      const isBlue = normalizeTeamName(g.blueTeam) === norm;
+      const isRed = normalizeTeamName(g.redTeam) === norm;
+      if (!isBlue && !isRed) continue;
+      const oppName = isBlue ? g.redTeam : g.blueTeam;
+      const myPicks = isBlue ? g.draft.bluePicks : g.draft.redPicks;
+      if (isBlue && myPicks[0]) {
+        b1Picks.push({
+          champ: myPicks[0],
+          vs: oppName,
+          round: g.roundLabel,
+        });
+      } else if (!isBlue && myPicks.length >= 2) {
+        r12Picks.push({
+          champs: [myPicks[0], myPicks[1]],
+          vs: oppName,
+          round: g.roundLabel,
+        });
+      }
+    }
+  }
+  return { b1Picks, r12Picks };
+}
+
 function collectTeamChampPool(
   team: AggregatedTeamStats,
   leaguePlayerByKey: Map<string, AggregatedPlayerStats>
-): Map<string, { name: string; role: LeagueRole }[]> {
-  const map = new Map<string, { name: string; role: LeagueRole }[]>();
+): Map<string, { name: string; role: LeagueRole; playerKey: string }[]> {
+  const map = new Map<
+    string,
+    { name: string; role: LeagueRole; playerKey: string }[]
+  >();
   for (const soloP of team.players) {
     const role = (soloP.role?.toLowerCase() || "mid") as LeagueRole;
     const lp = leaguePlayerByKey.get(soloP.playerKey);
@@ -529,7 +579,11 @@ function collectTeamChampPool(
     for (const champ of champNames) {
       const list = map.get(champ) ?? [];
       if (!list.some((x) => x.name === soloP.displayName)) {
-        list.push({ name: soloP.displayName, role });
+        list.push({
+          name: soloP.displayName,
+          role,
+          playerKey: soloP.playerKey,
+        });
       }
       map.set(champ, list);
     }
@@ -803,6 +857,14 @@ export function buildMatchupBreakdown(params: {
     soloTeamB.teamName,
     activeSeries
   );
+  const teamAB1Picks = collectTeamDraftOpenings(
+    soloTeamA.teamName,
+    activeSeries
+  ).b1Picks;
+  const teamBR12Picks = collectTeamDraftOpenings(
+    soloTeamB.teamName,
+    activeSeries
+  ).r12Picks;
   const poolA = collectTeamChampPool(soloTeamA, leaguePlayerByKey);
   const poolB = collectTeamChampPool(soloTeamB, leaguePlayerByKey);
 
@@ -998,6 +1060,8 @@ export function buildMatchupBreakdown(params: {
     draftIntel: {
       teamABannedAgainst,
       teamBBannedAgainst,
+      teamAB1Picks,
+      teamBR12Picks,
       contestedChampions: contestedChampions.slice(0, 8),
       teamAFlexPicks,
       teamBFlexPicks,

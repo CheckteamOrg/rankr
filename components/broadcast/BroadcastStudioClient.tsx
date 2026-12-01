@@ -16,7 +16,7 @@ import {
 import { RetroWindow } from "@/components/RetroWindow";
 import { LiveOverlayCanvas } from "@/components/broadcast/LiveOverlayCanvas";
 import { CasterSetupGuide } from "@/components/broadcast/CasterSetupGuide";
-import { LEAGUE_ROLES, type LeagueRole } from "@/utils/roles";
+import { LEAGUE_ROLES, getRoleMeta, type LeagueRole } from "@/utils/roles";
 import type {
   BroadcastChannel,
   BroadcastScene,
@@ -524,6 +524,20 @@ export function BroadcastStudioClient({
   const currentStandingsView =
     activeChannel?.scene_config?.standingsView ?? "table";
   const isRankrBackdrop = activeChannel?.scene_config?.backdrop === "rankr";
+  const subbedOutKeys = useMemo(
+    () => activeChannel?.scene_config?.subbedOut ?? [],
+    [activeChannel?.scene_config?.subbedOut]
+  );
+  const subbedOutSet = useMemo(() => new Set(subbedOutKeys), [subbedOutKeys]);
+  const toggleSubbedOut = useCallback(
+    (playerKey: string) => {
+      const next = subbedOutSet.has(playerKey)
+        ? subbedOutKeys.filter((k) => k !== playerKey)
+        : [...subbedOutKeys, playerKey];
+      void patchChannel({ sceneConfig: { subbedOut: next } });
+    },
+    [subbedOutKeys, subbedOutSet, patchChannel]
+  );
 
   return (
     <RetroWindow title="Broadcast Studio" theme="scdl">
@@ -683,6 +697,7 @@ export function BroadcastStudioClient({
                             teamAId: nextTeams[0]?.id ?? null,
                             teamBId: nextTeams[1]?.id ?? null,
                             roundLabel: null,
+                            sceneConfig: { subbedOut: [] },
                           });
                         }}
                         className="w-full xp-inset px-2 py-1.5 text-xs"
@@ -710,6 +725,7 @@ export function BroadcastStudioClient({
                             teamAId: nextTeams[0]?.id ?? null,
                             teamBId: nextTeams[1]?.id ?? null,
                             roundLabel: null,
+                            sceneConfig: { subbedOut: [] },
                           });
                         }}
                         className="w-full xp-inset px-2 py-1.5 text-xs"
@@ -765,6 +781,7 @@ export function BroadcastStudioClient({
                             teamBId: nextTeamB,
                             roundLabel: m.round_label,
                             bestOf: m.best_of,
+                            sceneConfig: { subbedOut: [] },
                           });
                         }}
                         className="w-full xp-inset px-2.5 py-1.5 text-xs"
@@ -909,6 +926,104 @@ export function BroadcastStudioClient({
                       ))}
                     </div>
                   </div>
+
+                  {/* Compact Roster Subs Toggle */}
+                  {payload?.matchup && (
+                    <div className="border-t border-white/10 pt-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[#c7c5b8]">
+                          Roster Subs
+                          {subbedOutKeys.length > 0 && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#3a1616] border border-[#ff857a]/50 text-[10px] font-extrabold text-[#ff857a]">
+                              {subbedOutKeys.length} out
+                            </span>
+                          )}
+                        </span>
+                        {subbedOutKeys.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void patchChannel({
+                                sceneConfig: { subbedOut: [] },
+                              })
+                            }
+                            className="text-[10px] font-bold uppercase text-[#ff857a] hover:underline"
+                          >
+                            Clear
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-[#8e9286]">
+                            Click player to mark subbed out
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            {
+                              side: "blue" as const,
+                              teamName: payload.matchup.teamA.teamName,
+                              headerCls: "text-[#93c5fd]",
+                            },
+                            {
+                              side: "red" as const,
+                              teamName: payload.matchup.teamB.teamName,
+                              headerCls: "text-[#fca5a5]",
+                            },
+                          ] as const
+                        ).map(({ side, teamName, headerCls }) => (
+                          <div key={side} className="min-w-0 space-y-1">
+                            <div
+                              className={`text-[10px] font-extrabold uppercase tracking-wider truncate px-0.5 ${headerCls}`}
+                            >
+                              {teamName}
+                            </div>
+                            {payload.matchup!.lanes.map((lane) => {
+                              const p =
+                                side === "blue" ? lane.playerA : lane.playerB;
+                              if (!p) return null;
+                              const meta = getRoleMeta(lane.role);
+                              const isOut = subbedOutSet.has(p.playerKey);
+                              return (
+                                <button
+                                  key={`${side}-${lane.role}`}
+                                  type="button"
+                                  onClick={() => toggleSubbedOut(p.playerKey)}
+                                  title={`Click to toggle Subbed Out for ${p.displayName}`}
+                                  className={`w-full flex items-center gap-1.5 px-1.5 py-1 rounded border text-left text-[11px] transition-colors min-w-0 ${
+                                    isOut
+                                      ? "bg-[#2f1616]/85 border-[#ff857a]/60 text-[#ff857a]"
+                                      : "bg-black/35 border-white/10 text-[#e8e5d8] hover:border-white/25 hover:bg-white/[0.04]"
+                                  }`}
+                                >
+                                  <img
+                                    src={meta.icon}
+                                    alt={meta.label}
+                                    className={`w-3.5 h-3.5 object-contain shrink-0 ${
+                                      isOut ? "grayscale opacity-65" : ""
+                                    }`}
+                                  />
+                                  <span
+                                    className={`truncate flex-1 font-semibold ${
+                                      isOut ? "line-through opacity-80" : ""
+                                    }`}
+                                  >
+                                    {p.displayName}
+                                  </span>
+                                  {isOut && (
+                                    <span className="text-[9px] font-black uppercase tracking-wider shrink-0">
+                                      SUB
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Right Column: Live 16:9 Preview + Scene Deck */}

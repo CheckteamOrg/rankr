@@ -57,6 +57,27 @@ function fmtPct(v: number | null): string {
   return `${Math.round(v)}%`;
 }
 
+function SubbedOutStamp({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const textCls =
+    size === "lg"
+      ? "text-[42px] px-7 py-2 border-[3px] tracking-[0.2em] -rotate-[18deg]"
+      : size === "sm"
+      ? "text-[14px] px-2.5 py-1 border-2 tracking-[0.12em] -rotate-[24deg]"
+      : "text-[18px] px-3.5 py-1 border-2 tracking-[0.16em] -rotate-[16deg]";
+  return (
+    <div
+      aria-label="Subbed Out"
+      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-black/35"
+    >
+      <span
+        className={`rounded bg-black/85 border-white/60 font-black uppercase text-[#f0ede0] shadow-[0_6px_22px_rgba(0,0,0,0.9)] whitespace-nowrap ${textCls}`}
+      >
+        Subbed Out
+      </span>
+    </div>
+  );
+}
+
 function OverlayBar({
   label,
   icon,
@@ -505,6 +526,9 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
   const incomingStandingsView =
     channel.scene_config?.standingsView ?? "table";
   const isRankrBackdrop = channel.scene_config?.backdrop === "rankr";
+  const subbedOutSet = new Set(channel.scene_config?.subbedOut ?? []);
+  const isSubbedOut = (playerKey?: string | null) =>
+    Boolean(playerKey && subbedOutSet.has(playerKey));
 
   const [renderedScene, setRenderedScene] = useState<BroadcastScene>(
     incomingScene !== "hidden" && payload ? incomingScene : "hidden"
@@ -1213,22 +1237,33 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                           p?.roleRank != null
                             ? `rgb(${getRoleRankRgb(p.roleRank, Math.max(p.roleTotal, 1)).join(", ")})`
                             : "#c7c5b8";
+                        const subbed = isSubbedOut(p?.playerKey);
                         return (
                           <div
                             key={`${side}-${lane.role}`}
-                            className="relative rounded-xl border-2 border-white/20 overflow-hidden bg-[#151a18] flex flex-col justify-between p-2.5 min-w-0"
+                            className={`relative rounded-xl border-2 overflow-hidden bg-[#151a18] flex flex-col justify-between p-2.5 min-w-0 ${
+                              subbed ? "border-white/15" : "border-white/20"
+                            }`}
                           >
                             {splash && (
                               <img
                                 src={splash}
                                 alt={p?.topChampions[0]?.name ?? ""}
-                                className="absolute inset-0 w-full h-full object-cover object-top opacity-65"
+                                className={`absolute inset-0 w-full h-full object-cover object-top ${
+                                  subbed
+                                    ? "grayscale opacity-35"
+                                    : "opacity-65"
+                                }`}
                               />
                             )}
                             <div className="absolute inset-0 bg-gradient-to-t from-[#090d0c]/95 via-[#090d0c]/45 to-[#090d0c]/30" />
 
                             {/* Top: Prominent Role Icon + Name */}
-                            <div className="relative z-10 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/70 border border-white/20 self-start">
+                            <div
+                              className={`relative z-10 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/70 border border-white/20 self-start ${
+                                subbed ? "grayscale opacity-45" : ""
+                              }`}
+                            >
                               <img
                                 src={meta.icon}
                                 alt={meta.label}
@@ -1240,8 +1275,12 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                             </div>
 
                             {/* Bottom: Most Prominent Player Name + Role Rank / Rating */}
-                            <div className="relative z-10 min-w-0 space-y-1">
-                              <div className="text-[20px] font-black text-white leading-tight truncate drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+                            <div
+                              className={`relative z-10 min-w-0 space-y-1 ${
+                                subbed ? "grayscale opacity-45" : ""
+                              }`}
+                            >
+                              <div className="text-[19px] font-black text-white leading-[1.12] break-words drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
                                 {p?.displayName ?? "—"}
                               </div>
                               <div className="flex items-center justify-between text-[14px] font-extrabold tabular-nums">
@@ -1259,6 +1298,8 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                                 </span>
                               </div>
                             </div>
+
+                            {subbed && <SubbedOutStamp size="sm" />}
                           </div>
                         );
                       })}
@@ -1295,6 +1336,8 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     ? `rgb(${getRoleRankRgb(pB.roleRank, Math.max(pB.roleTotal, 1)).join(", ")})`
                     : "#c7c5b8";
 
+                const subA = isSubbedOut(pA?.playerKey);
+                const subB = isSubbedOut(pB?.playerKey);
                 const hasBothRatings = Boolean(
                   pA && pB && pA.games > 0 && pB.games > 0
                 );
@@ -1307,8 +1350,10 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                   ? pB!.roleRank! - pA!.roleRank!
                   : 0;
                 const hasMajorDisparity =
-                  (hasBothRatings && Math.abs(ratingDiff) >= 12) ||
-                  (hasBothRanks && Math.abs(rankDiff) >= 4);
+                  !subA &&
+                  !subB &&
+                  ((hasBothRatings && Math.abs(ratingDiff) >= 12) ||
+                    (hasBothRanks && Math.abs(rankDiff) >= 4));
                 const disparityWinner: "A" | "B" | null = hasMajorDisparity
                   ? ratingDiff > 0 || (ratingDiff === 0 && rankDiff > 0)
                     ? "A"
@@ -1350,28 +1395,35 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 min-w-0">
-                      <div className="min-w-0 space-y-1">
-                        <div className="text-[28px] font-black text-white truncate leading-tight">
-                          {pA?.displayName ?? "—"}
+                    <div className="relative overflow-hidden rounded-lg px-2 py-1 min-w-0">
+                      <div
+                        className={`flex items-center justify-between gap-4 min-w-0 ${
+                          subA ? "grayscale opacity-45" : ""
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="text-[26px] font-black text-white leading-[1.08] break-words">
+                            {pA?.displayName ?? "—"}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[15px] font-bold ${soloA.className}`}>
+                              {soloA.label}
+                            </span>
+                            <OffroleBadge status={pA?.offroleStatus} compact />
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className={`text-[15px] font-bold ${soloA.className}`}>
-                            {soloA.label}
-                          </span>
-                          <OffroleBadge status={pA?.offroleStatus} compact />
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {pA?.topChampions.slice(0, 3).map((c) => (
+                            <img
+                              key={c.name}
+                              src={getChampionIconUrl(c.name, ddVersion)}
+                              alt={c.name}
+                              className="w-14 h-14 rounded-md border-2 border-white/25 object-cover"
+                            />
+                          ))}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        {pA?.topChampions.slice(0, 3).map((c) => (
-                          <img
-                            key={c.name}
-                            src={getChampionIconUrl(c.name, ddVersion)}
-                            alt={c.name}
-                            className="w-14 h-14 rounded-md border-2 border-white/25 object-cover"
-                          />
-                        ))}
-                      </div>
+                      {subA && <SubbedOutStamp size="md" />}
                     </div>
 
                     <div className="border-x-2 border-white/15 px-5 py-1">
@@ -1382,11 +1434,17 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                             <span>Role Rank</span>
                           </div>
                           <div className="flex items-center justify-between px-2 text-[30px] font-black tabular-nums leading-none">
-                            <span style={{ color: rankColorA }}>
+                            <span
+                              style={{ color: rankColorA }}
+                              className={subA ? "opacity-40 grayscale" : ""}
+                            >
                               {pA?.roleRank != null ? `#${pA.roleRank}` : "—"}
                             </span>
                             <span className="text-[14px] text-[#6e7268]">vs</span>
-                            <span style={{ color: rankColorB }}>
+                            <span
+                              style={{ color: rankColorB }}
+                              className={subB ? "opacity-40 grayscale" : ""}
+                            >
                               {pB?.roleRank != null ? `#${pB.roleRank}` : "—"}
                             </span>
                           </div>
@@ -1401,6 +1459,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                               style={{
                                 color: pA && pA.games > 0 ? rankColorA : "#c7c5b8",
                               }}
+                              className={subA ? "opacity-40 grayscale" : ""}
                             >
                               {pA && pA.games > 0 ? pA.leagueRating.toFixed(1) : "—"}
                             </span>
@@ -1409,6 +1468,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                               style={{
                                 color: pB && pB.games > 0 ? rankColorB : "#c7c5b8",
                               }}
+                              className={subB ? "opacity-40 grayscale" : ""}
                             >
                               {pB && pB.games > 0 ? pB.leagueRating.toFixed(1) : "—"}
                             </span>
@@ -1417,28 +1477,35 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 min-w-0">
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        {pB?.topChampions.slice(0, 3).map((c) => (
-                          <img
-                            key={c.name}
-                            src={getChampionIconUrl(c.name, ddVersion)}
-                            alt={c.name}
-                            className="w-14 h-14 rounded-md border-2 border-white/25 object-cover"
-                          />
-                        ))}
-                      </div>
-                      <div className="min-w-0 text-right space-y-1 ml-auto">
-                        <div className="text-[28px] font-black text-white truncate leading-tight">
-                          {pB?.displayName ?? "—"}
+                    <div className="relative overflow-hidden rounded-lg px-2 py-1 min-w-0">
+                      <div
+                        className={`flex items-center justify-between gap-4 min-w-0 ${
+                          subB ? "grayscale opacity-45" : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {pB?.topChampions.slice(0, 3).map((c) => (
+                            <img
+                              key={c.name}
+                              src={getChampionIconUrl(c.name, ddVersion)}
+                              alt={c.name}
+                              className="w-14 h-14 rounded-md border-2 border-white/25 object-cover"
+                            />
+                          ))}
                         </div>
-                        <div className="flex items-center justify-end gap-2">
-                          <OffroleBadge status={pB?.offroleStatus} compact />
-                          <span className={`text-[15px] font-bold ${soloB.className}`}>
-                            {soloB.label}
-                          </span>
+                        <div className="min-w-0 text-right space-y-1 ml-auto">
+                          <div className="text-[26px] font-black text-white leading-[1.08] break-words">
+                            {pB?.displayName ?? "—"}
+                          </div>
+                          <div className="flex items-center justify-end gap-2">
+                            <OffroleBadge status={pB?.offroleStatus} compact />
+                            <span className={`text-[15px] font-bold ${soloB.className}`}>
+                              {soloB.label}
+                            </span>
+                          </div>
                         </div>
                       </div>
+                      {subB && <SubbedOutStamp size="md" />}
                     </div>
                   </div>
                 );
@@ -1478,21 +1545,33 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                 ? `rgb(${getRoleRankRgb(pB.roleRank, Math.max(pB.roleTotal, 1)).join(", ")})`
                 : "#c7c5b8";
             const cols = pA?.roleStats.length ? pA.roleStats : pB?.roleStats ?? [];
+            const subA = isSubbedOut(pA?.playerKey);
+            const subB = isSubbedOut(pB?.playerKey);
 
             return (
               <div className="flex-1 grid grid-cols-[1fr_560px_1fr] gap-6 items-stretch min-h-0">
                 {/* Player A Splash Card (Blue Side — brightened splash, no redundant game record) */}
-                <div className="relative rounded-xl border-[3px] border-[#3b82f6]/75 overflow-hidden bg-[#181d1b] flex flex-col justify-between p-7">
+                <div
+                  className={`relative rounded-xl border-[3px] overflow-hidden bg-[#181d1b] flex flex-col justify-between p-7 ${
+                    subA ? "border-white/25" : "border-[#3b82f6]/75"
+                  }`}
+                >
                   {splashA && (
                     <img
                       src={splashA}
                       alt={pA?.topChampions[0]?.name ?? ""}
-                      className="absolute inset-0 w-full h-full object-cover opacity-65"
+                      className={`absolute inset-0 w-full h-full object-cover ${
+                        subA ? "grayscale opacity-35" : "opacity-65"
+                      }`}
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/92 via-[#0b100e]/40 to-[#0b100e]/25" />
 
-                  <div className="relative z-10 flex items-center gap-3">
+                  <div
+                    className={`relative z-10 flex items-center gap-3 ${
+                      subA ? "grayscale opacity-45" : ""
+                    }`}
+                  >
                     {matchup.teamA.logoUrl && (
                       <img
                         src={matchup.teamA.logoUrl}
@@ -1510,8 +1589,12 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     </div>
                   </div>
 
-                  <div className="relative z-10 space-y-2.5">
-                    <div className="wow-heading text-[56px] font-black text-white leading-none drop-shadow">
+                  <div
+                    className={`relative z-10 space-y-2.5 ${
+                      subA ? "grayscale opacity-45" : ""
+                    }`}
+                  >
+                    <div className="wow-heading text-[56px] font-black text-white leading-[1.04] break-words drop-shadow">
                       {pA?.displayName ?? "—"}
                     </div>
                     <div className="flex items-center gap-3">
@@ -1541,6 +1624,8 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       ))}
                     </div>
                   </div>
+
+                  {subA && <SubbedOutStamp size="lg" />}
                 </div>
 
                 {/* Center Comparison Card (upsized role header, rank/rating, and large stat bars) */}
@@ -1628,17 +1713,27 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                 </div>
 
                 {/* Player B Splash Card (Red Side — brightened splash, no redundant game record) */}
-                <div className="relative rounded-xl border-[3px] border-[#ef4444]/75 overflow-hidden bg-[#181d1b] flex flex-col justify-between p-7 text-right">
+                <div
+                  className={`relative rounded-xl border-[3px] overflow-hidden bg-[#181d1b] flex flex-col justify-between p-7 text-right ${
+                    subB ? "border-white/25" : "border-[#ef4444]/75"
+                  }`}
+                >
                   {splashB && (
                     <img
                       src={splashB}
                       alt={pB?.topChampions[0]?.name ?? ""}
-                      className="absolute inset-0 w-full h-full object-cover opacity-65"
+                      className={`absolute inset-0 w-full h-full object-cover ${
+                        subB ? "grayscale opacity-35" : "opacity-65"
+                      }`}
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/92 via-[#0b100e]/40 to-[#0b100e]/25" />
 
-                  <div className="relative z-10 flex items-center justify-end gap-3">
+                  <div
+                    className={`relative z-10 flex items-center justify-end gap-3 ${
+                      subB ? "grayscale opacity-45" : ""
+                    }`}
+                  >
                     <div>
                       <span className="inline-flex px-2 py-0.5 rounded bg-[#ef4444]/25 border border-[#ef4444]/60 text-[12px] font-extrabold uppercase tracking-wider text-[#fca5a5]">
                         Red Side
@@ -1656,8 +1751,12 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     )}
                   </div>
 
-                  <div className="relative z-10 space-y-2.5">
-                    <div className="wow-heading text-[56px] font-black text-white leading-none drop-shadow">
+                  <div
+                    className={`relative z-10 space-y-2.5 ${
+                      subB ? "grayscale opacity-45" : ""
+                    }`}
+                  >
+                    <div className="wow-heading text-[56px] font-black text-white leading-[1.04] break-words drop-shadow">
                       {pB?.displayName ?? "—"}
                     </div>
                     <div className="flex items-center justify-end gap-3">
@@ -1687,6 +1786,8 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       ))}
                     </div>
                   </div>
+
+                  {subB && <SubbedOutStamp size="lg" />}
                 </div>
               </div>
             );
@@ -1697,60 +1798,74 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
             const contestedGroups = groupContestedByPairing(
               matchup.draftIntel.contestedChampions
             );
-            const renderBannedCard = (
+            const blueTintStyle = {
+              backgroundImage:
+                "linear-gradient(180deg, rgba(29, 78, 216, 0.22) 0%, rgba(12, 18, 28, 0.78) 100%)",
+            };
+            const redTintStyle = {
+              backgroundImage:
+                "linear-gradient(180deg, rgba(185, 28, 28, 0.22) 0%, rgba(28, 12, 16, 0.78) 100%)",
+            };
+            const renderBannedHalf = (
+              side: "blue" | "red",
               team: typeof matchup.teamA,
               bans: typeof matchup.draftIntel.teamABannedAgainst
             ) => {
-              const compact = bans.length > 10;
+              const isBlue = side === "blue";
               return (
-                <div className="rounded-xl bg-black/45 border-2 border-white/20 p-5 flex flex-col gap-3.5 min-h-0 overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 border-b-2 border-white/15 pb-2.5 shrink-0">
-                    <div className="flex items-center gap-2.5 text-[20px] font-black uppercase text-[#ff857a] min-w-0">
-                      <Ban className="w-6 h-6 text-[#ff857a] shrink-0" />
+                <div
+                  style={isBlue ? blueTintStyle : redTintStyle}
+                  className={`flex-1 rounded-xl border-[3px] p-4 flex flex-col gap-3 min-h-0 overflow-hidden ${
+                    isBlue ? "border-[#3b82f6]/75" : "border-[#ef4444]/75"
+                  }`}
+                >
+                  <div
+                    className={`flex items-center justify-between gap-2 border-b-2 pb-2 shrink-0 ${
+                      isBlue ? "border-[#3b82f6]/30" : "border-[#ef4444]/30"
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-2 text-[19px] font-black uppercase min-w-0 ${
+                        isBlue ? "text-[#93c5fd]" : "text-[#fca5a5]"
+                      }`}
+                    >
+                      <Ban className="w-5 h-5 shrink-0" />
                       <span className="truncate">Banned vs {team.teamName}</span>
                     </div>
                     {team.logoUrl && (
                       <img
                         src={team.logoUrl}
                         alt={team.teamName}
-                        className="w-8 h-8 object-contain shrink-0"
+                        className="w-7 h-7 object-contain shrink-0"
                       />
                     )}
                   </div>
                   {bans.length === 0 ? (
-                    <div className="text-[17px] text-[#8e9286]">
+                    <div className="text-[16px] text-[#8e9286]">
                       No draft ban history yet.
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-2.5 overflow-hidden">
-                      {bans.slice(0, 18).map((b) => (
+                      {bans.slice(0, 8).map((b) => (
                         <div
                           key={b.name}
-                          className={`flex items-center justify-between gap-2 rounded-lg bg-[#19201d] border border-white/15 ${
-                            compact ? "px-3 py-1.5" : "px-3.5 py-2.5"
+                          className={`flex items-center justify-between gap-2 rounded-lg bg-black/50 border px-3 py-2 ${
+                            isBlue
+                              ? "border-[#3b82f6]/35"
+                              : "border-[#ef4444]/35"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <img
                               src={getChampionIconUrl(b.name, ddVersion)}
                               alt={b.name}
-                              className={`${
-                                compact ? "w-9 h-9" : "w-11 h-11"
-                              } rounded object-cover shrink-0`}
+                              className="w-10 h-10 rounded object-cover shrink-0"
                             />
-                            <span
-                              className={`${
-                                compact ? "text-[16px]" : "text-[18px]"
-                              } font-extrabold text-white truncate leading-tight`}
-                            >
+                            <span className="text-[17px] font-extrabold text-white truncate leading-tight">
                               {b.name}
                             </span>
                           </div>
-                          <span
-                            className={`${
-                              compact ? "text-[22px]" : "text-[26px]"
-                            } font-black text-[#ff857a] tabular-nums shrink-0 leading-none`}
-                          >
+                          <span className="text-[24px] font-black text-[#ff857a] tabular-nums shrink-0 leading-none">
                             {b.total}
                           </span>
                         </div>
@@ -1761,14 +1876,70 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
               );
             };
 
+            const b1Picks = matchup.draftIntel.teamAB1Picks ?? [];
+            const r12Picks = matchup.draftIntel.teamBR12Picks ?? [];
+
             return (
               <div className="flex-1 grid grid-cols-3 gap-5 min-h-0">
-                {renderBannedCard(
-                  matchup.teamA,
-                  matchup.draftIntel.teamABannedAgainst
-                )}
+                {/* Left Column: Blue Side Banned Vs + Historical B1 Picks */}
+                <div className="flex flex-col gap-4 min-h-0 overflow-hidden">
+                  {renderBannedHalf(
+                    "blue",
+                    matchup.teamA,
+                    matchup.draftIntel.teamABannedAgainst
+                  )}
+                  <div
+                    style={blueTintStyle}
+                    className="flex-1 rounded-xl border-[3px] border-[#3b82f6]/75 p-4 flex flex-col gap-3 min-h-0 overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b-2 border-[#3b82f6]/30 pb-2 shrink-0">
+                      <span className="text-[19px] font-black uppercase tracking-wider text-[#93c5fd] truncate">
+                        Blue 1st Picks (B1)
+                      </span>
+                      {matchup.teamA.logoUrl && (
+                        <img
+                          src={matchup.teamA.logoUrl}
+                          alt={matchup.teamA.teamName}
+                          className="w-7 h-7 object-contain shrink-0"
+                        />
+                      )}
+                    </div>
+                    {b1Picks.length === 0 ? (
+                      <div className="text-[16px] text-[#8e9286]">
+                        No Blue Side B1 history yet.
+                      </div>
+                    ) : (
+                      <div
+                        className={`grid gap-2.5 overflow-hidden ${
+                          b1Picks.length > 3 ? "grid-cols-2" : "grid-cols-1"
+                        }`}
+                      >
+                        {b1Picks.slice(0, 8).map((p, idx) => (
+                          <div
+                            key={`${p.champ}-${p.round}-${idx}`}
+                            className="flex items-center gap-3 px-3 py-2 rounded-lg bg-black/50 border border-[#3b82f6]/35 min-w-0"
+                          >
+                            <img
+                              src={getChampionIconUrl(p.champ, ddVersion)}
+                              alt={p.champ}
+                              className="w-11 h-11 rounded-md border border-[#3b82f6]/55 object-cover shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[17px] font-extrabold text-white leading-tight truncate">
+                                {p.champ}
+                              </div>
+                              <div className="text-[13px] font-semibold text-[#b8bab0] leading-snug truncate">
+                                {p.round} vs {p.vs}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-                {/* Center: Contested Champions grouped by Role & Pairing (no repeated names, includes champ name) */}
+                {/* Center: Contested Champions grouped by Role & Pairing */}
                 <div className="rounded-xl bg-black/45 border-[3px] border-[#c89b3c]/65 p-5 flex flex-col gap-3.5 min-h-0 overflow-hidden">
                   <div className="text-[20px] font-black uppercase text-[#f0c020] border-b-2 border-white/15 pb-2.5 text-center shrink-0">
                     Contested Champions
@@ -1781,46 +1952,64 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     <div className="flex-1 flex flex-col justify-around divide-y divide-white/15 overflow-hidden">
                       {contestedGroups.map((group) => {
                         const roleMeta = getRoleMeta(group.role);
+                        const sideASubbed =
+                          group.teamAPlayerKeys.length > 0 &&
+                          group.teamAPlayerKeys.every((k) =>
+                            subbedOutSet.has(k)
+                          );
+                        const sideBSubbed =
+                          group.teamBPlayerKeys.length > 0 &&
+                          group.teamBPlayerKeys.every((k) =>
+                            subbedOutSet.has(k)
+                          );
+                        const pairingSubbed = sideASubbed || sideBSubbed;
                         return (
                           <div
                             key={group.key}
-                            className="py-3 first:pt-1 last:pb-1 space-y-3"
+                            className="relative overflow-hidden py-3 first:pt-1 last:pb-1"
                           >
-                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                              <span className="text-[21px] font-black text-[#93c5fd] leading-tight truncate">
-                                {group.teamALabel}
-                              </span>
-                              <div className="inline-flex items-center gap-2 shrink-0">
-                                <img
-                                  src={roleMeta.icon}
-                                  alt={roleMeta.label}
-                                  className="w-8 h-8 object-contain shrink-0"
-                                />
-                                <span className="text-[16px] font-black uppercase tracking-wider text-[#f0c020]">
-                                  {roleMeta.label}
+                            <div
+                              className={`space-y-3 ${
+                                pairingSubbed ? "grayscale opacity-45" : ""
+                              }`}
+                            >
+                              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                                <span className="text-[20px] font-black text-[#93c5fd] leading-[1.15] break-words">
+                                  {group.teamALabel}
                                 </span>
-                              </div>
-                              <span className="text-[21px] font-black text-[#fca5a5] text-right leading-tight truncate">
-                                {group.teamBLabel}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5">
-                              {group.champions.map((champ) => (
-                                <div
-                                  key={champ}
-                                  className="inline-flex items-center gap-2.5"
-                                >
+                                <div className="inline-flex items-center gap-2 shrink-0">
                                   <img
-                                    src={getChampionIconUrl(champ, ddVersion)}
-                                    alt={champ}
-                                    className="w-10 h-10 rounded-md border-2 border-[#c89b3c]/60 object-cover shrink-0 shadow"
+                                    src={roleMeta.icon}
+                                    alt={roleMeta.label}
+                                    className="w-8 h-8 object-contain shrink-0"
                                   />
-                                  <span className="text-[18px] font-extrabold text-white">
-                                    {champ}
+                                  <span className="text-[16px] font-black uppercase tracking-wider text-[#f0c020]">
+                                    {roleMeta.label}
                                   </span>
                                 </div>
-                              ))}
+                                <span className="text-[20px] font-black text-[#fca5a5] text-right leading-[1.15] break-words">
+                                  {group.teamBLabel}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5">
+                                {group.champions.map((champ) => (
+                                  <div
+                                    key={champ}
+                                    className="inline-flex items-center gap-2.5"
+                                  >
+                                    <img
+                                      src={getChampionIconUrl(champ, ddVersion)}
+                                      alt={champ}
+                                      className="w-10 h-10 rounded-md border-2 border-[#c89b3c]/60 object-cover shrink-0 shadow"
+                                    />
+                                    <span className="text-[18px] font-extrabold text-white">
+                                      {champ}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
+                            {pairingSubbed && <SubbedOutStamp size="md" />}
                           </div>
                         );
                       })}
@@ -1828,10 +2017,70 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                   )}
                 </div>
 
-                {renderBannedCard(
-                  matchup.teamB,
-                  matchup.draftIntel.teamBBannedAgainst
-                )}
+                {/* Right Column: Red Side Banned Vs + Historical R1-2 Picks */}
+                <div className="flex flex-col gap-4 min-h-0 overflow-hidden">
+                  {renderBannedHalf(
+                    "red",
+                    matchup.teamB,
+                    matchup.draftIntel.teamBBannedAgainst
+                  )}
+                  <div
+                    style={redTintStyle}
+                    className="flex-1 rounded-xl border-[3px] border-[#ef4444]/75 p-4 flex flex-col gap-3 min-h-0 overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b-2 border-[#ef4444]/30 pb-2 shrink-0">
+                      <span className="text-[19px] font-black uppercase tracking-wider text-[#fca5a5] truncate">
+                        Red Openings (R1–2)
+                      </span>
+                      {matchup.teamB.logoUrl && (
+                        <img
+                          src={matchup.teamB.logoUrl}
+                          alt={matchup.teamB.teamName}
+                          className="w-7 h-7 object-contain shrink-0"
+                        />
+                      )}
+                    </div>
+                    {r12Picks.length === 0 ? (
+                      <div className="text-[16px] text-[#8e9286]">
+                        No Red Side R1–2 history yet.
+                      </div>
+                    ) : (
+                      <div
+                        className={`grid gap-2 overflow-hidden ${
+                          r12Picks.length > 4 ? "grid-cols-2" : "grid-cols-1"
+                        }`}
+                      >
+                        {r12Picks.slice(0, 6).map((p, idx) => (
+                          <div
+                            key={`${p.champs.join("-")}-${p.round}-${idx}`}
+                            className="px-3 py-2 rounded-lg bg-black/50 border border-[#ef4444]/35 space-y-1 min-w-0"
+                          >
+                            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                              {p.champs.map((ch) => (
+                                <div
+                                  key={ch}
+                                  className="inline-flex items-center gap-2 min-w-0"
+                                >
+                                  <img
+                                    src={getChampionIconUrl(ch, ddVersion)}
+                                    alt={ch}
+                                    className="w-9 h-9 rounded-md border border-[#ef4444]/55 object-cover shrink-0"
+                                  />
+                                  <span className="text-[16px] font-extrabold text-white leading-tight">
+                                    {ch}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="text-[13px] font-semibold text-[#b8bab0] leading-snug truncate">
+                              {p.round} vs {p.vs}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             );
           })()}

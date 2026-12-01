@@ -192,6 +192,7 @@ export async function PATCH(request: Request) {
       laneFocus?: string;
       standingsView?: string;
       backdrop?: string;
+      subbedOut?: string[];
     };
   } | null;
 
@@ -261,6 +262,17 @@ export async function PATCH(request: Request) {
       body.sceneConfig.backdrop === "rankr"
     ) {
       nextConfig.backdrop = body.sceneConfig.backdrop;
+    }
+    if (Array.isArray(body.sceneConfig.subbedOut)) {
+      nextConfig.subbedOut = Array.from(
+        new Set(
+          body.sceneConfig.subbedOut
+            .filter(
+              (k): k is string => typeof k === "string" && k.trim().length > 0
+            )
+            .map((k) => k.trim().slice(0, 120))
+        )
+      ).slice(0, 20);
     }
     updates.scene_config = nextConfig;
   }

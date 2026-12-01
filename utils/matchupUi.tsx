@@ -41,6 +41,8 @@ export interface ContestedPairingGroup {
   role: LeagueRole;
   teamALabel: string;
   teamBLabel: string;
+  teamAPlayerKeys: string[];
+  teamBPlayerKeys: string[];
   champions: string[];
 }
 
@@ -62,6 +64,20 @@ export function groupContestedByPairing(
     );
     const labelA = sortedA.map((p) => p.name).join(", ");
     const labelB = sortedB.map((p) => p.name).join(", ");
+    const keysA = Array.from(
+      new Set(
+        sortedA
+          .map((p) => p.playerKey)
+          .filter((k): k is string => Boolean(k))
+      )
+    );
+    const keysB = Array.from(
+      new Set(
+        sortedB
+          .map((p) => p.playerKey)
+          .filter((k): k is string => Boolean(k))
+      )
+    );
     const key = `${labelA}|||${labelB}`;
 
     const rolesA = new Set(sortedA.map((p) => p.role));
@@ -76,12 +92,24 @@ export function groupContestedByPairing(
       if (!existing.champions.includes(c.name)) {
         existing.champions.push(c.name);
       }
+      for (const k of keysA) {
+        if (!existing.teamAPlayerKeys.includes(k)) {
+          existing.teamAPlayerKeys.push(k);
+        }
+      }
+      for (const k of keysB) {
+        if (!existing.teamBPlayerKeys.includes(k)) {
+          existing.teamBPlayerKeys.push(k);
+        }
+      }
     } else {
       map.set(key, {
         key,
         role,
         teamALabel: labelA,
         teamBLabel: labelB,
+        teamAPlayerKeys: keysA,
+        teamBPlayerKeys: keysB,
         champions: [c.name],
       });
     }
