@@ -329,10 +329,10 @@ export function TeamScoutingView({
                 {team.teamName}
               </h1>
               <div className="mt-1 text-sm font-bold text-[#f0c020]">
+                {leaguePrefix} {seasonName} •{" "}
                 <span style={{ color: divTheme.accent_text_color }}>
                   {team.divisionName}
-                </span>{" "}
-                • {leaguePrefix} {seasonName}
+                </span>
               </div>
             </div>
           </div>

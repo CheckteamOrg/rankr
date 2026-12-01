@@ -195,7 +195,7 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
       "Pre-Match Snapshot"
     : roundLabel
     ? [roundLabel, bestOf ? `Bo${bestOf}` : null].filter(Boolean).join(" • ")
-    : [activeDiv?.name || null, `${leaguePrefix} ${ctx.seasonName}`.trim()]
+    : [`${leaguePrefix} ${ctx.seasonName}`.trim(), activeDiv?.name || null]
         .filter(Boolean)
         .join(" • ");
 

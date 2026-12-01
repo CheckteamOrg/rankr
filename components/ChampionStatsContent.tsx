@@ -223,6 +223,7 @@ export function ChampionStatsContent({
                   {championName}
                 </h1>
                 <div className="mt-1 text-sm font-bold text-[#f0c020]">
+                  {leaguePrefix} {ctx.seasonName} •{" "}
                   <span
                     style={
                       selectedDiv
@@ -231,8 +232,7 @@ export function ChampionStatsContent({
                     }
                   >
                     {selectedDiv ? selectedDiv.name : "All Divisions"}
-                  </span>{" "}
-                  • {leaguePrefix} {ctx.seasonName}
+                  </span>
                 </div>
               </div>
             </div>

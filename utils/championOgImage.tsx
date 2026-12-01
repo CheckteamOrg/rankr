@@ -43,7 +43,7 @@ export async function renderChampionOpenGraphImage(
   const theme = divObj ? resolveDivisionTheme(divObj.theme_key) : null;
   const borderColor = theme ? theme.primary_color : "#5c6662";
   const subtitle = divObj
-    ? `${divObj.name} • ${ctx.seasonName}`
+    ? `${ctx.seasonName} • ${divObj.name}`
     : `Champion Stats • ${ctx.seasonName}`;
 
   const [splashSrc, iconSrc, leagueLogoSrc, divLogoSrc] = await Promise.all([

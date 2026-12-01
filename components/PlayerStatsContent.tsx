@@ -350,10 +350,10 @@ export async function PlayerStatsContent({
                   </div>
                 )}
                 <div className="font-bold text-[#f0c020]">
+                  {leaguePrefix} {ctx.seasonName} •{" "}
                   <span style={{ color: divTheme.accent_text_color }}>
                     {soloPlayer.divisionName}
-                  </span>{" "}
-                  • {leaguePrefix} {ctx.seasonName}
+                  </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
                   <span>

@@ -66,7 +66,7 @@ export async function generateMetadata({
         ? "Pre-Match Breakdown"
         : "Matchup Breakdown";
       title = `${teamA.teamName} vs ${teamB.teamName} — ${prefix} | Rankr`;
-      description = `Tale of the Tape: ${teamA.teamName} vs ${teamB.teamName} (${teamA.divisionName} • ${ctx.seasonName})`;
+      description = `Tale of the Tape: ${teamA.teamName} vs ${teamB.teamName} (${ctx.seasonName} • ${teamA.divisionName})`;
     }
   }
 
