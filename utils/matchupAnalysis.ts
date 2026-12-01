@@ -841,22 +841,36 @@ export function buildMatchupBreakdown(params: {
   // Major Key Alerts (max 4 concise, celebratory/tactical bullets)
   const majorKeyAlerts: MajorKeyAlert[] = [];
 
-  // 1. Headliner Lane Clash
-  const rankedLanes = lanes
-    .filter(
-      (l) =>
-        l.playerA &&
-        l.playerB &&
-        l.playerA.games > 0 &&
-        l.playerB.games > 0
-    )
-    .sort(
-      (a, b) =>
-        (b.playerA!.leagueRating + b.playerB!.leagueRating) -
-        (a.playerA!.leagueRating + a.playerB!.leagueRating)
+  // 1. Headliner Lane Clash (closest top-half clash)
+  const isTopHalf = (p: MatchupLanePlayer | null): p is MatchupLanePlayer =>
+    Boolean(
+      p &&
+        p.games > 0 &&
+        p.roleRank != null &&
+        p.roleTotal > 0 &&
+        p.roleRank <= Math.ceil(p.roleTotal / 2)
     );
-  if (rankedLanes[0]) {
-    const hl = rankedLanes[0];
+  const headlinerScore = (l: MatchupLanePairing) => {
+    const rA = l.playerA!.leagueRating;
+    const rB = l.playerB!.leagueRating;
+    return rA + rB - 1.5 * Math.abs(rA - rB);
+  };
+  const topHalfLanes = lanes
+    .filter((l) => isTopHalf(l.playerA) && isTopHalf(l.playerB))
+    .sort((a, b) => {
+      const scoreDiff = headlinerScore(b) - headlinerScore(a);
+      if (Math.abs(scoreDiff) > 1e-6) return scoreDiff;
+      const rankSumA = a.playerA!.roleRank! + a.playerB!.roleRank!;
+      const rankSumB = b.playerA!.roleRank! + b.playerB!.roleRank!;
+      if (rankSumA !== rankSumB) return rankSumA - rankSumB;
+      return (
+        b.playerA!.leagueRating +
+        b.playerB!.leagueRating -
+        (a.playerA!.leagueRating + a.playerB!.leagueRating)
+      );
+    });
+  if (topHalfLanes[0]) {
+    const hl = topHalfLanes[0];
     const pA = hl.playerA!;
     const pB = hl.playerB!;
     const rankStrA = pA.roleRank ? `#${pA.roleRank} ` : "";
