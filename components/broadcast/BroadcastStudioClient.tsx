@@ -628,6 +628,7 @@ export function BroadcastStudioClient({
         dateStr = ` · ${d.toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
+          timeZone: "America/New_York",
         })}`;
       }
     }
@@ -1466,7 +1467,7 @@ export function BroadcastStudioClient({
                               className="w-3.5 h-3.5 object-contain"
                             />
                             <span>{r.label}</span>
-                            <span className="text-[9px] text-[#a6a89e] font-mono">
+                            <span className="text-[10px] text-[#a6a89e] font-mono">
                               [{hotkeys[idx]}]
                             </span>
                           </button>
