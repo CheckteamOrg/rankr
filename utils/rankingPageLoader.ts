@@ -128,47 +128,22 @@ export async function generateRankingMetadata(
         : ballot.title || `${seasonName} ${divisionName} — ${editionName}`.trim();
   }
 
-  let topSummary: string | null = null;
-  if (isPlayerTierList) {
-    const tierData = ballot.tier_data as PlayerTierListPayload | null;
-    const firstSection = tierData?.sections?.[0];
-    const firstTierWithPlayers = firstSection?.tiers?.find(
-      (t) => t.players.length > 0
-    );
-    if (firstTierWithPlayers) {
-      const topNames = firstTierWithPlayers.players
-        .slice(0, 4)
-        .map((p) => p.name);
-      topSummary = `${firstTierWithPlayers.label}: ${topNames.join(" • ")}`;
-    }
-  } else {
-    const items = Array.isArray(ballot.ranking_entries)
-      ? (ballot.ranking_entries as (RankingEntry & {
-          teams?: { name?: string } | { name?: string }[] | null;
-        })[])
-      : [];
-    const top3 = [...items]
-      .sort((a, b) => a.rank - b.rank)
-      .slice(0, 3)
-      .map((item) => {
-        const team = unwrap(item.teams);
-        return `#${item.rank} ${team?.name ?? item.team_name_snapshot ?? "Team"}`;
-      });
-    if (top3.length > 0) {
-      topSummary = `Top 3: ${top3.join(" • ")}`;
-    }
-  }
-
-  const descriptionParts = [
-    topSummary,
-    ballot.author_notes ? `"${ballot.author_notes}"` : null,
-  ].filter(Boolean);
+  const rawNotes = ballot.author_notes?.trim() ?? "";
+  const trimmedNotes =
+    rawNotes.length > 140 ? `${rawNotes.slice(0, 139).trimEnd()}…` : rawNotes;
+  const leagueSeason =
+    leagueShortName && seasonName
+      ? `${leagueShortName} ${seasonName}`
+      : seasonName || leagueShortName || "";
 
   const description =
-    descriptionParts.join(" — ") ||
-    `${
-      isPlayerTierList ? "Player Tier List" : "Team Power Rankings"
-    } by ${authorName}`;
+    trimmedNotes ||
+    [
+      leagueSeason,
+      isPlayerTierList ? "Player Tier List" : "Power Rankings",
+    ]
+      .filter(Boolean)
+      .join(" • ");
 
   const fullTitle = `${title} | by ${authorName}`;
   const deploySha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";

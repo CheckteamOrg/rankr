@@ -244,29 +244,14 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
   const tA = breakdown.teamA;
   const tB = breakdown.teamB;
 
-  const seasonDivisionLine = [
-    `${leaguePrefix} ${ctx.seasonName}`.trim(),
-    activeDiv?.name || null,
-  ]
-    .filter(Boolean)
-    .join(" • ");
-
-  const scheduledRoundLine = breakdown.isPreMatchSnapshot
+  const subtitleText = breakdown.isPreMatchSnapshot
     ? breakdown.snapshotLabel?.replace("Pre-Match Snapshot ", "Pre-Match ") ||
       "Pre-Match Snapshot"
-    : roundLabel || bestOf
-    ? [
-        roundLabel,
-        bestOf ? `Bo${bestOf}` : null,
-        sideMode === "neutral" ? "Sides TBD" : null,
-      ]
+    : roundLabel
+    ? [roundLabel, bestOf ? `Bo${bestOf}` : null].filter(Boolean).join(" • ")
+    : [`${leaguePrefix} ${ctx.seasonName}`.trim(), activeDiv?.name || null]
         .filter(Boolean)
-        .join(" • ")
-    : null;
-
-  const subtitleText = [seasonDivisionLine, scheduledRoundLine]
-    .filter(Boolean)
-    .join(" • ");
+        .join(" • ");
 
   return new ImageResponse(
     (

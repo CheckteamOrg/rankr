@@ -22,8 +22,9 @@ export const dynamic = "force-dynamic";
 
 const deploySha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
 const statsTitle = "Stats Dashboard | Rankr";
+const statsOgTitle = "Stats Dashboard";
 const statsDescription =
-  "Player leaderboards, team standings, champion stats, and scouting data.";
+  "Player leaderboards, team standings, champion stats, and scouting.";
 const statsOgUrl = `/stats/opengraph-image?v=${deploySha}`;
 
 export const metadata: Metadata = {
@@ -33,20 +34,20 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Rankr",
-    title: statsTitle,
+    title: statsOgTitle,
     description: statsDescription,
     images: [
       {
         url: statsOgUrl,
         width: 1200,
         height: 630,
-        alt: statsTitle,
+        alt: statsOgTitle,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: statsTitle,
+    title: statsOgTitle,
     description: statsDescription,
     images: [statsOgUrl],
   },

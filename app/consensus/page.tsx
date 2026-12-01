@@ -24,8 +24,9 @@ export async function generateMetadata({
 
   if (!hasSpecificScope) {
     const genericTitle = "Consensus Rankings | Rankr";
+    const genericOgTitle = "Consensus Rankings";
     const genericDescription =
-      "Aggregated team power rankings averaged across all published submissions.";
+      "Average community power rankings across published ballots.";
     const deploySha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
     const genericOgUrl = `/consensus/opengraph-image?v=${deploySha}`;
     return {
@@ -35,20 +36,20 @@ export async function generateMetadata({
       openGraph: {
         type: "website",
         siteName: "Rankr",
-        title: genericTitle,
+        title: genericOgTitle,
         description: genericDescription,
         images: [
           {
             url: genericOgUrl,
             width: 1200,
             height: 630,
-            alt: genericTitle,
+            alt: genericOgTitle,
           },
         ],
       },
       twitter: {
         card: "summary_large_image",
-        title: genericTitle,
+        title: genericOgTitle,
         description: genericDescription,
         images: [genericOgUrl],
       },
@@ -57,26 +58,19 @@ export async function generateMetadata({
 
   const data = await loadConsensusPageData(params);
 
-  const title = data.divisionName && data.editionName
-    ? `${data.divisionName} — ${data.editionName} Consensus`
-    : "Consensus Power Rankings | Rankr";
+  const ogTitle =
+    data.divisionName && data.editionName
+      ? `${data.divisionName} — ${data.editionName} Consensus`
+      : "Consensus Rankings";
+  const pageTitle = `${ogTitle} | Rankr`;
 
   const top3 = data.rows.slice(0, 3);
-  const topSummary =
-    top3.length > 0
-      ? `Top 3: ${top3
-          .map(
-            (r) =>
-              `#${r.consensusRank} ${r.teamName} (${r.averageRank.toFixed(2)} avg)`
-          )
-          .join(" • ")}`
-      : null;
-
-  const description = topSummary
-    ? `${topSummary} — Average of ${data.submissionCount} published ${
-        data.submissionCount === 1 ? "ranking" : "rankings"
-      }`
-    : "Aggregated team power rankings averaged across all published submissions.";
+  const description =
+    data.submissionCount > 0
+      ? `${data.submissionCount} published ${
+          data.submissionCount === 1 ? "ranking" : "rankings"
+        }`
+      : "Community consensus power rankings.";
 
   const ogParams = new URLSearchParams();
   if (data.selectedSeasonSlug) ogParams.set("season", data.selectedSeasonSlug);
@@ -94,26 +88,26 @@ export async function generateMetadata({
   const ogImageUrl = `/api/og/consensus?${ogParams.toString()}`;
 
   return {
-    title,
+    title: pageTitle,
     description,
     alternates: { canonical: "/consensus" },
     openGraph: {
       type: "article",
       siteName: "Rankr",
-      title,
+      title: ogTitle,
       description,
       images: [
         {
           url: ogImageUrl,
           width: 1200,
           height: 630,
-          alt: title,
+          alt: ogTitle,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       description,
       images: [ogImageUrl],
     },

@@ -162,9 +162,9 @@ export async function buildMatchupPageMetadata(
     ogUrl = `/api/og/matchup${qs.toString() ? `?${qs.toString()}` : ""}`;
   }
 
-  let title = "Matchup Breakdown | Rankr";
-  let description =
-    "Tale of the Tape matchup breakdown with macro comparisons, role-specific lane matchups, draft intel, and Major Key Alerts.";
+  let ogTitle = "Matchup Breakdown";
+  let pageTitle = "Matchup Breakdown | Rankr";
+  let description = "Head-to-head team & lane breakdown.";
 
   const ctx = await loadPublicStatsContext(resolvedSeasonSlug, {
     isExplicitSeason: Boolean(resolvedSeasonSlug),
@@ -176,7 +176,6 @@ export async function buildMatchupPageMetadata(
     let tBId = opts.teamB?.trim() || "";
     let roundLabel: string | null = null;
     let bestOf: number | null = null;
-    let sideMode: MatchupSideMode = "bo1";
 
     if (matchRow) {
       const resolved = resolveScheduledTeamsAndSide(matchRow, tAId, tBId, swap);
@@ -184,7 +183,6 @@ export async function buildMatchupPageMetadata(
       tBId = resolved.teamBId;
       roundLabel = resolved.roundLabel;
       bestOf = resolved.bestOf;
-      sideMode = resolved.sideMode;
     }
 
     const teamA = ctx.teams.find((t) => t.teamId === tAId);
@@ -199,37 +197,30 @@ export async function buildMatchupPageMetadata(
       const roundTag = roundParts.length > 0 ? roundParts.join(" • ") : null;
 
       if (cleanBeforeSeries) {
-        title = `${teamA.teamName} vs ${teamB.teamName} — Pre-Match Breakdown | Rankr`;
-        description = `Tale of the Tape: ${teamA.teamName} vs ${teamB.teamName} (${seasonDiv} • ${teamA.divisionName})`;
+        ogTitle = `${teamA.teamName} vs ${teamB.teamName} — Pre-Match Breakdown`;
       } else if (roundTag) {
-        title = `${teamA.teamName} vs ${teamB.teamName} (${roundTag}) — Matchup Breakdown | Rankr`;
-        const descExtra = [
-          roundTag,
-          sideMode === "neutral" ? "Sides TBD" : null,
-        ]
-          .filter(Boolean)
-          .join(" • ");
-        description = `Tale of the Tape: ${teamA.teamName} vs ${teamB.teamName} — ${seasonDiv} • ${teamA.divisionName} • ${descExtra}`;
+        ogTitle = `${teamA.teamName} vs ${teamB.teamName} — ${roundTag}`;
       } else {
-        title = `${teamA.teamName} vs ${teamB.teamName} — Matchup Breakdown | Rankr`;
-        description = `Tale of the Tape: ${teamA.teamName} vs ${teamB.teamName} (${seasonDiv} • ${teamA.divisionName})`;
+        ogTitle = `${teamA.teamName} vs ${teamB.teamName} — Matchup Breakdown`;
       }
+      pageTitle = `${ogTitle} | Rankr`;
+      description = `${seasonDiv} • ${teamA.divisionName}`;
     }
   }
 
   return {
-    title,
+    title: pageTitle,
     description,
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title,
+      title: ogTitle,
       description,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       description,
       images: [ogUrl],
     },

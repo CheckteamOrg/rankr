@@ -21,7 +21,8 @@ export async function generateMetadata({
   ]);
   const championName = safeDecodeParam(name) ?? name;
   const encodedName = encodeURIComponent(championName);
-  const title = `${championName} Stats | Rankr`;
+  const ogTitle = `${championName} Stats`;
+  const title = `${ogTitle} | Rankr`;
 
   const hasDiv = Boolean(division && division !== "all");
   const ogParams = new URLSearchParams();
@@ -39,12 +40,12 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
+      title: ogTitle,
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       images: [ogUrl],
     },
   };

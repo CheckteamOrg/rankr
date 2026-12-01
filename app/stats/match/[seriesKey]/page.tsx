@@ -15,6 +15,7 @@ export async function generateMetadata({
   const [{ seriesKey }, { season }] = await Promise.all([params, searchParams]);
   const decodedKey = decodeURIComponent(seriesKey);
   const encodedKey = encodeURIComponent(decodedKey);
+  const ogTitle = "Match Series";
   const title = "Match Series | Rankr";
 
   const ogUrl = season
@@ -26,12 +27,12 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
+      title: ogTitle,
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       images: [ogUrl],
     },
   };

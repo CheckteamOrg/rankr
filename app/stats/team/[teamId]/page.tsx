@@ -6,6 +6,7 @@ import {
   loadTeamScoutingData,
 } from "@/utils/riotStatsServer";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
+import { createPublicClient } from "@/utils/supabase/server";
 
 import type { Metadata } from "next";
 
@@ -17,8 +18,22 @@ export async function generateMetadata({
   params: Promise<{ teamId: string }>;
 }): Promise<Metadata> {
   const { teamId } = await params;
-  const encodedId = encodeURIComponent(decodeURIComponent(teamId));
-  const title = "Team Stats | Rankr";
+  const decodedId = decodeURIComponent(teamId);
+  const encodedId = encodeURIComponent(decodedId);
+  let teamName: string | null = null;
+  try {
+    const pub = createPublicClient();
+    const { data } = await pub
+      .from("teams")
+      .select("name")
+      .eq("id", decodedId)
+      .maybeSingle();
+    if (data?.name) teamName = String(data.name);
+  } catch {
+    // Fallback to generic Team Stats title
+  }
+  const ogTitle = teamName ? `${teamName} — Team Stats` : "Team Stats";
+  const title = `${ogTitle} | Rankr`;
   const ogUrl = `/stats/team/${encodedId}/opengraph-image`;
 
   return {
@@ -27,12 +42,12 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
+      title: ogTitle,
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       images: [ogUrl],
     },
   };

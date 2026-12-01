@@ -21,8 +21,9 @@ import { ShieldAlert } from "lucide-react";
 import { Analytics } from "@vercel/analytics/next";
 
 const siteTitle = "Rankr — League Rankings & Tier Lists";
+const siteOgTitle = "League Rankings, Tier Lists & Stats";
 const siteDescription =
-  "Community power rankings, player tier lists, scouting, and league stats for League of Legends amateur and draft leagues.";
+  "Power rankings, tier lists, scouting, and league stats for League of Legends amateur leagues.";
 
 export const viewport: Viewport = {
   themeColor: "#c89b3c",
@@ -50,12 +51,12 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Rankr",
-    title: siteTitle,
+    title: siteOgTitle,
     description: siteDescription,
   },
   twitter: {
     card: "summary_large_image",
-    title: siteTitle,
+    title: siteOgTitle,
     description: siteDescription,
   },
 };

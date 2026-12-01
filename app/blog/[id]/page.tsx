@@ -88,14 +88,14 @@ export async function generateMetadata({
 
   const author =
     blog.author_name?.trim() || blog.profiles?.username || "Author";
-  const description =
-    blog.subtitle?.trim() || `Published by ${author} on Rankr`;
+  const description = blog.subtitle?.trim() || `By ${author}`;
 
   return {
     title: `${blog.title} — Rankr`,
     description,
     alternates: { canonical: `/blog/${id}` },
     openGraph: {
+      siteName: "Rankr",
       title: blog.title,
       description,
       type: "article",

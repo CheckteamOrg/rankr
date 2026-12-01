@@ -16,7 +16,8 @@ export async function generateMetadata({
   const decoded = decodeURIComponent(playerKey);
   const displayName = decoded.split("#")[0]?.trim() || decoded;
   const encodedKey = encodeURIComponent(decoded.toLowerCase());
-  const title = `${displayName} Stats | Rankr`;
+  const ogTitle = `${displayName} Stats`;
+  const title = `${ogTitle} | Rankr`;
 
   const ogUrl = season
     ? `/api/og/player/${encodedKey}?season=${encodeURIComponent(season)}`
@@ -28,12 +29,12 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
+      title: ogTitle,
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       images: [ogUrl],
     },
   };
