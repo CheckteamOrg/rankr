@@ -8,26 +8,26 @@ import {
   ArrowLeftRight,
   Ban,
   Calendar,
-  Clock,
-  Coins,
-  Diff,
-  Eye,
   Flame,
   History,
   KeyRound,
-  Shield,
-  Sword,
-  Swords,
   Trophy,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
-import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta } from "@/utils/roles";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  ALERT_TAG_STYLE,
+  STAT_NOTABLE_DELTA,
+  formatSoloRank,
+  getMutedRoleStatColor,
+  getRoleRankRgb,
+  renderStatIcons,
+} from "@/utils/matchupUi";
 import {
   championStatsHref,
   matchStatsHref,
@@ -78,135 +78,6 @@ interface TaleOfTheTapeViewProps {
   scheduledMatchId?: string | null;
   isSwapped?: boolean;
   upcomingScheduledMatch?: UpcomingScheduledMatchLink | null;
-}
-
-const RANK_COLOR_MAP: Record<string, string> = {
-  CHALLENGER: "text-[#38bdf8]",
-  GRANDMASTER: "text-[#f87171]",
-  MASTER: "text-[#c084fc]",
-  DIAMOND: "text-[#60a5fa]",
-  EMERALD: "text-[#34d399]",
-  PLATINUM: "text-[#9ca3af]",
-  GOLD: "text-[#f0c020]",
-  SILVER: "text-[#d1d5db]",
-  BRONZE: "text-[#cd7f32]",
-  IRON: "text-[#78716c]",
-};
-
-const ALERT_TAG_STYLE: Record<string, string> = {
-  Headliner: "bg-[#2a193d] border-[#a855f7]/60 text-[#d8b4fe]",
-  "Early Tempo": "bg-[#0f2c33] border-[#06b6d4]/60 text-[#67e8f9]",
-  "Pace Clash": "bg-[#0f2c33] border-[#06b6d4]/60 text-[#67e8f9]",
-  Momentum: "bg-[#331f0f] border-[#fb923c]/60 text-[#fdba74]",
-  "Side Edge": "bg-[#13243d] border-[#60a5fa]/60 text-[#93c5fd]",
-  Rematch: "bg-[#38141e] border-[#fb7185]/60 text-[#fda4af]",
-  "Contested Pool": "bg-[#133322] border-[#34d399]/60 text-[#6ee7b7]",
-  "Target Ban": "bg-[#3a1616] border-[#f87171]/60 text-[#fca5a5]",
-};
-
-function formatSoloRank(
-  tier: string | null,
-  rank: string | null,
-  lp: number | null
-): { label: string; className: string } {
-  if (!tier) return { label: "Unranked", className: "text-[#8e9286]" };
-  const t = tier.toUpperCase();
-  const titleTier = t.charAt(0) + t.slice(1).toLowerCase();
-  const color = RANK_COLOR_MAP[t] ?? "text-[#f0c020]";
-  if (t === "MASTER" || t === "GRANDMASTER" || t === "CHALLENGER") {
-    return {
-      label: lp != null ? `${titleTier} ${lp} LP` : titleTier,
-      className: color,
-    };
-  }
-  return {
-    label: rank ? `${titleTier} ${rank}` : titleTier,
-    className: color,
-  };
-}
-
-function CreepScoreIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M12 2.2L20.5 13.5L12 21.8L3.5 13.5L12 2.2ZM7.4 11.4L10.6 12.6L9.1 14.9L7.4 11.4ZM16.6 11.4L14.9 14.9L13.4 12.6L16.6 11.4ZM10.4 15.8L12 18.4L13.6 15.8H10.4Z"
-      />
-    </svg>
-  );
-}
-
-function renderStatIcons(statKey: string): React.ReactNode {
-  const cls = "w-3.5 h-3.5 text-[#f0c020] shrink-0";
-  switch (statKey) {
-    case "kda":
-      return <Swords className={cls} />;
-    case "dpm":
-      return (<><Flame className={cls} /><Clock className={cls} /></>);
-    case "csPerMin":
-      return (<><CreepScoreIcon className={cls} /><Clock className={cls} /></>);
-    case "avgGoldDiff15":
-      return (<><Coins className={cls} /><Diff className={cls} /></>);
-    case "kpPct":
-      return (<><TeamGroupIcon className={cls} /><Sword className={cls} /></>);
-    case "visionPerMin":
-      return (<><Eye className={cls} /><Clock className={cls} /></>);
-    case "damageSharePct":
-      return (<><TeamGroupIcon className={cls} /><Flame className={cls} /></>);
-    case "gpm":
-      return (<><Coins className={cls} /><Clock className={cls} /></>);
-    case "assistsPerGame":
-      return <Shield className={cls} />;
-    default:
-      return null;
-  }
-}
-
-function getRoleRankRgb(
-  rank: number,
-  total: number
-): [number, number, number] {
-  const t = total <= 1 ? 0 : Math.min(1, Math.max(0, (rank - 1) / (total - 1)));
-  if (t <= 0.5) {
-    const u = t / 0.5;
-    return [
-      Math.round(74 + (166 - 74) * u),
-      Math.round(222 + (168 - 222) * u),
-      Math.round(128 + (158 - 128) * u),
-    ];
-  }
-  const u = (t - 0.5) / 0.5;
-  return [
-    Math.round(166 + (248 - 166) * u),
-    Math.round(168 + (113 - 168) * u),
-    Math.round(158 + (113 - 158) * u),
-  ];
-}
-
-const STAT_NOTABLE_DELTA: Record<string, number> = {
-  kda: 0.75,
-  dpm: 75,
-  csPerMin: 0.7,
-  avgGoldDiff15: 350,
-  kpPct: 7,
-  visionPerMin: 0.25,
-  damageSharePct: 4,
-  gpm: 30,
-  assistsPerGame: 2.0,
-};
-
-function getMutedRoleStatColor(
-  rank: number | null,
-  total: number
-): string | undefined {
-  if (rank == null || total <= 0) return undefined;
-  const [r, g, b] = getRoleRankRgb(rank, Math.max(total, 1));
-  const mix = 0.45;
-  const nr = Math.round(r * (1 - mix) + 176 * mix);
-  const ng = Math.round(g * (1 - mix) + 178 * mix);
-  const nb = Math.round(b * (1 - mix) + 168 * mix);
-  return `rgb(${nr}, ${ng}, ${nb})`;
 }
 
 function ComparisonBar({

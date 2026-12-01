@@ -30,6 +30,7 @@ export interface BroadcastOverlayPayload {
   seasonSlug: string | null;
   divisionId: string | null;
   divisionName: string;
+  divisionLogoUrl: string | null;
   theme: DivisionTheme;
   matchup: MatchupBreakdown | null;
   standings: BroadcastStandingRow[];
@@ -141,6 +142,7 @@ export async function loadBroadcastPayload(params: {
     seasonSlug: ctx.seasonSlug,
     divisionId: divObj?.id ?? resolvedDivisionId,
     divisionName: divObj?.name ?? "",
+    divisionLogoUrl: divObj?.logo_url ?? null,
     theme,
     matchup,
     standings,

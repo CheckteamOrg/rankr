@@ -100,6 +100,21 @@ body.rankr-overlay-body::before {
   animation: broadcastSceneIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes broadcastSceneOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+.broadcast-scene-exit {
+  animation: broadcastSceneOut 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 /* 2000s Beveled Dark Window Chrome (SCDL / Baron / Dragon) */
 .xp-window {
   background-color: var(--surface-window);

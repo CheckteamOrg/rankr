@@ -1,62 +1,90 @@
 "use client";
 
-import React from "react";
-import { Ban, KeyRound, Swords } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Ban, Flame, KeyRound, Trophy } from "lucide-react";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
+import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import {
   getChampionCenteredSplashUrl,
   getChampionIconUrl,
 } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
-import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import { getThemeGradients } from "@/utils/themes";
+import {
+  ALERT_TAG_STYLE,
+  STAT_NOTABLE_DELTA,
+  TEAM_PROFILE_MIN_DELTA,
+  formatSoloRank,
+  getMutedRoleStatColor,
+  getRoleRankRgb,
+  renderStatIcons,
+} from "@/utils/matchupUi";
 import type { BroadcastChannel, BroadcastScene } from "@/types/database";
 import type { BroadcastOverlayPayload } from "@/utils/broadcastPayloadServer";
 
 interface LiveOverlayCanvasProps {
   channel: Pick<
     BroadcastChannel,
-    "active_scene" | "scene_config" | "round_label" | "best_of" | "team_a_id" | "team_b_id"
+    | "active_scene"
+    | "scene_config"
+    | "round_label"
+    | "best_of"
+    | "team_a_id"
+    | "team_b_id"
   >;
   payload: BroadcastOverlayPayload | null;
 }
+
+const EXIT_ANIMATION_MS = 270;
 
 function fmtGd15(v: number | null): string {
   if (v === null) return "—";
   return `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString()}`;
 }
 
-function fmtSide(w: number, g: number): string {
-  return g > 0 ? `${w}–${g - w} (${Math.round((w / g) * 100)}%)` : "—";
+function fmtPct(v: number | null): string {
+  if (v === null) return "—";
+  return `${Math.round(v)}%`;
 }
 
 function OverlayBar({
   label,
+  icon,
   leftDisplay,
   rightDisplay,
   leftVal,
   rightVal,
+  leftMutedColor,
+  rightMutedColor,
   higherIsBetter = true,
   neutral = false,
+  minDelta = 0,
+  redOnLoss = false,
 }: {
   label: string;
+  icon?: React.ReactNode;
   leftDisplay: string;
   rightDisplay: string;
   leftVal: number | null;
   rightVal: number | null;
+  leftMutedColor?: string;
+  rightMutedColor?: string;
   higherIsBetter?: boolean;
   neutral?: boolean;
+  minDelta?: number;
+  redOnLoss?: boolean;
 }) {
   const hasBoth = leftVal !== null && rightVal !== null;
+  const meetsDelta = hasBoth && Math.abs(leftVal - rightVal) >= minDelta;
   const leftBetter =
     !neutral &&
-    hasBoth &&
+    meetsDelta &&
     leftVal !== rightVal &&
     (higherIsBetter ? leftVal > rightVal : leftVal < rightVal);
   const rightBetter =
     !neutral &&
-    hasBoth &&
+    meetsDelta &&
     leftVal !== rightVal &&
     (higherIsBetter ? rightVal > leftVal : rightVal < leftVal);
 
@@ -65,49 +93,79 @@ function OverlayBar({
     const absA = Math.abs(leftVal);
     const absB = Math.abs(rightVal);
     if (leftVal >= 0 && rightVal >= 0 && absA + absB > 0) {
-      leftPct = Math.min(80, Math.max(20, (leftVal / (leftVal + rightVal)) * 100));
+      leftPct = Math.min(82, Math.max(18, (leftVal / (leftVal + rightVal)) * 100));
     } else if (leftVal !== rightVal) {
       const span = Math.max(absA, absB, 1);
-      leftPct = Math.min(80, Math.max(20, 50 + ((leftVal - rightVal) / (2 * span)) * 38));
+      leftPct = Math.min(
+        82,
+        Math.max(18, 50 + ((leftVal - rightVal) / (2 * span)) * 40)
+      );
     }
   }
 
   return (
     <div className="space-y-1.5">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 text-[22px] leading-none">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-[22px] leading-none">
         <span
-          className={`font-black tabular-nums ${
-            leftBetter ? "text-[#7cd438]" : "text-[#f0ede0]"
+          style={
+            !leftBetter && !(redOnLoss && rightBetter) && leftMutedColor
+              ? { color: leftMutedColor }
+              : undefined
+          }
+          className={`font-black tabular-nums inline-flex items-center gap-1.5 whitespace-nowrap ${
+            leftBetter
+              ? "text-[#7cd438]"
+              : redOnLoss && rightBetter
+              ? "text-[#f87171]"
+              : "text-[#f0ede0]"
           }`}
         >
-          {leftDisplay}
-          {leftBetter ? " ◀" : ""}
+          <span>{leftDisplay}</span>
+          {leftBetter && (
+            <span className="text-[14px] text-[#7cd438]" aria-hidden="true">
+              ◀
+            </span>
+          )}
         </span>
-        <span className="text-[16px] font-extrabold uppercase tracking-widest text-[#b8bab0]">
-          {label}
+        <span className="inline-flex items-center justify-center gap-1.5 text-[15px] font-extrabold uppercase tracking-wider text-[#b8bab0] whitespace-nowrap">
+          {icon}
+          <span>{label}</span>
         </span>
         <span
-          className={`font-black tabular-nums text-right ${
-            rightBetter ? "text-[#7cd438]" : "text-[#f0ede0]"
+          style={
+            !rightBetter && !(redOnLoss && leftBetter) && rightMutedColor
+              ? { color: rightMutedColor }
+              : undefined
+          }
+          className={`font-black tabular-nums inline-flex items-center justify-end gap-1.5 whitespace-nowrap ${
+            rightBetter
+              ? "text-[#7cd438]"
+              : redOnLoss && leftBetter
+              ? "text-[#f87171]"
+              : "text-[#f0ede0]"
           }`}
         >
-          {rightBetter ? "▶ " : ""}
-          {rightDisplay}
+          {rightBetter && (
+            <span className="text-[14px] text-[#7cd438]" aria-hidden="true">
+              ▶
+            </span>
+          )}
+          <span>{rightDisplay}</span>
         </span>
       </div>
-      <div className="h-3 w-full rounded-full overflow-hidden bg-black/60 flex border border-white/15">
+      <div className="h-2.5 w-full rounded-full overflow-hidden bg-black/60 flex border border-white/15">
         <div
           style={{
             width: `${leftPct}%`,
             backgroundColor: "#3b82f6",
-            opacity: leftBetter ? 0.95 : neutral ? 0.7 : 0.55,
+            opacity: leftBetter ? 0.95 : neutral || !meetsDelta ? 0.7 : 0.55,
           }}
         />
         <div
           style={{
             width: `${100 - leftPct}%`,
             backgroundColor: "#ef4444",
-            opacity: rightBetter ? 0.95 : neutral ? 0.7 : 0.55,
+            opacity: rightBetter ? 0.95 : neutral || !meetsDelta ? 0.7 : 0.55,
           }}
         />
       </div>
@@ -116,127 +174,250 @@ function OverlayBar({
 }
 
 export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) {
-  const scene: BroadcastScene = channel.active_scene ?? "hidden";
-  if (scene === "hidden" || !payload) {
+  const incomingScene: BroadcastScene = channel.active_scene ?? "hidden";
+  const incomingLaneFocus = channel.scene_config?.laneFocus ?? "all";
+
+  const [renderedScene, setRenderedScene] = useState<BroadcastScene>(
+    incomingScene !== "hidden" && payload ? incomingScene : "hidden"
+  );
+  const [renderedLaneFocus, setRenderedLaneFocus] =
+    useState<string>(incomingLaneFocus);
+  const [isExiting, setIsExiting] = useState(false);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (exitTimerRef.current) {
+      clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+
+    if (incomingScene !== "hidden" && payload) {
+      setIsExiting(false);
+      setRenderedScene(incomingScene);
+      setRenderedLaneFocus(incomingLaneFocus);
+      return;
+    }
+
+    if (renderedScene !== "hidden") {
+      setIsExiting(true);
+      exitTimerRef.current = setTimeout(() => {
+        setRenderedScene("hidden");
+        setIsExiting(false);
+        exitTimerRef.current = null;
+      }, EXIT_ANIMATION_MS);
+    }
+
+    return () => {
+      if (exitTimerRef.current) {
+        clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
+    };
+  }, [incomingScene, incomingLaneFocus, payload, renderedScene]);
+
+  if (renderedScene === "hidden" || !payload) {
     return <div className="w-[1920px] h-[1080px] bg-transparent" />;
   }
 
-  const { theme, ddVersion, leagueName, seasonName, divisionName, matchup, standings } =
-    payload;
+  const scene = renderedScene;
+  const laneFocus = renderedLaneFocus;
+  const {
+    theme,
+    ddVersion,
+    leagueName,
+    leagueLogoUrl,
+    seasonName,
+    divisionName,
+    divisionLogoUrl,
+    matchup,
+    standings,
+  } = payload;
   const gradients = getThemeGradients(theme);
   const leaguePrefix = deriveLeaguePrefix(leagueName);
-  const laneFocus = channel.scene_config?.laneFocus ?? "all";
   const roundLabel = channel.round_label || matchup?.roundLabel || null;
   const bestOf = channel.best_of || matchup?.bestOf || null;
 
-  const headerSubtitle = [
+  const seasonDivisionLine = [
     `${leaguePrefix} ${seasonName}`.trim(),
     divisionName || null,
-    roundLabel,
-    bestOf ? `Bo${bestOf}` : null,
   ]
     .filter(Boolean)
     .join(" • ");
+  const roundBoLine = [roundLabel, bestOf ? `Bo${bestOf}` : null]
+    .filter(Boolean)
+    .join(" • ");
+
+  const heroBannerGradient =
+    "linear-gradient(90deg, rgba(29, 78, 216, 0.52) 0%, rgba(18, 30, 54, 0.92) 32%, rgba(20, 22, 24, 0.96) 50%, rgba(56, 20, 24, 0.92) 68%, rgba(185, 28, 28, 0.52) 100%)";
+
+  const spotlightMeta =
+    scene === "lanes" && laneFocus !== "all"
+      ? getRoleMeta(laneFocus as LeagueRole)
+      : null;
 
   return (
-    <div className="w-[1920px] h-[1080px] bg-transparent p-[56px] flex items-center justify-center select-none overflow-hidden">
+    <div className="w-[1920px] h-[1080px] bg-transparent p-[48px] flex items-center justify-center select-none overflow-hidden">
       <div
         key={`${scene}-${laneFocus}`}
-        className="broadcast-scene-enter w-full h-full rounded-2xl border-[3px] border-[#c89b3c] bg-[#121615]/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col"
+        className={`${
+          isExiting
+            ? "broadcast-scene-exit pointer-events-none"
+            : "broadcast-scene-enter"
+        } w-full h-full rounded-2xl border-[3px] border-[#c89b3c] bg-[#121615]/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col`}
       >
-        {/* Top Broadcast Titlebar */}
+        {/* Top Broadcast Titlebar (3-column centered layout + top-right Rankr branding) */}
         <div
           style={{ backgroundImage: gradients.titlebarGradient }}
-          className="px-8 py-4 border-b-2 border-[#c89b3c] flex items-center justify-between gap-6 shrink-0"
+          className="px-9 py-3.5 border-b-2 border-[#c89b3c] grid grid-cols-[1fr_auto_1fr] items-center gap-6 shrink-0"
         >
-          <div className="flex items-center gap-3.5">
-            <Swords className="w-7 h-7 text-[#f0c020]" />
-            <div>
-              <div className="wow-heading text-[32px] font-black text-white leading-none tracking-wide">
+          {/* Left: League & Division Logos */}
+          <div className="flex items-center gap-4 min-w-0">
+            {leagueLogoUrl && (
+              <img
+                src={leagueLogoUrl}
+                alt={leagueName}
+                className="h-12 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] shrink-0"
+              />
+            )}
+            {divisionLogoUrl && (
+              <img
+                src={divisionLogoUrl}
+                alt={divisionName || "Division"}
+                className="h-12 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] shrink-0"
+              />
+            )}
+          </div>
+
+          {/* Center: Season/Division -> Round/Bo# -> Scene Title */}
+          <div className="text-center">
+            <div className="text-[14px] font-extrabold uppercase tracking-[0.16em] text-[#f0c020] leading-tight">
+              {seasonDivisionLine}
+            </div>
+            {roundBoLine && (
+              <div className="text-[13px] font-bold uppercase tracking-[0.16em] text-[#d6d3c4] mt-0.5 leading-tight">
+                {roundBoLine}
+              </div>
+            )}
+            <div className="wow-heading text-[34px] font-black text-white leading-none tracking-wide mt-1 inline-flex items-center justify-center gap-3">
+              {spotlightMeta && (
+                <img
+                  src={spotlightMeta.icon}
+                  alt={spotlightMeta.label}
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+              )}
+              <span>
                 {scene === "overview"
                   ? "TALE OF THE TAPE"
                   : scene === "lanes"
-                  ? laneFocus === "all"
-                    ? "LANE MATCHUPS"
-                    : `${getRoleMeta(laneFocus as LeagueRole).label.toUpperCase()} LANE SPOTLIGHT`
+                  ? spotlightMeta
+                    ? `${spotlightMeta.label.toUpperCase()} LANE SPOTLIGHT`
+                    : "POSITIONAL MATCHUPS"
                   : scene === "draft"
                   ? "DRAFT INTEL"
                   : "DIVISION STANDINGS"}
-              </div>
-              <div className="text-[15px] font-bold uppercase tracking-widest text-[#f0c020] mt-1">
-                {scene === "overview"
-                  ? `Matchup Breakdown${headerSubtitle ? ` • ${headerSubtitle}` : ""}`
-                  : headerSubtitle}
-              </div>
+              </span>
             </div>
           </div>
 
-          <div className="text-[15px] font-extrabold uppercase tracking-widest text-[#e8e5d8]/85">
-            LEAGUERANKR.COM
+          {/* Right: Rankr Logo + Wordmark + leaguerankr.com */}
+          <div className="flex flex-col items-end justify-center shrink-0">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/images/brand/rankr-icon.png"
+                alt="Rankr"
+                className="w-10 h-10 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]"
+              />
+              <span className="wow-heading text-[32px] font-bold text-[#f0c020] tracking-wide leading-none">
+                Rankr
+              </span>
+            </div>
+            <span className="text-[12px] font-extrabold uppercase tracking-[0.22em] text-[#e8e5d8]/85 mt-0.5">
+              LEAGUERANKR.COM
+            </span>
           </div>
         </div>
 
         {/* Scene Body */}
-        <div className="flex-1 p-7 overflow-hidden flex flex-col justify-between gap-5">
+        <div className="flex-1 p-6 overflow-hidden flex flex-col gap-5">
           {/* SCENE 1: OVERVIEW */}
           {scene === "overview" && matchup && (
             <>
-              {/* Team Versus Row */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 px-6 py-4 rounded-xl bg-black/45 border border-white/15">
-                <div className="flex items-center gap-5">
+              {/* Combative Hero Versus Banner (matches webview Blue -> Red gradient) */}
+              <div
+                style={{ backgroundImage: heroBannerGradient }}
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 py-4 rounded-xl border border-white/15 shrink-0"
+              >
+                <div className="flex items-center gap-5 min-w-0">
                   {matchup.teamA.logoUrl && (
                     <img
                       src={matchup.teamA.logoUrl}
                       alt={matchup.teamA.teamName}
-                      className="w-24 h-24 object-contain drop-shadow"
+                      className="w-24 h-24 object-contain drop-shadow shrink-0"
                     />
                   )}
-                  <div>
-                    <div className="wow-heading text-[44px] font-black text-white leading-none">
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center px-2 py-0.5 mb-1 rounded bg-[#3b82f6]/20 border border-[#3b82f6]/50 text-[12px] font-extrabold uppercase tracking-wider text-[#93c5fd]">
+                      {bestOf && bestOf > 1 ? "G1 Blue" : "Blue Side"}
+                    </span>
+                    <div className="wow-heading text-[44px] font-black text-white leading-none truncate">
                       {matchup.teamA.teamName}
                     </div>
-                    <div className="text-[20px] font-bold text-[#c7c5b8] mt-1.5 tabular-nums flex items-center gap-3">
+                    <div className="text-[20px] font-bold text-[#e8e5d8] mt-1.5 tabular-nums flex items-center gap-3">
                       {matchup.teamA.seed != null && (
                         <span className="text-[#f0c020] font-black">
-                          #{matchup.teamA.seed}
+                          #{matchup.teamA.seed} Seed
                         </span>
                       )}
                       <span>
-                        {matchup.teamA.seriesWins}–{matchup.teamA.seriesLosses}
+                        {matchup.teamA.seriesWins}–{matchup.teamA.seriesLosses}{" "}
+                        Record
                       </span>
-                      <span className="text-[#8e9286]">
-                        ({matchup.teamA.wins}–{matchup.teamA.losses} games)
-                      </span>
+                      {matchup.teamA.seriesStreak >= 2 && (
+                        <span className="inline-flex items-center gap-1 font-black text-[#fb923c]">
+                          <Flame className="w-5 h-5 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
+                          <span>{matchup.teamA.seriesStreak}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="text-center px-6">
-                  <div className="text-[36px] font-black text-[#f0c020] tracking-widest">
+                  <div className="text-[36px] font-black text-[#f0c020] tracking-widest leading-none">
                     VS
                   </div>
                   {matchup.h2h.series.length > 0 && (
-                    <div className="mt-1 px-3 py-1 rounded-full bg-[#2a2210] border border-[#c89b3c] text-[15px] font-extrabold text-[#f0c020]">
+                    <div className="mt-2 px-4 py-1 rounded-full bg-black/55 border border-[#f0c020]/60 text-[16px] font-extrabold text-[#f0c020] tabular-nums">
                       H2H: {matchup.h2h.teamAWins}–{matchup.h2h.teamBWins}
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center justify-end gap-5 text-right">
-                  <div>
-                    <div className="wow-heading text-[44px] font-black text-white leading-none">
+                <div className="flex items-center justify-end gap-5 text-right min-w-0">
+                  <div className="min-w-0">
+                    <div className="flex justify-end mb-1">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#ef4444]/20 border border-[#ef4444]/50 text-[12px] font-extrabold uppercase tracking-wider text-[#fca5a5]">
+                        {bestOf && bestOf > 1 ? "G1 Red" : "Red Side"}
+                      </span>
+                    </div>
+                    <div className="wow-heading text-[44px] font-black text-white leading-none truncate">
                       {matchup.teamB.teamName}
                     </div>
-                    <div className="text-[20px] font-bold text-[#c7c5b8] mt-1.5 tabular-nums flex items-center justify-end gap-3">
-                      <span className="text-[#8e9286]">
-                        ({matchup.teamB.wins}–{matchup.teamB.losses} games)
-                      </span>
+                    <div className="text-[20px] font-bold text-[#e8e5d8] mt-1.5 tabular-nums flex items-center justify-end gap-3">
+                      {matchup.teamB.seriesStreak >= 2 && (
+                        <span className="inline-flex items-center gap-1 font-black text-[#fb923c]">
+                          <Flame className="w-5 h-5 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
+                          <span>{matchup.teamB.seriesStreak}</span>
+                        </span>
+                      )}
                       <span>
-                        {matchup.teamB.seriesWins}–{matchup.teamB.seriesLosses}
+                        {matchup.teamB.seriesWins}–{matchup.teamB.seriesLosses}{" "}
+                        Record
                       </span>
                       {matchup.teamB.seed != null && (
                         <span className="text-[#f0c020] font-black">
-                          #{matchup.teamB.seed}
+                          #{matchup.teamB.seed} Seed
                         </span>
                       )}
                     </div>
@@ -245,262 +426,490 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     <img
                       src={matchup.teamB.logoUrl}
                       alt={matchup.teamB.teamName}
-                      className="w-24 h-24 object-contain drop-shadow"
+                      className="w-24 h-24 object-contain drop-shadow shrink-0"
                     />
                   )}
                 </div>
               </div>
 
-              {/* Macro Comparison Bars */}
-              <div className="grid grid-cols-2 gap-x-14 gap-y-5 px-4">
-                <OverlayBar
-                  label="Avg Team GD@15"
-                  leftDisplay={fmtGd15(matchup.teamA.avgTeamGd15)}
-                  rightDisplay={fmtGd15(matchup.teamB.avgTeamGd15)}
-                  leftVal={matchup.teamA.avgTeamGd15}
-                  rightVal={matchup.teamB.avgTeamGd15}
-                />
-                <OverlayBar
-                  label="First Blood %"
-                  leftDisplay={
-                    matchup.teamA.firstBloodPct !== null
-                      ? `${Math.round(matchup.teamA.firstBloodPct)}%`
-                      : "—"
-                  }
-                  rightDisplay={
-                    matchup.teamB.firstBloodPct !== null
-                      ? `${Math.round(matchup.teamB.firstBloodPct)}%`
-                      : "—"
-                  }
-                  leftVal={matchup.teamA.firstBloodPct}
-                  rightVal={matchup.teamB.firstBloodPct}
-                />
-                <OverlayBar
-                  label="Avg Kill Diff / Game"
-                  leftDisplay={
-                    matchup.teamA.games > 0
-                      ? `${matchup.teamA.avgKillDiff >= 0 ? "+" : ""}${matchup.teamA.avgKillDiff.toFixed(1)}`
-                      : "—"
-                  }
-                  rightDisplay={
-                    matchup.teamB.games > 0
-                      ? `${matchup.teamB.avgKillDiff >= 0 ? "+" : ""}${matchup.teamB.avgKillDiff.toFixed(1)}`
-                      : "—"
-                  }
-                  leftVal={matchup.teamA.games > 0 ? matchup.teamA.avgKillDiff : null}
-                  rightVal={matchup.teamB.games > 0 ? matchup.teamB.avgKillDiff : null}
-                />
-                <OverlayBar
-                  label="Avg Game Time"
-                  leftDisplay={
-                    matchup.teamA.avgGameMinutes > 0
-                      ? formatMinutesSeconds(matchup.teamA.avgGameMinutes)
-                      : "—"
-                  }
-                  rightDisplay={
-                    matchup.teamB.avgGameMinutes > 0
-                      ? formatMinutesSeconds(matchup.teamB.avgGameMinutes)
-                      : "—"
-                  }
-                  leftVal={
-                    matchup.teamA.avgGameMinutes > 0
-                      ? matchup.teamA.avgGameMinutes
-                      : null
-                  }
-                  rightVal={
-                    matchup.teamB.avgGameMinutes > 0
-                      ? matchup.teamB.avgGameMinutes
-                      : null
-                  }
-                  neutral
-                />
-                <OverlayBar
-                  label="Blue Side W–L"
-                  leftDisplay={fmtSide(
-                    matchup.teamA.blueWins,
-                    matchup.teamA.blueGames
-                  )}
-                  rightDisplay={fmtSide(
-                    matchup.teamB.blueWins,
-                    matchup.teamB.blueGames
-                  )}
-                  leftVal={
-                    matchup.teamA.blueGames > 0
-                      ? (matchup.teamA.blueWins / matchup.teamA.blueGames) * 100
-                      : null
-                  }
-                  rightVal={
-                    matchup.teamB.blueGames > 0
-                      ? (matchup.teamB.blueWins / matchup.teamB.blueGames) * 100
-                      : null
-                  }
-                />
-                <OverlayBar
-                  label="Red Side W–L"
-                  leftDisplay={fmtSide(
-                    matchup.teamA.redWins,
-                    matchup.teamA.redGames
-                  )}
-                  rightDisplay={fmtSide(
-                    matchup.teamB.redWins,
-                    matchup.teamB.redGames
-                  )}
-                  leftVal={
-                    matchup.teamA.redGames > 0
-                      ? (matchup.teamA.redWins / matchup.teamA.redGames) * 100
-                      : null
-                  }
-                  rightVal={
-                    matchup.teamB.redGames > 0
-                      ? (matchup.teamB.redWins / matchup.teamB.redGames) * 100
-                      : null
-                  }
-                />
-              </div>
+              {/* 2-Column Body: Team Profiles (8-bar matrix) + Major Key Alerts & Role Rating Strip */}
+              <div className="flex-1 grid grid-cols-[1.42fr_1fr] gap-6 items-stretch min-h-0">
+                {/* Left: Team Profiles 8-bar matrix */}
+                <div className="rounded-xl bg-black/45 border border-white/15 p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-5 flex-1 flex flex-col justify-between">
+                    <div className="text-[17px] font-black uppercase tracking-widest text-[#f0c020] border-b border-white/10 pb-2.5">
+                      Team Profiles
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-10 gap-y-6 my-auto">
+                      {/* 1: Assigned Side Win % */}
+                      <OverlayBar
+                        label="Assigned Side Win %"
+                        minDelta={TEAM_PROFILE_MIN_DELTA.assignedSide}
+                        leftDisplay={fmtPct(
+                          matchup.teamA.blueGames > 0
+                            ? (matchup.teamA.blueWins /
+                                matchup.teamA.blueGames) *
+                                100
+                            : null
+                        )}
+                        rightDisplay={fmtPct(
+                          matchup.teamB.redGames > 0
+                            ? (matchup.teamB.redWins / matchup.teamB.redGames) *
+                                100
+                            : null
+                        )}
+                        leftVal={
+                          matchup.teamA.blueGames > 0
+                            ? (matchup.teamA.blueWins /
+                                matchup.teamA.blueGames) *
+                              100
+                            : null
+                        }
+                        rightVal={
+                          matchup.teamB.redGames > 0
+                            ? (matchup.teamB.redWins / matchup.teamB.redGames) *
+                              100
+                            : null
+                        }
+                      />
 
-              {/* Major Key Alerts Footer Strip */}
-              {matchup.majorKeyAlerts.length > 0 && (
-                <div className="rounded-xl bg-black/50 border border-[#c89b3c]/45 p-4 space-y-2.5">
-                  <div className="flex items-center gap-2 text-[16px] font-black uppercase tracking-widest text-[#f0c020]">
-                    <KeyRound className="w-5 h-5" />
-                    <span>Major Key Alerts</span>
+                      {/* 2: Avg Team GD@15 */}
+                      <OverlayBar
+                        label="Avg Team GD@15"
+                        minDelta={TEAM_PROFILE_MIN_DELTA.gd15}
+                        leftDisplay={fmtGd15(matchup.teamA.avgTeamGd15)}
+                        rightDisplay={fmtGd15(matchup.teamB.avgTeamGd15)}
+                        leftVal={matchup.teamA.avgTeamGd15}
+                        rightVal={matchup.teamB.avgTeamGd15}
+                      />
+
+                      {/* 3: First Blood % */}
+                      <OverlayBar
+                        label="First Blood %"
+                        minDelta={TEAM_PROFILE_MIN_DELTA.firstBlood}
+                        leftDisplay={fmtPct(matchup.teamA.firstBloodPct)}
+                        rightDisplay={fmtPct(matchup.teamB.firstBloodPct)}
+                        leftVal={matchup.teamA.firstBloodPct}
+                        rightVal={matchup.teamB.firstBloodPct}
+                      />
+
+                      {/* 4: Team Vision / Min */}
+                      <OverlayBar
+                        label="Team Vision / Min"
+                        minDelta={TEAM_PROFILE_MIN_DELTA.vision}
+                        leftDisplay={
+                          matchup.teamA.teamVisionPerMin !== null
+                            ? matchup.teamA.teamVisionPerMin.toFixed(2)
+                            : "—"
+                        }
+                        rightDisplay={
+                          matchup.teamB.teamVisionPerMin !== null
+                            ? matchup.teamB.teamVisionPerMin.toFixed(2)
+                            : "—"
+                        }
+                        leftVal={matchup.teamA.teamVisionPerMin}
+                        rightVal={matchup.teamB.teamVisionPerMin}
+                      />
+
+                      {/* 5: Comeback Rate */}
+                      <OverlayBar
+                        label="Comeback Rate"
+                        minDelta={TEAM_PROFILE_MIN_DELTA.comeback}
+                        leftDisplay={fmtPct(matchup.teamA.comebackRatePct)}
+                        rightDisplay={fmtPct(matchup.teamB.comebackRatePct)}
+                        leftVal={matchup.teamA.comebackRatePct}
+                        rightVal={matchup.teamB.comebackRatePct}
+                      />
+
+                      {/* 6: Conversion Rate */}
+                      <OverlayBar
+                        label="Conversion Rate"
+                        minDelta={TEAM_PROFILE_MIN_DELTA.conversion}
+                        leftDisplay={fmtPct(matchup.teamA.conversionRatePct)}
+                        rightDisplay={fmtPct(matchup.teamB.conversionRatePct)}
+                        leftVal={matchup.teamA.conversionRatePct}
+                        rightVal={matchup.teamB.conversionRatePct}
+                      />
+
+                      {/* 7: Avg Kills / Win (neutral) */}
+                      <OverlayBar
+                        label="Avg Kills / Win"
+                        neutral
+                        leftDisplay={
+                          matchup.teamA.avgKillsPerWin !== null
+                            ? matchup.teamA.avgKillsPerWin.toFixed(1)
+                            : "—"
+                        }
+                        rightDisplay={
+                          matchup.teamB.avgKillsPerWin !== null
+                            ? matchup.teamB.avgKillsPerWin.toFixed(1)
+                            : "—"
+                        }
+                        leftVal={matchup.teamA.avgKillsPerWin}
+                        rightVal={matchup.teamB.avgKillsPerWin}
+                      />
+
+                      {/* 8: Avg Dragons / Win (neutral) */}
+                      <OverlayBar
+                        label="Avg Dragons / Win"
+                        neutral
+                        leftDisplay={
+                          matchup.teamA.avgDragonsPerWin !== null
+                            ? matchup.teamA.avgDragonsPerWin.toFixed(1)
+                            : "—"
+                        }
+                        rightDisplay={
+                          matchup.teamB.avgDragonsPerWin !== null
+                            ? matchup.teamB.avgDragonsPerWin.toFixed(1)
+                            : "—"
+                        }
+                        leftVal={matchup.teamA.avgDragonsPerWin}
+                        rightVal={matchup.teamB.avgDragonsPerWin}
+                      />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    {matchup.majorKeyAlerts.map((a, idx) => (
-                      <div
-                        key={idx}
-                        className="px-4 py-2.5 rounded-lg bg-[#19201d] border border-white/10 text-[18px] leading-snug text-[#f0ede0]"
-                      >
-                        <span className="inline-block mr-2 px-2 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c]/60 text-[13px] font-black uppercase text-[#f0c020]">
-                          {a.tag}
-                        </span>
-                        <span>{a.text}</span>
+
+                  {matchup.h2h.series.length > 0 && (
+                    <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-3">
+                      <span className="text-[14px] font-black uppercase tracking-wider text-[#a6a89e]">
+                        Prior Meetings:
+                      </span>
+                      {matchup.h2h.series.map((s) => (
+                        <div
+                          key={s.seriesKey}
+                          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded bg-black/50 border border-white/15 text-[16px] font-bold text-[#f0ede0]"
+                        >
+                          <span>{s.roundLabel}:</span>
+                          {s.winnerLogoUrl && (
+                            <img
+                              src={s.winnerLogoUrl}
+                              alt={s.winnerTeamName ?? "Winner"}
+                              className="w-5 h-5 object-contain shrink-0"
+                            />
+                          )}
+                          <span className="tabular-nums">{s.scoreLabel}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Major Key Alerts + 5-Role Rating Strip */}
+                <div className="rounded-xl bg-black/45 border border-white/15 p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-3.5">
+                    <div className="flex items-center gap-2 text-[17px] font-black uppercase tracking-widest text-[#f0c020] border-b border-white/10 pb-2.5">
+                      <KeyRound className="w-5 h-5" />
+                      <span>Major Key Alerts</span>
+                    </div>
+                    {matchup.majorKeyAlerts.length === 0 ? (
+                      <div className="text-[18px] text-[#a6a89e]">
+                        No prior league games recorded yet.
                       </div>
-                    ))}
+                    ) : (
+                      <div className="space-y-3">
+                        {matchup.majorKeyAlerts.map((a, idx) => {
+                          const badgeCls =
+                            ALERT_TAG_STYLE[a.tag] ??
+                            "bg-[#2a2210] border-[#c89b3c]/50 text-[#f0c020]";
+                          return (
+                            <div
+                              key={idx}
+                              className="px-4 py-3 rounded-lg bg-[#19201d] border border-white/10 text-[19px] leading-snug text-[#f0ede0]"
+                            >
+                              <span
+                                className={`inline-block mr-2.5 px-2.5 py-0.5 rounded border text-[13px] font-black uppercase align-middle ${badgeCls}`}
+                              >
+                                {a.tag}
+                              </span>
+                              <span>{a.text}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Compact 5-Lane Rankr Rating Summary Strip */}
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <div className="flex items-center justify-between text-[13px] font-black uppercase tracking-wider text-[#a6a89e]">
+                      <span className="text-[#93c5fd]">
+                        {matchup.teamA.teamName}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[#f0c020]">
+                        <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020]" />
+                        <span>Lane Ratings</span>
+                      </span>
+                      <span className="text-[#fca5a5]">
+                        {matchup.teamB.teamName}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {matchup.lanes.map((lane) => {
+                        const meta = getRoleMeta(lane.role);
+                        const pA = lane.playerA;
+                        const pB = lane.playerB;
+                        const colA =
+                          pA?.roleRank != null
+                            ? `rgb(${getRoleRankRgb(pA.roleRank, Math.max(pA.roleTotal, 1)).join(", ")})`
+                            : "#c7c5b8";
+                        const colB =
+                          pB?.roleRank != null
+                            ? `rgb(${getRoleRankRgb(pB.roleRank, Math.max(pB.roleTotal, 1)).join(", ")})`
+                            : "#c7c5b8";
+                        return (
+                          <div
+                            key={lane.role}
+                            className="rounded-lg bg-black/50 border border-white/10 px-2 py-2 flex flex-col items-center gap-1"
+                          >
+                            <img
+                              src={meta.icon}
+                              alt={meta.label}
+                              className="w-5 h-5 object-contain"
+                            />
+                            <div className="flex items-center justify-between w-full text-[15px] font-black tabular-nums px-1">
+                              <span style={{ color: colA }}>
+                                {pA && pA.games > 0
+                                  ? pA.leagueRating.toFixed(1)
+                                  : "—"}
+                              </span>
+                              <span style={{ color: colB }}>
+                                {pB && pB.games > 0
+                                  ? pB.leagueRating.toFixed(1)
+                                  : "—"}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              )}
+              </div>
             </>
           )}
 
-          {/* SCENE 2: LANES (ALL 5 OR SINGLE-LANE SPOTLIGHT) */}
+          {/* SCENE 2A: POSITIONAL MATCHUPS (ALL 5 LANES) */}
           {scene === "lanes" && matchup && laneFocus === "all" && (
             <div className="flex-1 flex flex-col justify-between gap-3">
               {matchup.lanes.map((lane) => {
                 const meta = getRoleMeta(lane.role);
-                const sA = lane.playerA?.roleStats ?? [];
-                const sB = lane.playerB?.roleStats ?? [];
+                const pA = lane.playerA;
+                const pB = lane.playerB;
+                const sA = pA?.roleStats ?? [];
+                const sB = pB?.roleStats ?? [];
+                const soloA = formatSoloRank(
+                  pA?.soloTier ?? null,
+                  pA?.soloRank ?? null,
+                  pA?.soloLp ?? null
+                );
+                const soloB = formatSoloRank(
+                  pB?.soloTier ?? null,
+                  pB?.soloRank ?? null,
+                  pB?.soloLp ?? null
+                );
+                const rankColorA =
+                  pA?.roleRank != null
+                    ? `rgb(${getRoleRankRgb(pA.roleRank, Math.max(pA.roleTotal, 1)).join(", ")})`
+                    : "#c7c5b8";
+                const rankColorB =
+                  pB?.roleRank != null
+                    ? `rgb(${getRoleRankRgb(pB.roleRank, Math.max(pB.roleTotal, 1)).join(", ")})`
+                    : "#c7c5b8";
+
                 return (
                   <div
                     key={lane.role}
-                    className="flex-1 px-6 py-3 rounded-xl bg-black/45 border border-white/15 grid grid-cols-[1fr_420px_1fr] items-center gap-6"
+                    className="flex-1 px-6 py-2.5 rounded-xl bg-black/45 border border-white/15 grid grid-cols-[148px_1fr_560px_1fr] items-center gap-6"
                   >
-                    {/* Left Player */}
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-[28px] font-black text-white truncate">
-                            {lane.playerA?.displayName ?? "—"}
-                          </span>
-                          {lane.playerA?.roleRank && (
-                            <span className="px-2 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c] text-[15px] font-black text-[#f0c020]">
-                              #{lane.playerA.roleRank}
-                            </span>
-                          )}
-                          <OffroleBadge
-                            status={lane.playerA?.offroleStatus}
-                            compact
-                          />
-                        </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          {lane.playerA?.topChampions.slice(0, 3).map((c) => (
-                            <img
-                              key={c.name}
-                              src={getChampionIconUrl(c.name, ddVersion)}
-                              alt={c.name}
-                              className="w-8 h-8 rounded border border-white/20"
-                            />
-                          ))}
-                        </div>
-                      </div>
-                      {lane.playerA && lane.playerA.games > 0 && (
-                        <div className="text-right shrink-0">
-                          <div className="text-[28px] font-black text-[#f0c020] tabular-nums leading-none">
-                            {lane.playerA.leagueRating.toFixed(1)}
-                          </div>
-                          <div className="text-[12px] font-bold uppercase text-[#a6a89e]">
-                            rating
-                          </div>
-                        </div>
-                      )}
+                    {/* Col 1: Role Icon + Name (left of Blue Side player, matching webview) */}
+                    <div className="flex flex-col items-center justify-center gap-1.5 border-r border-white/15 pr-4">
+                      <img
+                        src={meta.icon}
+                        alt={meta.label}
+                        className="w-11 h-11 object-contain shrink-0"
+                      />
+                      <span className="text-[18px] font-black uppercase tracking-wider text-[#f0c020]">
+                        {meta.label}
+                      </span>
                     </div>
 
-                    {/* Center Role + 4 Critical Role Stats */}
-                    <div className="border-x border-white/15 px-5 space-y-1">
-                      <div className="flex items-center justify-center gap-2 text-[14px] font-black uppercase tracking-widest text-[#f0c020] mb-1">
-                        <img
-                          src={meta.icon}
-                          alt={meta.label}
-                          className="w-5 h-5 object-contain"
-                        />
-                        <span>{meta.label}</span>
+                    {/* Col 2: Blue Side Player */}
+                    <div className="flex items-center justify-between gap-4 min-w-0">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-[28px] font-black text-white truncate leading-tight">
+                            {pA?.displayName ?? "—"}
+                          </span>
+                          <OffroleBadge status={pA?.offroleStatus} compact />
+                        </div>
+                        <div className={`text-[15px] font-bold ${soloA.className}`}>
+                          {soloA.label}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-x-6 gap-y-1">
-                        {(sA.length > 0 ? sA : sB).map((col, idx) => (
-                          <div
-                            key={col.key}
-                            className="flex items-center justify-between text-[15px] tabular-nums"
-                          >
-                            <span className="font-bold text-[#f0ede0]">
-                              {sA[idx]?.formatted ?? "—"}
-                            </span>
-                            <span className="text-[12px] font-bold uppercase text-[#8e9286]">
-                              {col.label}
-                            </span>
-                            <span className="font-bold text-[#f0ede0]">
-                              {sB[idx]?.formatted ?? "—"}
-                            </span>
-                          </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {pA?.topChampions.slice(0, 3).map((c) => (
+                          <img
+                            key={c.name}
+                            src={getChampionIconUrl(c.name, ddVersion)}
+                            alt={c.name}
+                            className="w-12 h-12 rounded-md border border-white/20 object-cover"
+                          />
                         ))}
                       </div>
                     </div>
 
-                    {/* Right Player */}
-                    <div className="flex items-center justify-between gap-4">
-                      {lane.playerB && lane.playerB.games > 0 && (
-                        <div className="text-left shrink-0">
-                          <div className="text-[28px] font-black text-[#f0c020] tabular-nums leading-none">
-                            {lane.playerB.leagueRating.toFixed(1)}
-                          </div>
-                          <div className="text-[12px] font-bold uppercase text-[#a6a89e]">
-                            rating
-                          </div>
-                        </div>
-                      )}
-                      <div className="min-w-0 text-right ml-auto">
-                        <div className="flex items-center justify-end gap-2.5">
-                          <OffroleBadge
-                            status={lane.playerB?.offroleStatus}
-                            compact
-                          />
-                          {lane.playerB?.roleRank && (
-                            <span className="px-2 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c] text-[15px] font-black text-[#f0c020]">
-                              #{lane.playerB.roleRank}
-                            </span>
-                          )}
-                          <span className="text-[28px] font-black text-white truncate">
-                            {lane.playerB?.displayName ?? "—"}
+                    {/* Col 3: Center Rank/Rating + 4 Role Stats with icons & notable thresholds */}
+                    <div className="border-x border-white/15 px-5 py-1 space-y-2">
+                      {/* Top Strip: Rank & Rating (division-wide gradients) */}
+                      <div className="grid grid-cols-2 gap-x-6 border-b border-white/10 pb-1.5 tabular-nums text-[19px]">
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                          <span
+                            style={{ color: rankColorA }}
+                            className="font-black"
+                          >
+                            {pA?.roleRank != null ? `#${pA.roleRank}` : "—"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[12px] font-bold uppercase text-[#a6a89e]">
+                            <Trophy className="w-3.5 h-3.5 text-[#f0c020]" />
+                            <span>Rank</span>
+                          </span>
+                          <span
+                            style={{ color: rankColorB }}
+                            className="font-black text-right"
+                          >
+                            {pB?.roleRank != null ? `#${pB.roleRank}` : "—"}
                           </span>
                         </div>
-                        <div className="flex items-center justify-end gap-2 mt-1">
-                          {lane.playerB?.topChampions.slice(0, 3).map((c) => (
-                            <img
-                              key={c.name}
-                              src={getChampionIconUrl(c.name, ddVersion)}
-                              alt={c.name}
-                              className="w-8 h-8 rounded border border-white/20"
-                            />
-                          ))}
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                          <span
+                            style={{
+                              color: pA && pA.games > 0 ? rankColorA : "#c7c5b8",
+                            }}
+                            className="font-black"
+                          >
+                            {pA && pA.games > 0
+                              ? pA.leagueRating.toFixed(1)
+                              : "—"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[12px] font-bold uppercase text-[#a6a89e]">
+                            <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020]" />
+                            <span>Rating</span>
+                          </span>
+                          <span
+                            style={{
+                              color: pB && pB.games > 0 ? rankColorB : "#c7c5b8",
+                            }}
+                            className="font-black text-right"
+                          >
+                            {pB && pB.games > 0
+                              ? pB.leagueRating.toFixed(1)
+                              : "—"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 2x2 Grid of 4 Role-Specific Stats */}
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+                        {(sA.length > 0 ? sA : sB).map((col, idx) => {
+                          const statA = sA[idx];
+                          const statB = sB[idx];
+                          const vA = statA?.value ?? null;
+                          const vB = statB?.value ?? null;
+                          const threshold =
+                            STAT_NOTABLE_DELTA[col.key] ??
+                            Number.POSITIVE_INFINITY;
+                          const isNotable =
+                            vA !== null &&
+                            vB !== null &&
+                            Math.abs(vA - vB) >= threshold;
+                          const aEdge = isNotable && vA! > vB!;
+                          const bEdge = isNotable && vB! > vA!;
+                          const mutedA = getMutedRoleStatColor(
+                            statA?.roleRank ?? null,
+                            statA?.roleTotal ?? 0
+                          );
+                          const mutedB = getMutedRoleStatColor(
+                            statB?.roleRank ?? null,
+                            statB?.roleTotal ?? 0
+                          );
+                          return (
+                            <div
+                              key={col.key}
+                              className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[19px] tabular-nums leading-tight"
+                            >
+                              <span
+                                style={
+                                  !isNotable && mutedA
+                                    ? { color: mutedA }
+                                    : undefined
+                                }
+                                className={`font-extrabold inline-flex items-center gap-1 ${
+                                  aEdge
+                                    ? "text-[#7cd438]"
+                                    : bEdge
+                                    ? "text-[#f87171]"
+                                    : "text-[#c7c5b8]"
+                                }`}
+                              >
+                                <span>{statA?.formatted ?? "—"}</span>
+                                {aEdge && (
+                                  <span className="text-[11px] text-[#7cd438]">
+                                    ◀
+                                  </span>
+                                )}
+                              </span>
+                              <span className="inline-flex items-center justify-center gap-1 text-[12px] font-bold uppercase text-[#a6a89e] whitespace-nowrap">
+                                {renderStatIcons(col.key, "w-3.5 h-3.5")}
+                                <span>{col.label}</span>
+                              </span>
+                              <span
+                                style={
+                                  !isNotable && mutedB
+                                    ? { color: mutedB }
+                                    : undefined
+                                }
+                                className={`font-extrabold inline-flex items-center justify-end gap-1 text-right ${
+                                  bEdge
+                                    ? "text-[#7cd438]"
+                                    : aEdge
+                                    ? "text-[#f87171]"
+                                    : "text-[#c7c5b8]"
+                                }`}
+                              >
+                                {bEdge && (
+                                  <span className="text-[11px] text-[#7cd438]">
+                                    ▶
+                                  </span>
+                                )}
+                                <span>{statB?.formatted ?? "—"}</span>
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Col 4: Red Side Player */}
+                    <div className="flex items-center justify-between gap-4 min-w-0">
+                      <div className="flex items-center gap-2 shrink-0">
+                        {pB?.topChampions.slice(0, 3).map((c) => (
+                          <img
+                            key={c.name}
+                            src={getChampionIconUrl(c.name, ddVersion)}
+                            alt={c.name}
+                            className="w-12 h-12 rounded-md border border-white/20 object-cover"
+                          />
+                        ))}
+                      </div>
+                      <div className="min-w-0 text-right space-y-1 ml-auto">
+                        <div className="flex items-center justify-end gap-2.5">
+                          <OffroleBadge status={pB?.offroleStatus} compact />
+                          <span className="text-[28px] font-black text-white truncate leading-tight">
+                            {pB?.displayName ?? "—"}
+                          </span>
+                        </div>
+                        <div className={`text-[15px] font-bold ${soloB.className}`}>
+                          {soloB.label}
                         </div>
                       </div>
                     </div>
@@ -514,6 +923,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
           {scene === "lanes" && matchup && laneFocus !== "all" && (() => {
             const lane = matchup.lanes.find((l) => l.role === laneFocus);
             if (!lane) return null;
+            const meta = getRoleMeta(lane.role);
             const pA = lane.playerA;
             const pB = lane.playerB;
             const splashA = pA?.topChampions[0]?.name
@@ -522,11 +932,30 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
             const splashB = pB?.topChampions[0]?.name
               ? getChampionCenteredSplashUrl(pB.topChampions[0].name)
               : null;
+            const soloA = formatSoloRank(
+              pA?.soloTier ?? null,
+              pA?.soloRank ?? null,
+              pA?.soloLp ?? null
+            );
+            const soloB = formatSoloRank(
+              pB?.soloTier ?? null,
+              pB?.soloRank ?? null,
+              pB?.soloLp ?? null
+            );
+            const rankColorA =
+              pA?.roleRank != null
+                ? `rgb(${getRoleRankRgb(pA.roleRank, Math.max(pA.roleTotal, 1)).join(", ")})`
+                : "#c7c5b8";
+            const rankColorB =
+              pB?.roleRank != null
+                ? `rgb(${getRoleRankRgb(pB.roleRank, Math.max(pB.roleTotal, 1)).join(", ")})`
+                : "#c7c5b8";
             const cols = pA?.roleStats.length ? pA.roleStats : pB?.roleStats ?? [];
+
             return (
-              <div className="flex-1 grid grid-cols-[1fr_420px_1fr] gap-6 items-stretch">
-                {/* Player A Splash Card */}
-                <div className="relative rounded-xl border-2 border-[#c89b3c]/70 overflow-hidden bg-[#181d1b] flex flex-col justify-end p-7">
+              <div className="flex-1 grid grid-cols-[1fr_520px_1fr] gap-6 items-stretch min-h-0">
+                {/* Player A Splash Card (Blue Side) */}
+                <div className="relative rounded-xl border-2 border-[#3b82f6]/65 overflow-hidden bg-[#181d1b] flex flex-col justify-between p-7">
                   {splashA && (
                     <img
                       src={splashA}
@@ -534,60 +963,156 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       className="absolute inset-0 w-full h-full object-cover opacity-40"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0e1311] via-[#0e1311]/75 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0e1311] via-[#0e1311]/70 to-[#0e1311]/45" />
+
+                  <div className="relative z-10 flex items-center gap-3">
+                    {matchup.teamA.logoUrl && (
+                      <img
+                        src={matchup.teamA.logoUrl}
+                        alt={matchup.teamA.teamName}
+                        className="w-11 h-11 object-contain drop-shadow"
+                      />
+                    )}
+                    <div>
+                      <span className="inline-flex px-2 py-0.5 rounded bg-[#3b82f6]/25 border border-[#3b82f6]/50 text-[12px] font-extrabold uppercase tracking-wider text-[#93c5fd]">
+                        Blue Side
+                      </span>
+                      <div className="text-[20px] font-extrabold text-white leading-tight mt-0.5">
+                        {matchup.teamA.teamName}
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="relative z-10 space-y-3">
-                    <div className="text-[20px] font-bold text-[#c7c5b8]">
-                      {matchup.teamA.teamName}
-                    </div>
-                    <div className="wow-heading text-[52px] font-black text-white leading-none">
-                      {pA?.displayName ?? "—"}
-                    </div>
                     <div className="flex items-center gap-3">
-                      {pA?.roleRank && (
-                        <span className="px-3 py-1 rounded bg-[#2a2210] border border-[#c89b3c] text-[20px] font-black text-[#f0c020]">
-                          #{pA.roleRank} {lane.roleLabel}
-                        </span>
-                      )}
+                      <div className="wow-heading text-[54px] font-black text-white leading-none">
+                        {pA?.displayName ?? "—"}
+                      </div>
+                      <OffroleBadge status={pA?.offroleStatus} compact />
+                    </div>
+                    <div className="flex items-center gap-4 text-[20px] font-bold">
+                      <span className={soloA.className}>{soloA.label}</span>
                       {pA && pA.games > 0 && (
-                        <span className="text-[24px] font-black text-[#7cd438] tabular-nums">
-                          {pA.leagueRating.toFixed(1)} rating
+                        <span className="text-[#c7c5b8] tabular-nums">
+                          {pA.wins}–{pA.losses} (
+                          {Math.round((pA.wins / pA.games) * 100)}%)
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2.5 pt-2">
+                    <div className="flex flex-wrap items-center gap-2.5 pt-2">
                       {pA?.topChampions.slice(0, 3).map((c) => (
                         <div
                           key={c.name}
-                          className="flex items-center gap-2 px-3 py-1.5 rounded bg-black/65 border border-white/15 text-[16px] font-bold text-[#f0ede0]"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-black/70 border border-white/15 text-[16px] font-bold text-[#f0ede0]"
                         >
                           <img
                             src={getChampionIconUrl(c.name, ddVersion)}
                             alt={c.name}
-                            className="w-7 h-7 rounded"
+                            className="w-9 h-9 rounded object-cover"
                           />
-                          <span>{c.name}</span>
+                          <div>
+                            <div className="leading-tight">{c.name}</div>
+                            <div className="text-[12px] text-[#a6a89e] tabular-nums">
+                              {c.wins}W–{c.games - c.wins}L
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
                 </div>
 
-                {/* Center Role Stat Duel */}
-                <div className="rounded-xl bg-black/55 border border-white/15 p-6 flex flex-col justify-center gap-6">
-                  {cols.map((col, idx) => (
-                    <OverlayBar
-                      key={col.key}
-                      label={col.label}
-                      leftDisplay={pA?.roleStats[idx]?.formatted ?? "—"}
-                      rightDisplay={pB?.roleStats[idx]?.formatted ?? "—"}
-                      leftVal={pA?.roleStats[idx]?.value ?? null}
-                      rightVal={pB?.roleStats[idx]?.value ?? null}
+                {/* Center Role Stat Duel (fills full height cleanly) */}
+                <div className="rounded-xl bg-black/55 border border-white/15 p-7 flex flex-col justify-between gap-5">
+                  <div className="flex items-center justify-center gap-3 border-b border-white/10 pb-4">
+                    <img
+                      src={meta.icon}
+                      alt={meta.label}
+                      className="w-10 h-10 object-contain"
                     />
-                  ))}
+                    <span className="text-[22px] font-black uppercase tracking-widest text-[#f0c020]">
+                      {meta.label} Matchup
+                    </span>
+                  </div>
+
+                  {/* Positional Rank & Rankr Rating Hero Rows */}
+                  <div className="grid grid-cols-2 gap-4 border-b border-white/10 pb-5">
+                    <div className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5 text-center space-y-1.5">
+                      <div className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                        <Trophy className="w-4 h-4 text-[#f0c020]" />
+                        <span>Role Rank</span>
+                      </div>
+                      <div className="flex items-center justify-between px-3 text-[30px] font-black tabular-nums leading-none">
+                        <span style={{ color: rankColorA }}>
+                          {pA?.roleRank != null ? `#${pA.roleRank}` : "—"}
+                        </span>
+                        <span className="text-[15px] text-[#6e7268]">vs</span>
+                        <span style={{ color: rankColorB }}>
+                          {pB?.roleRank != null ? `#${pB.roleRank}` : "—"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5 text-center space-y-1.5">
+                      <div className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                        <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020]" />
+                        <span>Rankr Rating</span>
+                      </div>
+                      <div className="flex items-center justify-between px-2 text-[30px] font-black tabular-nums leading-none">
+                        <span
+                          style={{
+                            color: pA && pA.games > 0 ? rankColorA : "#c7c5b8",
+                          }}
+                        >
+                          {pA && pA.games > 0
+                            ? pA.leagueRating.toFixed(1)
+                            : "—"}
+                        </span>
+                        <span className="text-[15px] text-[#6e7268]">vs</span>
+                        <span
+                          style={{
+                            color: pB && pB.games > 0 ? rankColorB : "#c7c5b8",
+                          }}
+                        >
+                          {pB && pB.games > 0
+                            ? pB.leagueRating.toFixed(1)
+                            : "—"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4 Role-Specific Stat Bars with Notable Thresholds & Icons */}
+                  <div className="flex-1 flex flex-col justify-around gap-4">
+                    {cols.map((col, idx) => {
+                      const statA = pA?.roleStats[idx];
+                      const statB = pB?.roleStats[idx];
+                      return (
+                        <OverlayBar
+                          key={col.key}
+                          label={col.label}
+                          icon={renderStatIcons(col.key, "w-4 h-4")}
+                          minDelta={STAT_NOTABLE_DELTA[col.key] ?? 0}
+                          redOnLoss
+                          leftMutedColor={getMutedRoleStatColor(
+                            statA?.roleRank ?? null,
+                            statA?.roleTotal ?? 0
+                          )}
+                          rightMutedColor={getMutedRoleStatColor(
+                            statB?.roleRank ?? null,
+                            statB?.roleTotal ?? 0
+                          )}
+                          leftDisplay={statA?.formatted ?? "—"}
+                          rightDisplay={statB?.formatted ?? "—"}
+                          leftVal={statA?.value ?? null}
+                          rightVal={statB?.value ?? null}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {/* Player B Splash Card */}
-                <div className="relative rounded-xl border-2 border-[#c89b3c]/70 overflow-hidden bg-[#181d1b] flex flex-col justify-end p-7 text-right">
+                {/* Player B Splash Card (Red Side) */}
+                <div className="relative rounded-xl border-2 border-[#ef4444]/65 overflow-hidden bg-[#181d1b] flex flex-col justify-between p-7 text-right">
                   {splashB && (
                     <img
                       src={splashB}
@@ -595,38 +1120,59 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       className="absolute inset-0 w-full h-full object-cover opacity-40"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0e1311] via-[#0e1311]/75 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0e1311] via-[#0e1311]/70 to-[#0e1311]/45" />
+
+                  <div className="relative z-10 flex items-center justify-end gap-3">
+                    <div>
+                      <span className="inline-flex px-2 py-0.5 rounded bg-[#ef4444]/25 border border-[#ef4444]/50 text-[12px] font-extrabold uppercase tracking-wider text-[#fca5a5]">
+                        Red Side
+                      </span>
+                      <div className="text-[20px] font-extrabold text-white leading-tight mt-0.5">
+                        {matchup.teamB.teamName}
+                      </div>
+                    </div>
+                    {matchup.teamB.logoUrl && (
+                      <img
+                        src={matchup.teamB.logoUrl}
+                        alt={matchup.teamB.teamName}
+                        className="w-11 h-11 object-contain drop-shadow"
+                      />
+                    )}
+                  </div>
+
                   <div className="relative z-10 space-y-3">
-                    <div className="text-[20px] font-bold text-[#c7c5b8]">
-                      {matchup.teamB.teamName}
-                    </div>
-                    <div className="wow-heading text-[52px] font-black text-white leading-none">
-                      {pB?.displayName ?? "—"}
-                    </div>
                     <div className="flex items-center justify-end gap-3">
-                      {pB && pB.games > 0 && (
-                        <span className="text-[24px] font-black text-[#7cd438] tabular-nums">
-                          {pB.leagueRating.toFixed(1)} rating
-                        </span>
-                      )}
-                      {pB?.roleRank && (
-                        <span className="px-3 py-1 rounded bg-[#2a2210] border border-[#c89b3c] text-[20px] font-black text-[#f0c020]">
-                          #{pB.roleRank} {lane.roleLabel}
-                        </span>
-                      )}
+                      <OffroleBadge status={pB?.offroleStatus} compact />
+                      <div className="wow-heading text-[54px] font-black text-white leading-none">
+                        {pB?.displayName ?? "—"}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <div className="flex items-center justify-end gap-4 text-[20px] font-bold">
+                      {pB && pB.games > 0 && (
+                        <span className="text-[#c7c5b8] tabular-nums">
+                          {pB.wins}–{pB.losses} (
+                          {Math.round((pB.wins / pB.games) * 100)}%)
+                        </span>
+                      )}
+                      <span className={soloB.className}>{soloB.label}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
                       {pB?.topChampions.slice(0, 3).map((c) => (
                         <div
                           key={c.name}
-                          className="flex items-center gap-2 px-3 py-1.5 rounded bg-black/65 border border-white/15 text-[16px] font-bold text-[#f0ede0]"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-black/70 border border-white/15 text-[16px] font-bold text-[#f0ede0] text-left"
                         >
                           <img
                             src={getChampionIconUrl(c.name, ddVersion)}
                             alt={c.name}
-                            className="w-7 h-7 rounded"
+                            className="w-9 h-9 rounded object-cover"
                           />
-                          <span>{c.name}</span>
+                          <div>
+                            <div className="leading-tight">{c.name}</div>
+                            <div className="text-[12px] text-[#a6a89e] tabular-nums">
+                              {c.wins}W–{c.games - c.wins}L
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -638,104 +1184,199 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
 
           {/* SCENE 3: DRAFT INTEL */}
           {scene === "draft" && matchup && (
-            <div className="flex-1 grid grid-cols-3 gap-6">
-              {/* Team A Bans */}
-              <div className="rounded-xl bg-black/45 border border-white/15 p-6 space-y-4">
-                <div className="flex items-center gap-2.5 text-[22px] font-black uppercase text-[#f0c020] border-b border-white/15 pb-3">
-                  <Ban className="w-6 h-6 text-[#ff857a]" />
-                  <span>Banned vs {matchup.teamA.teamName}</span>
-                </div>
-                <div className="space-y-2.5">
-                  {matchup.draftIntel.teamABannedAgainst.map((b) => (
-                    <div
-                      key={b.name}
-                      className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-[#19201d] border border-[#ff857a]/30"
-                    >
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={getChampionIconUrl(b.name, ddVersion)}
-                          alt={b.name}
-                          className="w-11 h-11 rounded"
-                        />
-                        <span className="text-[22px] font-extrabold text-white">
-                          {b.name}
-                        </span>
-                      </div>
-                      <span className="text-[22px] font-black text-[#ff857a] tabular-nums">
-                        ×{b.total}
+            <div className="flex-1 grid grid-cols-3 gap-6 min-h-0">
+              {/* Team A Bans + Flex Picks */}
+              <div className="rounded-xl bg-black/45 border border-white/15 p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
+                    <div className="flex items-center gap-2.5 text-[20px] font-black uppercase text-[#ff857a] min-w-0">
+                      <Ban className="w-6 h-6 text-[#ff857a] shrink-0" />
+                      <span className="truncate">
+                        Banned vs {matchup.teamA.teamName}
                       </span>
                     </div>
-                  ))}
+                    {matchup.teamA.logoUrl && (
+                      <img
+                        src={matchup.teamA.logoUrl}
+                        alt={matchup.teamA.teamName}
+                        className="w-8 h-8 object-contain shrink-0"
+                      />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {matchup.draftIntel.teamABannedAgainst.map((b) => (
+                      <div
+                        key={b.name}
+                        className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg bg-[#19201d] border border-white/10"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={getChampionIconUrl(b.name, ddVersion)}
+                            alt={b.name}
+                            className="w-11 h-11 rounded object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[18px] font-extrabold text-white truncate leading-tight">
+                              {b.name}
+                            </div>
+                            <div className="text-[12px] font-bold text-[#8e9286] tabular-nums">
+                              {b.vsBlue}B · {b.vsRed}R
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[26px] font-black text-[#ff857a] tabular-nums shrink-0 leading-none">
+                          {b.total}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+
+                {matchup.draftIntel.teamAFlexPicks.length > 0 && (
+                  <div className="pt-4 border-t border-white/10 space-y-3">
+                    <div className="text-[15px] font-black uppercase tracking-wider text-[#93c5fd]">
+                      {matchup.teamA.teamName} Flex Picks
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {matchup.draftIntel.teamAFlexPicks.slice(0, 4).map((f) => (
+                        <div
+                          key={f.name}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-black/50 border border-[#3b82f6]/30"
+                        >
+                          <img
+                            src={getChampionIconUrl(f.name, ddVersion)}
+                            alt={f.name}
+                            className="w-9 h-9 rounded object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[15px] font-extrabold text-white truncate leading-tight">
+                              {f.name}
+                            </div>
+                            <div className="text-[12px] text-[#a6a89e] truncate">
+                              {f.players.map((p) => p.name).join(", ")}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Contested Picks */}
-              <div className="rounded-xl bg-black/45 border border-[#c89b3c]/50 p-6 space-y-4">
-                <div className="text-[22px] font-black uppercase text-[#f0c020] border-b border-white/15 pb-3 text-center">
-                  Contested Pool Overlaps
+              {/* Center: Contested Champions */}
+              <div className="rounded-xl bg-black/45 border border-[#c89b3c]/50 p-6 flex flex-col gap-4">
+                <div className="text-[20px] font-black uppercase text-[#f0c020] border-b border-white/15 pb-3 text-center">
+                  Contested Champions
                 </div>
-                <div className="space-y-2.5">
-                  {matchup.draftIntel.contestedChampions.slice(0, 7).map((c) => (
-                    <div
-                      key={c.name}
-                      className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5 rounded-lg bg-[#19201d] border border-white/10"
-                    >
-                      <span className="text-[16px] font-bold text-[#c7c5b8] truncate">
-                        {c.teamAPlayers.map((p) => p.name).join(", ")}
-                      </span>
-                      <span className="inline-flex items-center gap-2 text-[18px] font-black text-[#f0c020]">
+                <div className="flex-1 flex flex-col justify-around gap-2.5">
+                  {matchup.draftIntel.contestedChampions
+                    .slice(0, 8)
+                    .map((c) => (
+                      <div
+                        key={c.name}
+                        className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 py-2 rounded-lg bg-[#19201d] border border-white/10"
+                      >
+                        <span className="text-[18px] font-bold text-[#e8e5d8] leading-tight">
+                          {c.teamAPlayers.map((p) => p.name).join(", ")}
+                        </span>
                         <img
                           src={getChampionIconUrl(c.name, ddVersion)}
                           alt={c.name}
-                          className="w-9 h-9 rounded"
+                          className="w-11 h-11 rounded-md border border-[#c89b3c]/60 object-cover shrink-0"
                         />
-                        <span>{c.name}</span>
-                      </span>
-                      <span className="text-[16px] font-bold text-[#c7c5b8] truncate text-right">
-                        {c.teamBPlayers.map((p) => p.name).join(", ")}
-                      </span>
-                    </div>
-                  ))}
+                        <span className="text-[18px] font-bold text-[#e8e5d8] text-right leading-tight">
+                          {c.teamBPlayers.map((p) => p.name).join(", ")}
+                        </span>
+                      </div>
+                    ))}
                 </div>
               </div>
 
-              {/* Team B Bans */}
-              <div className="rounded-xl bg-black/45 border border-white/15 p-6 space-y-4">
-                <div className="flex items-center gap-2.5 text-[22px] font-black uppercase text-[#f0c020] border-b border-white/15 pb-3">
-                  <Ban className="w-6 h-6 text-[#ff857a]" />
-                  <span>Banned vs {matchup.teamB.teamName}</span>
-                </div>
-                <div className="space-y-2.5">
-                  {matchup.draftIntel.teamBBannedAgainst.map((b) => (
-                    <div
-                      key={b.name}
-                      className="flex items-center justify-between px-4 py-2.5 rounded-lg bg-[#19201d] border border-[#ff857a]/30"
-                    >
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={getChampionIconUrl(b.name, ddVersion)}
-                          alt={b.name}
-                          className="w-11 h-11 rounded"
-                        />
-                        <span className="text-[22px] font-extrabold text-white">
-                          {b.name}
-                        </span>
-                      </div>
-                      <span className="text-[22px] font-black text-[#ff857a] tabular-nums">
-                        ×{b.total}
+              {/* Team B Bans + Flex Picks */}
+              <div className="rounded-xl bg-black/45 border border-white/15 p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
+                    <div className="flex items-center gap-2.5 text-[20px] font-black uppercase text-[#ff857a] min-w-0">
+                      <Ban className="w-6 h-6 text-[#ff857a] shrink-0" />
+                      <span className="truncate">
+                        Banned vs {matchup.teamB.teamName}
                       </span>
                     </div>
-                  ))}
+                    {matchup.teamB.logoUrl && (
+                      <img
+                        src={matchup.teamB.logoUrl}
+                        alt={matchup.teamB.teamName}
+                        className="w-8 h-8 object-contain shrink-0"
+                      />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    {matchup.draftIntel.teamBBannedAgainst.map((b) => (
+                      <div
+                        key={b.name}
+                        className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-lg bg-[#19201d] border border-white/10"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={getChampionIconUrl(b.name, ddVersion)}
+                            alt={b.name}
+                            className="w-11 h-11 rounded object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[18px] font-extrabold text-white truncate leading-tight">
+                              {b.name}
+                            </div>
+                            <div className="text-[12px] font-bold text-[#8e9286] tabular-nums">
+                              {b.vsBlue}B · {b.vsRed}R
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[26px] font-black text-[#ff857a] tabular-nums shrink-0 leading-none">
+                          {b.total}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+
+                {matchup.draftIntel.teamBFlexPicks.length > 0 && (
+                  <div className="pt-4 border-t border-white/10 space-y-3">
+                    <div className="text-[15px] font-black uppercase tracking-wider text-[#fca5a5]">
+                      {matchup.teamB.teamName} Flex Picks
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {matchup.draftIntel.teamBFlexPicks.slice(0, 4).map((f) => (
+                        <div
+                          key={f.name}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-black/50 border border-[#ef4444]/30"
+                        >
+                          <img
+                            src={getChampionIconUrl(f.name, ddVersion)}
+                            alt={f.name}
+                            className="w-9 h-9 rounded object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-[15px] font-extrabold text-white truncate leading-tight">
+                              {f.name}
+                            </div>
+                            <div className="text-[12px] text-[#a6a89e] truncate">
+                              {f.players.map((p) => p.name).join(", ")}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
 
           {/* SCENE 4: DIVISION STANDINGS */}
           {scene === "standings" && (
-            <div className="flex-1 flex flex-col justify-center">
-              <div className="rounded-xl bg-black/50 border border-white/15 overflow-hidden">
-                <div className="grid grid-cols-[90px_1fr_180px_180px_140px_140px] px-8 py-3.5 bg-black/60 border-b border-white/15 text-[15px] font-black uppercase tracking-widest text-[#a6a89e]">
+            <div className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 rounded-xl bg-black/50 border border-white/15 overflow-hidden flex flex-col">
+                <div className="grid grid-cols-[100px_1fr_180px_180px_150px_150px] px-8 py-4 bg-black/60 border-b border-white/15 text-[15px] font-black uppercase tracking-widest text-[#a6a89e] shrink-0">
                   <span>Seed</span>
                   <span>Team</span>
                   <span className="text-center">Series</span>
@@ -743,15 +1384,15 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                   <span className="text-center">Win %</span>
                   <span className="text-right">Streak</span>
                 </div>
-                <div className="divide-y divide-white/10">
+                <div className="flex-1 flex flex-col divide-y divide-white/10">
                   {standings.slice(0, 10).map((row) => {
-                    const isPlaying =
-                      row.teamId === channel.team_a_id ||
-                      row.teamId === channel.team_b_id;
+                    const isTeamA = row.teamId === channel.team_a_id;
+                    const isTeamB = row.teamId === channel.team_b_id;
+                    const isPlaying = isTeamA || isTeamB;
                     return (
                       <div
                         key={row.teamId}
-                        className={`grid grid-cols-[90px_1fr_180px_180px_140px_140px] items-center px-8 py-3.5 text-[24px] tabular-nums ${
+                        className={`flex-1 grid grid-cols-[100px_1fr_180px_180px_150px_150px] items-center px-8 text-[26px] tabular-nums ${
                           isPlaying
                             ? "bg-[#f0c020]/15 border-l-4 border-l-[#f0c020]"
                             : ""
@@ -765,7 +1406,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                             <img
                               src={row.logoUrl}
                               alt={row.teamName}
-                              className="w-10 h-10 object-contain shrink-0"
+                              className="w-11 h-11 object-contain shrink-0"
                             />
                           )}
                           <span
@@ -775,8 +1416,24 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                           >
                             {row.teamName}
                           </span>
+                          {isTeamA && (
+                            <span className="px-2 py-0.5 rounded bg-[#3b82f6]/20 border border-[#3b82f6]/50 text-[12px] font-extrabold uppercase tracking-wider text-[#93c5fd] shrink-0">
+                              Blue
+                            </span>
+                          )}
+                          {isTeamB && (
+                            <span className="px-2 py-0.5 rounded bg-[#ef4444]/20 border border-[#ef4444]/50 text-[12px] font-extrabold uppercase tracking-wider text-[#fca5a5] shrink-0">
+                              Red
+                            </span>
+                          )}
                         </div>
-                        <span className="text-center font-black text-white">
+                        <span
+                          className={`text-center font-black ${
+                            row.seriesWins >= row.seriesLosses
+                              ? "text-[#7cd438]"
+                              : "text-[#ff857a]"
+                          }`}
+                        >
                           {row.seriesWins}–{row.seriesLosses}
                         </span>
                         <span className="text-center font-bold text-[#c7c5b8]">
@@ -785,20 +1442,15 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                         <span className="text-center font-bold text-[#c7c5b8]">
                           {Math.round(row.winRate)}%
                         </span>
-                        <span
-                          className={`text-right font-black ${
-                            row.seriesStreak > 0
-                              ? "text-[#7cd438]"
-                              : row.seriesStreak < 0
-                              ? "text-[#ff857a]"
-                              : "text-[#8e9286]"
-                          }`}
-                        >
-                          {row.seriesStreak > 0
-                            ? `W${row.seriesStreak}`
-                            : row.seriesStreak < 0
-                            ? `L${Math.abs(row.seriesStreak)}`
-                            : "—"}
+                        <span className="flex items-center justify-end font-black">
+                          {row.seriesStreak >= 2 ? (
+                            <span className="inline-flex items-center gap-1 text-[#fb923c]">
+                              <Flame className="w-6 h-6 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
+                              <span>{row.seriesStreak}</span>
+                            </span>
+                          ) : (
+                            <span className="text-[#8e9286]">—</span>
+                          )}
                         </span>
                       </div>
                     );
