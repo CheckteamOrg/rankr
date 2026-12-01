@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bold,
   ChevronDown,
+  ExternalLink,
   Eye,
   Heading2,
   Heading3,
@@ -31,6 +33,7 @@ import { formatBlockedMessage } from "@/utils/contentModeration";
 import { getLeaguePrefix as formatLeaguePrefix } from "@/utils/formatters";
 import { RetroWindow } from "@/components/RetroWindow";
 import { BlogMarkdown } from "@/components/BlogMarkdown";
+import { EditorStatusPill } from "@/components/EditorStatusPill";
 import type { Blog, Season } from "@/types/database";
 
 interface BlogEditorProps {
@@ -131,6 +134,13 @@ export function BlogEditor({
   }, [imageMenuOpen]);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [blogStatus, setBlogStatus] = useState<"draft" | "published" | null>(
+    initialBlog?.status === "published"
+      ? "published"
+      : initialBlog?.status === "draft"
+      ? "draft"
+      : null
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -260,7 +270,7 @@ export function BlogEditor({
     }
 
     const useServerPublish =
-      targetStatus === "published" || initialBlog?.status === "published";
+      targetStatus === "published" || blogStatus === "published";
 
     if (useServerPublish) {
       if (targetStatus === "published") {
@@ -308,6 +318,7 @@ export function BlogEditor({
       if (savedId) setBlogId(savedId);
 
       if (targetStatus === "published" && savedId) {
+        setBlogStatus("published");
         router.push(`/blog/${savedId}`);
         router.refresh();
         return;
@@ -315,7 +326,13 @@ export function BlogEditor({
 
       setSaving(false);
       setPublishing(false);
-      setStatusMsg("Reverted to draft.");
+      setBlogStatus("draft");
+      setStatusMsg(
+        `Reverted to draft at ${new Date().toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        })}`
+      );
       router.refresh();
       return;
     }
@@ -372,7 +389,13 @@ export function BlogEditor({
     }
 
     setSaving(false);
-    setStatusMsg("Draft saved.");
+    setBlogStatus("draft");
+    setStatusMsg(
+      `Draft saved at ${new Date().toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      })}`
+    );
     router.refresh();
   }
 
@@ -774,15 +797,10 @@ export function BlogEditor({
             {errorMsg}
           </div>
         )}
-        {statusMsg && (
-          <div className="xp-inset border-[#7cd438]/50 bg-[#14301a]/50 px-3 py-2 text-xs text-[#7cd438]">
-            {statusMsg}
-          </div>
-        )}
 
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div>
+          <div className="flex flex-wrap items-center gap-2 min-h-[28px]">
             {blogId && initialBlog && (
               <button
                 type="button"
@@ -815,9 +833,28 @@ export function BlogEditor({
                 <span>Delete</span>
               </button>
             )}
+            <EditorStatusPill feedbackText={statusMsg} status={blogStatus} />
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            {blogId && blogStatus === "published" && (
+              <Link
+                href={`/blog/${blogId}`}
+                className="xp-btn text-xs px-3 py-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>View Published Blog</span>
+              </Link>
+            )}
+            {blogId && blogStatus === "draft" && (
+              <Link
+                href={`/blog/${blogId}`}
+                className="xp-btn text-xs px-3 py-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>View Saved Draft</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => persistBlog("draft")}
@@ -825,7 +862,13 @@ export function BlogEditor({
               className="xp-btn text-xs px-3 py-1.5"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "Saving..." : "Save Draft"}</span>
+              <span>
+                {saving
+                  ? "Saving..."
+                  : blogStatus === "published"
+                  ? "Save Draft (Unpublish)"
+                  : "Save Draft"}
+              </span>
             </button>
             <button
               type="button"
@@ -837,7 +880,7 @@ export function BlogEditor({
               <span>
                 {publishing
                   ? "Publishing..."
-                  : initialBlog?.status === "published"
+                  : blogStatus === "published"
                   ? "Update Published Blog"
                   : "Publish Blog"}
               </span>

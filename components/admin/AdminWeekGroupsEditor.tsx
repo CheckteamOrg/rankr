@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Calendar, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import type { StatsWeekGroup } from "@/types/database";
@@ -34,8 +34,43 @@ export function AdminWeekGroupsEditor({
   const [rows, setRows] = useState<EditableRow[]>(() =>
     toEditable(initialGroups)
   );
+  const [sourceMode, setSourceMode] = useState<"custom" | "auto">(
+    initialGroups && initialGroups.length > 0 ? "custom" : "auto"
+  );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (initialGroups && initialGroups.length > 0) {
+      setRows(toEditable(initialGroups));
+      setSourceMode("custom");
+      return;
+    }
+    setSourceMode("auto");
+    async function loadDerived() {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("season_matches")
+        .select("stage, round_number, scheduled_at")
+        .eq("season_id", seasonId);
+      if (cancelled || error) return;
+      const derived = deriveWeekGroupsFromSchedule(
+        (data ?? []) as {
+          stage: string;
+          round_number: number;
+          scheduled_at: string | null;
+        }[]
+      );
+      if (!cancelled) {
+        setRows(toEditable(derived));
+      }
+    }
+    void loadDerived();
+    return () => {
+      cancelled = true;
+    };
+  }, [seasonId, initialGroups]);
 
   async function handleAutoFill() {
     setBusy(true);
@@ -102,6 +137,7 @@ export function AdminWeekGroupsEditor({
         body: JSON.stringify({ seasonId, scope: "all" }),
       }).catch(() => {});
       onSaved?.(payload);
+      setSourceMode(payload ? "custom" : "auto");
       setMsg(
         payload
           ? `Saved ${payload.length} custom week group(s) for Players of the Week.`
@@ -161,8 +197,20 @@ export function AdminWeekGroupsEditor({
       </div>
 
       <p className="text-[11px] text-[#a6a89e]">
-        Optional override for rescheduled games or multi-round Bo1 weeks (e.g.{" "}
-        <code>Week 1 → 1, 2, 3</code>). Leave empty to auto-group by schedule dates.
+        {sourceMode === "auto" && rows.length > 0 ? (
+          <>
+            Showing active schedule-derived week groupings (not yet saved as a
+            custom override). Edit any row and click{" "}
+            <strong className="text-[#f0ede0]">Save Weeks</strong> to lock in
+            custom groupings.
+          </>
+        ) : (
+          <>
+            Optional override for rescheduled games or multi-round Bo1 weeks
+            (e.g. <code>Week 1 → 1, 2, 3</code>). Leave empty to auto-group by
+            schedule dates.
+          </>
+        )}
       </p>
 
       {rows.length > 0 && (

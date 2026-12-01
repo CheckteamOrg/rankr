@@ -33,6 +33,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { EditorStatusPill } from "@/components/EditorStatusPill";
 import { createClient } from "@/utils/supabase/client";
 import { formatBlockedMessage } from "@/utils/contentModeration";
 import type {
@@ -1685,7 +1686,7 @@ export function PlayerTierEditor({
         text: `Draft saved at ${new Date().toLocaleTimeString([], {
           hour: "numeric",
           minute: "2-digit",
-        })}.`,
+        })}`,
       });
       router.refresh();
     } catch (err) {
@@ -2099,25 +2100,12 @@ export function PlayerTierEditor({
         {/* Action Bar */}
         <div className="mb-4 pb-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[28px]">
-            {message?.type === "success" ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold bg-[#173b24] border border-[#3a804d] text-[#7cd438] rounded">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>{message.text}</span>
-              </span>
-            ) : ballotStatus === "published" ? (
-              <span className="text-xs font-bold text-[#7cd438]">
-                ● Published ({totalPlacedPlayers} players tiered)
-              </span>
-            ) : ballotStatus === "draft" ? (
-              <span className="text-xs text-[#a6a89e]">
-                ● Draft saved ({totalPlacedPlayers} players tiered)
-              </span>
-            ) : (
-              <span className="text-xs text-[#a6a89e]">
-                {totalPlacedPlayers} of {availablePlayers.length} players tiered
-                (partial tiers allowed)
-              </span>
-            )}
+            <EditorStatusPill
+              feedbackText={message?.type === "success" ? message.text : null}
+              status={ballotStatus}
+              detailText={`${totalPlacedPlayers} players tiered`}
+              emptyText={`${totalPlacedPlayers} of ${availablePlayers.length} players tiered (partial tiers allowed)`}
+            />
           </div>
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -2128,6 +2116,15 @@ export function PlayerTierEditor({
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>View Published Tier List</span>
+              </Link>
+            )}
+            {existingBallotId && ballotStatus === "draft" && (
+              <Link
+                href={`/tierlist/${existingBallotId}`}
+                className="xp-btn text-xs"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>View Saved Draft</span>
               </Link>
             )}
             <button

@@ -318,7 +318,6 @@ export async function PlayerStatsContent({
                 <span className="text-sm tabular-nums text-[#a6a89e]">
                   {soloPlayer.riotId}
                 </span>
-                <OffroleBadge status={soloPlayer.offroleStatus} />
               </div>
               <div className="mt-1 space-y-0.5 text-sm">
                 {soloPlayer.teamId ? (
@@ -356,11 +355,14 @@ export async function PlayerStatsContent({
                   </span>{" "}
                   • {leaguePrefix} {ctx.seasonName}
                 </div>
-                <div className="font-bold text-[#a6a89e]">
-                  Current Rank:{" "}
-                  <span className={styledRank.className}>
-                    {styledRank.label}
+                <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
+                  <span>
+                    Current Rank:{" "}
+                    <span className={styledRank.className}>
+                      {styledRank.label}
+                    </span>
                   </span>
+                  <OffroleBadge status={soloPlayer.offroleStatus} compact />
                 </div>
               </div>
             </div>
