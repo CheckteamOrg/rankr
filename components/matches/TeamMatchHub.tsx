@@ -593,7 +593,7 @@ export function TeamMatchHub({
       {/* Consensus/Stats-Style Season, Division & Team Selectors */}
       <div
         ref={selectorContainerRef}
-        className="grid grid-cols-1 md:grid-cols-3 gap-3"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3"
       >
         {/* Season Selector Card */}
         <div className="relative">
@@ -1333,7 +1333,7 @@ export function TeamMatchHub({
               <ExternalLink className="w-3.5 h-3.5 text-[#a6a89e] group-hover:text-[#f0c020] shrink-0" />
             </Link>
 
-            <div className="space-y-1">
+            <div className="grid grid-cols-1 sm:grid-cols-5 lg:grid-cols-1 gap-1.5">
               {(() => {
                 const captainClean = myTeam.captain?.trim().toLowerCase() ?? "";
                 const captainShort = captainClean.split("#")[0].trim();
@@ -1356,14 +1356,14 @@ export function TeamMatchHub({
                       return (
                         <div
                           key={`${slot.role}-${idx}`}
-                          className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-white/10 text-xs"
+                          className="flex items-center gap-1.5 lg:gap-2 px-2 lg:px-2.5 py-1.5 rounded bg-black/35 border border-white/10 text-xs min-w-0"
                         >
                           <img
                             src={meta.icon}
                             alt={meta.label}
                             className="w-4 h-4 object-contain shrink-0"
                           />
-                          <span className="text-[10px] font-bold uppercase text-[#a6a89e] w-14 shrink-0">
+                          <span className="sm:hidden lg:inline text-[10px] font-bold uppercase text-[#a6a89e] w-14 shrink-0">
                             {meta.label}
                           </span>
                           {pHref ? (
@@ -1391,7 +1391,7 @@ export function TeamMatchHub({
                       );
                     })}
                     {myTeam.captain?.trim() && !captainMatchedInRoster && (
-                      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-[#f0c020]/25 text-xs">
+                      <div className="sm:col-span-5 lg:col-span-1 flex items-center gap-2 px-2.5 py-1.5 rounded bg-black/35 border border-[#f0c020]/25 text-xs">
                         <img
                           src={CAPTAIN_ICON}
                           alt="Captain"
@@ -1442,7 +1442,7 @@ export function TeamMatchHub({
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-3 px-2.5 py-2.5 md:px-4 md:py-2.5 rounded bg-black/35 border text-xs ${
+                    className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 lg:gap-3 px-2.5 py-2.5 md:px-4 md:py-2.5 rounded bg-black/35 border text-xs ${
                       isSpotlight
                         ? "border-[#f0c020]/40 bg-[#f0c020]/5"
                         : "border-white/10"
@@ -1452,20 +1452,20 @@ export function TeamMatchHub({
                       {/* Row 1 on mobile / Left pills on desktop */}
                       <div className="flex items-center gap-2 md:gap-3 min-w-0">
                         {isSpotlight ? (
-                          <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] md:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                          <span className="w-[72px] lg:w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] lg:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
                             Next
                           </span>
                         ) : (
-                          <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                          <span className="w-[72px] lg:w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] lg:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                             Upcoming
                           </span>
                         )}
-                        <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                        <span className="min-w-[64px] lg:min-w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                           {m.round_label} · Bo{m.best_of}
                         </span>
                         <span
                           title={rowSide.title}
-                          className={`lg:hidden ml-auto px-2 py-1 rounded border text-[10px] font-extrabold uppercase shrink-0 whitespace-nowrap ${getSideBadgeClasses(
+                          className={`lg:hidden ml-auto sm:ml-0 px-2 py-1 rounded border text-[10px] font-extrabold uppercase shrink-0 whitespace-nowrap ${getSideBadgeClasses(
                             rowSide.tone
                           )}`}
                         >
@@ -1474,7 +1474,7 @@ export function TeamMatchHub({
                       </div>
 
                       {/* Row 2 on mobile (Opponent + Meta) / Inline on desktop */}
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:justify-start gap-1.5 sm:gap-3 lg:gap-3.5 min-w-0 lg:flex-1">
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-start gap-1.5 sm:gap-x-3 sm:gap-y-1 lg:flex-nowrap lg:gap-3.5 min-w-0 lg:flex-1">
                         <div className="lg:w-[175px] lg:shrink-0 flex items-center gap-2 min-w-0">
                           {opp?.logo_url && (
                             <img
@@ -1524,7 +1524,7 @@ export function TeamMatchHub({
                     </div>
 
                     {oppHref && (
-                      <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 pt-2 border-t border-white/10 lg:border-t-0 lg:pt-0 lg:gap-1.5 lg:shrink-0">
+                      <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/10 sm:shrink-0">
                         {nextWeekMatchIds.has(m.id) && opp && (
                           <Link
                             href={matchupStatsHref(
@@ -1532,7 +1532,7 @@ export function TeamMatchHub({
                               getScheduledMatchupParams(m, myTeam.id, opp.id)
                             )}
                             prefetch={false}
-                            className="xp-btn justify-center text-[11px] !px-2.5 !py-1.5 lg:!py-1 shrink-0"
+                            className="xp-btn justify-center text-[11px] !px-2.5 !py-1.5 sm:!py-1 shrink-0"
                           >
                             <Swords className="w-3 h-3 text-white shrink-0" />
                             <span>Matchup</span>
@@ -1541,7 +1541,7 @@ export function TeamMatchHub({
                         <Link
                           href={oppHref}
                           prefetch={false}
-                          className={`xp-btn justify-center text-[11px] !px-2.5 !py-1.5 lg:!py-1 shrink-0 ${
+                          className={`xp-btn justify-center text-[11px] !px-2.5 !py-1.5 sm:!py-1 shrink-0 ${
                             nextWeekMatchIds.has(m.id) && opp
                               ? ""
                               : "col-span-2 sm:col-span-1"
@@ -1618,9 +1618,9 @@ export function TeamMatchHub({
                     }}
                     className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer text-xs"
                   >
-                    <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 md:gap-2.5 lg:gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded border text-[10px] md:text-[11px] font-extrabold uppercase tabular-nums shrink-0 ${
+                        className={`w-[72px] lg:w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded border text-[10px] lg:text-[11px] font-extrabold uppercase tabular-nums shrink-0 ${
                           myWon
                             ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
                             : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
@@ -1628,15 +1628,15 @@ export function TeamMatchHub({
                       >
                         {myWon ? "WIN" : "LOSS"} · {myWins}-{oppWins}
                       </span>
-                      <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="min-w-[64px] lg:min-w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {s.roundLabel}
                       </span>
-                      <div className="flex-1 min-w-0 md:flex-none md:w-[190px] flex items-center gap-1.5 md:gap-2.5">
+                      <div className="flex-1 min-w-0 md:flex-none md:w-[148px] lg:w-[190px] flex items-center gap-1.5 lg:gap-2.5">
                         {oppTeam?.logo_url && (
                           <img
                             src={oppTeam.logo_url}
                             alt={oppName}
-                            className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
+                            className="w-5 h-5 lg:w-6 lg:h-6 object-contain shrink-0"
                           />
                         )}
                         {oppHref ? (
@@ -1655,26 +1655,26 @@ export function TeamMatchHub({
                         )}
                       </div>
 
-                      <div className="hidden lg:flex items-center justify-between gap-4 flex-1 min-w-0 pl-2">
+                      <div className="hidden sm:flex items-center justify-end md:justify-between gap-3 lg:gap-4 flex-1 min-w-0 pl-1 lg:pl-2">
                         {myChamps.length > 0 ? (
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="hidden md:flex items-center gap-1 lg:gap-1.5 shrink-0">
                             {myChamps.map((champ, cIdx) => (
                               <img
                                 key={`${s.seriesKey}-${champ}-${cIdx}`}
                                 src={getChampionIconUrl(champ, ddVersion)}
                                 alt={champ}
                                 title={champ}
-                                className="w-7 h-7 sm:w-8 sm:h-8 rounded border border-white/15 bg-black/60 object-cover"
+                                className="w-6 h-6 lg:w-8 lg:h-8 rounded border border-white/15 bg-black/60 object-cover"
                               />
                             ))}
                           </div>
                         ) : (
-                          <div />
+                          <div className="hidden md:block" />
                         )}
-                        <div className="flex items-center gap-5 shrink-0">
+                        <div className="flex items-center gap-2.5 lg:gap-5 shrink-0">
                           {mySide && (
                             <span
-                              className={`w-[56px] text-center px-2.5 py-1 rounded border text-[11px] font-extrabold uppercase shrink-0 ${
+                              className={`w-[50px] lg:w-[56px] text-center px-1.5 lg:px-2.5 py-1 rounded border text-[10px] lg:text-[11px] font-extrabold uppercase shrink-0 ${
                                 mySide === "Blue"
                                   ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
                                   : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
@@ -1685,14 +1685,14 @@ export function TeamMatchHub({
                           )}
                           {(myKills > 0 || oppKills > 0) && (
                             <span
-                              className="w-[80px] text-center text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
+                              className="w-[62px] lg:w-[80px] text-center text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
                               title="Team Kills vs Opponent Kills"
                             >
                               {myKills} - {oppKills}
                             </span>
                           )}
                           {s.avgDurationSec > 0 && (
-                            <span className="w-[56px] text-right text-xs text-[#a6a89e] tabular-nums shrink-0">
+                            <span className="w-[44px] lg:w-[56px] text-right text-xs text-[#a6a89e] tabular-nums shrink-0">
                               {formatDurationClock(s.avgDurationSec)}
                             </span>
                           )}
