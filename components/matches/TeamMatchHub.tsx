@@ -917,7 +917,7 @@ export function TeamMatchHub({
                   )}
                   <div className="min-w-0">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                      Viewing Team
+                      Team
                     </div>
                     <div className="text-sm font-extrabold text-white truncate">
                       {myTeam.name}
@@ -979,7 +979,7 @@ export function TeamMatchHub({
               )}
               <div className="min-w-0">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                  Viewing Team
+                  Team
                 </div>
                 <div className="text-sm font-extrabold text-white truncate">
                   {myTeam.name}

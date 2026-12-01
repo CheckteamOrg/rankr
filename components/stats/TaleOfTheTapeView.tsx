@@ -7,12 +7,21 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Ban,
+  Clock,
+  Coins,
+  Diff,
+  Eye,
   Flame,
   History,
   KeyRound,
+  Shield,
+  Sword,
+  Swords,
+  Trophy,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
+import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta } from "@/utils/roles";
@@ -107,6 +116,84 @@ function formatSoloRank(
   };
 }
 
+function CreepScoreIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12 2.2L20.5 13.5L12 21.8L3.5 13.5L12 2.2ZM7.4 11.4L10.6 12.6L9.1 14.9L7.4 11.4ZM16.6 11.4L14.9 14.9L13.4 12.6L16.6 11.4ZM10.4 15.8L12 18.4L13.6 15.8H10.4Z"
+      />
+    </svg>
+  );
+}
+
+function renderStatIcons(statKey: string): React.ReactNode {
+  const cls = "w-3.5 h-3.5 text-[#f0c020] shrink-0";
+  switch (statKey) {
+    case "kda":
+      return <Swords className={cls} />;
+    case "dpm":
+      return (
+        <>
+          <Flame className={cls} />
+          <Clock className={cls} />
+        </>
+      );
+    case "csPerMin":
+      return (
+        <>
+          <CreepScoreIcon className={cls} />
+          <Clock className={cls} />
+        </>
+      );
+    case "avgGoldDiff15":
+      return (
+        <>
+          <Coins className={cls} />
+          <Diff className={cls} />
+        </>
+      );
+    case "kpPct":
+      return (
+        <>
+          <TeamGroupIcon className={cls} />
+          <Sword className={cls} />
+        </>
+      );
+    case "visionPerMin":
+      return (
+        <>
+          <Eye className={cls} />
+          <Clock className={cls} />
+        </>
+      );
+    case "damageSharePct":
+      return (
+        <>
+          <TeamGroupIcon className={cls} />
+          <Flame className={cls} />
+        </>
+      );
+    case "gpm":
+      return (
+        <>
+          <Coins className={cls} />
+          <Clock className={cls} />
+        </>
+      );
+    case "assistsPerGame":
+      return <Shield className={cls} />;
+    default:
+      return null;
+  }
+}
+
 function getRoleRankRgb(
   rank: number,
   total: number
@@ -182,7 +269,7 @@ function ComparisonBar({
         >
           <span>{leftDisplay}</span>
           {leftBetter && (
-            <span className="text-[9px] text-[#7cd438]" aria-hidden="true">
+            <span className="text-[10px] text-[#7cd438]" aria-hidden="true">
               ◀
             </span>
           )}
@@ -196,7 +283,7 @@ function ComparisonBar({
           }`}
         >
           {rightBetter && (
-            <span className="text-[9px] text-[#7cd438]" aria-hidden="true">
+            <span className="text-[10px] text-[#7cd438]" aria-hidden="true">
               ▶
             </span>
           )}
@@ -249,20 +336,9 @@ function LanePlayerCell({
   }
   const solo = formatSoloRank(player.soloTier, player.soloRank, player.soloLp);
   const isRight = align === "right";
-  const rankRgb =
-    player.roleRank != null
-      ? getRoleRankRgb(player.roleRank, Math.max(player.roleTotal, 1))
-      : null;
-  const rankBadgeStyle = rankRgb
-    ? {
-        color: `rgb(${rankRgb[0]}, ${rankRgb[1]}, ${rankRgb[2]})`,
-        borderColor: `rgba(${rankRgb[0]}, ${rankRgb[1]}, ${rankRgb[2]}, 0.45)`,
-        backgroundColor: `rgba(${rankRgb[0]}, ${rankRgb[1]}, ${rankRgb[2]}, 0.12)`,
-      }
-    : undefined;
 
   return (
-    <div className={`space-y-2 ${isRight ? "text-right" : "text-left"}`}>
+    <div className={`space-y-2.5 ${isRight ? "text-right" : "text-left"}`}>
       <div
         className={`flex flex-wrap items-center gap-2 ${
           isRight ? "justify-end" : "justify-start"
@@ -271,33 +347,14 @@ function LanePlayerCell({
         <Link
           href={playerStatsHref(player.playerKey, "/stats", seasonSlug)}
           prefetch={false}
-          className="text-base sm:text-lg font-black text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate leading-tight"
+          className="text-xl sm:text-2xl font-black text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate leading-tight"
         >
           {player.displayName}
         </Link>
-        {player.roleRank != null && (
-          <span
-            style={rankBadgeStyle}
-            title={`#${player.roleRank} of ${Math.max(player.roleTotal, 1)} in division/role`}
-            className="px-2 py-0.5 rounded border text-xs font-extrabold tabular-nums"
-          >
-            #{player.roleRank}
-          </span>
-        )}
-        {player.games > 0 && (
-          <span
-            style={rankBadgeStyle}
-            title="Rankr Rating (vs division/role peers)"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-black tabular-nums"
-          >
-            <RankrLogoIcon className="w-3.5 h-3 shrink-0" />
-            <span>{player.leagueRating.toFixed(1)}</span>
-          </span>
-        )}
       </div>
 
       <div
-        className={`flex flex-wrap items-center gap-1.5 text-xs ${
+        className={`flex flex-wrap items-center gap-1.5 text-xs sm:text-sm ${
           isRight ? "justify-end" : "justify-start"
         }`}
       >
@@ -318,13 +375,13 @@ function LanePlayerCell({
             title={`${c.name} (${c.wins}W–${c.games - c.wins}L ${
               c.source === "league" ? "League" : "SoloQ"
             })`}
-            className="w-9 h-9 rounded border border-white/15 bg-black/50 overflow-hidden hover:border-[#f0c020]/70 transition shrink-0 block"
+            className="w-12 h-12 sm:w-14 sm:h-14 rounded-md border border-white/15 bg-black/50 overflow-hidden hover:border-[#f0c020]/70 transition shrink-0 block"
           >
             <img
               src={getChampionIconUrl(c.name, ddVersion)}
               alt={c.name}
-              width={36}
-              height={36}
+              width={56}
+              height={56}
               className="w-full h-full object-cover"
             />
           </Link>
@@ -564,14 +621,22 @@ export function TaleOfTheTapeView({
                     {leaguePrefix} {seasonName}
                     {divisionName ? ` • ${divisionName}` : ""}
                   </div>
+                  {(breakdown.roundLabel || breakdown.bestOf || !isSided) && (
+                    <div className="text-[11px] font-bold uppercase tracking-widest text-[#c7c5b8] mt-0.5">
+                      {[
+                        breakdown.roundLabel,
+                        breakdown.bestOf ? `Bo${breakdown.bestOf}` : null,
+                        !isSided ? "Sides TBD" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" • ")}
+                    </div>
+                  )}
                   <h1 className="wow-heading text-2xl sm:text-3xl font-black text-white tracking-wide leading-tight mt-0.5">
                     TALE OF THE TAPE
                   </h1>
                   <div className="text-[11px] font-bold uppercase tracking-widest text-[#c7c5b8]">
                     Matchup Breakdown
-                    {breakdown.roundLabel ? ` • ${breakdown.roundLabel}` : ""}
-                    {breakdown.bestOf ? ` • Bo${breakdown.bestOf}` : ""}
-                    {!isSided ? " • Sides TBD" : ""}
                   </div>
                   {breakdown.h2h.series.length > 0 && (
                     <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/50 border border-[#f0c020]/50 text-xs sm:text-sm font-extrabold text-[#f0c020] tabular-nums">
@@ -836,10 +901,20 @@ export function TaleOfTheTapeView({
                   const meta = getRoleMeta(lane.role);
                   const statsA = lane.playerA?.roleStats ?? [];
                   const statsB = lane.playerB?.roleStats ?? [];
+                  const pA = lane.playerA;
+                  const pB = lane.playerB;
+                  const rankColorA =
+                    pA?.roleRank != null
+                      ? `rgb(${getRoleRankRgb(pA.roleRank, Math.max(pA.roleTotal, 1)).join(", ")})`
+                      : undefined;
+                  const rankColorB =
+                    pB?.roleRank != null
+                      ? `rgb(${getRoleRankRgb(pB.roleRank, Math.max(pB.roleTotal, 1)).join(", ")})`
+                      : undefined;
                   return (
                     <div
                       key={lane.role}
-                      className="xp-inset p-3 grid grid-cols-1 lg:grid-cols-[1fr_250px_1fr] items-center gap-3"
+                      className="xp-inset px-4 sm:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[1fr_320px_1fr] xl:grid-cols-[1fr_360px_1fr] items-center gap-4"
                     >
                       <LanePlayerCell
                         player={lane.playerA}
@@ -848,9 +923,9 @@ export function TaleOfTheTapeView({
                         seasonSlug={seasonSlug}
                       />
 
-                      {/* Center Role + 4 Role-Specific Stat Comparisons */}
-                      <div className="border-y lg:border-y-0 lg:border-x border-white/10 py-2 lg:py-0 lg:px-3 space-y-1.5">
-                        <div className="flex items-center justify-center gap-2 pb-1 text-sm sm:text-base font-black uppercase tracking-wider text-[#f0c020]">
+                      {/* Center Role + Rank/Rating + 4 Role-Specific Stat Comparisons */}
+                      <div className="border-y lg:border-y-0 lg:border-x border-white/10 py-2.5 lg:py-0 lg:px-5 space-y-2">
+                        <div className="flex items-center justify-center gap-2 pb-1 text-base sm:text-lg font-black uppercase tracking-wider text-[#f0c020]">
                           <img
                             src={meta.icon}
                             alt={meta.label}
@@ -858,7 +933,63 @@ export function TaleOfTheTapeView({
                           />
                           <span>{meta.label}</span>
                         </div>
-                        <div className="space-y-1">
+
+                        {/* Role Rank & Rankr Rating Rows */}
+                        <div className="space-y-1 border-b border-white/10 pb-2">
+                          <div
+                            title="Positional Rank within division & role"
+                            className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 tabular-nums"
+                          >
+                            <span
+                              style={rankColorA ? { color: rankColorA } : undefined}
+                              className="text-sm sm:text-base font-black text-[#c7c5b8]"
+                            >
+                              {pA?.roleRank != null ? `#${pA.roleRank}` : "—"}
+                            </span>
+                            <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e]">
+                              <Trophy className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+                              <span>Rank</span>
+                            </span>
+                            <span
+                              style={rankColorB ? { color: rankColorB } : undefined}
+                              className="text-sm sm:text-base font-black text-right text-[#c7c5b8]"
+                            >
+                              {pB?.roleRank != null ? `#${pB.roleRank}` : "—"}
+                            </span>
+                          </div>
+                          <div
+                            title="Rankr Rating (vs division/role peers)"
+                            className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 tabular-nums"
+                          >
+                            <span
+                              style={
+                                pA && pA.games > 0 && rankColorA
+                                  ? { color: rankColorA }
+                                  : undefined
+                              }
+                              className="text-sm sm:text-base font-black text-[#c7c5b8]"
+                            >
+                              {pA && pA.games > 0 ? pA.leagueRating.toFixed(1) : "—"}
+                            </span>
+                            <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e]">
+                              <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020] shrink-0" />
+                              <span>Rating</span>
+                            </span>
+                            <span
+                              style={
+                                pB && pB.games > 0 && rankColorB
+                                  ? { color: rankColorB }
+                                  : undefined
+                              }
+                              className="text-sm sm:text-base font-black text-right text-[#c7c5b8]"
+                            >
+                              {pB && pB.games > 0 ? pB.leagueRating.toFixed(1) : "—"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* 4 Role-Specific Stat Rows */}
+                        <div className="space-y-1.5">
                           {(statsA.length > 0 ? statsA : statsB).map((col, idx) => {
                             const sA = statsA[idx];
                             const sB = statsB[idx];
@@ -870,21 +1001,22 @@ export function TaleOfTheTapeView({
                               <div
                                 key={col.key}
                                 title={col.title}
-                                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[11px] tabular-nums"
+                                className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 tabular-nums"
                               >
                                 <span
-                                  className={`font-bold ${
-                                    aBetter ? "text-[#7cd438]" : "text-[#c7c5b8]"
+                                  className={`text-sm sm:text-base font-extrabold ${
+                                    aBetter ? "text-[#7cd438]" : "text-[#d8d6ca]"
                                   }`}
                                 >
                                   {sA?.formatted ?? "—"}
                                 </span>
-                                <span className="text-[10px] font-bold uppercase text-[#8e9286]">
-                                  {col.label}
+                                <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e]">
+                                  {renderStatIcons(col.key)}
+                                  <span>{col.label}</span>
                                 </span>
                                 <span
-                                  className={`font-bold text-right ${
-                                    bBetter ? "text-[#7cd438]" : "text-[#c7c5b8]"
+                                  className={`text-sm sm:text-base font-extrabold text-right ${
+                                    bBetter ? "text-[#7cd438]" : "text-[#d8d6ca]"
                                   }`}
                                 >
                                   {sB?.formatted ?? "—"}
@@ -962,26 +1094,26 @@ export function TaleOfTheTapeView({
                     {breakdown.draftIntel.contestedChampions.slice(0, 6).map((c) => (
                       <div
                         key={c.name}
-                        className="grid grid-cols-[minmax(0,1fr)_128px_minmax(0,1fr)] items-center gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/10 text-xs"
+                        className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 py-1.5 rounded bg-black/40 border border-white/10 text-xs sm:text-[13px]"
                       >
-                        <span className="text-[#c7c5b8] truncate text-left">
+                        <span className="text-[#e8e5d8] font-semibold text-left leading-snug">
                           {c.teamAPlayers.map((p) => p.name).join(", ")}
                         </span>
                         <Link
                           href={championStatsHref(c.name, "/stats", seasonSlug)}
                           prefetch={false}
-                          className="flex items-center gap-1.5 font-extrabold text-[#f0c020] hover:underline min-w-0"
+                          title={c.name}
+                          className="w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0"
                         >
                           <img
                             src={getChampionIconUrl(c.name, ddVersion)}
                             alt={c.name}
-                            width={20}
-                            height={20}
-                            className="w-5 h-5 rounded-xs object-cover shrink-0"
+                            width={32}
+                            height={32}
+                            className="w-full h-full object-cover"
                           />
-                          <span className="truncate">{c.name}</span>
                         </Link>
-                        <span className="text-[#c7c5b8] truncate text-right">
+                        <span className="text-[#e8e5d8] font-semibold text-right leading-snug">
                           {c.teamBPlayers.map((p) => p.name).join(", ")}
                         </span>
                       </div>
