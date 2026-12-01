@@ -11,6 +11,8 @@ import {
   Palette,
   Plus,
   Radio,
+  RotateCcw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
@@ -34,6 +36,8 @@ interface BroadcastStudioClientProps {
   teams: Team[];
   upcomingMatches: SeasonMatch[];
   defaultTab?: "deck" | "guide";
+  demoMode?: boolean;
+  initialPayload?: BroadcastOverlayPayload | null;
 }
 
 export function BroadcastStudioClient({
@@ -43,6 +47,8 @@ export function BroadcastStudioClient({
   teams,
   upcomingMatches,
   defaultTab = "deck",
+  demoMode = false,
+  initialPayload = null,
 }: BroadcastStudioClientProps) {
   const [tab, setTab] = useState<"deck" | "guide">(defaultTab);
   const [channels, setChannels] = useState<BroadcastChannel[]>(initialChannels);
@@ -52,8 +58,11 @@ export function BroadcastStudioClient({
   const [newTitle, setNewTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedDemoUrl, setCopiedDemoUrl] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [payload, setPayload] = useState<BroadcastOverlayPayload | null>(null);
+  const [payload, setPayload] = useState<BroadcastOverlayPayload | null>(
+    initialPayload
+  );
   const [loadingPayload, setLoadingPayload] = useState(false);
   const [pickedMatchId, setPickedMatchId] = useState<string | null>(null);
   const [roundDraft, setRoundDraft] = useState<string>(
@@ -62,6 +71,14 @@ export function BroadcastStudioClient({
 
   const previewWrapRef = useRef<HTMLDivElement | null>(null);
   const [previewScale, setPreviewScale] = useState(0.35);
+  const initialChannel0 = initialChannels[0] ?? null;
+  const skippedInitialPayloadKeyRef = useRef<string | null>(
+    initialPayload && initialChannel0
+      ? `${initialChannel0.season_id ?? ""}:${initialChannel0.division_id ?? ""}:${initialChannel0.team_a_id ?? ""}:${initialChannel0.team_b_id ?? ""}:${initialChannel0.round_label ?? ""}:${initialChannel0.best_of ?? ""}`
+      : null
+  );
+  const demoModeRef = useRef(demoMode);
+  demoModeRef.current = demoMode;
 
   const activeChannel = useMemo(
     () => channels.find((c) => c.id === activeId) ?? channels[0] ?? null,
@@ -104,6 +121,11 @@ export function BroadcastStudioClient({
   useEffect(() => {
     if (!activeChannel?.season_id) {
       setPayload(null);
+      return;
+    }
+    const payloadKey = `${activeChannel.season_id ?? ""}:${activeChannel.division_id ?? ""}:${activeChannel.team_a_id ?? ""}:${activeChannel.team_b_id ?? ""}:${activeChannel.round_label ?? ""}:${activeChannel.best_of ?? ""}`;
+    if (skippedInitialPayloadKeyRef.current === payloadKey) {
+      skippedInitialPayloadKeyRef.current = null;
       return;
     }
     let cancelled = false;
@@ -191,6 +213,9 @@ export function BroadcastStudioClient({
       })
     );
 
+    // Demo mode is 100% local in-memory: never persist anything to the database
+    if (demoModeRef.current) return;
+
     // Coalesce rapid clicks into the single latest pending patch
     if (
       pendingPatchRef.current &&
@@ -265,6 +290,7 @@ export function BroadcastStudioClient({
 
   async function handleCreateChannel(e: React.FormEvent) {
     e.preventDefault();
+    if (demoMode) return;
     setBusy(true);
     setErrorMsg(null);
     try {
@@ -306,7 +332,7 @@ export function BroadcastStudioClient({
   }
 
   async function handleDeleteChannel() {
-    if (!activeChannel) return;
+    if (demoMode || !activeChannel) return;
     if (!window.confirm(`Delete broadcast channel "${activeChannel.title}"?`)) {
       return;
     }
@@ -539,8 +565,18 @@ export function BroadcastStudioClient({
     [subbedOutKeys, subbedOutSet, patchChannel]
   );
 
+  const handleResetDemo = () => {
+    setChannels(initialChannels);
+    setActiveId(initialChannels[0]?.id ?? "");
+    setPickedMatchId(null);
+    setErrorMsg(null);
+  };
+
   return (
-    <RetroWindow title="Broadcast Studio" theme="scdl">
+    <RetroWindow
+      title={demoMode ? "Broadcast Studio — Interactive Demo" : "Broadcast Studio"}
+      theme="scdl"
+    >
       <div className="space-y-4">
         {/* Top Mode Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -563,35 +599,70 @@ export function BroadcastStudioClient({
             </button>
           </div>
 
-          {activeChannel && obsUrl && (
+          {demoMode ? (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(obsUrl).catch(() => {});
-                  setCopiedUrl(true);
-                  setTimeout(() => setCopiedUrl(false), 2000);
+                  const demoUrl =
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/broadcast/demo`
+                      : "/broadcast/demo";
+                  await navigator.clipboard.writeText(demoUrl).catch(() => {});
+                  setCopiedDemoUrl(true);
+                  setTimeout(() => setCopiedDemoUrl(false), 2000);
                 }}
                 className="xp-btn text-xs"
               >
-                {copiedUrl ? (
+                {copiedDemoUrl ? (
                   <Check className="w-3.5 h-3.5 text-[#7cd438]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5 text-[#f0c020]" />
                 )}
-                <span>{copiedUrl ? "OBS URL Copied!" : "Copy OBS URL"}</span>
+                <span>{copiedDemoUrl ? "Demo Link Copied!" : "Copy Demo Link"}</span>
               </button>
-              <a
-                href={`/overlay/live?channel=${encodeURIComponent(activeChannel.slug)}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={handleResetDemo}
                 className="xp-btn text-xs"
-                title="Open live overlay in a new tab"
+                title="Reset demo studio to initial state"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Overlay</span>
-              </a>
+                <RotateCcw className="w-3.5 h-3.5 text-[#a6a89e]" />
+                <span>Reset Demo</span>
+              </button>
             </div>
+          ) : (
+            activeChannel &&
+            obsUrl && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(obsUrl).catch(() => {});
+                    setCopiedUrl(true);
+                    setTimeout(() => setCopiedUrl(false), 2000);
+                  }}
+                  className="xp-btn text-xs"
+                >
+                  {copiedUrl ? (
+                    <Check className="w-3.5 h-3.5 text-[#7cd438]" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-[#f0c020]" />
+                  )}
+                  <span>{copiedUrl ? "OBS URL Copied!" : "Copy OBS URL"}</span>
+                </button>
+                <a
+                  href={`/overlay/live?channel=${encodeURIComponent(activeChannel.slug)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="xp-btn text-xs"
+                  title="Open live overlay in a new tab"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Overlay</span>
+                </a>
+              </div>
+            )
           )}
         </div>
 
@@ -602,64 +673,78 @@ export function BroadcastStudioClient({
         )}
 
         {tab === "guide" ? (
-          <CasterSetupGuide channelUrl={obsUrl} />
+          <CasterSetupGuide channelUrl={demoMode ? "" : obsUrl} />
         ) : (
           <div className="space-y-4">
-            {/* Channel Bar */}
-            <div className="xp-panel p-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase text-[#a6a89e]">
-                  Channel:
-                </span>
-                {channels.length > 0 ? (
-                  <select
-                    value={activeChannel?.id ?? ""}
-                    onChange={(e) => setActiveId(e.target.value)}
-                    className="xp-inset px-2.5 py-1 text-xs font-bold min-w-[180px]"
-                  >
-                    {channels.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title} ({c.slug})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="text-xs text-[#a6a89e]">
-                    No channels yet — create one to get your OBS URL.
+            {/* Channel Bar (or Demo Sandbox Banner) */}
+            {demoMode ? (
+              <div className="xp-panel border-[#f0c020]/35 bg-[#1b221e]/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/50 text-[10px] font-black uppercase tracking-wider text-[#f0c020] shrink-0">
+                    <Sparkles className="w-3 h-3" />
+                    <span>Demo Mode</span>
                   </span>
-                )}
-                {activeChannel && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleDeleteChannel}
-                    className="xp-btn text-xs text-[#ff857a] px-2 py-1"
-                    title="Delete channel"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                  <span className="text-[#d6d3c4]">
+                    Explore the Control Deck and live 1920×1080 overlays with real league stats. Everything stays local in your browser — nothing is saved.
+                  </span>
+                </div>
               </div>
+            ) : (
+              <div className="xp-panel p-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase text-[#a6a89e]">
+                    Channel:
+                  </span>
+                  {channels.length > 0 ? (
+                    <select
+                      value={activeChannel?.id ?? ""}
+                      onChange={(e) => setActiveId(e.target.value)}
+                      className="xp-inset px-2.5 py-1 text-xs font-bold min-w-[180px]"
+                    >
+                      {channels.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title} ({c.slug})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="text-xs text-[#a6a89e]">
+                      No channels yet — create one to get your OBS URL.
+                    </span>
+                  )}
+                  {activeChannel && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleDeleteChannel}
+                      className="xp-btn text-xs text-[#ff857a] px-2 py-1"
+                      title="Delete channel"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-              <form onSubmit={handleCreateChannel} className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="New channel name..."
-                  maxLength={50}
-                  className="xp-inset px-2.5 py-1 text-xs w-44"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="xp-btn xp-btn-primary text-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>New Channel</span>
-                </button>
-              </form>
-            </div>
+                <form onSubmit={handleCreateChannel} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="New channel name..."
+                    maxLength={50}
+                    className="xp-inset px-2.5 py-1 text-xs w-44"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="xp-btn xp-btn-primary text-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>New Channel</span>
+                  </button>
+                </form>
+              </div>
+            )}
 
             {activeChannel && (
               <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 items-start">
@@ -1036,17 +1121,31 @@ export function BroadcastStudioClient({
                       </span>
                       <span
                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-extrabold uppercase border ${
-                          isOnAir
+                          demoMode
+                            ? isOnAir
+                              ? "bg-[#1a2c22] border-[#7cd438]/60 text-[#7cd438]"
+                              : "bg-black/40 border-white/15 text-[#a6a89e]"
+                            : isOnAir
                             ? "bg-[#451717] border-[#ff857a] text-[#ff857a]"
                             : "bg-black/40 border-white/15 text-[#a6a89e]"
                         }`}
                       >
                         <span
                           className={`w-2 h-2 rounded-full ${
-                            isOnAir ? "bg-[#ff5a52] animate-pulse" : "bg-[#666]"
+                            demoMode
+                              ? isOnAir
+                                ? "bg-[#7cd438]"
+                                : "bg-[#666]"
+                              : isOnAir
+                              ? "bg-[#ff5a52] animate-pulse"
+                              : "bg-[#666]"
                           }`}
                         />
-                        {isOnAir
+                        {demoMode
+                          ? isOnAir
+                            ? `DEMO • ${activeChannel.active_scene}`
+                            : "DEMO • HIDDEN"
+                          : isOnAir
                           ? `ON AIR • ${activeChannel.active_scene}`
                           : "OFF AIR • HIDDEN"}
                       </span>

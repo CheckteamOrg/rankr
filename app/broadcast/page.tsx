@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ShieldAlert } from "lucide-react";
+import { BookOpen, ShieldAlert, Sparkles } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import {
   getCasterLeagueIds,
@@ -37,10 +37,30 @@ export default async function BroadcastStudioPage({
 
   if (!auth.user) {
     return (
-      <SignInRequiredWindow
-        title="Broadcast Studio"
-        message="Sign in with Discord to access the Rankr Broadcast Control Deck."
-      />
+      <div className="space-y-4">
+        <SignInRequiredWindow
+          title="Broadcast Studio"
+          message="Sign in with Discord to access the Rankr Broadcast Control Deck."
+        />
+        <div className="xp-panel p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="text-xs font-extrabold text-[#f0c020] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Want to try it out first?</span>
+            </div>
+            <p className="text-xs text-[#a6a89e]">
+              Launch the interactive Broadcast Studio demo with real league stats — no sign-in required and nothing is saved.
+            </p>
+          </div>
+          <Link
+            href="/broadcast/demo"
+            className="xp-btn xp-btn-primary text-xs shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Try Interactive Demo</span>
+          </Link>
+        </div>
+      </div>
     );
   }
 
@@ -56,7 +76,14 @@ export default async function BroadcastStudioPage({
           <p className="text-xs text-[#a6a89e] max-w-md mx-auto">
             Ask a League Admin or Operator to add your Discord ID to Broadcast Casters in League Access.
           </p>
-          <div className="pt-1">
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+            <Link
+              href="/broadcast/demo"
+              className="xp-btn xp-btn-primary text-xs inline-flex"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Try Interactive Demo</span>
+            </Link>
             <Link href="/broadcast/guide" className="xp-btn text-xs inline-flex">
               <BookOpen className="w-3.5 h-3.5 text-[#f0c020]" />
               <span>View OBS Setup Guide</span>
