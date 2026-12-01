@@ -545,7 +545,7 @@ export async function POST(request: Request) {
       publishedAtValue =
         targetStatus === "published"
           ? existingBlog.published_at ?? now
-          : null;
+          : existingBlog.published_at ?? null;
     } else if (targetStatus === "published") {
       publishedAtValue = now;
     }
@@ -572,6 +572,7 @@ export async function POST(request: Request) {
       league_name_snapshot: leagueNameSnapshot,
       status: targetStatus,
       published_at: publishedAtValue,
+      ...(targetStatus === "published" ? { preview_token: null } : {}),
       updated_at: now,
     };
 
@@ -814,6 +815,16 @@ export async function POST(request: Request) {
       if (existingRow?.id) targetRankingId = existingRow.id;
     }
 
+    let existingTeamPublishedAt: string | null = null;
+    if (targetRankingId) {
+      const { data: existingTeamRow } = await adminDb
+        .from("rankings")
+        .select("published_at")
+        .eq("id", targetRankingId)
+        .maybeSingle();
+      existingTeamPublishedAt = existingTeamRow?.published_at ?? null;
+    }
+
     const payload = {
       ...(targetRankingId ? {} : { user_id: user.id }),
       season_id: seasonId,
@@ -823,7 +834,11 @@ export async function POST(request: Request) {
       title: defaultTitle,
       author_notes: authorNotes,
       status: targetStatus,
-      published_at: targetStatus === "published" ? now : null,
+      published_at:
+        targetStatus === "published"
+          ? existingTeamPublishedAt ?? now
+          : existingTeamPublishedAt ?? null,
+      ...(targetStatus === "published" ? { preview_token: null } : {}),
       league_name_snapshot: currentLeague?.name ?? null,
       season_name_snapshot: seasonRow.name ?? null,
       division_name_snapshot: divisionRow.name ?? null,
@@ -1010,6 +1025,16 @@ export async function POST(request: Request) {
     if (existingRow?.id) targetRankingId = existingRow.id;
   }
 
+  let existingTierPublishedAt: string | null = null;
+  if (targetRankingId) {
+    const { data: existingTierRow } = await adminDb
+      .from("rankings")
+      .select("published_at")
+      .eq("id", targetRankingId)
+      .maybeSingle();
+    existingTierPublishedAt = existingTierRow?.published_at ?? null;
+  }
+
   const payload = {
     ...(targetRankingId ? {} : { user_id: user.id }),
     season_id: seasonId,
@@ -1021,7 +1046,11 @@ export async function POST(request: Request) {
     title: defaultTitle,
     author_notes: authorNotes,
     status: targetStatus,
-    published_at: targetStatus === "published" ? now : null,
+    published_at:
+      targetStatus === "published"
+        ? existingTierPublishedAt ?? now
+        : existingTierPublishedAt ?? null,
+    ...(targetStatus === "published" ? { preview_token: null } : {}),
     league_name_snapshot: currentLeague?.name ?? null,
     season_name_snapshot: seasonRow.name ?? null,
     division_name_snapshot:
@@ -1059,7 +1088,7 @@ export async function POST(request: Request) {
   if (targetStatus === "published") {
     let unpubQuery = adminDb
       .from("rankings")
-      .update({ status: "draft", published_at: null })
+      .update({ status: "draft" })
       .eq("user_id", user.id)
       .eq("season_id", seasonId)
       .eq("edition_id", editionId)
