@@ -2031,44 +2031,49 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                             className="relative overflow-hidden py-3 first:pt-1 last:pb-1"
                           >
                             <div
-                              className={`space-y-3 ${
+                              className={`grid grid-cols-[108px_1fr] items-center gap-4 ${
                                 pairingSubbed ? "grayscale opacity-45" : ""
                               }`}
                             >
-                              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                                <span className="text-[20px] font-black text-[#93c5fd] leading-[1.15] break-words">
-                                  {group.teamALabel}
-                                </span>
-                                <div className="inline-flex items-center gap-2 shrink-0">
-                                  <img
-                                    src={roleMeta.icon}
-                                    alt={roleMeta.label}
-                                    className="w-8 h-8 object-contain shrink-0"
-                                  />
-                                  <span className="text-[16px] font-black uppercase tracking-wider text-[#f0c020]">
-                                    {roleMeta.label}
-                                  </span>
-                                </div>
-                                <span className="text-[20px] font-black text-[#fca5a5] text-right leading-[1.15] break-words">
-                                  {group.teamBLabel}
+                              <div className="flex flex-col items-center justify-center gap-1 border-r-2 border-white/15 pr-3 shrink-0">
+                                <img
+                                  src={roleMeta.icon}
+                                  alt={roleMeta.label}
+                                  className="w-9 h-9 object-contain shrink-0"
+                                />
+                                <span className="text-[13px] font-black uppercase tracking-wider text-[#f0c020]">
+                                  {roleMeta.label}
                                 </span>
                               </div>
-                              <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5">
-                                {group.champions.map((champ) => (
-                                  <div
-                                    key={champ}
-                                    className="inline-flex items-center gap-2.5"
-                                  >
-                                    <img
-                                      src={getChampionIconUrl(champ, ddVersion)}
-                                      alt={champ}
-                                      className="w-10 h-10 rounded-md border-2 border-[#c89b3c]/60 object-cover shrink-0 shadow"
-                                    />
-                                    <span className="text-[18px] font-extrabold text-white">
-                                      {champ}
-                                    </span>
-                                  </div>
-                                ))}
+                              <div className="min-w-0 space-y-2.5">
+                                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 leading-[1.15]">
+                                  <span className="text-[20px] font-black text-[#93c5fd] break-words">
+                                    {group.teamALabel}
+                                  </span>
+                                  <span className="text-[14px] font-extrabold uppercase tracking-wider text-[#8e9286]">
+                                    vs
+                                  </span>
+                                  <span className="text-[20px] font-black text-[#fca5a5] break-words">
+                                    {group.teamBLabel}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                                  {group.champions.map((champ) => (
+                                    <div
+                                      key={champ}
+                                      className="inline-flex items-center gap-2.5"
+                                    >
+                                      <img
+                                        src={getChampionIconUrl(champ, ddVersion)}
+                                        alt={champ}
+                                        className="w-10 h-10 rounded-md border-2 border-[#c89b3c]/60 object-cover shrink-0 shadow"
+                                      />
+                                      <span className="text-[18px] font-extrabold text-white">
+                                        {champ}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             </div>
                             {pairingSubbed && <SubbedOutStamp size="md" />}
@@ -2147,17 +2152,19 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
             );
           })()}
 
-          {/* SCENE 4A: DIVISION STANDINGS (compacted width, centered) */}
+          {/* SCENE 4A: DIVISION STANDINGS (compacted width, centered, streak inlaid left of Series) */}
           {scene === "standings" && standingsView !== "bracket" && (
             <div className="flex-1 flex flex-col justify-center min-h-0">
-              <div className="max-w-[1180px] w-full mx-auto flex-1 rounded-xl bg-black/50 border-2 border-white/20 overflow-hidden flex flex-col">
-                <div className="grid grid-cols-[90px_minmax(260px,1fr)_135px_135px_120px_120px] px-7 py-4 bg-black/60 border-b-2 border-white/15 text-[15px] font-black uppercase tracking-widest text-[#a6a89e] shrink-0">
+              <div className="max-w-[1060px] w-full mx-auto flex-1 rounded-xl bg-black/50 border-2 border-white/20 overflow-hidden flex flex-col">
+                <div className="grid grid-cols-[90px_minmax(260px,1fr)_200px_135px_125px] px-7 py-4 bg-black/60 border-b-2 border-white/15 text-[15px] font-black uppercase tracking-widest text-[#a6a89e] shrink-0">
                   <span>Seed</span>
                   <span>Team</span>
-                  <span className="text-center">Series</span>
+                  <span className="grid grid-cols-[72px_1fr] items-center gap-2">
+                    <span aria-hidden="true" />
+                    <span className="text-center">Series</span>
+                  </span>
                   <span className="text-center">Games</span>
                   <span className="text-center">Win %</span>
-                  <span className="text-right">Streak</span>
                 </div>
                 <div className="flex-1 flex flex-col divide-y divide-white/15">
                   {standings.slice(0, 10).map((row) => {
@@ -2167,7 +2174,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     return (
                       <div
                         key={row.teamId}
-                        className={`flex-1 grid grid-cols-[90px_minmax(260px,1fr)_135px_135px_120px_120px] items-center px-7 text-[26px] tabular-nums ${
+                        className={`flex-1 grid grid-cols-[90px_minmax(260px,1fr)_200px_135px_125px] items-center px-7 text-[26px] tabular-nums ${
                           isPlaying
                             ? "bg-[#f0c020]/15 border-l-4 border-l-[#f0c020]"
                             : ""
@@ -2202,30 +2209,30 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                             </span>
                           )}
                         </div>
-                        <span
-                          className={`text-center font-black ${
-                            row.seriesWins >= row.seriesLosses
-                              ? "text-[#7cd438]"
-                              : "text-[#ff857a]"
-                          }`}
-                        >
-                          {row.seriesWins}–{row.seriesLosses}
-                        </span>
+                        <div className="grid grid-cols-[72px_1fr] items-center gap-2">
+                          <span className="flex items-center justify-end font-black">
+                            {row.seriesStreak >= 2 && (
+                              <span className="inline-flex items-center gap-1 text-[#fb923c]">
+                                <Flame className="w-6 h-6 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
+                                <span>{row.seriesStreak}</span>
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className={`text-center font-black ${
+                              row.seriesWins >= row.seriesLosses
+                                ? "text-[#7cd438]"
+                                : "text-[#ff857a]"
+                            }`}
+                          >
+                            {row.seriesWins}–{row.seriesLosses}
+                          </span>
+                        </div>
                         <span className="text-center font-bold text-[#c7c5b8]">
                           {row.wins}–{row.losses}
                         </span>
                         <span className="text-center font-bold text-[#c7c5b8]">
                           {Math.round(row.winRate)}%
-                        </span>
-                        <span className="flex items-center justify-end font-black">
-                          {row.seriesStreak >= 2 ? (
-                            <span className="inline-flex items-center gap-1 text-[#fb923c]">
-                              <Flame className="w-6 h-6 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
-                              <span>{row.seriesStreak}</span>
-                            </span>
-                          ) : (
-                            <span className="text-[#8e9286]">—</span>
-                          )}
                         </span>
                       </div>
                     );
