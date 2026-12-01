@@ -836,41 +836,46 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
             : ""
         } w-full h-full rounded-2xl border-[5px] border-[#c89b3c] bg-[#121615]/95 shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col`}
       >
-        {/* Top Broadcast Titlebar (3-column centered layout + top-right Rankr branding, no redundant role icon) */}
+        {/* Top Broadcast Titlebar (3-column centered layout with League/Division logos flanking title + top-right Rankr branding) */}
         <div
           style={{ backgroundImage: gradients.titlebarGradient }}
           className="px-9 py-3.5 border-b-[3px] border-[#c89b3c] grid grid-cols-[1fr_auto_1fr] items-center gap-6 shrink-0"
         >
-          {/* Left: League & Division Logos */}
-          <div className="flex items-center gap-4 min-w-0">
-            {leagueLogoUrl && (
-              <img
-                src={leagueLogoUrl}
-                alt={leagueName}
-                className="h-12 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] shrink-0"
-              />
-            )}
-            {divisionLogoUrl && (
-              <img
-                src={divisionLogoUrl}
-                alt={divisionName || "Division"}
-                className="h-12 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] shrink-0"
-              />
-            )}
-          </div>
+          {/* Left: Balance Spacer */}
+          <div aria-hidden="true" />
 
-          {/* Center: Season/Division -> Round/Bo# -> Scene Title */}
-          <div className="text-center">
-            <div className="text-[14px] font-extrabold uppercase tracking-[0.16em] text-[#f0c020] leading-tight">
-              {seasonDivisionLine}
+          {/* Center: League Logo + Season/Division -> Round/Bo# -> Scene Title + Division Logo */}
+          <div className="flex items-center justify-center gap-7">
+            <div className="w-16 flex items-center justify-end shrink-0">
+              {leagueLogoUrl && (
+                <img
+                  src={leagueLogoUrl}
+                  alt={leagueName}
+                  className="h-14 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] shrink-0"
+                />
+              )}
             </div>
-            {roundBoLine && (
-              <div className="text-[13px] font-bold uppercase tracking-[0.16em] text-[#d6d3c4] mt-0.5 leading-tight">
-                {roundBoLine}
+            <div className="text-center">
+              <div className="text-[14px] font-extrabold uppercase tracking-[0.16em] text-[#f0c020] leading-tight">
+                {seasonDivisionLine}
               </div>
-            )}
-            <div className="wow-heading text-[34px] font-black text-white leading-none tracking-wide mt-1">
-              {titlebarHeading}
+              {roundBoLine && (
+                <div className="text-[13px] font-bold uppercase tracking-[0.16em] text-[#d6d3c4] mt-0.5 leading-tight">
+                  {roundBoLine}
+                </div>
+              )}
+              <div className="wow-heading text-[34px] font-black text-white leading-none tracking-wide mt-1">
+                {titlebarHeading}
+              </div>
+            </div>
+            <div className="w-16 flex items-center justify-start shrink-0">
+              {divisionLogoUrl && (
+                <img
+                  src={divisionLogoUrl}
+                  alt={divisionName || "Division"}
+                  className="h-14 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] shrink-0"
+                />
+              )}
             </div>
           </div>
 
@@ -900,9 +905,10 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
               {/* Hero Versus Banner */}
               <div
                 style={{ backgroundImage: heroBannerGradient }}
-                className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 py-3.5 rounded-xl border-2 border-white/20 shrink-0"
+                className="px-8 py-3.5 rounded-xl border-2 border-white/20 shrink-0"
               >
-                <div className="flex items-center gap-5 min-w-0">
+                <div className="max-w-[1320px] w-full mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-6">
+                  <div className="flex items-center gap-5 min-w-0">
                   {matchup.teamA.logoUrl && (
                     <img
                       src={matchup.teamA.logoUrl}
@@ -1006,6 +1012,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       className="w-20 h-20 object-contain drop-shadow shrink-0"
                     />
                   )}
+                </div>
                 </div>
               </div>
 
