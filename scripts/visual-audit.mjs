@@ -20,7 +20,7 @@ import {
 
 const cfg = parseAuditArgs(process.argv.slice(2), {
   outDir: "temp/visual-audit",
-  widths: [1920, 1440, 1280, 1024, 980, 768, 430, 390, 360],
+  widths: [1920, 1440, 1280, 1024, 980, 768, 430, 412, 390, 360],
   screenshots: "all",
 });
 
@@ -32,7 +32,7 @@ if (cfg.help) {
       `  Sections (--sections=):    layout,readability,aesthetics,assets,interactive,auth`,
       `  Metrics (--metrics=):      overflow,broken-images,overlap,clipping,contrast,`,
       `                             typography,cohesion,asset-reuse,tap-targets,alignment,breakpoints`,
-      `  Default widths:            1920,1440,1280,1024,980,768,430,390,360`,
+      `  Default widths:            1920,1440,1280,1024,980,768,430,412,390,360`,
     ])
   );
   process.exit(0);
@@ -158,13 +158,26 @@ async function inspectViewDOM(page, viewportWidth) {
           );
         }
       } else {
-        for (const child of box.querySelectorAll(":scope > *, :scope > * > *")) {
+        for (const child of box.querySelectorAll(
+          ":scope > *, :scope > * > *, button, a, img, input, select"
+        )) {
           if (!isVisible(child)) continue;
           if (child.closest(".absolute, .fixed, [role='menu'], [role='dialog']")) continue;
+          let insideScroll = false;
+          let anc = child.parentElement;
+          while (anc && anc !== box) {
+            const ox = getComputedStyle(anc).overflowX;
+            if (ox === "auto" || ox === "scroll") {
+              insideScroll = true;
+              break;
+            }
+            anc = anc.parentElement;
+          }
+          if (insideScroll) continue;
           const cs = getComputedStyle(child);
           if (cs.overflowX === "auto" || cs.overflowX === "scroll") continue;
           const cr = child.getBoundingClientRect();
-          if (cr.right > br.right + 4 || cr.left < br.left - 4) {
+          if (cr.right > br.right + 2 || cr.left < br.left - 2) {
             containerOverflows.push(
               `${describeEl(child)} overflows ${describeEl(box)} (+${Math.round(Math.max(cr.right - br.right, br.left - cr.left))}px)`
             );
@@ -173,6 +186,51 @@ async function inspectViewDOM(page, viewportWidth) {
         }
       }
       if (containerOverflows.length >= 8) break;
+    }
+
+    // 1c. Cramped mobile flex card detector (catches squeezed multi-line columns next to floating action buttons)
+    const crampedCards = [];
+    if (vw <= 640) {
+      for (const card of document.querySelectorAll(
+        'main .xp-inset, main [class*="rounded"][class*="border"]'
+      )) {
+        if (!isVisible(card)) continue;
+        if (card.closest(".absolute, .fixed, [role='menu'], [role='dialog']")) continue;
+        const cs = getComputedStyle(card);
+        if (!cs.display.includes("flex") || cs.flexDirection !== "row") continue;
+        const br = card.getBoundingClientRect();
+        if (br.width < 260) continue;
+
+        const kids = [...card.children]
+          .filter((el) => isVisible(el))
+          .map((el) => ({ el, r: el.getBoundingClientRect() }));
+        if (kids.length < 2) continue;
+
+        let flagged = false;
+        for (let i = 0; i < kids.length && !flagged; i++) {
+          for (let j = i + 1; j < kids.length && !flagged; j++) {
+            const A = kids[i];
+            const B = kids[j];
+            const verticalOverlap =
+              Math.min(A.r.bottom, B.r.bottom) - Math.max(A.r.top, B.r.top) > 10;
+            if (!verticalOverlap) continue;
+
+            const taller = A.r.height >= B.r.height ? A : B;
+            const shorter = taller === A ? B : A;
+            if (
+              taller.r.width < br.width * 0.58 &&
+              taller.r.height > 105 &&
+              shorter.r.height < taller.r.height * 0.5
+            ) {
+              crampedCards.push(
+                `${describeEl(taller.el)} (${Math.round(taller.r.width)}x${Math.round(taller.r.height)}px) squeezed beside ${describeEl(shorter.el)} inside ${Math.round(br.width)}px card`
+              );
+              flagged = true;
+            }
+          }
+        }
+        if (crampedCards.length >= 6) break;
+      }
     }
 
     // 2. Navbar height + invariant check
@@ -443,6 +501,7 @@ async function inspectViewDOM(page, viewportWidth) {
       overflowPx,
       overflowCulprits,
       containerOverflows,
+      crampedCards,
       headerHeight,
       leaksMatchHubInNav,
       overlapPairs,
@@ -586,6 +645,19 @@ async function main() {
           status: "FAIL",
           details: dom.containerOverflows.slice(0, 4).join("; "),
           recommendation: "Allow flex-wrap or responsive widths inside cards/containers on narrow viewports",
+        });
+      }
+
+      if (hasMetric(cfg, "breakpoints") && dom.crampedCards.length > 0) {
+        hasIssue = true;
+        reporter.record({
+          suite,
+          category: "breakpoints",
+          name: `${alias}:${label} @${width}px cramped mobile card layout`,
+          metric: dom.crampedCards.length,
+          status: "FAIL",
+          details: dom.crampedCards.slice(0, 4).join("; "),
+          recommendation: "Stack card content and action buttons vertically (flex-col) on mobile widths",
         });
       }
 
@@ -762,6 +834,7 @@ async function main() {
       ...(entities.teamHref ? [{ alias: "stats-team", path: entities.teamHref }] : []),
       ...(entities.playerHref ? [{ alias: "stats-player", path: entities.playerHref }] : []),
       ...(entities.matchHref ? [{ alias: "stats-match", path: entities.matchHref }] : []),
+      { alias: "stats-matchup", path: "/stats/matchup" },
       ...(entities.championHref ? [{ alias: "stats-champion", path: entities.championHref }] : []),
       ...(entities.rankingHref ? [{ alias: "ranking", path: entities.rankingHref }] : []),
       ...(entities.tierlistHref ? [{ alias: "tierlist", path: entities.tierlistHref }] : []),

@@ -1041,7 +1041,7 @@ export function TeamMatchHub({
             ) : (
               <>
                 {/* Opponent Header */}
-                <div className="xp-inset p-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="xp-inset p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {nextOpponent?.logo_url && (
                       <img
@@ -1065,7 +1065,7 @@ export function TeamMatchHub({
                     </div>
                   </div>
                   {nextOpponent && (
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
                       <Link
                         href={matchupStatsHref(
                           selectedSeasonSlug,
@@ -1076,7 +1076,7 @@ export function TeamMatchHub({
                           )
                         )}
                         prefetch={false}
-                        className="xp-btn text-xs"
+                        className="xp-btn flex-1 sm:flex-none justify-center whitespace-nowrap text-[11px] sm:text-xs !px-2.5 sm:!px-3"
                       >
                         <Swords className="w-3.5 h-3.5 text-white shrink-0" />
                         <span>Matchup Breakdown</span>
@@ -1086,7 +1086,7 @@ export function TeamMatchHub({
                           nextOpponent.id
                         )}${seasonQuery}`}
                         prefetch={false}
-                        className="xp-btn text-xs"
+                        className="xp-btn flex-1 sm:flex-none justify-center whitespace-nowrap text-[11px] sm:text-xs !px-2.5 sm:!px-3"
                       >
                         <Search className="w-3.5 h-3.5 text-white shrink-0" />
                         <span>Scouting Sheet</span>
@@ -1398,89 +1398,89 @@ export function TeamMatchHub({
                 return (
                   <div
                     key={m.id}
-                    className={`flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border text-xs ${
+                    className={`flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-3 px-2.5 py-2.5 md:px-4 md:py-2.5 rounded bg-black/35 border text-xs ${
                       isSpotlight
                         ? "border-[#f0c020]/40 bg-[#f0c020]/5"
                         : "border-white/10"
                     }`}
                   >
-                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 md:gap-3 min-w-0 flex-1">
-                      {isSpotlight ? (
-                        <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] md:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
-                          Next
-                        </span>
-                      ) : (
-                        <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
-                          Upcoming
-                        </span>
-                      )}
-                      <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
-                        {m.round_label} · Bo{m.best_of}
-                      </span>
-                      <div className="w-full sm:w-auto lg:w-[175px] lg:shrink-0 flex items-center gap-2 min-w-0">
-                        {opp?.logo_url && (
-                          <img
-                            src={opp.logo_url}
-                            alt={opp.name}
-                            className="w-5 h-5 object-contain shrink-0"
-                          />
-                        )}
-                        {oppHref ? (
-                          <Link
-                            href={oppHref}
-                            prefetch={false}
-                            className="text-xs lg:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
-                          >
-                            vs {opp?.name ?? "TBD"}
-                          </Link>
+                    <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 min-w-0 flex-1">
+                      {/* Row 1 on mobile / Left pills on desktop */}
+                      <div className="flex items-center gap-2 md:gap-3 min-w-0">
+                        {isSpotlight ? (
+                          <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] md:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                            Next
+                          </span>
                         ) : (
-                          <span className="text-xs lg:text-sm font-bold text-[#f0ede0] truncate">
-                            vs {opp?.name ?? "TBD"}
+                          <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                            Upcoming
                           </span>
                         )}
-                      </div>
-                      <div className="w-full lg:hidden flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#c7c5b8] tabular-nums">
+                        <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                          {m.round_label} · Bo{m.best_of}
+                        </span>
                         <span
                           title={rowSide.title}
-                          className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${getSideBadgeClasses(
+                          className={`lg:hidden ml-auto px-2 py-1 rounded border text-[10px] font-extrabold uppercase shrink-0 whitespace-nowrap ${getSideBadgeClasses(
                             rowSide.tone
                           )}`}
                         >
                           {rowSide.shortLabel}
                         </span>
-                        {m.scheduled_at && (
-                          <LocalTimestamp iso={m.scheduled_at} includeWeekday />
-                        )}
-                        {oppStat && (
-                          <span className="text-[#a6a89e]">
-                            {formatSeedRecord(oppStat)}
-                          </span>
-                        )}
                       </div>
 
-                      <div className="hidden lg:flex items-center gap-3.5 flex-1 min-w-0 pl-1">
-                        <span className="text-xs text-[#c7c5b8] tabular-nums truncate">
-                          {m.scheduled_at ? (
-                            <LocalTimestamp iso={m.scheduled_at} includeWeekday />
-                          ) : (
-                            <span className="text-[#a6a89e]">TBD</span>
+                      {/* Row 2 on mobile (Opponent + Meta) / Inline on desktop */}
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:justify-start gap-1.5 sm:gap-3 lg:gap-3.5 min-w-0 lg:flex-1">
+                        <div className="lg:w-[175px] lg:shrink-0 flex items-center gap-2 min-w-0">
+                          {opp?.logo_url && (
+                            <img
+                              src={opp.logo_url}
+                              alt={opp.name}
+                              className="w-5 h-5 object-contain shrink-0"
+                            />
                           )}
-                        </span>
-                        <span className="text-xs text-[#a6a89e] tabular-nums whitespace-nowrap shrink-0">
-                          {oppStat ? formatSeedRecord(oppStat) : ""}
-                        </span>
-                        <span
-                          title={rowSide.title}
-                          className={`min-w-[56px] text-center px-2 py-1 rounded border text-[11px] font-extrabold uppercase shrink-0 whitespace-nowrap ${getSideBadgeClasses(
-                            rowSide.tone
-                          )}`}
-                        >
-                          {rowSide.shortLabel}
-                        </span>
+                          {oppHref ? (
+                            <Link
+                              href={oppHref}
+                              prefetch={false}
+                              className="text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            >
+                              vs {opp?.name ?? "TBD"}
+                            </Link>
+                          ) : (
+                            <span className="text-sm font-bold text-[#f0ede0] truncate">
+                              vs {opp?.name ?? "TBD"}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] lg:text-xs text-[#c7c5b8] tabular-nums lg:flex-1 lg:min-w-0 lg:gap-3.5 lg:pl-1">
+                          <span className="whitespace-nowrap">
+                            {m.scheduled_at ? (
+                              <LocalTimestamp iso={m.scheduled_at} includeWeekday />
+                            ) : (
+                              <span className="text-[#a6a89e]">TBD</span>
+                            )}
+                          </span>
+                          {oppStat && (
+                            <span className="text-[#a6a89e] whitespace-nowrap shrink-0">
+                              {formatSeedRecord(oppStat)}
+                            </span>
+                          )}
+                          <span
+                            title={rowSide.title}
+                            className={`hidden lg:inline-block min-w-[56px] text-center px-2 py-1 rounded border text-[11px] font-extrabold uppercase shrink-0 whitespace-nowrap ${getSideBadgeClasses(
+                              rowSide.tone
+                            )}`}
+                          >
+                            {rowSide.shortLabel}
+                          </span>
+                        </div>
                       </div>
                     </div>
+
                     {oppHref && (
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 pt-2 border-t border-white/10 lg:border-t-0 lg:pt-0 lg:gap-1.5 lg:shrink-0">
                         {nextWeekMatchIds.has(m.id) && opp && (
                           <Link
                             href={matchupStatsHref(
@@ -1488,7 +1488,7 @@ export function TeamMatchHub({
                               getScheduledMatchupParams(m, myTeam.id, opp.id)
                             )}
                             prefetch={false}
-                            className="xp-btn text-[11px] px-2.5 py-1 shrink-0"
+                            className="xp-btn justify-center text-[11px] !px-2.5 !py-1.5 lg:!py-1 shrink-0"
                           >
                             <Swords className="w-3 h-3 text-white shrink-0" />
                             <span>Matchup</span>
@@ -1497,7 +1497,11 @@ export function TeamMatchHub({
                         <Link
                           href={oppHref}
                           prefetch={false}
-                          className="xp-btn text-[11px] px-2.5 py-1 shrink-0"
+                          className={`xp-btn justify-center text-[11px] !px-2.5 !py-1.5 lg:!py-1 shrink-0 ${
+                            nextWeekMatchIds.has(m.id) && opp
+                              ? ""
+                              : "col-span-2 sm:col-span-1"
+                          }`}
                         >
                           <Search className="w-3 h-3 text-white shrink-0" />
                           <span>Scout</span>
