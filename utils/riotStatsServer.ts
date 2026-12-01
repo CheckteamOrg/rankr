@@ -33,6 +33,7 @@ export interface StatsContextQueryOptions {
   includeInactive?: boolean;
   isExplicitSeason?: boolean;
   teamIdFilter?: string;
+  teamIdsFilter?: string[];
   playerKeyFilter?: string;
   seasonSlug?: string;
 }
@@ -158,10 +159,21 @@ const loadCachedTeamSeasonSlugMap = unstable_cache(
 const loadCachedPublicStatsContext = unstable_cache(
   async (
     seasonSlugKey: string,
-    includeRiotStats: boolean
+    includeRiotStats: boolean,
+    scopeKey: string
   ): Promise<LoadedStatsContext> => {
     const supabase = createPublicClient();
     const ddVersion = await getLatestDdragonVersion();
+    let playerKeyFilter: string | undefined;
+    let teamIdFilter: string | undefined;
+    let teamIdsFilter: string[] | undefined;
+    if (scopeKey.startsWith("player:")) {
+      playerKeyFilter = scopeKey.slice("player:".length);
+    } else if (scopeKey.startsWith("team:")) {
+      teamIdFilter = scopeKey.slice("team:".length);
+    } else if (scopeKey.startsWith("teams:")) {
+      teamIdsFilter = scopeKey.slice("teams:".length).split(",").filter(Boolean);
+    }
     return loadStatsContextInternal(
       supabase as unknown as Awaited<ReturnType<typeof createClient>>,
       {
@@ -172,10 +184,13 @@ const loadCachedPublicStatsContext = unstable_cache(
         allowedLeagueIds: null,
         seasonSlug: seasonSlugKey || undefined,
         includeRiotStats,
+        playerKeyFilter,
+        teamIdFilter,
+        teamIdsFilter,
       }
     );
   },
-  ["public-stats-context-v2"],
+  ["public-stats-context-v3"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -252,9 +267,10 @@ export async function loadPublicSoloPrioMap(
 const loadPublicStatsContextDeduped = cache(
   async (
     seasonSlugKey: string,
-    includeRiotStats: boolean
+    includeRiotStats: boolean,
+    scopeKey: string
   ): Promise<LoadedStatsContext> =>
-    loadCachedPublicStatsContext(seasonSlugKey, includeRiotStats)
+    loadCachedPublicStatsContext(seasonSlugKey, includeRiotStats, scopeKey)
 );
 
 export async function loadPublicStatsContext(
@@ -266,10 +282,19 @@ export async function loadPublicStatsContext(
     const teamSeasonMap = await loadCachedTeamSeasonSlugMap();
     targetSlug = teamSeasonMap[queryOpts.teamIdFilter] || undefined;
   }
-  return loadPublicStatsContextDeduped(
-    targetSlug ?? "",
-    queryOpts?.includeRiotStats ?? true
-  );
+  const includeRiot = queryOpts?.includeRiotStats ?? true;
+  let scopeKey = "all";
+  if (includeRiot) {
+    if (queryOpts?.playerKeyFilter) {
+      scopeKey = `player:${queryOpts.playerKeyFilter.trim().toLowerCase()}`;
+    } else if (queryOpts?.teamIdFilter) {
+      scopeKey = `team:${queryOpts.teamIdFilter.trim()}`;
+    } else if (queryOpts?.teamIdsFilter && queryOpts.teamIdsFilter.length > 0) {
+      const sorted = [...new Set(queryOpts.teamIdsFilter.map((id) => id.trim()).filter(Boolean))].sort();
+      if (sorted.length > 0) scopeKey = `teams:${sorted.join(",")}`;
+    }
+  }
+  return loadPublicStatsContextDeduped(targetSlug ?? "", includeRiot, scopeKey);
 }
 
 async function loadStatsContextInternal(
@@ -285,6 +310,7 @@ async function loadStatsContextInternal(
     includeInactive?: boolean;
     isExplicitSeason?: boolean;
     teamIdFilter?: string;
+    teamIdsFilter?: string[];
     playerKeyFilter?: string;
   }
 ): Promise<LoadedStatsContext> {
@@ -299,11 +325,9 @@ async function loadStatsContextInternal(
     includeInactive = false,
     isExplicitSeason = true,
     teamIdFilter,
+    teamIdsFilter,
+    playerKeyFilter,
   } = opts;
-
-  const statsPromise = includeRiotStats
-    ? supabase.from("riot_player_stats").select("*")
-    : Promise.resolve({ data: [] as RiotPlayerStatRow[], error: null });
 
   const [
     { data: seasons },
@@ -312,7 +336,6 @@ async function loadStatsContextInternal(
     { data: teams },
     { data: editions },
     settingsRes,
-    statsRes,
   ] = await Promise.all([
     supabase
       .from("seasons")
@@ -334,7 +357,6 @@ async function loadStatsContextInternal(
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
     supabase.from("app_settings").select("stats_notice").eq("id", 1).maybeSingle(),
-    statsPromise,
   ]);
 
   const rawNotice = (
@@ -345,11 +367,7 @@ async function loadStatsContextInternal(
       ? rawNotice.trim()
       : null;
 
-  const missingTable = Boolean(
-    statsRes.error &&
-      (statsRes.error.code === "42P01" ||
-        statsRes.error.message.includes("riot_player_stats"))
-  );
+  let missingTable = false;
 
   const allRawSeasons = seasons ?? [];
   const allowedSet = allowedLeagueIds ? new Set(allowedLeagueIds) : null;
@@ -460,10 +478,74 @@ async function loadStatsContextInternal(
   );
   const divMap = new Map(seasonDivisions.map((d) => [d.id, d]));
 
-  const statRows = (statsRes.data ?? []) as RiotPlayerStatRow[];
-  const statByKey = new Map(statRows.map((r) => [r.player_key, r]));
-
   const seasonTeams = (teams ?? []).filter((t) => divMap.has(t.division_id));
+
+  // Fetch riot_player_stats scoped strictly to the needed player_keys (or in safe chunks of 15)
+  // so PostgREST never times out on an 11MB+ full-table JSONB scan and Next.js cache stays <2MB.
+  const statRows: RiotPlayerStatRow[] = [];
+  if (includeRiotStats) {
+    const targetKeys = new Set<string>();
+    const scopedTeamIdSet =
+      teamIdsFilter && teamIdsFilter.length > 0
+        ? new Set(teamIdsFilter)
+        : teamIdFilter
+        ? new Set([teamIdFilter])
+        : null;
+    const normPlayerFilter = playerKeyFilter?.trim().toLowerCase() ?? null;
+
+    for (const team of seasonTeams) {
+      if (scopedTeamIdSet && !scopedTeamIdSet.has(team.id)) continue;
+      const roster = normalizeRoster(team.roster, team.captain);
+      for (const slot of roster) {
+        const cleanName = slot.name.trim();
+        if (!cleanName) continue;
+        const pKey = cleanName.toLowerCase();
+        const displayLower = cleanName.split("#")[0]?.trim().toLowerCase() ?? "";
+        if (
+          normPlayerFilter &&
+          pKey !== normPlayerFilter &&
+          displayLower !== normPlayerFilter
+        ) {
+          continue;
+        }
+        targetKeys.add(pKey);
+        for (const alt of slot.alt_accounts ?? []) {
+          const aKey = alt.trim().toLowerCase();
+          if (aKey) targetKeys.add(aKey);
+        }
+      }
+    }
+
+    const keysList = [...targetKeys];
+    const CHUNK_SIZE = 15;
+    const chunkPromises = [];
+    for (let i = 0; i < keysList.length; i += CHUNK_SIZE) {
+      const chunk = keysList.slice(i, i + CHUNK_SIZE);
+      chunkPromises.push(
+        supabase
+          .from("riot_player_stats")
+          .select("*")
+          .in("player_key", chunk)
+      );
+    }
+    const chunkResults = await Promise.all(chunkPromises);
+    for (const res of chunkResults) {
+      if (res.error) {
+        if (
+          res.error.code === "42P01" ||
+          res.error.message.includes("riot_player_stats")
+        ) {
+          missingTable = true;
+        } else {
+          console.error("[riotStatsServer] riot_player_stats chunk error:", res.error.message);
+        }
+      } else if (Array.isArray(res.data)) {
+        statRows.push(...(res.data as RiotPlayerStatRow[]));
+      }
+    }
+  }
+
+  const statByKey = new Map(statRows.map((r) => [r.player_key, r]));
 
   const aggregatedPlayers: AggregatedPlayerStats[] = [];
   const aggregatedTeams: AggregatedTeamStats[] = [];
@@ -594,6 +676,7 @@ async function loadStatsContextInternal(
     creditsAttribution: seasonSheetRow?.stats_credits_attribution ?? null,
   };
 
+  const stripTeamMatches = Boolean(playerKeyFilter);
   return {
     authorized,
     missingTable,
@@ -615,7 +698,12 @@ async function loadStatsContextInternal(
     })),
     divisionThemes: (divisionThemes ?? []) as DivisionTheme[],
     players: aggregatedPlayers,
-    teams: aggregatedTeams,
+    teams: stripTeamMatches
+      ? aggregatedTeams.map((t) => ({
+          ...t,
+          players: t.players.map((p) => ({ ...p, matches: [] })),
+        }))
+      : aggregatedTeams,
     statsNotice,
     playoffBrackets:
       (

@@ -103,6 +103,7 @@ export interface MatchupH2HSeries {
   roundLabel: string;
   scoreLabel: string;
   winnerTeamName: string | null;
+  winnerLogoUrl: string | null;
 }
 
 export interface MatchupH2H {
@@ -604,6 +605,12 @@ export function buildMatchupBreakdown(params: {
             ? soloTeamA.teamName
             : bWins > aWins
             ? soloTeamB.teamName
+            : null,
+        winnerLogoUrl:
+          aWins > bWins
+            ? soloTeamA.logoUrl
+            : bWins > aWins
+            ? soloTeamB.logoUrl
             : null,
       });
     }

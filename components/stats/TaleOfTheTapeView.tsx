@@ -1,20 +1,18 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowLeftRight,
   Ban,
-  Download,
   Flame,
   History,
-  Swords,
+  KeyRound,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
-import { exportElementToPng } from "@/utils/exportImage";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta } from "@/utils/roles";
 import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
@@ -32,6 +30,12 @@ import type {
   MatchupLanePlayer,
 } from "@/utils/matchupAnalysis";
 
+export interface MatchupDivisionOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 export interface MatchupTeamOption {
   teamId: string;
   teamName: string;
@@ -48,6 +52,8 @@ interface TaleOfTheTapeViewProps {
   divisionName: string;
   divisionThemeKey: string;
   divisionThemes: DivisionTheme[];
+  divisionOptions: MatchupDivisionOption[];
+  selectedDivisionId: string;
   teamOptions: MatchupTeamOption[];
   breakdown: MatchupBreakdown | null;
   selectedTeamAId: string;
@@ -65,6 +71,17 @@ const RANK_COLOR_MAP: Record<string, string> = {
   SILVER: "text-[#d1d5db]",
   BRONZE: "text-[#cd7f32]",
   IRON: "text-[#78716c]",
+};
+
+const ALERT_TAG_STYLE: Record<string, string> = {
+  Headliner: "bg-[#2a193d] border-[#a855f7]/60 text-[#d8b4fe]",
+  "Early Tempo": "bg-[#0f2c33] border-[#06b6d4]/60 text-[#67e8f9]",
+  "Pace Clash": "bg-[#0f2c33] border-[#06b6d4]/60 text-[#67e8f9]",
+  Momentum: "bg-[#331f0f] border-[#fb923c]/60 text-[#fdba74]",
+  "Side Edge": "bg-[#13243d] border-[#60a5fa]/60 text-[#93c5fd]",
+  Rematch: "bg-[#38141e] border-[#fb7185]/60 text-[#fda4af]",
+  "Contested Pool": "bg-[#133322] border-[#34d399]/60 text-[#6ee7b7]",
+  "Target Ban": "bg-[#3a1616] border-[#f87171]/60 text-[#fca5a5]",
 };
 
 function formatSoloRank(
@@ -95,7 +112,7 @@ function ComparisonBar({
   leftVal,
   rightVal,
   higherIsBetter = true,
-  accentColor,
+  neutral = false,
 }: {
   label: string;
   leftDisplay: string;
@@ -103,14 +120,16 @@ function ComparisonBar({
   leftVal: number | null;
   rightVal: number | null;
   higherIsBetter?: boolean;
-  accentColor: string;
+  neutral?: boolean;
 }) {
   const hasBoth = leftVal !== null && rightVal !== null;
   const leftBetter =
+    !neutral &&
     hasBoth &&
     leftVal !== rightVal &&
     (higherIsBetter ? leftVal > rightVal : leftVal < rightVal);
   const rightBetter =
+    !neutral &&
     hasBoth &&
     leftVal !== rightVal &&
     (higherIsBetter ? rightVal > leftVal : rightVal < leftVal);
@@ -132,37 +151,47 @@ function ComparisonBar({
     <div className="space-y-1">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
         <span
-          className={`tabular-nums font-bold ${
+          className={`tabular-nums font-bold inline-flex items-center gap-1 ${
             leftBetter ? "text-[#7cd438]" : "text-[#e8e5d8]"
           }`}
         >
-          {leftDisplay}
+          <span>{leftDisplay}</span>
+          {leftBetter && (
+            <span className="text-[9px] text-[#7cd438]" aria-hidden="true">
+              ◀
+            </span>
+          )}
         </span>
         <span className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] text-center">
           {label}
         </span>
         <span
-          className={`tabular-nums font-bold text-right ${
+          className={`tabular-nums font-bold inline-flex items-center justify-end gap-1 ${
             rightBetter ? "text-[#7cd438]" : "text-[#e8e5d8]"
           }`}
         >
-          {rightDisplay}
+          {rightBetter && (
+            <span className="text-[9px] text-[#7cd438]" aria-hidden="true">
+              ▶
+            </span>
+          )}
+          <span>{rightDisplay}</span>
         </span>
       </div>
       <div className="h-1.5 w-full rounded-full overflow-hidden bg-black/50 flex border border-white/10">
         <div
           style={{
             width: `${leftPct}%`,
-            backgroundColor: leftBetter ? accentColor : "#4f8ee8",
-            opacity: leftBetter ? 0.95 : 0.45,
+            backgroundColor: "#3b82f6",
+            opacity: leftBetter ? 0.95 : neutral ? 0.7 : 0.55,
           }}
           className="h-full transition-all"
         />
         <div
           style={{
             width: `${100 - leftPct}%`,
-            backgroundColor: rightBetter ? "#f0c020" : "#e85f4f",
-            opacity: rightBetter ? 0.95 : 0.45,
+            backgroundColor: "#ef4444",
+            opacity: rightBetter ? 0.95 : neutral ? 0.7 : 0.55,
           }}
           className="h-full transition-all"
         />
@@ -251,7 +280,7 @@ function LanePlayerCell({
             className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/45 border border-white/10 text-[10px] text-[#c7c5b8]"
           >
             <img
-              src={getChampionIconUrl(ddVersion, c.name)}
+              src={getChampionIconUrl(c.name, ddVersion)}
               alt={c.name}
               width={16}
               height={16}
@@ -273,14 +302,14 @@ export function TaleOfTheTapeView({
   divisionName,
   divisionThemeKey,
   divisionThemes,
+  divisionOptions,
+  selectedDivisionId,
   teamOptions,
   breakdown,
   selectedTeamAId,
   selectedTeamBId,
 }: TaleOfTheTapeViewProps) {
   const router = useRouter();
-  const exportRef = useRef<HTMLDivElement | null>(null);
-  const [exporting, setExporting] = useState(false);
 
   const divTheme = resolveDivisionTheme(divisionThemeKey, divisionThemes);
   const gradients = getThemeGradients(divTheme);
@@ -292,30 +321,33 @@ export function TaleOfTheTapeView({
       ? "baron"
       : "scdl";
 
-  function handleSelectTeams(nextA: string, nextB: string) {
+  const scopedTeams = selectedDivisionId
+    ? teamOptions.filter((t) => t.divisionId === selectedDivisionId)
+    : teamOptions;
+
+  function handleSelectDivision(nextDivId: string) {
+    const nextDivTeams = teamOptions.filter((t) => t.divisionId === nextDivId);
+    const nextA = nextDivTeams[0]?.teamId ?? "";
+    const nextB = nextDivTeams[1]?.teamId ?? "";
     router.push(
-      matchupStatsHref(seasonSlug, { teamA: nextA, teamB: nextB })
+      `/stats/matchup?${new URLSearchParams({
+        ...(seasonSlug ? { season: seasonSlug } : {}),
+        division: nextDivId,
+        ...(nextA ? { teamA: nextA } : {}),
+        ...(nextB ? { teamB: nextB } : {}),
+      }).toString()}`
     );
   }
 
-  async function handleExportPng() {
-    if (!exportRef.current || !breakdown || exporting) return;
-    setExporting(true);
-    try {
-      const dataUrl = await exportElementToPng(exportRef.current, {
-        pixelRatio: 2,
-      });
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `tale-of-the-tape-${breakdown.teamA.teamName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")}-vs-${breakdown.teamB.teamName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")}.png`;
-      a.click();
-    } finally {
-      setExporting(false);
-    }
+  function handleSelectTeams(nextA: string, nextB: string) {
+    router.push(
+      `/stats/matchup?${new URLSearchParams({
+        ...(seasonSlug ? { season: seasonSlug } : {}),
+        ...(selectedDivisionId ? { division: selectedDivisionId } : {}),
+        teamA: nextA,
+        teamB: nextB,
+      }).toString()}`
+    );
   }
 
   const tA = breakdown?.teamA;
@@ -325,6 +357,7 @@ export function TaleOfTheTapeView({
     v === null ? "—" : `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString()}`;
   const fmtPct = (v: number | null) =>
     v === null ? "—" : `${Math.round(v)}%`;
+  const fmtSignedDec = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
   const fmtSide = (w: number, g: number) =>
     g > 0 ? `${w}–${g - w} (${Math.round((w / g) * 100)}%)` : "—";
 
@@ -347,13 +380,27 @@ export function TaleOfTheTapeView({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          {divisionOptions.length > 1 && (
+            <select
+              aria-label="Division"
+              value={selectedDivisionId}
+              onChange={(e) => handleSelectDivision(e.target.value)}
+              className="xp-inset px-2.5 py-1 text-xs font-bold"
+            >
+              {divisionOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Team A"
             value={selectedTeamAId}
             onChange={(e) => handleSelectTeams(e.target.value, selectedTeamBId)}
             className="xp-inset px-2.5 py-1 text-xs font-bold"
           >
-            {teamOptions.map((t) => (
+            {scopedTeams.map((t) => (
               <option key={t.teamId} value={t.teamId}>
                 {t.teamName}
               </option>
@@ -373,23 +420,12 @@ export function TaleOfTheTapeView({
             onChange={(e) => handleSelectTeams(selectedTeamAId, e.target.value)}
             className="xp-inset px-2.5 py-1 text-xs font-bold"
           >
-            {teamOptions.map((t) => (
+            {scopedTeams.map((t) => (
               <option key={t.teamId} value={t.teamId}>
                 {t.teamName}
               </option>
             ))}
           </select>
-          {breakdown && (
-            <button
-              type="button"
-              onClick={handleExportPng}
-              disabled={exporting}
-              className="xp-btn xp-btn-primary text-xs"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{exporting ? "Exporting..." : "Export PNG"}</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -415,7 +451,7 @@ export function TaleOfTheTapeView({
       )}
 
       <RetroWindow
-        title="Tale of the Tape — Matchup Breakdown"
+        title="Matchup Breakdown"
         theme={windowTheme}
         customTheme={divTheme}
       >
@@ -424,14 +460,7 @@ export function TaleOfTheTapeView({
             Select two different teams above to generate a matchup breakdown.
           </div>
         ) : (
-          <div
-            ref={exportRef}
-            className={`space-y-5 ${
-              exporting
-                ? "p-5 bg-[#141917] rounded-xl border-[3px] border-[#c89b3c]"
-                : ""
-            }`}
-          >
+          <div className="space-y-5">
             {/* Combative Hero Versus Banner */}
             <div
               style={{ backgroundImage: gradients.bannerGradient }}
@@ -439,7 +468,7 @@ export function TaleOfTheTapeView({
             >
               <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-4">
                 {/* Team A */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3.5">
                   {tA.logoUrl && (
                     <img
                       src={tA.logoUrl}
@@ -455,29 +484,19 @@ export function TaleOfTheTapeView({
                     >
                       {tA.teamName}
                     </Link>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#c7c5b8] mt-0.5 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-base text-[#e8e5d8] mt-1 tabular-nums">
                       {tA.seed != null && (
                         <span className="font-extrabold text-[#f0c020]">
-                          #{tA.seed}
+                          #{tA.seed} Seed
                         </span>
                       )}
                       <span className="font-bold">
-                        {tA.seriesWins}–{tA.seriesLosses}
+                        {tA.seriesWins}–{tA.seriesLosses} Record
                       </span>
-                      <span className="text-[#a6a89e]">
-                        ({tA.wins}–{tA.losses} games)
-                      </span>
-                      {tA.seriesStreak !== 0 && (
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
-                            tA.seriesStreak > 0
-                              ? "bg-[#173b24] text-[#7cd438]"
-                              : "bg-[#3a1616] text-[#ff857a]"
-                          }`}
-                        >
-                          {tA.seriesStreak > 0
-                            ? `W${tA.seriesStreak}`
-                            : `L${Math.abs(tA.seriesStreak)}`}
+                      {tA.seriesStreak >= 2 && (
+                        <span className="inline-flex items-center gap-0.5 font-black text-[#fb923c]">
+                          <Flame className="w-4 h-4 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
+                          <span>{tA.seriesStreak}</span>
                         </span>
                       )}
                     </div>
@@ -486,12 +505,9 @@ export function TaleOfTheTapeView({
 
                 {/* Center Title */}
                 <div className="text-center px-3">
-                  <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-[#f0c020]">
-                    <Swords className="w-3.5 h-3.5" />
-                    <span>
-                      {leaguePrefix} {seasonName}
-                      {divisionName ? ` • ${divisionName}` : ""}
-                    </span>
+                  <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#f0c020]">
+                    {leaguePrefix} {seasonName}
+                    {divisionName ? ` • ${divisionName}` : ""}
                   </div>
                   <h1 className="wow-heading text-2xl sm:text-3xl font-black text-white tracking-wide leading-tight mt-0.5">
                     TALE OF THE TAPE
@@ -502,14 +518,14 @@ export function TaleOfTheTapeView({
                     {breakdown.bestOf ? ` • Bo${breakdown.bestOf}` : ""}
                   </div>
                   {breakdown.h2h.series.length > 0 && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/45 border border-[#f0c020]/40 text-[11px] font-bold text-[#f0c020] tabular-nums">
-                      Season H2H: {breakdown.h2h.teamAWins}–{breakdown.h2h.teamBWins}
+                    <div className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/50 border border-[#f0c020]/50 text-xs sm:text-sm font-extrabold text-[#f0c020] tabular-nums">
+                      H2H: {breakdown.h2h.teamAWins}–{breakdown.h2h.teamBWins}
                     </div>
                   )}
                 </div>
 
                 {/* Team B */}
-                <div className="flex items-center justify-end gap-3 text-right">
+                <div className="flex items-center justify-end gap-3.5 text-right">
                   <div className="min-w-0">
                     <Link
                       href={teamStatsHref(tB.teamId, "/stats", seasonSlug)}
@@ -518,29 +534,19 @@ export function TaleOfTheTapeView({
                     >
                       {tB.teamName}
                     </Link>
-                    <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-[#c7c5b8] mt-0.5 tabular-nums">
-                      {tB.seriesStreak !== 0 && (
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
-                            tB.seriesStreak > 0
-                              ? "bg-[#173b24] text-[#7cd438]"
-                              : "bg-[#3a1616] text-[#ff857a]"
-                          }`}
-                        >
-                          {tB.seriesStreak > 0
-                            ? `W${tB.seriesStreak}`
-                            : `L${Math.abs(tB.seriesStreak)}`}
+                    <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-sm sm:text-base text-[#e8e5d8] mt-1 tabular-nums">
+                      {tB.seriesStreak >= 2 && (
+                        <span className="inline-flex items-center gap-0.5 font-black text-[#fb923c]">
+                          <Flame className="w-4 h-4 text-[#fb923c] fill-[#fb923c]/25 shrink-0" />
+                          <span>{tB.seriesStreak}</span>
                         </span>
                       )}
-                      <span className="text-[#a6a89e]">
-                        ({tB.wins}–{tB.losses} games)
-                      </span>
                       <span className="font-bold">
-                        {tB.seriesWins}–{tB.seriesLosses}
+                        {tB.seriesWins}–{tB.seriesLosses} Record
                       </span>
                       {tB.seed != null && (
                         <span className="font-extrabold text-[#f0c020]">
-                          #{tB.seed}
+                          #{tB.seed} Seed
                         </span>
                       )}
                     </div>
@@ -556,136 +562,93 @@ export function TaleOfTheTapeView({
               </div>
             </div>
 
-            {/* Team Macro / Tempo Comparisons + Major Key Alerts */}
+            {/* Team Profiles + Major Key Alerts */}
             <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4">
-              <div className="xp-panel p-4 space-y-3">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2">
-                  Team Profile — Early Tempo &amp; Objectives
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                  <ComparisonBar
-                    label="Avg Team GD@15"
-                    leftDisplay={fmtGd15(tA.avgTeamGd15)}
-                    rightDisplay={fmtGd15(tB.avgTeamGd15)}
-                    leftVal={tA.avgTeamGd15}
-                    rightVal={tB.avgTeamGd15}
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="First Blood %"
-                    leftDisplay={fmtPct(tA.firstBloodPct)}
-                    rightDisplay={fmtPct(tB.firstBloodPct)}
-                    leftVal={tA.firstBloodPct}
-                    rightVal={tB.firstBloodPct}
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="Turret Plates / Game"
-                    leftDisplay={
-                      tA.avgTurretPlates !== null
-                        ? tA.avgTurretPlates.toFixed(1)
-                        : "—"
-                    }
-                    rightDisplay={
-                      tB.avgTurretPlates !== null
-                        ? tB.avgTurretPlates.toFixed(1)
-                        : "—"
-                    }
-                    leftVal={tA.avgTurretPlates}
-                    rightVal={tB.avgTurretPlates}
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="Avg Game Time"
-                    leftDisplay={
-                      tA.avgGameMinutes > 0
-                        ? formatMinutesSeconds(tA.avgGameMinutes)
-                        : "—"
-                    }
-                    rightDisplay={
-                      tB.avgGameMinutes > 0
-                        ? formatMinutesSeconds(tB.avgGameMinutes)
-                        : "—"
-                    }
-                    leftVal={tA.avgGameMinutes > 0 ? tA.avgGameMinutes : null}
-                    rightVal={tB.avgGameMinutes > 0 ? tB.avgGameMinutes : null}
-                    higherIsBetter={false}
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="Blue Side W–L"
-                    leftDisplay={fmtSide(tA.blueWins, tA.blueGames)}
-                    rightDisplay={fmtSide(tB.blueWins, tB.blueGames)}
-                    leftVal={
-                      tA.blueGames > 0 ? (tA.blueWins / tA.blueGames) * 100 : null
-                    }
-                    rightVal={
-                      tB.blueGames > 0 ? (tB.blueWins / tB.blueGames) * 100 : null
-                    }
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="Red Side W–L"
-                    leftDisplay={fmtSide(tA.redWins, tA.redGames)}
-                    rightDisplay={fmtSide(tB.redWins, tB.redGames)}
-                    leftVal={
-                      tA.redGames > 0 ? (tA.redWins / tA.redGames) * 100 : null
-                    }
-                    rightVal={
-                      tB.redGames > 0 ? (tB.redWins / tB.redGames) * 100 : null
-                    }
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="Dragons / Game"
-                    leftDisplay={tA.games > 0 ? tA.avgDragonsPerGame.toFixed(1) : "—"}
-                    rightDisplay={tB.games > 0 ? tB.avgDragonsPerGame.toFixed(1) : "—"}
-                    leftVal={tA.games > 0 ? tA.avgDragonsPerGame : null}
-                    rightVal={tB.games > 0 ? tB.avgDragonsPerGame : null}
-                    accentColor={divTheme.primary_color}
-                  />
-                  <ComparisonBar
-                    label="Barons / Game"
-                    leftDisplay={tA.games > 0 ? tA.avgBaronsPerGame.toFixed(1) : "—"}
-                    rightDisplay={tB.games > 0 ? tB.avgBaronsPerGame.toFixed(1) : "—"}
-                    leftVal={tA.games > 0 ? tA.avgBaronsPerGame : null}
-                    rightVal={tB.games > 0 ? tB.avgBaronsPerGame : null}
-                    accentColor={divTheme.primary_color}
-                  />
-                </div>
-              </div>
-
-              {/* Major Key Alerts */}
               <div className="xp-panel p-4 flex flex-col justify-between gap-3">
-                <div className="space-y-2.5">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2 flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>Major Key Alerts</span>
+                <div className="space-y-3">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2">
+                    Team Profiles
                   </h2>
-                  {breakdown.majorKeyAlerts.length === 0 ? (
-                    <div className="text-xs text-[#a6a89e]">
-                      No prior league games recorded yet — check SoloQ pools and offrole indicators below.
-                    </div>
-                  ) : (
-                    <ul className="space-y-2">
-                      {breakdown.majorKeyAlerts.map((alert, idx) => (
-                        <li
-                          key={idx}
-                          className="xp-inset px-3 py-2 text-xs leading-snug"
-                        >
-                          <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c]/50 text-[10px] font-extrabold uppercase text-[#f0c020]">
-                            {alert.tag}
-                          </span>
-                          <span className="text-[#e8e5d8]">{alert.text}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                    <ComparisonBar
+                      label="Avg Team GD@15"
+                      leftDisplay={fmtGd15(tA.avgTeamGd15)}
+                      rightDisplay={fmtGd15(tB.avgTeamGd15)}
+                      leftVal={tA.avgTeamGd15}
+                      rightVal={tB.avgTeamGd15}
+                    />
+                    <ComparisonBar
+                      label="First Blood %"
+                      leftDisplay={fmtPct(tA.firstBloodPct)}
+                      rightDisplay={fmtPct(tB.firstBloodPct)}
+                      leftVal={tA.firstBloodPct}
+                      rightVal={tB.firstBloodPct}
+                    />
+                    <ComparisonBar
+                      label="Avg Kill Diff / Game"
+                      leftDisplay={tA.games > 0 ? fmtSignedDec(tA.avgKillDiff) : "—"}
+                      rightDisplay={tB.games > 0 ? fmtSignedDec(tB.avgKillDiff) : "—"}
+                      leftVal={tA.games > 0 ? tA.avgKillDiff : null}
+                      rightVal={tB.games > 0 ? tB.avgKillDiff : null}
+                    />
+                    <ComparisonBar
+                      label="Avg Game Time"
+                      leftDisplay={
+                        tA.avgGameMinutes > 0
+                          ? formatMinutesSeconds(tA.avgGameMinutes)
+                          : "—"
+                      }
+                      rightDisplay={
+                        tB.avgGameMinutes > 0
+                          ? formatMinutesSeconds(tB.avgGameMinutes)
+                          : "—"
+                      }
+                      leftVal={tA.avgGameMinutes > 0 ? tA.avgGameMinutes : null}
+                      rightVal={tB.avgGameMinutes > 0 ? tB.avgGameMinutes : null}
+                      neutral
+                    />
+                    <ComparisonBar
+                      label="Blue Side W–L"
+                      leftDisplay={fmtSide(tA.blueWins, tA.blueGames)}
+                      rightDisplay={fmtSide(tB.blueWins, tB.blueGames)}
+                      leftVal={
+                        tA.blueGames > 0 ? (tA.blueWins / tA.blueGames) * 100 : null
+                      }
+                      rightVal={
+                        tB.blueGames > 0 ? (tB.blueWins / tB.blueGames) * 100 : null
+                      }
+                    />
+                    <ComparisonBar
+                      label="Red Side W–L"
+                      leftDisplay={fmtSide(tA.redWins, tA.redGames)}
+                      rightDisplay={fmtSide(tB.redWins, tB.redGames)}
+                      leftVal={
+                        tA.redGames > 0 ? (tA.redWins / tA.redGames) * 100 : null
+                      }
+                      rightVal={
+                        tB.redGames > 0 ? (tB.redWins / tB.redGames) * 100 : null
+                      }
+                    />
+                    <ComparisonBar
+                      label="Dragons / Game"
+                      leftDisplay={tA.games > 0 ? tA.avgDragonsPerGame.toFixed(1) : "—"}
+                      rightDisplay={tB.games > 0 ? tB.avgDragonsPerGame.toFixed(1) : "—"}
+                      leftVal={tA.games > 0 ? tA.avgDragonsPerGame : null}
+                      rightVal={tB.games > 0 ? tB.avgDragonsPerGame : null}
+                    />
+                    <ComparisonBar
+                      label="Barons / Game"
+                      leftDisplay={tA.games > 0 ? tA.avgBaronsPerGame.toFixed(1) : "—"}
+                      rightDisplay={tB.games > 0 ? tB.avgBaronsPerGame.toFixed(1) : "—"}
+                      leftVal={tA.games > 0 ? tA.avgBaronsPerGame : null}
+                      rightVal={tB.games > 0 ? tB.avgBaronsPerGame : null}
+                    />
+                  </div>
                 </div>
 
                 {breakdown.h2h.series.length > 0 && (
-                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-[#a6a89e] font-bold uppercase text-[10px]">
+                  <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] text-[#a6a89e] font-extrabold uppercase tracking-wider">
                       Prior Meetings:
                     </span>
                     {breakdown.h2h.series.map((s) => (
@@ -693,12 +656,55 @@ export function TaleOfTheTapeView({
                         key={s.seriesKey}
                         href={matchStatsHref(s.seriesKey, "/stats", seasonSlug)}
                         prefetch={false}
-                        className="px-2 py-0.5 rounded bg-black/40 border border-white/15 text-[#c7c5b8] hover:border-[#f0c020] hover:text-[#f0c020]"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-black/45 border border-white/15 text-xs font-bold text-[#f0ede0] hover:border-[#f0c020] hover:text-[#f0c020] transition"
                       >
-                        {s.roundLabel}: {s.scoreLabel}
+                        {s.winnerLogoUrl && (
+                          <img
+                            src={s.winnerLogoUrl}
+                            alt={s.winnerTeamName ?? "Winner"}
+                            className="w-4 h-4 object-contain shrink-0"
+                          />
+                        )}
+                        <span>
+                          {s.roundLabel}: {s.scoreLabel}
+                        </span>
                       </Link>
                     ))}
                   </div>
+                )}
+              </div>
+
+              {/* Major Key Alerts */}
+              <div className="xp-panel p-4 space-y-2.5">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <span>Major Key Alerts</span>
+                </h2>
+                {breakdown.majorKeyAlerts.length === 0 ? (
+                  <div className="text-xs text-[#a6a89e]">
+                    No prior league games recorded yet — check SoloQ pools and offrole indicators below.
+                  </div>
+                ) : (
+                  <ul className="space-y-2">
+                    {breakdown.majorKeyAlerts.map((alert, idx) => {
+                      const badgeCls =
+                        ALERT_TAG_STYLE[alert.tag] ??
+                        "bg-[#2a2210] border-[#c89b3c]/50 text-[#f0c020]";
+                      return (
+                        <li
+                          key={idx}
+                          className="xp-inset px-3 py-2 text-xs leading-snug"
+                        >
+                          <span
+                            className={`inline-block mr-1.5 px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase ${badgeCls}`}
+                          >
+                            {alert.tag}
+                          </span>
+                          <span className="text-[#e8e5d8]">{alert.text}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </div>
             </div>
@@ -802,7 +808,7 @@ export function TaleOfTheTapeView({
                         className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-black/45 border border-[#ff857a]/30 text-xs text-[#f0ede0]"
                       >
                         <img
-                          src={getChampionIconUrl(ddVersion, b.name)}
+                          src={getChampionIconUrl(b.name, ddVersion)}
                           alt={b.name}
                           width={18}
                           height={18}
@@ -839,7 +845,7 @@ export function TaleOfTheTapeView({
                         </span>
                         <span className="inline-flex items-center gap-1 font-extrabold text-[#f0c020] shrink-0">
                           <img
-                            src={getChampionIconUrl(ddVersion, c.name)}
+                            src={getChampionIconUrl(c.name, ddVersion)}
                             alt={c.name}
                             width={16}
                             height={16}
@@ -872,7 +878,7 @@ export function TaleOfTheTapeView({
                         className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-black/45 border border-[#ff857a]/30 text-xs text-[#f0ede0]"
                       >
                         <img
-                          src={getChampionIconUrl(ddVersion, b.name)}
+                          src={getChampionIconUrl(b.name, ddVersion)}
                           alt={b.name}
                           width={18}
                           height={18}

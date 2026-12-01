@@ -503,8 +503,8 @@ export async function MatchSeriesContent({
             prefetch={false}
             className="xp-btn inline-flex items-center gap-1.5 text-xs"
           >
-            <Swords className="w-3.5 h-3.5 text-[#f0c020]" />
-            <span>Pre-Match Tale of the Tape</span>
+            <Swords className="w-3.5 h-3.5 text-white" />
+            <span>Matchup Breakdown</span>
           </Link>
         )}
       </div>

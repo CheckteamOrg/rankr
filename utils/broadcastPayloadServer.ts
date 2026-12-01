@@ -44,11 +44,15 @@ export async function loadBroadcastPayload(params: {
   roundLabel?: string | null;
   bestOf?: number | null;
 }): Promise<BroadcastOverlayPayload | null> {
+  const teamIdsFilter = [params.teamAId, params.teamBId].filter(
+    (id): id is string => Boolean(id)
+  );
   const ctx = await loadPublicStatsContext(
     params.seasonSlug ?? undefined,
     {
       isExplicitSeason: Boolean(params.seasonSlug),
-      includeRiotStats: true,
+      includeRiotStats: teamIdsFilter.length > 0,
+      teamIdsFilter: teamIdsFilter.length > 0 ? teamIdsFilter : undefined,
     }
   );
 

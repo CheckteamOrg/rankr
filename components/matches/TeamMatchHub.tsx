@@ -37,6 +37,7 @@ import {
   ExternalLink,
   History,
   KeyRound,
+  Search,
   Swords,
   Users,
 } from "lucide-react";
@@ -981,7 +982,7 @@ export function TeamMatchHub({
                     </div>
                   </div>
                   {nextOpponent && (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Link
                         href={matchupStatsHref(selectedSeasonSlug, {
                           teamA: myTeam.id,
@@ -989,10 +990,10 @@ export function TeamMatchHub({
                           matchId: nextMatch.id,
                         })}
                         prefetch={false}
-                        className="xp-btn xp-btn-primary text-xs"
+                        className="xp-btn text-xs"
                       >
-                        <Swords className="w-3.5 h-3.5" />
-                        <span>Tale of the Tape</span>
+                        <Swords className="w-3.5 h-3.5 text-white shrink-0" />
+                        <span>Matchup Breakdown</span>
                       </Link>
                       <Link
                         href={`/stats/team/${encodeURIComponent(
@@ -1001,8 +1002,8 @@ export function TeamMatchHub({
                         prefetch={false}
                         className="xp-btn text-xs"
                       >
-                        <span>Scout Opponent</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <Search className="w-3.5 h-3.5 text-white shrink-0" />
+                        <span>Scouting Sheet</span>
                       </Link>
                     </div>
                   )}
@@ -1320,56 +1321,62 @@ export function TeamMatchHub({
                         : "border-white/10"
                     }`}
                   >
-                    <div className="flex flex-wrap md:flex-nowrap items-center gap-2 md:gap-3 min-w-0 flex-1">
-                      <span className="md:min-w-[136px] text-center px-2 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:gap-3 min-w-0 flex-1">
+                      <span className="lg:min-w-[120px] text-center px-2 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
                         {m.round_label} · Bo{m.best_of}
                       </span>
                       {isSpotlight ? (
-                        <span className="md:w-[84px] text-center px-2 md:px-2.5 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] md:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
+                        <span className="lg:w-[76px] text-center px-2 py-1 rounded bg-[#f0c020]/20 border border-[#f0c020]/50 text-[10px] lg:text-[11px] font-extrabold uppercase text-[#f0c020] shrink-0">
                           Next
                         </span>
                       ) : (
-                        <span className="md:w-[84px] text-center px-2 md:px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                        <span className="lg:w-[76px] text-center px-2 py-1 rounded bg-white/5 border border-white/10 text-[10px] lg:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
                           Upcoming
                         </span>
                       )}
-                      <div className="w-full md:w-[190px] md:shrink-0 flex items-center gap-2 md:gap-2.5 min-w-0">
+                      <div className="w-full sm:w-auto lg:w-[175px] lg:shrink-0 flex items-center gap-2 min-w-0">
                         {opp?.logo_url && (
                           <img
                             src={opp.logo_url}
                             alt={opp.name}
-                            className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
+                            className="w-5 h-5 object-contain shrink-0"
                           />
                         )}
                         {oppHref ? (
                           <Link
                             href={oppHref}
                             prefetch={false}
-                            className="text-xs md:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            className="text-xs lg:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
                           >
                             vs {opp?.name ?? "TBD"}
                           </Link>
                         ) : (
-                          <span className="text-xs md:text-sm font-bold text-[#f0ede0] truncate">
+                          <span className="text-xs lg:text-sm font-bold text-[#f0ede0] truncate">
                             vs {opp?.name ?? "TBD"}
                           </span>
                         )}
                       </div>
-                      {m.scheduled_at && (
-                        <div className="w-full md:hidden text-[11px] text-[#c7c5b8] tabular-nums">
+                      <div className="w-full lg:hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#c7c5b8] tabular-nums">
+                        {m.scheduled_at && (
                           <LocalTimestamp iso={m.scheduled_at} includeWeekday />
-                        </div>
-                      )}
+                        )}
+                        {oppStat && (
+                          <span className="text-[#a6a89e]">
+                            {oppStat.seed != null ? `#${oppStat.seed} · ` : ""}
+                            {oppStat.wins}W - {oppStat.losses}L
+                          </span>
+                        )}
+                      </div>
 
-                      <div className="hidden md:flex items-center gap-5 flex-1 min-w-0 pl-2">
-                        <span className="w-[195px] shrink-0 text-xs text-[#c7c5b8] tabular-nums truncate">
+                      <div className="hidden lg:flex items-center gap-4 flex-1 min-w-0 pl-1">
+                        <span className="text-xs text-[#c7c5b8] tabular-nums truncate">
                           {m.scheduled_at ? (
                             <LocalTimestamp iso={m.scheduled_at} includeWeekday />
                           ) : (
                             <span className="text-[#a6a89e]">TBD</span>
                           )}
                         </span>
-                        <span className="w-[140px] shrink-0 text-xs text-[#a6a89e] tabular-nums truncate">
+                        <span className="text-xs text-[#a6a89e] tabular-nums whitespace-nowrap shrink-0">
                           {oppStat
                             ? `${
                                 oppStat.seed != null ? `#${oppStat.seed} · ` : ""
@@ -1379,7 +1386,7 @@ export function TeamMatchHub({
                       </div>
                     </div>
                     {oppHref && (
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         {nextWeekMatchIds.has(m.id) && opp && (
                           <Link
                             href={matchupStatsHref(selectedSeasonSlug, {
@@ -1388,19 +1395,19 @@ export function TeamMatchHub({
                               matchId: m.id,
                             })}
                             prefetch={false}
-                            className="xp-btn xp-btn-primary text-[11px] px-2.5 py-0.5 shrink-0"
+                            className="xp-btn text-[11px] px-2.5 py-1 shrink-0"
                           >
-                            <Swords className="w-3 h-3" />
-                            <span>Tale of the Tape</span>
+                            <Swords className="w-3 h-3 text-white shrink-0" />
+                            <span>Matchup</span>
                           </Link>
                         )}
                         <Link
                           href={oppHref}
                           prefetch={false}
-                          className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
+                          className="xp-btn text-[11px] px-2.5 py-1 shrink-0"
                         >
+                          <Search className="w-3 h-3 text-white shrink-0" />
                           <span>Scout</span>
-                          <ExternalLink className="w-3 h-3" />
                         </Link>
                       </div>
                     )}

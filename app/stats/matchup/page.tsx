@@ -5,6 +5,7 @@ import { createPublicClient } from "@/utils/supabase/server";
 import { buildMatchupBreakdown } from "@/utils/matchupAnalysis";
 import {
   TaleOfTheTapeView,
+  type MatchupDivisionOption,
   type MatchupTeamOption,
 } from "@/components/stats/TaleOfTheTapeView";
 import { RetroWindow } from "@/components/RetroWindow";
@@ -12,7 +13,7 @@ import { RetroWindow } from "@/components/RetroWindow";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Tale of the Tape — Matchup Breakdown | Rankr",
+  title: "Matchup Breakdown | Rankr",
   description:
     "Pre-game Tale of the Tape matchup breakdown with macro comparisons, role-specific lane matchups, draft intel, and Major Key Alerts.",
 };
@@ -22,6 +23,7 @@ export default async function MatchupPage({
 }: {
   searchParams: Promise<{
     season?: string;
+    division?: string;
     teamA?: string;
     teamB?: string;
     match?: string;
@@ -29,17 +31,17 @@ export default async function MatchupPage({
   }>;
 }) {
   const params = await searchParams;
-  const ctx = await loadPublicStatsContext(
-    params.season?.trim() || undefined,
-    {
-      isExplicitSeason: Boolean(params.season?.trim()),
-      includeRiotStats: true,
-    }
-  );
+  const requestedSeason = params.season?.trim() || undefined;
 
-  if (!ctx.seasonId || ctx.teams.length < 2) {
+  // Lightweight first pass (no riot_player_stats) to resolve division & the 2 target teams
+  const baseCtx = await loadPublicStatsContext(requestedSeason, {
+    isExplicitSeason: Boolean(requestedSeason),
+    includeRiotStats: false,
+  });
+
+  if (!baseCtx.seasonId || baseCtx.teams.length < 2) {
     return (
-      <RetroWindow title="Tale of the Tape" theme="scdl">
+      <RetroWindow title="Matchup Breakdown" theme="scdl">
         <div className="p-8 text-center text-xs text-[#a6a89e]">
           No active season teams found for matchup comparison.
         </div>
@@ -67,22 +69,53 @@ export default async function MatchupPage({
     }
   }
 
+  const requestedDivParam = params.division?.trim().toLowerCase() || "";
+  const explicitDiv = requestedDivParam
+    ? baseCtx.divisions.find(
+        (d) =>
+          d.id.toLowerCase() === requestedDivParam ||
+          d.slug.toLowerCase() === requestedDivParam
+      ) ?? null
+    : null;
+
+  const matchedTeamA = baseCtx.teams.find((t) => t.teamId === teamAId) ?? null;
+  const activeDiv =
+    explicitDiv ??
+    (matchedTeamA
+      ? baseCtx.divisions.find((d) => d.id === matchedTeamA.divisionId) ?? null
+      : null) ??
+    baseCtx.divisions[0] ??
+    null;
+
+  const divTeams = activeDiv
+    ? baseCtx.teams.filter((t) => t.divisionId === activeDiv.id)
+    : baseCtx.teams;
+
+  // Enforce both teams belong to the same active division
+  if (!teamAId || !divTeams.some((t) => t.teamId === teamAId)) {
+    teamAId = divTeams[0]?.teamId ?? "";
+  }
+  if (
+    !teamBId ||
+    teamBId === teamAId ||
+    !divTeams.some((t) => t.teamId === teamBId)
+  ) {
+    teamBId = divTeams.find((t) => t.teamId !== teamAId)?.teamId ?? "";
+  }
+
+  const scopedTeamIds = [teamAId, teamBId].filter(Boolean);
+  const ctx = await loadPublicStatsContext(requestedSeason, {
+    isExplicitSeason: Boolean(requestedSeason),
+    includeRiotStats: scopedTeamIds.length > 0,
+    teamIdsFilter: scopedTeamIds,
+  });
+
   const [sheetSummary, allSeries] = await Promise.all([
     fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
     fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
   ]);
-
-  if (!teamAId) teamAId = ctx.teams[0]?.teamId ?? "";
-  if (!teamBId || teamBId === teamAId) {
-    const teamADiv = ctx.teams.find((t) => t.teamId === teamAId)?.divisionId;
-    teamBId =
-      ctx.teams.find((t) => t.teamId !== teamAId && t.divisionId === teamADiv)
-        ?.teamId ??
-      ctx.teams.find((t) => t.teamId !== teamAId)?.teamId ??
-      "";
-  }
 
   const teamA = ctx.teams.find((t) => t.teamId === teamAId) ?? null;
   const teamB = ctx.teams.find((t) => t.teamId === teamBId) ?? null;
@@ -102,9 +135,11 @@ export default async function MatchupPage({
         })
       : null;
 
-  const activeDiv =
-    ctx.divisions.find((d) => d.id === (teamA?.divisionId ?? teamB?.divisionId)) ??
-    ctx.divisions[0];
+  const divisionOptions: MatchupDivisionOption[] = ctx.divisions.map((d) => ({
+    id: d.id,
+    name: d.name,
+    slug: d.slug,
+  }));
 
   const teamOptions: MatchupTeamOption[] = ctx.teams.map((t) => ({
     teamId: t.teamId,
@@ -123,6 +158,8 @@ export default async function MatchupPage({
       divisionName={activeDiv?.name ?? ""}
       divisionThemeKey={activeDiv?.theme_key ?? "baron"}
       divisionThemes={ctx.divisionThemes}
+      divisionOptions={divisionOptions}
+      selectedDivisionId={activeDiv?.id ?? ""}
       teamOptions={teamOptions}
       breakdown={breakdown}
       selectedTeamAId={teamAId}

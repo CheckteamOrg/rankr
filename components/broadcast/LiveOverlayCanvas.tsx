@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Ban, Flame, Swords } from "lucide-react";
+import { Ban, KeyRound, Swords } from "lucide-react";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import {
   getChampionCenteredSplashUrl,
@@ -38,7 +38,7 @@ function OverlayBar({
   leftVal,
   rightVal,
   higherIsBetter = true,
-  accentColor,
+  neutral = false,
 }: {
   label: string;
   leftDisplay: string;
@@ -46,14 +46,16 @@ function OverlayBar({
   leftVal: number | null;
   rightVal: number | null;
   higherIsBetter?: boolean;
-  accentColor: string;
+  neutral?: boolean;
 }) {
   const hasBoth = leftVal !== null && rightVal !== null;
   const leftBetter =
+    !neutral &&
     hasBoth &&
     leftVal !== rightVal &&
     (higherIsBetter ? leftVal > rightVal : leftVal < rightVal);
   const rightBetter =
+    !neutral &&
     hasBoth &&
     leftVal !== rightVal &&
     (higherIsBetter ? rightVal > leftVal : rightVal < leftVal);
@@ -79,6 +81,7 @@ function OverlayBar({
           }`}
         >
           {leftDisplay}
+          {leftBetter ? " ◀" : ""}
         </span>
         <span className="text-[16px] font-extrabold uppercase tracking-widest text-[#b8bab0]">
           {label}
@@ -88,6 +91,7 @@ function OverlayBar({
             rightBetter ? "text-[#7cd438]" : "text-[#f0ede0]"
           }`}
         >
+          {rightBetter ? "▶ " : ""}
           {rightDisplay}
         </span>
       </div>
@@ -95,15 +99,15 @@ function OverlayBar({
         <div
           style={{
             width: `${leftPct}%`,
-            backgroundColor: leftBetter ? accentColor : "#4f8ee8",
-            opacity: leftBetter ? 0.95 : 0.45,
+            backgroundColor: "#3b82f6",
+            opacity: leftBetter ? 0.95 : neutral ? 0.7 : 0.55,
           }}
         />
         <div
           style={{
             width: `${100 - leftPct}%`,
-            backgroundColor: rightBetter ? "#f0c020" : "#e85f4f",
-            opacity: rightBetter ? 0.95 : 0.45,
+            backgroundColor: "#ef4444",
+            opacity: rightBetter ? 0.95 : neutral ? 0.7 : 0.55,
           }}
         />
       </div>
@@ -255,7 +259,6 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                   rightDisplay={fmtGd15(matchup.teamB.avgTeamGd15)}
                   leftVal={matchup.teamA.avgTeamGd15}
                   rightVal={matchup.teamB.avgTeamGd15}
-                  accentColor={theme.primary_color}
                 />
                 <OverlayBar
                   label="First Blood %"
@@ -271,23 +274,21 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                   }
                   leftVal={matchup.teamA.firstBloodPct}
                   rightVal={matchup.teamB.firstBloodPct}
-                  accentColor={theme.primary_color}
                 />
                 <OverlayBar
-                  label="Turret Plates / Game"
+                  label="Avg Kill Diff / Game"
                   leftDisplay={
-                    matchup.teamA.avgTurretPlates !== null
-                      ? matchup.teamA.avgTurretPlates.toFixed(1)
+                    matchup.teamA.games > 0
+                      ? `${matchup.teamA.avgKillDiff >= 0 ? "+" : ""}${matchup.teamA.avgKillDiff.toFixed(1)}`
                       : "—"
                   }
                   rightDisplay={
-                    matchup.teamB.avgTurretPlates !== null
-                      ? matchup.teamB.avgTurretPlates.toFixed(1)
+                    matchup.teamB.games > 0
+                      ? `${matchup.teamB.avgKillDiff >= 0 ? "+" : ""}${matchup.teamB.avgKillDiff.toFixed(1)}`
                       : "—"
                   }
-                  leftVal={matchup.teamA.avgTurretPlates}
-                  rightVal={matchup.teamB.avgTurretPlates}
-                  accentColor={theme.primary_color}
+                  leftVal={matchup.teamA.games > 0 ? matchup.teamA.avgKillDiff : null}
+                  rightVal={matchup.teamB.games > 0 ? matchup.teamB.avgKillDiff : null}
                 />
                 <OverlayBar
                   label="Avg Game Time"
@@ -311,8 +312,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       ? matchup.teamB.avgGameMinutes
                       : null
                   }
-                  higherIsBetter={false}
-                  accentColor={theme.primary_color}
+                  neutral
                 />
                 <OverlayBar
                   label="Blue Side W–L"
@@ -334,7 +334,6 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       ? (matchup.teamB.blueWins / matchup.teamB.blueGames) * 100
                       : null
                   }
-                  accentColor={theme.primary_color}
                 />
                 <OverlayBar
                   label="Red Side W–L"
@@ -356,7 +355,6 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       ? (matchup.teamB.redWins / matchup.teamB.redGames) * 100
                       : null
                   }
-                  accentColor={theme.primary_color}
                 />
               </div>
 
@@ -364,7 +362,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
               {matchup.majorKeyAlerts.length > 0 && (
                 <div className="rounded-xl bg-black/50 border border-[#c89b3c]/45 p-4 space-y-2.5">
                   <div className="flex items-center gap-2 text-[16px] font-black uppercase tracking-widest text-[#f0c020]">
-                    <Flame className="w-5 h-5" />
+                    <KeyRound className="w-5 h-5" />
                     <span>Major Key Alerts</span>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -418,7 +416,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                           {lane.playerA?.topChampions.slice(0, 3).map((c) => (
                             <img
                               key={c.name}
-                              src={getChampionIconUrl(ddVersion, c.name)}
+                              src={getChampionIconUrl(c.name, ddVersion)}
                               alt={c.name}
                               className="w-8 h-8 rounded border border-white/20"
                             />
@@ -498,7 +496,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                           {lane.playerB?.topChampions.slice(0, 3).map((c) => (
                             <img
                               key={c.name}
-                              src={getChampionIconUrl(ddVersion, c.name)}
+                              src={getChampionIconUrl(c.name, ddVersion)}
                               alt={c.name}
                               className="w-8 h-8 rounded border border-white/20"
                             />
@@ -563,7 +561,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                           className="flex items-center gap-2 px-3 py-1.5 rounded bg-black/65 border border-white/15 text-[16px] font-bold text-[#f0ede0]"
                         >
                           <img
-                            src={getChampionIconUrl(ddVersion, c.name)}
+                            src={getChampionIconUrl(c.name, ddVersion)}
                             alt={c.name}
                             className="w-7 h-7 rounded"
                           />
@@ -584,7 +582,6 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       rightDisplay={pB?.roleStats[idx]?.formatted ?? "—"}
                       leftVal={pA?.roleStats[idx]?.value ?? null}
                       rightVal={pB?.roleStats[idx]?.value ?? null}
-                      accentColor={theme.primary_color}
                     />
                   ))}
                 </div>
@@ -625,7 +622,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                           className="flex items-center gap-2 px-3 py-1.5 rounded bg-black/65 border border-white/15 text-[16px] font-bold text-[#f0ede0]"
                         >
                           <img
-                            src={getChampionIconUrl(ddVersion, c.name)}
+                            src={getChampionIconUrl(c.name, ddVersion)}
                             alt={c.name}
                             className="w-7 h-7 rounded"
                           />
@@ -656,7 +653,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     >
                       <div className="flex items-center gap-3">
                         <img
-                          src={getChampionIconUrl(ddVersion, b.name)}
+                          src={getChampionIconUrl(b.name, ddVersion)}
                           alt={b.name}
                           className="w-11 h-11 rounded"
                         />
@@ -688,7 +685,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                       </span>
                       <span className="inline-flex items-center gap-2 text-[18px] font-black text-[#f0c020]">
                         <img
-                          src={getChampionIconUrl(ddVersion, c.name)}
+                          src={getChampionIconUrl(c.name, ddVersion)}
                           alt={c.name}
                           className="w-9 h-9 rounded"
                         />
@@ -716,7 +713,7 @@ export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) 
                     >
                       <div className="flex items-center gap-3">
                         <img
-                          src={getChampionIconUrl(ddVersion, b.name)}
+                          src={getChampionIconUrl(b.name, ddVersion)}
                           alt={b.name}
                           className="w-11 h-11 rounded"
                         />

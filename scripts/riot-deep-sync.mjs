@@ -114,12 +114,12 @@ const { data: teams } = await supabase
   .select("id, division_id, roster, captain");
 const seasonTeams = (teams ?? []).filter((t) => divIds.has(t.division_id));
 
-const { data: existingRows } = await supabase
+const { data: existingRows, error: existingErr } = await supabase
   .from("riot_player_stats")
-  .select("player_key, matches, deep_synced_at");
-const existingByKey = new Map(
-  (existingRows ?? []).map((r) => [r.player_key, r.matches ?? []])
-);
+  .select("player_key, deep_synced_at");
+if (existingErr) {
+  console.warn("[warn] failed to load deep_synced_at list:", existingErr.message);
+}
 const deepSyncedAtByKey = new Map(
   (existingRows ?? []).map((r) => [
     r.player_key,
@@ -289,7 +289,14 @@ for (let idx = 0; idx < players.length; idx++) {
       return ids;
     }
 
-    const prevMatches = existingByKey.get(p.playerKey) ?? [];
+    const { data: existingPlayerRow } = await supabase
+      .from("riot_player_stats")
+      .select("matches")
+      .eq("player_key", p.playerKey)
+      .maybeSingle();
+    const prevMatches = Array.isArray(existingPlayerRow?.matches)
+      ? existingPlayerRow.matches
+      : [];
     const prevCutoffMs =
       prevMatches.length >= MATCH_COUNT
         ? [...prevMatches]
