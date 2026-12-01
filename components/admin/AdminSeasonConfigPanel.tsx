@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Check, Save, Settings } from "lucide-react";
+import { AdminWeekGroupsEditor } from "@/components/admin/AdminWeekGroupsEditor";
 import type {
   Season,
   SeasonRosterType,
@@ -468,6 +469,19 @@ export function AdminSeasonConfigPanel({
           />
         </div>
       </div>
+
+      <AdminWeekGroupsEditor
+        key={s.id}
+        seasonId={s.id}
+        initialGroups={s.stats_week_groups}
+        onSaved={(groups) =>
+          setSeasons((prev) =>
+            prev.map((item) =>
+              item.id === s.id ? { ...item, stats_week_groups: groups } : item
+            )
+          )
+        }
+      />
     </div>
   );
 }

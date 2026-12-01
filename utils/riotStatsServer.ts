@@ -6,6 +6,7 @@ import type {
   SeasonPlayoffBrackets,
   SeasonRosterType,
   SeasonStructure,
+  StatsWeekGroup,
 } from "@/types/database";
 import { createClient, createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
@@ -66,6 +67,7 @@ export interface LoadedStatsContext {
   statsNotice: string | null;
   playoffBrackets?: SeasonPlayoffBrackets | null;
   statsRoundLabel?: string | null;
+  statsWeekGroups?: StatsWeekGroup[] | null;
   rosterType?: SeasonRosterType;
   seasonStructure?: SeasonStructure;
   defaultBestOf?: number;
@@ -609,6 +611,12 @@ async function loadStatsContextInternal(
           stats_round_label?: string | null;
         } | null
       )?.stats_round_label ?? null,
+    statsWeekGroups:
+      (
+        activeSeason as unknown as {
+          stats_week_groups?: StatsWeekGroup[] | null;
+        } | null
+      )?.stats_week_groups ?? null,
     rosterType:
       (
         activeSeason as unknown as {

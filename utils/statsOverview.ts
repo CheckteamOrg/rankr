@@ -1,6 +1,12 @@
 import type { DivisionOverviewStats } from "@/components/stats/StatsDivisionTab";
+import type { StatsWeekGroup } from "@/types/database";
 import type { PlayoffSeriesMatchup, SheetSyncSummary } from "@/utils/leagueStats";
 import { LEAGUE_ROLES } from "@/utils/roles";
+import {
+  computeWeeklySpotlightsByDiv,
+  type ScheduleRoundHint,
+  type WeeklySpotlightBucket,
+} from "@/utils/weeklySpotlight";
 import {
   filterPlayersByStage,
   isMatchPlayoff,
@@ -13,6 +19,7 @@ export interface PrecomputedSheetDashboardMeta {
   stageMatchCountsByDiv: Record<string, { regular: number; playoffs: number }>;
   latestRegularRoundByDiv: Record<string, number | null>;
   overviewByDiv: Record<string, DivisionOverviewStats>;
+  weeklySpotlightsByDiv?: Record<string, WeeklySpotlightBucket[]>;
   regularPlayers?: AggregatedPlayerStats[];
   regularSubPlayers?: AggregatedPlayerStats[];
   playoffPlayers?: AggregatedPlayerStats[];
@@ -412,7 +419,11 @@ const stripPlayerMatches = (
  */
 export function compactSheetSummaryForDashboard(
   sheetSummary: SheetSyncSummary,
-  divisions: { id: string }[]
+  divisions: { id: string }[],
+  weekOpts?: {
+    manualWeekGroups?: StatsWeekGroup[] | null;
+    scheduleMatches?: ScheduleRoundHint[] | null;
+  }
 ): CompactSheetDashboardData {
   const scopes = ["all", ...divisions.map((d) => d.id)];
   const stageMatchCountsByDiv: Record<
@@ -459,11 +470,17 @@ export function compactSheetSummaryForDashboard(
   }
 
   const hasPlayoffStats = (stageMatchCountsByDiv["all"]?.playoffs ?? 0) > 0;
+  const weeklySpotlightsByDiv = computeWeeklySpotlightsByDiv(
+    sheetSummary.players,
+    divisions,
+    weekOpts
+  );
   const precomputed: PrecomputedSheetDashboardMeta = {
     hasPlayoffStats,
     stageMatchCountsByDiv,
     latestRegularRoundByDiv,
     overviewByDiv,
+    weeklySpotlightsByDiv,
   };
 
   if (hasPlayoffStats) {

@@ -9,6 +9,10 @@ import { cleanupBlogMedia } from "@/utils/blogMedia";
 import { unwrap } from "@/utils/formatters";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
+import {
+  PrivateDraftBanner,
+  UnpublishButton,
+} from "@/components/DraftActionButtons";
 import { BlogMarkdown } from "@/components/BlogMarkdown";
 import type { Blog } from "@/types/database";
 
@@ -16,9 +20,15 @@ interface BlogViewProps {
   blog: Blog;
   isOwner: boolean;
   isAdmin?: boolean;
+  isDraftPreview?: boolean;
 }
 
-export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
+export function BlogView({
+  blog,
+  isOwner,
+  isAdmin = false,
+  isDraftPreview = false,
+}: BlogViewProps) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -91,7 +101,8 @@ export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
   }
 
   return (
-    <RetroWindow title="Blog Post" theme="scdl">
+    <RetroWindow title={isDraftPreview ? "Private Draft — Blog Post" : "Blog Post"} theme="scdl">
+      {isDraftPreview && <PrivateDraftBanner />}
       <div className="space-y-5">
         {/* Top Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
@@ -127,6 +138,10 @@ export function BlogView({ blog, isOwner, isAdmin = false }: BlogViewProps) {
                 <Edit3 className="w-3.5 h-3.5 text-[#f0c020]" />
                 <span>Edit</span>
               </Link>
+            )}
+
+            {!isDraftPreview && blog.status === "published" && (isOwner || isAdmin) && (
+              <UnpublishButton kind="blog" id={blog.id} redirectToEdit={isOwner} />
             )}
 
             {(isOwner || isAdmin) && (

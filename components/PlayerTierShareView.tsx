@@ -28,6 +28,10 @@ import type {
 } from "@/types/database";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
+import {
+  PrivateDraftBanner,
+  UnpublishButton,
+} from "@/components/DraftActionButtons";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import {
   CAPTAIN_ICON,
@@ -43,6 +47,8 @@ interface PlayerTierShareViewProps {
   themes?: DivisionTheme[];
   isOwner: boolean;
   isAdmin?: boolean;
+  isDraftPreview?: boolean;
+  canModifyPublished?: boolean;
 }
 
 const BASE_TIER_COMMENT_HEIGHT_PX = 145;
@@ -274,6 +280,8 @@ export function PlayerTierShareView({
   themes,
   isOwner,
   isAdmin = false,
+  isDraftPreview = false,
+  canModifyPublished = false,
 }: PlayerTierShareViewProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -554,7 +562,11 @@ export function PlayerTierShareView({
 
   return (
     <div className="space-y-4">
-      <RetroWindow title="Published Player Tier List" theme="scdl">
+      <RetroWindow
+        title={isDraftPreview ? "Private Draft — Player Tier List" : "Published Player Tier List"}
+        theme="scdl"
+      >
+        {isDraftPreview && <PrivateDraftBanner />}
         {/* Top Action Bar */}
         <div className="flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-2 mb-4 pb-3 border-b border-white/10">
           <div className="text-xs text-[#a6a89e]">
@@ -609,12 +621,21 @@ export function PlayerTierShareView({
               )}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {isOwner && isEditionEditable && (
+              {isOwner && isEditionEditable && !isDraftPreview && (
                 <Link href={`/create?${editParams.toString()}`} prefetch={false} className="xp-btn text-xs">
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Edit Tier List</span>
                 </Link>
               )}
+              {!isDraftPreview &&
+                ballot.status === "published" &&
+                (isAdmin || (isOwner && canModifyPublished)) && (
+                  <UnpublishButton
+                    kind="ranking"
+                    id={ballot.id}
+                    redirectToEdit={isOwner}
+                  />
+                )}
               <button
                 type="button"
                 onClick={handleCopyLink}

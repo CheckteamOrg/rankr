@@ -40,6 +40,7 @@ const StatsAdminControls = dynamic(
     ),
   { ssr: false }
 );
+import { AllProSpotlightPanel } from "@/components/stats/AllProSpotlightPanel";
 import { StatsDivisionTab } from "@/components/stats/StatsDivisionTab";
 import { StatsPlayersTab } from "@/components/stats/StatsPlayersTab";
 import { StatsTeamsTab } from "@/components/stats/StatsTeamsTab";
@@ -1337,164 +1338,33 @@ export function StatsDashboard({
           </div>
         )}
 
-        {/* First Team All-Pro (Top player per role by Rankr Rating) */}
+        {/* First Team All-Pro & Players of the Week */}
         {activeSection === "players" &&
           showLeaderboards &&
           firstTeamAllPro.length > 0 && (
-            <div
-              style={
-                selectedDivisionTheme
-                  ? {
-                      borderColor: `${selectedDivisionTheme.primary_color}66`,
-                      borderTopWidth: "3px",
-                      borderTopColor: selectedDivisionTheme.primary_color,
-                    }
-                  : undefined
+            <AllProSpotlightPanel
+              firstTeamAllPro={firstTeamAllPro}
+              weeklyBuckets={
+                sheetData?.precomputed?.weeklySpotlightsByDiv?.[
+                  divisionFilter
+                ] ?? []
               }
-              className="mb-6 xp-panel overflow-hidden"
-            >
-              <div
-                style={
-                  selectedDivisionTheme
-                    ? {
-                        background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}38 0%, #121615 70%)`,
-                      }
-                    : undefined
-                }
-                className="bg-[#121615] border-b border-white/10 px-4 py-2 min-h-[54px] flex flex-wrap items-center justify-between gap-2"
-              >
-                <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
-                  <Crown className="w-4 h-4" />
-                  <span>First Team All-Pro</span>
-                </h2>
-                <span className="text-[11px] text-[#a6a89e]">
-                  Top-rated player per role
-                </span>
-              </div>
-
-              <div className="p-3">
-                <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
-                  {firstTeamAllPro.map(({ roleMeta, player }) => {
-                    const soloEntry = soloPrioMap?.[player.playerKey];
-                    const soloPlayerFallback =
-                      !soloEntry && players.length > 0
-                        ? players.find((p) => p.playerKey === player.playerKey)
-                        : undefined;
-                    const masteryTop4 =
-                      soloEntry?.masteryTop4 ?? soloPlayerFallback?.masteryTop4;
-
-                    const leaguePrio = getPriorityPickRanks(
-                      player.topChampions,
-                      masteryTop4,
-                      "league"
-                    );
-                    let signatureChamp: string | undefined;
-                    for (const [champ, rank] of leaguePrio.entries()) {
-                      if (rank === 1) {
-                        signatureChamp = champ;
-                        break;
-                      }
-                    }
-
-                    if (!signatureChamp) {
-                      if (soloEntry?.soloTopPrioChamp) {
-                        signatureChamp = soloEntry.soloTopPrioChamp;
-                      } else if (soloPlayerFallback) {
-                        const soloChamps = getRoleFilteredSoloChampions(
-                          soloPlayerFallback.matches,
-                          soloPlayerFallback.role,
-                          7
-                        );
-                        const soloPrio = getPriorityPickRanks(
-                          soloChamps,
-                          masteryTop4,
-                          "solo"
-                        );
-                        for (const [champ, rank] of soloPrio.entries()) {
-                          if (rank === 1) {
-                            signatureChamp = champ;
-                            break;
-                          }
-                        }
-                      }
-                    }
-
-                    if (!signatureChamp) {
-                      signatureChamp = player.topChampions[0]?.name;
-                    }
-                    const cardContent = (
-                      <>
-                        {signatureChamp && (
-                          <img
-                            src={getChampionCenteredSplashUrl(signatureChamp)}
-                            alt={signatureChamp}
-                            fetchPriority="high"
-                            className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
-                          />
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
-
-                        <div className="relative z-10 flex items-center justify-between gap-1.5">
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-[#e8e5d8]">
-                            <img
-                              src={roleMeta.icon}
-                              alt={roleMeta.label}
-                              className="w-3.5 h-3.5 object-contain shrink-0"
-                            />
-                            <span>{roleMeta.label}</span>
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020]">
-                            {player.leagueRating.toFixed(1)}
-                          </span>
-                        </div>
-
-                        <div className="relative z-10 min-w-0">
-                          <div className="font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow flex items-center gap-1.5">
-                            <span className="truncate">{player.displayName}</span>
-                            {player.isSub && (
-                              <span className="px-1 py-0.5 rounded bg-black/75 border border-white/25 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
-                                SUB
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                            {player.teamLogoUrl && (
-                              <img
-                                src={player.teamLogoUrl}
-                                alt={player.teamName}
-                                className="w-3.5 h-3.5 object-contain shrink-0"
-                              />
-                            )}
-                            <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
-                              {player.teamName}
-                            </span>
-                          </div>
-                        </div>
-                      </>
-                    );
-                    if (player.isSub) {
-                      return (
-                        <div
-                          key={roleMeta.key}
-                          className="relative min-w-[155px] h-[160px] shrink-0 snap-start md:min-w-0 md:h-[180px] rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5"
-                        >
-                          {cardContent}
-                        </div>
-                      );
-                    }
-                    return (
-                      <Link
-                        key={roleMeta.key}
-                        prefetch={false} href={playerHref(player.playerKey)}
-                        className="group relative min-w-[155px] h-[160px] shrink-0 snap-start md:min-w-0 md:h-[180px] rounded-lg border border-white/15 hover:border-[#f0c020]/80 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5 transition"
-                      >
-                        {cardContent}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+              selectedDivisionTheme={selectedDivisionTheme}
+              divisionName={selectedDivision?.name ?? null}
+              leagueName={leagueName}
+              seasonName={seasonName}
+              statsStage={stageBucket}
+              isSeasonArchived={isSeasonArchived}
+              hasPlayoffStats={Boolean(sheetData?.precomputed?.hasPlayoffStats)}
+              latestRegularRound={
+                sheetData?.precomputed?.latestRegularRoundByDiv?.[
+                  divisionFilter
+                ] ?? null
+              }
+              soloPrioMap={soloPrioMap}
+              players={players}
+              playerHref={playerHref}
+            />
           )}
 
         {/* Stat Leaderboards (Standard 4x3 or Shareable 2x3 with Export Frame) */}

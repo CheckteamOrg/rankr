@@ -5,7 +5,11 @@ import { checkUserAllowlistedForLeague } from "@/utils/allowlist";
 import { unwrap } from "@/utils/formatters";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import { loadCachedDivisionThemes } from "@/utils/cachedConfig";
-import { createClient, createPublicClient } from "@/utils/supabase/server";
+import {
+  createClient,
+  createPublicClient,
+  createServiceClient,
+} from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import type {
   DivisionTheme,
@@ -42,11 +46,47 @@ const loadPublishedRankingCached = cache(async (id: string) => {
   };
 });
 
+const loadDraftRankingByPreviewToken = cache(
+  async (id: string, previewToken: string) => {
+    const token = previewToken.trim();
+    if (!token) return null;
+    try {
+      const service = createServiceClient();
+      const [{ data: ballot }, divisionThemes] = await Promise.all([
+        service
+          .from("rankings")
+          .select(RANKING_SELECT)
+          .eq("id", id)
+          .eq("preview_token", token)
+          .eq("status", "draft")
+          .maybeSingle(),
+        loadCachedDivisionThemes(),
+      ]);
+      if (!ballot) return null;
+      const [hydrated] = await attachPublicProfiles(service, [ballot]);
+      return {
+        ballot: hydrated ?? null,
+        divisionThemes: divisionThemes as DivisionTheme[],
+      };
+    } catch {
+      return null;
+    }
+  }
+);
+
 export async function generateRankingMetadata(
   id: string,
-  routeType: "rankings" | "tierlist"
+  routeType: "rankings" | "tierlist",
+  previewToken?: string
 ): Promise<Metadata> {
-  const loaded = await loadPublishedRankingCached(id);
+  const published = await loadPublishedRankingCached(id);
+  const isDraftPreview = !published?.ballot && Boolean(previewToken);
+  const loaded =
+    published?.ballot
+      ? published
+      : previewToken
+      ? await loadDraftRankingByPreviewToken(id, previewToken)
+      : null;
   const ballot = loaded?.ballot;
 
   if (!ballot) {
@@ -138,6 +178,13 @@ export async function generateRankingMetadata(
   const ogBase = isPlayerTierList ? "tierlist" : "rankings";
   const ogImageUrl = `/${ogBase}/${id}/opengraph-image?v=${ogVersion}`;
 
+  if (isDraftPreview) {
+    return {
+      title: `[Private Draft] ${fullTitle}`,
+      robots: { index: false, follow: false },
+    };
+  }
+
   return {
     title: fullTitle,
     description,
@@ -167,18 +214,30 @@ export async function generateRankingMetadata(
 
 export async function loadRankingPageView(
   id: string,
-  expectedType: "team" | "player"
+  expectedType: "team" | "player",
+  previewToken?: string
 ): Promise<{
   ballot: Ranking;
   entries: RankingEntry[];
   themes: DivisionTheme[];
   isOwner: boolean;
   isAdmin: boolean;
+  isDraftPreview: boolean;
+  canModifyPublished: boolean;
 }> {
-  const [loaded, auth] = await Promise.all([
+  const [published, auth] = await Promise.all([
     loadPublishedRankingCached(id),
     getServerAuthContext(),
   ]);
+
+  let loaded = published;
+  let isDraftPreview = false;
+  if (!loaded?.ballot && previewToken) {
+    loaded = await loadDraftRankingByPreviewToken(id, previewToken);
+    if (loaded?.ballot) {
+      isDraftPreview = true;
+    }
+  }
 
   if (!loaded?.ballot) {
     if (auth.user) {
@@ -250,11 +309,20 @@ export async function loadRankingPageView(
       (await checkUserAllowlistedForLeague(supabase, leagueId));
   }
 
+  const edition = unwrap(ballot.editions) as
+    | { is_open?: boolean; is_archived?: boolean }
+    | null
+    | undefined;
+  const canModifyPublished =
+    auth.isAdmin || (!edition?.is_archived && Boolean(edition?.is_open));
+
   return {
     ballot: ballot as unknown as Ranking,
     entries,
     themes: loaded.divisionThemes,
     isOwner,
     isAdmin: auth.isAdmin,
+    isDraftPreview,
+    canModifyPublished,
   };
 }

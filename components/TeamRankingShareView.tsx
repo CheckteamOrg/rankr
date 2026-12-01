@@ -29,6 +29,10 @@ import type {
 } from "@/types/database";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
+import {
+  PrivateDraftBanner,
+  UnpublishButton,
+} from "@/components/DraftActionButtons";
 import { RankChangeBadge } from "@/components/RankChangeBadge";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { CAPTAIN_ICON, getRoleMeta, normalizeRoster } from "@/utils/roles";
@@ -41,6 +45,8 @@ interface TeamRankingShareViewProps {
   themes?: DivisionTheme[];
   isOwner: boolean;
   isAdmin?: boolean;
+  isDraftPreview?: boolean;
+  canModifyPublished?: boolean;
 }
 
 function handleSnapshotImgError(e: React.SyntheticEvent<HTMLImageElement>) {
@@ -106,6 +112,8 @@ export function TeamRankingShareView({
   themes,
   isOwner,
   isAdmin = false,
+  isDraftPreview = false,
+  canModifyPublished = false,
 }: TeamRankingShareViewProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -333,9 +341,10 @@ export function TeamRankingShareView({
   return (
     <div className="space-y-4">
       <RetroWindow
-        title="Published Ranking"
+        title={isDraftPreview ? "Private Draft — Team Power Ranking" : "Published Ranking"}
         theme="scdl"
       >
+        {isDraftPreview && <PrivateDraftBanner />}
         <div className="flex flex-col-reverse sm:flex-row sm:items-end justify-between gap-2 mb-4 pb-3 border-b border-white/10">
           <div className="text-xs text-[#a6a89e]">
             {ballot.status === "published" && ballot.published_at
@@ -400,7 +409,7 @@ export function TeamRankingShareView({
               )}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {isOwner && isEditionEditable && (
+              {isOwner && isEditionEditable && !isDraftPreview && (
                 <Link
                   href={`/create?season=${season?.slug}&division=${division?.slug}&edition=${edition?.slug}`}
                   prefetch={false}
@@ -410,6 +419,15 @@ export function TeamRankingShareView({
                   <span>Edit Ranking</span>
                 </Link>
               )}
+              {!isDraftPreview &&
+                ballot.status === "published" &&
+                (isAdmin || (isOwner && canModifyPublished)) && (
+                  <UnpublishButton
+                    kind="ranking"
+                    id={ballot.id}
+                    redirectToEdit={isOwner}
+                  />
+                )}
               <button
                 type="button"
                 onClick={handleCopyLink}

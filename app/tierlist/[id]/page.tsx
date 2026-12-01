@@ -9,23 +9,31 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ preview?: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
-  return generateRankingMetadata(id, "tierlist");
+  const [{ id }, { preview }] = await Promise.all([params, searchParams]);
+  return generateRankingMetadata(id, "tierlist", preview);
 }
 
 export default async function PlayerTierListPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ preview?: string }>;
 }) {
-  const { id } = await params;
-  const { ballot, themes, isOwner, isAdmin } = await loadRankingPageView(
-    id,
-    "player"
-  );
+  const [{ id }, { preview }] = await Promise.all([params, searchParams]);
+  const {
+    ballot,
+    themes,
+    isOwner,
+    isAdmin,
+    isDraftPreview,
+    canModifyPublished,
+  } = await loadRankingPageView(id, "player", preview);
 
   return (
     <PlayerTierShareView
@@ -33,6 +41,8 @@ export default async function PlayerTierListPage({
       themes={themes}
       isOwner={isOwner}
       isAdmin={isAdmin}
+      isDraftPreview={isDraftPreview}
+      canModifyPublished={canModifyPublished}
     />
   );
 }

@@ -15,6 +15,7 @@ import {
   filterPlayersByStage,
 } from "@/utils/riotStatsAggregation";
 import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
+import { createPublicClient } from "@/utils/supabase/server";
 import { LEAGUE_ROLES } from "@/utils/roles";
 
 export const dynamic = "force-dynamic";
@@ -57,11 +58,22 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       includeRiotStats: false,
       isExplicitSeason,
     });
-    const sheetSummary = await fetchScdlSheetStats(
-      ctx.players,
-      ctx.teams,
-      ctx.sheetConfig
-    ).catch(() => null);
+    const [sheetSummary, scheduleRes] = await Promise.all([
+      fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+        () => null
+      ),
+      ctx.seasonId
+        ? createPublicClient()
+            .from("season_matches")
+            .select("stage, round_number, scheduled_at")
+            .eq("season_id", ctx.seasonId)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const scheduleMatches = (scheduleRes?.data ?? []) as {
+      stage: string;
+      round_number: number;
+      scheduled_at: string | null;
+    }[];
 
     const allProCandidatesMap = new Map<
       string,
@@ -119,11 +131,14 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       playoffBrackets: ctx.playoffBrackets,
       statsRoundLabel: ctx.statsRoundLabel,
       initialSheetData: sheetSummary
-        ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions)
+        ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
+            manualWeekGroups: ctx.statsWeekGroups,
+            scheduleMatches,
+          })
         : null,
     };
   },
-  ["public-stats-dashboard-v1"],
+  ["public-stats-dashboard-v2"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

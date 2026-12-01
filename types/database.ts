@@ -154,6 +154,12 @@ export interface DivisionPlayoffBracket {
 
 export type SeasonPlayoffBrackets = Record<string, DivisionPlayoffBracket>;
 
+export interface StatsWeekGroup {
+  label: string;
+  stage: "regular" | "playoffs";
+  rounds: number[];
+}
+
 export interface Season {
   id: string;
   league_id: string;
@@ -172,6 +178,7 @@ export interface Season {
   stats_schedule_gid?: string | null;
   regular_season_rounds?: number | null;
   stats_round_label?: string | null;
+  stats_week_groups?: StatsWeekGroup[] | null;
   stats_credits_label?: string | null;
   stats_credits_url?: string | null;
   stats_credits_attribution?: string | null;
@@ -318,6 +325,7 @@ export interface Ranking {
   author_notes: string;
   overlays?: RankingOverlay[];
   status: "draft" | "published";
+  preview_token?: string | null;
   published_at: string | null;
   league_name_snapshot?: string | null;
   season_name_snapshot?: string | null;
@@ -359,6 +367,7 @@ export interface Blog {
   season_name_snapshot: string | null;
   league_name_snapshot: string | null;
   status: BlogStatus;
+  preview_token?: string | null;
   published_at: string | null;
   created_at: string;
   updated_at: string;
