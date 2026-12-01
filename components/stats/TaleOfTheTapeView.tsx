@@ -118,12 +118,7 @@ function formatSoloRank(
 
 function CreepScoreIcon({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
       <path
         fillRule="evenodd"
         clipRule="evenodd"
@@ -139,54 +134,19 @@ function renderStatIcons(statKey: string): React.ReactNode {
     case "kda":
       return <Swords className={cls} />;
     case "dpm":
-      return (
-        <>
-          <Flame className={cls} />
-          <Clock className={cls} />
-        </>
-      );
+      return (<><Flame className={cls} /><Clock className={cls} /></>);
     case "csPerMin":
-      return (
-        <>
-          <CreepScoreIcon className={cls} />
-          <Clock className={cls} />
-        </>
-      );
+      return (<><CreepScoreIcon className={cls} /><Clock className={cls} /></>);
     case "avgGoldDiff15":
-      return (
-        <>
-          <Coins className={cls} />
-          <Diff className={cls} />
-        </>
-      );
+      return (<><Coins className={cls} /><Diff className={cls} /></>);
     case "kpPct":
-      return (
-        <>
-          <TeamGroupIcon className={cls} />
-          <Sword className={cls} />
-        </>
-      );
+      return (<><TeamGroupIcon className={cls} /><Sword className={cls} /></>);
     case "visionPerMin":
-      return (
-        <>
-          <Eye className={cls} />
-          <Clock className={cls} />
-        </>
-      );
+      return (<><Eye className={cls} /><Clock className={cls} /></>);
     case "damageSharePct":
-      return (
-        <>
-          <TeamGroupIcon className={cls} />
-          <Flame className={cls} />
-        </>
-      );
+      return (<><TeamGroupIcon className={cls} /><Flame className={cls} /></>);
     case "gpm":
-      return (
-        <>
-          <Coins className={cls} />
-          <Clock className={cls} />
-        </>
-      );
+      return (<><Coins className={cls} /><Clock className={cls} /></>);
     case "assistsPerGame":
       return <Shield className={cls} />;
     default:
@@ -263,7 +223,7 @@ function ComparisonBar({
     <div className="space-y-1" title={title}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
         <span
-          className={`tabular-nums font-bold inline-flex items-center gap-1 ${
+          className={`tabular-nums font-bold inline-flex items-center gap-1 whitespace-nowrap ${
             leftBetter ? "text-[#7cd438]" : "text-[#e8e5d8]"
           }`}
         >
@@ -274,11 +234,11 @@ function ComparisonBar({
             </span>
           )}
         </span>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] text-center">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] text-center whitespace-nowrap">
           {label}
         </span>
         <span
-          className={`tabular-nums font-bold inline-flex items-center justify-end gap-1 ${
+          className={`tabular-nums font-bold inline-flex items-center justify-end gap-1 whitespace-nowrap ${
             rightBetter ? "text-[#7cd438]" : "text-[#e8e5d8]"
           }`}
         >
@@ -552,7 +512,7 @@ export function TaleOfTheTapeView({
             prefetch={false}
             className="underline font-bold hover:text-white"
           >
-            View Current Season Matchup →
+            Switch to Live Matchup
           </Link>
         </div>
       )}
@@ -758,24 +718,12 @@ export function TaleOfTheTapeView({
                           }
                         />
                         <ComparisonBar
-                          label={
-                            sideMode === "game1"
-                              ? "Reverse Side W–L"
-                              : "Opposite Side W–L"
-                          }
-                          title="Red Side W–L (left) vs Blue Side W–L (right)"
-                          leftDisplay={fmtSide(tA.redWins, tA.redGames)}
-                          rightDisplay={fmtSide(tB.blueWins, tB.blueGames)}
-                          leftVal={
-                            tA.redGames > 0
-                              ? (tA.redWins / tA.redGames) * 100
-                              : null
-                          }
-                          rightVal={
-                            tB.blueGames > 0
-                              ? (tB.blueWins / tB.blueGames) * 100
-                              : null
-                          }
+                          label="Game Win %"
+                          title="Overall game win percentage across all games"
+                          leftDisplay={tA.games > 0 ? fmtPct(tA.winRate) : "—"}
+                          rightDisplay={tB.games > 0 ? fmtPct(tB.winRate) : "—"}
+                          leftVal={tA.games > 0 ? tA.winRate : null}
+                          rightVal={tB.games > 0 ? tB.winRate : null}
                         />
                       </>
                     ) : (
@@ -914,8 +862,20 @@ export function TaleOfTheTapeView({
                   return (
                     <div
                       key={lane.role}
-                      className="xp-inset px-4 sm:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[1fr_320px_1fr] xl:grid-cols-[1fr_360px_1fr] items-center gap-4"
+                      className="xp-inset px-4 sm:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[120px_1fr_320px_1fr] xl:grid-cols-[132px_1fr_360px_1fr] items-center gap-4"
                     >
+                      {/* Role Column (Left of Blue Side Player) */}
+                      <div className="flex lg:flex-col items-center justify-center gap-2 lg:gap-1.5 border-b lg:border-b-0 lg:border-r border-white/10 pb-2 lg:pb-0 lg:pr-4">
+                        <img
+                          src={meta.icon}
+                          alt={meta.label}
+                          className="w-8 h-8 lg:w-10 lg:h-10 object-contain shrink-0"
+                        />
+                        <span className="text-sm lg:text-base font-black uppercase tracking-wider text-[#f0c020] text-center">
+                          {meta.label}
+                        </span>
+                      </div>
+
                       <LanePlayerCell
                         player={lane.playerA}
                         align="left"
@@ -923,17 +883,8 @@ export function TaleOfTheTapeView({
                         seasonSlug={seasonSlug}
                       />
 
-                      {/* Center Role + Rank/Rating + 4 Role-Specific Stat Comparisons */}
+                      {/* Center Rank/Rating + 4 Role-Specific Stat Comparisons */}
                       <div className="border-y lg:border-y-0 lg:border-x border-white/10 py-2.5 lg:py-0 lg:px-5 space-y-2">
-                        <div className="flex items-center justify-center gap-2 pb-1 text-base sm:text-lg font-black uppercase tracking-wider text-[#f0c020]">
-                          <img
-                            src={meta.icon}
-                            alt={meta.label}
-                            className="w-6 h-6 object-contain"
-                          />
-                          <span>{meta.label}</span>
-                        </div>
-
                         {/* Role Rank & Rankr Rating Rows */}
                         <div className="space-y-1 border-b border-white/10 pb-2">
                           <div
@@ -946,7 +897,7 @@ export function TaleOfTheTapeView({
                             >
                               {pA?.roleRank != null ? `#${pA.roleRank}` : "—"}
                             </span>
-                            <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e]">
+                            <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e] whitespace-nowrap">
                               <Trophy className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
                               <span>Rank</span>
                             </span>
@@ -971,7 +922,7 @@ export function TaleOfTheTapeView({
                             >
                               {pA && pA.games > 0 ? pA.leagueRating.toFixed(1) : "—"}
                             </span>
-                            <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e]">
+                            <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e] whitespace-nowrap">
                               <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020] shrink-0" />
                               <span>Rating</span>
                             </span>
@@ -1010,7 +961,7 @@ export function TaleOfTheTapeView({
                                 >
                                   {sA?.formatted ?? "—"}
                                 </span>
-                                <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e]">
+                                <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e] whitespace-nowrap">
                                   {renderStatIcons(col.key)}
                                   <span>{col.label}</span>
                                 </span>
