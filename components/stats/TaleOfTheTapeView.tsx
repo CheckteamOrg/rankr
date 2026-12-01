@@ -219,6 +219,8 @@ function ComparisonBar({
   higherIsBetter = true,
   neutral = false,
   showTooltipHint = false,
+  minDelta = 0,
+  grayscale = false,
 }: {
   label: string;
   title?: string;
@@ -229,16 +231,20 @@ function ComparisonBar({
   higherIsBetter?: boolean;
   neutral?: boolean;
   showTooltipHint?: boolean;
+  minDelta?: number;
+  grayscale?: boolean;
 }) {
+  const isNeutral = neutral || grayscale;
   const hasBoth = leftVal !== null && rightVal !== null;
+  const meetsDelta = hasBoth && Math.abs(leftVal - rightVal) >= minDelta;
   const leftBetter =
-    !neutral &&
-    hasBoth &&
+    !isNeutral &&
+    meetsDelta &&
     leftVal !== rightVal &&
     (higherIsBetter ? leftVal > rightVal : leftVal < rightVal);
   const rightBetter =
-    !neutral &&
-    hasBoth &&
+    !isNeutral &&
+    meetsDelta &&
     leftVal !== rightVal &&
     (higherIsBetter ? rightVal > leftVal : rightVal < leftVal);
 
@@ -256,7 +262,10 @@ function ComparisonBar({
   }
 
   return (
-    <div className="space-y-1" title={title}>
+    <div
+      className={`space-y-1 ${grayscale ? "grayscale opacity-55" : ""}`}
+      title={title}
+    >
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs">
         <span
           className={`tabular-nums font-bold inline-flex items-center gap-1 whitespace-nowrap ${
@@ -297,7 +306,7 @@ function ComparisonBar({
           style={{
             width: `${leftPct}%`,
             backgroundColor: "#3b82f6",
-            opacity: leftBetter ? 0.95 : neutral ? 0.7 : 0.55,
+            opacity: leftBetter ? 0.95 : isNeutral || !meetsDelta ? 0.7 : 0.55,
           }}
           className="h-full transition-all"
         />
@@ -305,7 +314,7 @@ function ComparisonBar({
           style={{
             width: `${100 - leftPct}%`,
             backgroundColor: "#ef4444",
-            opacity: rightBetter ? 0.95 : neutral ? 0.7 : 0.55,
+            opacity: rightBetter ? 0.95 : isNeutral || !meetsDelta ? 0.7 : 0.55,
           }}
           className="h-full transition-all"
         />
@@ -744,46 +753,42 @@ export function TaleOfTheTapeView({
                     Team Profiles
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
-                    {/* 1: Assigned Side Win % (or Overall Win % when Sides TBD) */}
-                    {isSided ? (
-                      <ComparisonBar
-                        label="Assigned Side Win %"
-                        title={`Blue Side (${tA.teamName}: ${fmtRecord(tA.blueWins, tA.blueGames)}) vs Red Side (${tB.teamName}: ${fmtRecord(tB.redWins, tB.redGames)})`}
-                        leftDisplay={fmtPct(
-                          tA.blueGames > 0
-                            ? (tA.blueWins / tA.blueGames) * 100
-                            : null
-                        )}
-                        rightDisplay={fmtPct(
-                          tB.redGames > 0
-                            ? (tB.redWins / tB.redGames) * 100
-                            : null
-                        )}
-                        leftVal={
-                          tA.blueGames > 0
-                            ? (tA.blueWins / tA.blueGames) * 100
-                            : null
-                        }
-                        rightVal={
-                          tB.redGames > 0
-                            ? (tB.redWins / tB.redGames) * 100
-                            : null
-                        }
-                      />
-                    ) : (
-                      <ComparisonBar
-                        label="Overall Win %"
-                        title={`Sides TBD — showing overall game win % (${tA.teamName}: ${fmtRecord(tA.wins, tA.games)} • ${tB.teamName}: ${fmtRecord(tB.wins, tB.games)})`}
-                        leftDisplay={tA.games > 0 ? fmtPct(tA.winRate) : "—"}
-                        rightDisplay={tB.games > 0 ? fmtPct(tB.winRate) : "—"}
-                        leftVal={tA.games > 0 ? tA.winRate : null}
-                        rightVal={tB.games > 0 ? tB.winRate : null}
-                      />
-                    )}
+                    {/* 1: Assigned Side Win % (grayscaled preview when Sides TBD) */}
+                    <ComparisonBar
+                      label="Assigned Side Win %"
+                      grayscale={!isSided}
+                      minDelta={10}
+                      title={
+                        isSided
+                          ? `Blue Side (${tA.teamName}: ${fmtRecord(tA.blueWins, tA.blueGames)}) vs Red Side (${tB.teamName}: ${fmtRecord(tB.redWins, tB.redGames)})`
+                          : `Sides TBD — preview of Blue Side (${tA.teamName}: ${fmtRecord(tA.blueWins, tA.blueGames)}) vs Red Side (${tB.teamName}: ${fmtRecord(tB.redWins, tB.redGames)})`
+                      }
+                      leftDisplay={fmtPct(
+                        tA.blueGames > 0
+                          ? (tA.blueWins / tA.blueGames) * 100
+                          : null
+                      )}
+                      rightDisplay={fmtPct(
+                        tB.redGames > 0
+                          ? (tB.redWins / tB.redGames) * 100
+                          : null
+                      )}
+                      leftVal={
+                        tA.blueGames > 0
+                          ? (tA.blueWins / tA.blueGames) * 100
+                          : null
+                      }
+                      rightVal={
+                        tB.redGames > 0
+                          ? (tB.redWins / tB.redGames) * 100
+                          : null
+                      }
+                    />
 
                     {/* 2: Avg Team GD@15 */}
                     <ComparisonBar
                       label="Avg Team GD@15"
+                      minDelta={400}
                       leftDisplay={fmtGd15(tA.avgTeamGd15)}
                       rightDisplay={fmtGd15(tB.avgTeamGd15)}
                       leftVal={tA.avgTeamGd15}
@@ -793,6 +798,7 @@ export function TaleOfTheTapeView({
                     {/* 3: First Blood % */}
                     <ComparisonBar
                       label="First Blood %"
+                      minDelta={15}
                       leftDisplay={fmtPct(tA.firstBloodPct)}
                       rightDisplay={fmtPct(tB.firstBloodPct)}
                       leftVal={tA.firstBloodPct}
@@ -802,6 +808,7 @@ export function TaleOfTheTapeView({
                     {/* 4: Team Vision / Min */}
                     <ComparisonBar
                       label="Team Vision / Min"
+                      minDelta={0.5}
                       title="Combined team vision score per minute across all games"
                       leftDisplay={
                         tA.teamVisionPerMin !== null
@@ -820,6 +827,7 @@ export function TaleOfTheTapeView({
                     {/* 5: Comeback Rate */}
                     <ComparisonBar
                       label="Comeback Rate"
+                      minDelta={15}
                       showTooltipHint
                       title={`Win % when trailing by at least 1,000 gold at 15 min (${tA.teamName}: ${fmtRecord(tA.comebackWins, tA.comebackGames)} • ${tB.teamName}: ${fmtRecord(tB.comebackWins, tB.comebackGames)})`}
                       leftDisplay={fmtPct(tA.comebackRatePct)}
@@ -831,6 +839,7 @@ export function TaleOfTheTapeView({
                     {/* 6: Conversion Rate */}
                     <ComparisonBar
                       label="Conversion Rate"
+                      minDelta={15}
                       showTooltipHint
                       title={`Win % when leading by at least 1,000 gold at 15 min (${tA.teamName}: ${fmtRecord(tA.conversionWins, tA.conversionGames)} • ${tB.teamName}: ${fmtRecord(tB.conversionWins, tB.conversionGames)})`}
                       leftDisplay={fmtPct(tA.conversionRatePct)}
@@ -842,6 +851,7 @@ export function TaleOfTheTapeView({
                     {/* 7: Avg Kills / Win */}
                     <ComparisonBar
                       label="Avg Kills / Win"
+                      neutral
                       title="Average team-wide kills in games won"
                       leftDisplay={
                         tA.avgKillsPerWin !== null
@@ -860,6 +870,7 @@ export function TaleOfTheTapeView({
                     {/* 8: Avg Dragons / Win */}
                     <ComparisonBar
                       label="Avg Dragons / Win"
+                      neutral
                       title="Average dragons taken (including Elder) in games won"
                       leftDisplay={
                         tA.avgDragonsPerWin !== null
