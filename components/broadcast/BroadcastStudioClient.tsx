@@ -1243,7 +1243,7 @@ export function BroadcastStudioClient({
                           },
                           {
                             id: "lanes",
-                            label: "Positional Matchups",
+                            label: "Matchups",
                             hotkey: "2",
                             active: activeChannel.active_scene === "lanes",
                             onClick: () =>
@@ -1275,7 +1275,7 @@ export function BroadcastStudioClient({
                           },
                           {
                             id: "bracket",
-                            label: "Playoff Bracket",
+                            label: "Bracket",
                             hotkey: "5",
                             active:
                               activeChannel.active_scene === "standings" &&
@@ -1309,7 +1309,7 @@ export function BroadcastStudioClient({
                     {/* Positional Spotlight Pills */}
                     <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-[#a6a89e] mr-1">
-                        Positional Spotlights:
+                        Spotlights:
                       </span>
                       <button
                         type="button"
