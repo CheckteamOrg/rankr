@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { headers } from "next/headers";
 import Link from "next/link";
 
 const inter = Inter({
@@ -78,6 +79,22 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const hdrs = await headers();
+  if (hdrs.get("x-rankr-overlay") === "1") {
+    return (
+      <html lang="en" className={`${inter.variable} rankr-overlay-mode`}>
+        <head>
+          <link
+            rel="preconnect"
+            href="https://ddragon.leagueoflegends.com"
+            crossOrigin="anonymous"
+          />
+        </head>
+        <body className="rankr-overlay-body antialiased">{children}</body>
+      </html>
+    );
+  }
+
   const [settings, auth] = await Promise.all([
     loadCachedAppSettings(),
     getServerAuthContext(),
@@ -175,6 +192,13 @@ export default async function RootLayout({
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Privacy Policy
+            </Link>
+            <span className="text-white/20">•</span>
+            <Link
+              href="/broadcast"
+              className="text-[#c7c5b8] hover:text-[#f0c020] underline"
+            >
+              Broadcast
             </Link>
             <span className="text-white/20">•</span>
             <a

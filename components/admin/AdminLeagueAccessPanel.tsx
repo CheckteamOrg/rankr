@@ -5,10 +5,11 @@ import { createClient } from "@/utils/supabase/client";
 import type {
   League,
   LeagueAllowedUser,
+  LeagueCaster,
   LeagueOperator,
   Profile,
 } from "@/types/database";
-import { Lock, Plus, Shield, Trash2, Unlock, UserCheck } from "lucide-react";
+import { Lock, Plus, Radio, Shield, Trash2, Unlock, UserCheck } from "lucide-react";
 
 interface AdminLeagueAccessPanelProps {
   isSiteAdmin: boolean;
@@ -16,6 +17,7 @@ interface AdminLeagueAccessPanelProps {
   profiles: Profile[];
   leagueOperators: LeagueOperator[];
   leagueAllowedUsers: LeagueAllowedUser[];
+  leagueCasters?: LeagueCaster[];
   currentUserId: string;
   busy: boolean;
   onRefresh: () => Promise<void>;
@@ -28,6 +30,7 @@ export function AdminLeagueAccessPanel({
   profiles,
   leagueOperators,
   leagueAllowedUsers,
+  leagueCasters = [],
   currentUserId,
   busy,
   onRefresh,
@@ -41,6 +44,8 @@ export function AdminLeagueAccessPanel({
   const [newOperatorLabel, setNewOperatorLabel] = useState("");
   const [newAllowedDiscordId, setNewAllowedDiscordId] = useState("");
   const [newAllowedLabel, setNewAllowedLabel] = useState("");
+  const [newCasterDiscordId, setNewCasterDiscordId] = useState("");
+  const [newCasterLabel, setNewCasterLabel] = useState("");
 
   useEffect(() => {
     if (!leagues.some((l) => l.id === selectedLeagueId)) {
@@ -59,7 +64,58 @@ export function AdminLeagueAccessPanel({
   const allowedForLeague = leagueAllowedUsers.filter(
     (u) => u.league_id === activeLeague.id
   );
+  const castersForLeague = leagueCasters.filter(
+    (c) => c.league_id === activeLeague.id
+  );
   const profilesWithDiscord = profiles.filter((p) => Boolean(p.discord_id));
+
+  async function handleAddCaster(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newCasterDiscordId.trim();
+    if (!trimmed || !activeLeague) return;
+    const matchedProfile = profiles.find((p) => p.discord_id === trimmed);
+    const { error } = await supabase.from("league_casters").upsert(
+      {
+        league_id: activeLeague.id,
+        discord_id: trimmed,
+        label: newCasterLabel.trim() || matchedProfile?.username || null,
+        added_by: currentUserId,
+      },
+      { onConflict: "league_id,discord_id" }
+    );
+    if (error) {
+      onStatusMsg(
+        error.message.includes("relation")
+          ? "Error: Run migration 053_broadcast_suite.sql first."
+          : `Error: ${error.message}`
+      );
+      return;
+    }
+    setNewCasterDiscordId("");
+    setNewCasterLabel("");
+    onStatusMsg(`Added broadcast caster ${trimmed} for ${activeLeague.name}.`);
+    await onRefresh();
+  }
+
+  async function handleRemoveCaster(row: LeagueCaster) {
+    if (
+      !window.confirm(
+        `Remove broadcast caster "${row.label || row.discord_id}"?`
+      )
+    ) {
+      return;
+    }
+    const { error } = await supabase
+      .from("league_casters")
+      .delete()
+      .eq("id", row.id);
+    if (error) {
+      onStatusMsg(`Error: ${error.message}`);
+      return;
+    }
+    onStatusMsg(`Removed broadcast caster ${row.label || row.discord_id}.`);
+    await onRefresh();
+  }
 
   async function handleToggleLeagueAllowlist() {
     if (!activeLeague) return;
@@ -429,6 +485,104 @@ export function AdminLeagueAccessPanel({
               })
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Broadcast Casters */}
+      <div className="xp-inset p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
+            <Radio className="w-3.5 h-3.5" />
+            <span>Broadcast Casters ({castersForLeague.length})</span>
+          </h3>
+          <span className="text-[10px] text-[#a6a89e]">
+            Can create &amp; control independent OBS channels on /broadcast
+          </span>
+        </div>
+
+        <form onSubmit={handleAddCaster} className="space-y-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            <input
+              type="text"
+              value={newCasterDiscordId}
+              onChange={(e) => setNewCasterDiscordId(e.target.value)}
+              placeholder="Discord User ID"
+              className="flex-1 min-w-[140px] xp-inset px-2 py-1 text-xs"
+            />
+            <input
+              type="text"
+              value={newCasterLabel}
+              onChange={(e) => setNewCasterLabel(e.target.value)}
+              placeholder="Label (optional)"
+              className="w-36 xp-inset px-2 py-1 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={busy || !newCasterDiscordId.trim()}
+              className="xp-btn xp-btn-primary text-xs px-2.5 py-1"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Add Caster</span>
+            </button>
+          </div>
+          {profilesWithDiscord.length > 0 && (
+            <select
+              value=""
+              onChange={(e) => {
+                const p = profilesWithDiscord.find(
+                  (pr) => pr.discord_id === e.target.value
+                );
+                if (p?.discord_id) {
+                  setNewCasterDiscordId(p.discord_id);
+                  setNewCasterLabel(p.username ?? "");
+                }
+              }}
+              className="w-full xp-inset px-2 py-1 text-[11px] text-[#a6a89e]"
+            >
+              <option value="">Quick-pick registered user...</option>
+              {profilesWithDiscord.map((p) => (
+                <option key={p.id} value={p.discord_id ?? ""}>
+                  {p.username || "User"} ({p.discord_id})
+                </option>
+              ))}
+            </select>
+          )}
+        </form>
+
+        <div className="space-y-1 max-h-40 overflow-y-auto">
+          {castersForLeague.length === 0 ? (
+            <div className="text-[11px] text-[#a6a89e] py-1">
+              No broadcast casters assigned yet (Admins &amp; League Operators always have access).
+            </div>
+          ) : (
+            castersForLeague.map((c) => {
+              const matched = profiles.find((p) => p.discord_id === c.discord_id);
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/30 border border-white/10 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#f0ede0] truncate">
+                      {c.label || matched?.username || c.discord_id}
+                    </div>
+                    <div className="text-[10px] text-[#a6a89e] tabular-nums">
+                      {c.discord_id}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleRemoveCaster(c)}
+                    className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a]"
+                    title="Remove broadcast caster"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

@@ -1586,6 +1586,8 @@ export interface ScdlGamePlayerRow {
   goldDiff: number | null;
   goldDiff15: number;
   soloKills: number;
+  firstBlood?: boolean;
+  turretPlates?: number;
 }
 
 export interface ScdlGameDetail {
@@ -1680,6 +1682,8 @@ export async function fetchAllScdlSeries(
         goldDiff: opp ? r.gold - opp.gold : null,
         goldDiff15: r.goldDiff15,
         soloKills: r.soloKills,
+        firstBlood: r.firstBlood,
+        turretPlates: r.turretPlates,
       };
     });
 

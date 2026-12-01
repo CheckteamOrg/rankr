@@ -14,6 +14,8 @@ import {
 } from "@/utils/roles";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
+import { matchupStatsHref } from "@/utils/statsLinks";
+import { deriveWeekGroupsFromSchedule } from "@/utils/weeklySpotlight";
 import {
   setPreferredDivisionCookie,
   setPreferredTeamCookie,
@@ -314,6 +316,45 @@ export function TeamMatchHub({
   );
 
   const nextMatch = upcomingMatches[0] ?? null;
+
+  const nextWeekMatchIds = (() => {
+    const ids = new Set<string>();
+    if (!nextMatch) return ids;
+    ids.add(nextMatch.id);
+    const activeSeasonObj = seasons.find((s) => s.slug === selectedSeasonSlug);
+    const customGroups = activeSeasonObj?.stats_week_groups ?? [];
+    const weekGroups =
+      customGroups.length > 0
+        ? customGroups
+        : deriveWeekGroupsFromSchedule(
+            matches.map((m) => ({
+              stage: m.stage,
+              round_number: m.round_number,
+              scheduled_at: m.scheduled_at,
+            }))
+          );
+    const nextStage = nextMatch.stage === "playoffs" ? "playoffs" : "regular";
+    const matchingGroup = weekGroups.find(
+      (g) => g.stage === nextStage && g.rounds.includes(nextMatch.round_number)
+    );
+    if (matchingGroup) {
+      for (const m of upcomingMatches) {
+        const mStage = m.stage === "playoffs" ? "playoffs" : "regular";
+        if (mStage === matchingGroup.stage && matchingGroup.rounds.includes(m.round_number)) {
+          ids.add(m.id);
+        }
+      }
+    } else if (nextMatch.scheduled_at) {
+      const baseTime = new Date(nextMatch.scheduled_at).getTime();
+      for (const m of upcomingMatches) {
+        if (!m.scheduled_at) continue;
+        if (Math.abs(new Date(m.scheduled_at).getTime() - baseTime) <= 48 * 60 * 60 * 1000) {
+          ids.add(m.id);
+        }
+      }
+    }
+    return ids;
+  })();
 
   const myPlayedSeries = playedSeries
     .filter(
@@ -940,16 +981,30 @@ export function TeamMatchHub({
                     </div>
                   </div>
                   {nextOpponent && (
-                    <Link
-                      href={`/stats/team/${encodeURIComponent(
-                        nextOpponent.id
-                      )}${seasonQuery}`}
-                      prefetch={false}
-                      className="xp-btn xp-btn-primary text-xs"
-                    >
-                      <span>Scout Opponent</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={matchupStatsHref(selectedSeasonSlug, {
+                          teamA: myTeam.id,
+                          teamB: nextOpponent.id,
+                          matchId: nextMatch.id,
+                        })}
+                        prefetch={false}
+                        className="xp-btn xp-btn-primary text-xs"
+                      >
+                        <Swords className="w-3.5 h-3.5" />
+                        <span>Tale of the Tape</span>
+                      </Link>
+                      <Link
+                        href={`/stats/team/${encodeURIComponent(
+                          nextOpponent.id
+                        )}${seasonQuery}`}
+                        prefetch={false}
+                        className="xp-btn text-xs"
+                      >
+                        <span>Scout Opponent</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   )}
                 </div>
 
@@ -1324,14 +1379,30 @@ export function TeamMatchHub({
                       </div>
                     </div>
                     {oppHref && (
-                      <Link
-                        href={oppHref}
-                        prefetch={false}
-                        className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
-                      >
-                        <span>Scout</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {nextWeekMatchIds.has(m.id) && opp && (
+                          <Link
+                            href={matchupStatsHref(selectedSeasonSlug, {
+                              teamA: myTeam.id,
+                              teamB: opp.id,
+                              matchId: m.id,
+                            })}
+                            prefetch={false}
+                            className="xp-btn xp-btn-primary text-[11px] px-2.5 py-0.5 shrink-0"
+                          >
+                            <Swords className="w-3 h-3" />
+                            <span>Tale of the Tape</span>
+                          </Link>
+                        )}
+                        <Link
+                          href={oppHref}
+                          prefetch={false}
+                          className="xp-btn text-[11px] px-2.5 py-0.5 shrink-0"
+                        >
+                          <span>Scout</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </div>
                     )}
                   </div>
                 );

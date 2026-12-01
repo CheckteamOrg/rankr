@@ -1,0 +1,908 @@
+import { LEAGUE_ROLES, getRoleMeta, type LeagueRole } from "@/utils/roles";
+import { ROLE_EXPORT_COLUMNS } from "@/utils/roleStatColumns";
+import {
+  computeRoleNormalizedRatings,
+  formatMinutesSeconds,
+  getRoleFilteredSoloChampions,
+  type AggregatedPlayerStats,
+  type AggregatedTeamStats,
+  type OffroleStatus,
+} from "@/utils/riotStatsAggregation";
+import type { ScdlGameDetail, ScdlSeriesDetail } from "@/utils/leagueStats";
+
+export interface MatchupTeamSummary {
+  teamId: string;
+  teamName: string;
+  logoUrl: string | null;
+  divisionId: string;
+  divisionName: string;
+  seed: number | null;
+  seriesWins: number;
+  seriesLosses: number;
+  wins: number;
+  losses: number;
+  games: number;
+  winRate: number;
+  seriesStreak: number;
+  blueGames: number;
+  blueWins: number;
+  redGames: number;
+  redWins: number;
+  avgGameMinutes: number;
+  avgTeamGd15: number | null;
+  firstBloodPct: number | null;
+  avgTurretPlates: number | null;
+  avgDragonsPerGame: number;
+  avgBaronsPerGame: number;
+  avgKillDiff: number;
+}
+
+export interface MatchupRoleStat {
+  key: string;
+  label: string;
+  title: string;
+  value: number | null;
+  formatted: string;
+}
+
+export interface MatchupLanePlayer {
+  playerKey: string;
+  displayName: string;
+  riotId: string;
+  role: LeagueRole;
+  leagueRating: number;
+  roleRank: number | null;
+  roleTotal: number;
+  games: number;
+  wins: number;
+  losses: number;
+  soloTier: string | null;
+  soloRank: string | null;
+  soloLp: number | null;
+  offroleStatus: OffroleStatus | null;
+  roleStats: MatchupRoleStat[];
+  topChampions: { name: string; games: number; wins: number; source: "league" | "solo" }[];
+}
+
+export interface MatchupLanePairing {
+  role: LeagueRole;
+  roleLabel: string;
+  playerA: MatchupLanePlayer | null;
+  playerB: MatchupLanePlayer | null;
+  ratingDelta: number | null;
+}
+
+export interface MatchupTargetBan {
+  name: string;
+  total: number;
+  vsBlue: number;
+  vsRed: number;
+}
+
+export interface MatchupContestedPick {
+  name: string;
+  teamAPlayers: { name: string; role: LeagueRole }[];
+  teamBPlayers: { name: string; role: LeagueRole }[];
+}
+
+export interface MatchupFlexPick {
+  name: string;
+  players: { name: string; role: LeagueRole }[];
+}
+
+export interface MatchupDraftIntel {
+  teamABannedAgainst: MatchupTargetBan[];
+  teamBBannedAgainst: MatchupTargetBan[];
+  contestedChampions: MatchupContestedPick[];
+  teamAFlexPicks: MatchupFlexPick[];
+  teamBFlexPicks: MatchupFlexPick[];
+}
+
+export interface MatchupH2HSeries {
+  seriesKey: string;
+  roundLabel: string;
+  scoreLabel: string;
+  winnerTeamName: string | null;
+}
+
+export interface MatchupH2H {
+  teamAWins: number;
+  teamBWins: number;
+  series: MatchupH2HSeries[];
+}
+
+export interface MajorKeyAlert {
+  tag: string;
+  text: string;
+}
+
+export interface MatchupBreakdown {
+  teamA: MatchupTeamSummary;
+  teamB: MatchupTeamSummary;
+  h2h: MatchupH2H;
+  lanes: MatchupLanePairing[];
+  draftIntel: MatchupDraftIntel;
+  majorKeyAlerts: MajorKeyAlert[];
+  isPreMatchSnapshot: boolean;
+  snapshotLabel: string | null;
+  beforeSeriesKey: string | null;
+  roundLabel: string | null;
+  bestOf: number | null;
+}
+
+function normalizeTeamName(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+function roundOrderRank(label: string): number {
+  const m = label.match(/round\s*(\d+)/i);
+  if (m) return Number(m[1]);
+  if (/quarter/i.test(label)) return 1001;
+  if (/semi/i.test(label)) return 1002;
+  if (/final/i.test(label)) return 1003;
+  return 999;
+}
+
+function buildPreMatchLeaguePlayers(
+  soloPlayers: AggregatedPlayerStats[],
+  priorGames: ScdlGameDetail[]
+): AggregatedPlayerStats[] {
+  const byRiotKey = new Map<string, AggregatedPlayerStats>();
+  const byDisplay = new Map<string, AggregatedPlayerStats>();
+  for (const p of soloPlayers) {
+    byRiotKey.set(p.riotId.replace(/\s+#/g, "#").trim().toLowerCase(), p);
+    byDisplay.set(p.displayName.trim().toLowerCase(), p);
+  }
+
+  interface Acc {
+    base: AggregatedPlayerStats;
+    games: number;
+    wins: number;
+    kills: number;
+    deaths: number;
+    assists: number;
+    cs: number;
+    gold: number;
+    damage: number;
+    vision: number;
+    durationSec: number;
+    gd15Sum: number;
+    gd15Count: number;
+    gdSum: number;
+    gdCount: number;
+    soloKills: number;
+    fbCount: number;
+    teamKillsTotal: number;
+    teamDamageTotal: number;
+    teamGoldTotal: number;
+    champMap: Map<string, { games: number; wins: number }>;
+  }
+
+  const accMap = new Map<string, Acc>();
+  for (const g of priorGames) {
+    const blueTeamKills = g.blueKills;
+    const redTeamKills = g.redKills;
+    const blueDmg = g.players
+      .filter((r) => r.side === "Blue")
+      .reduce((s, r) => s + r.damageDealt, 0);
+    const redDmg = g.players
+      .filter((r) => r.side === "Red")
+      .reduce((s, r) => s + r.damageDealt, 0);
+    const blueGold = g.players
+      .filter((r) => r.side === "Blue")
+      .reduce((s, r) => s + r.gold, 0);
+    const redGold = g.players
+      .filter((r) => r.side === "Red")
+      .reduce((s, r) => s + r.gold, 0);
+
+    for (const r of g.players) {
+      const rKey = r.playerName.replace(/\s+#/g, "#").trim().toLowerCase();
+      const base =
+        byRiotKey.get(rKey) ?? byDisplay.get(r.displayName.trim().toLowerCase());
+      if (!base) continue;
+
+      let acc = accMap.get(base.playerKey);
+      if (!acc) {
+        acc = {
+          base,
+          games: 0,
+          wins: 0,
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+          cs: 0,
+          gold: 0,
+          damage: 0,
+          vision: 0,
+          durationSec: 0,
+          gd15Sum: 0,
+          gd15Count: 0,
+          gdSum: 0,
+          gdCount: 0,
+          soloKills: 0,
+          fbCount: 0,
+          teamKillsTotal: 0,
+          teamDamageTotal: 0,
+          teamGoldTotal: 0,
+          champMap: new Map(),
+        };
+        accMap.set(base.playerKey, acc);
+      }
+
+      acc.games += 1;
+      if (r.win) acc.wins += 1;
+      acc.kills += r.kills;
+      acc.deaths += r.deaths;
+      acc.assists += r.assists;
+      acc.cs += r.cs;
+      acc.gold += r.gold;
+      acc.damage += r.damageDealt;
+      acc.vision += r.visionScore;
+      acc.durationSec += g.gameDuration;
+      if (Number.isFinite(r.goldDiff15)) {
+        acc.gd15Sum += r.goldDiff15;
+        acc.gd15Count += 1;
+      }
+      if (r.goldDiff !== null && Number.isFinite(r.goldDiff)) {
+        acc.gdSum += r.goldDiff;
+        acc.gdCount += 1;
+      }
+      acc.soloKills += r.soloKills ?? 0;
+      if (r.firstBlood) acc.fbCount += 1;
+      acc.teamKillsTotal += r.side === "Blue" ? blueTeamKills : redTeamKills;
+      acc.teamDamageTotal += r.side === "Blue" ? blueDmg : redDmg;
+      acc.teamGoldTotal += r.side === "Blue" ? blueGold : redGold;
+
+      const cur = acc.champMap.get(r.champion) ?? { games: 0, wins: 0 };
+      cur.games += 1;
+      if (r.win) cur.wins += 1;
+      acc.champMap.set(r.champion, cur);
+    }
+  }
+
+  const out: AggregatedPlayerStats[] = [];
+  for (const acc of accMap.values()) {
+    const mins = Math.max(acc.durationSec / 60, 1);
+    const kda =
+      acc.deaths > 0
+        ? (acc.kills + acc.assists) / acc.deaths
+        : acc.kills + acc.assists;
+    const topChampions = [...acc.champMap.entries()]
+      .map(([name, val]) => ({ name, ...val }))
+      .sort((a, b) => b.games - a.games || b.wins - a.wins);
+    out.push({
+      ...acc.base,
+      games: acc.games,
+      wins: acc.wins,
+      losses: acc.games - acc.wins,
+      winRate: acc.games > 0 ? (acc.wins / acc.games) * 100 : 0,
+      kda,
+      killsPerGame: acc.kills / acc.games,
+      deathsPerGame: acc.deaths / acc.games,
+      assistsPerGame: acc.assists / acc.games,
+      csPerMin: acc.cs / mins,
+      dpm: acc.damage / mins,
+      gpm: acc.gold / mins,
+      visionPerMin: acc.vision / mins,
+      kpPct:
+        acc.teamKillsTotal > 0
+          ? ((acc.kills + acc.assists) / acc.teamKillsTotal) * 100
+          : 0,
+      damageSharePct:
+        acc.teamDamageTotal > 0 ? (acc.damage / acc.teamDamageTotal) * 100 : 0,
+      goldSharePct:
+        acc.teamGoldTotal > 0 ? (acc.gold / acc.teamGoldTotal) * 100 : 0,
+      avgGameMinutes: mins / acc.games,
+      avgGoldDiff: acc.gdCount > 0 ? acc.gdSum / acc.gdCount : null,
+      avgGoldDiff15: acc.gd15Count > 0 ? acc.gd15Sum / acc.gd15Count : null,
+      soloKills: acc.soloKills,
+      hasSoloKillsData: true,
+      firstBloodPct: acc.games > 0 ? (acc.fbCount / acc.games) * 100 : null,
+      topChampions,
+    });
+  }
+  return computeRoleNormalizedRatings(out);
+}
+
+function computeTeamMacroSummary(
+  baseTeam: AggregatedTeamStats,
+  leagueTeam: AggregatedTeamStats | null,
+  seriesList: ScdlSeriesDetail[],
+  isSnapshot: boolean
+): MatchupTeamSummary {
+  const norm = normalizeTeamName(baseTeam.teamName);
+  const teamSeries = seriesList.filter(
+    (s) =>
+      normalizeTeamName(s.teamA) === norm || normalizeTeamName(s.teamB) === norm
+  );
+
+  let games = 0;
+  let wins = 0;
+  let blueGames = 0;
+  let blueWins = 0;
+  let redGames = 0;
+  let redWins = 0;
+  let totalSec = 0;
+  let gd15Sum = 0;
+  let gd15Games = 0;
+  let fbGames = 0;
+  let fbCount = 0;
+  let platesSum = 0;
+  let platesGames = 0;
+  let dragonsSum = 0;
+  let baronsSum = 0;
+  let killDiffSum = 0;
+  let seriesWins = 0;
+  let seriesLosses = 0;
+  let streak = 0;
+
+  for (const s of teamSeries) {
+    const isTeamA = normalizeTeamName(s.teamA) === norm;
+    const mySeriesWins = isTeamA ? s.teamAWins : s.teamBWins;
+    const oppSeriesWins = isTeamA ? s.teamBWins : s.teamAWins;
+    if (mySeriesWins > oppSeriesWins) {
+      seriesWins += 1;
+      streak = streak >= 0 ? streak + 1 : 1;
+    } else if (oppSeriesWins > mySeriesWins) {
+      seriesLosses += 1;
+      streak = streak <= 0 ? streak - 1 : -1;
+    }
+
+    for (const g of s.games) {
+      const isBlue = normalizeTeamName(g.blueTeam) === norm;
+      const isRed = normalizeTeamName(g.redTeam) === norm;
+      if (!isBlue && !isRed) continue;
+      const won = normalizeTeamName(g.winnerTeam) === norm;
+      games += 1;
+      if (won) wins += 1;
+      if (isBlue) {
+        blueGames += 1;
+        if (won) blueWins += 1;
+      } else {
+        redGames += 1;
+        if (won) redWins += 1;
+      }
+      totalSec += g.gameDuration;
+      dragonsSum += isBlue ? g.blueDragons : g.redDragons;
+      baronsSum += isBlue ? g.blueBarons : g.redBarons;
+      killDiffSum += isBlue ? g.blueKills - g.redKills : g.redKills - g.blueKills;
+
+      const sideRows = g.players.filter(
+        (r) => normalizeTeamName(r.teamName) === norm
+      );
+      if (sideRows.length > 0) {
+        const hasGd15 = sideRows.some((r) => r.goldDiff15 !== 0);
+        if (hasGd15) {
+          gd15Sum += sideRows.reduce((sum, r) => sum + (r.goldDiff15 ?? 0), 0);
+          gd15Games += 1;
+        }
+        if (sideRows.some((r) => typeof r.firstBlood === "boolean")) {
+          fbGames += 1;
+          if (sideRows.some((r) => r.firstBlood)) fbCount += 1;
+        }
+        if (sideRows.some((r) => typeof r.turretPlates === "number")) {
+          platesGames += 1;
+          platesSum += sideRows.reduce(
+            (sum, r) => sum + (r.turretPlates ?? 0),
+            0
+          );
+        }
+      }
+    }
+  }
+
+  const useLeague = !isSnapshot && leagueTeam;
+  const resolvedGames = useLeague ? leagueTeam.games : games;
+  const resolvedWins = useLeague ? leagueTeam.wins : wins;
+  const resolvedSeriesWins = useLeague
+    ? leagueTeam.seriesWins ?? seriesWins
+    : seriesWins;
+  const resolvedSeriesLosses = useLeague
+    ? leagueTeam.seriesLosses ?? seriesLosses
+    : seriesLosses;
+  const resolvedStreak = useLeague
+    ? leagueTeam.seriesStreak ?? streak
+    : streak;
+
+  return {
+    teamId: baseTeam.teamId,
+    teamName: baseTeam.teamName,
+    logoUrl: baseTeam.logoUrl,
+    divisionId: baseTeam.divisionId,
+    divisionName: baseTeam.divisionName,
+    seed: isSnapshot ? null : leagueTeam?.seed ?? null,
+    seriesWins: resolvedSeriesWins,
+    seriesLosses: resolvedSeriesLosses,
+    wins: resolvedWins,
+    losses: Math.max(0, resolvedGames - resolvedWins),
+    games: resolvedGames,
+    winRate: resolvedGames > 0 ? (resolvedWins / resolvedGames) * 100 : 0,
+    seriesStreak: resolvedStreak,
+    blueGames: useLeague ? leagueTeam.blueGames : blueGames,
+    blueWins: useLeague ? leagueTeam.blueWins : blueWins,
+    redGames: useLeague ? leagueTeam.redGames : redGames,
+    redWins: useLeague ? leagueTeam.redWins : redWins,
+    avgGameMinutes: games > 0 ? totalSec / 60 / games : 0,
+    avgTeamGd15: gd15Games > 0 ? gd15Sum / gd15Games : null,
+    firstBloodPct: fbGames > 0 ? (fbCount / fbGames) * 100 : null,
+    avgTurretPlates: platesGames > 0 ? platesSum / platesGames : null,
+    avgDragonsPerGame: games > 0 ? dragonsSum / games : 0,
+    avgBaronsPerGame: games > 0 ? baronsSum / games : 0,
+    avgKillDiff: games > 0 ? killDiffSum / games : 0,
+  };
+}
+
+function collectTeamBannedAgainst(
+  teamName: string,
+  seriesList: ScdlSeriesDetail[]
+): MatchupTargetBan[] {
+  const norm = normalizeTeamName(teamName);
+  const map = new Map<string, { total: number; vsBlue: number; vsRed: number }>();
+  for (const s of seriesList) {
+    for (const g of s.games) {
+      if (!g.draft) continue;
+      const isBlue = normalizeTeamName(g.blueTeam) === norm;
+      const isRed = normalizeTeamName(g.redTeam) === norm;
+      if (!isBlue && !isRed) continue;
+      const oppBans = isBlue ? g.draft.redBans : g.draft.blueBans;
+      for (const b of oppBans) {
+        const cur = map.get(b) ?? { total: 0, vsBlue: 0, vsRed: 0 };
+        cur.total += 1;
+        if (isBlue) cur.vsBlue += 1;
+        else cur.vsRed += 1;
+        map.set(b, cur);
+      }
+    }
+  }
+  return [...map.entries()]
+    .map(([name, val]) => ({ name, ...val }))
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+    .slice(0, 6);
+}
+
+function collectTeamChampPool(
+  team: AggregatedTeamStats,
+  leaguePlayerByKey: Map<string, AggregatedPlayerStats>
+): Map<string, { name: string; role: LeagueRole }[]> {
+  const map = new Map<string, { name: string; role: LeagueRole }[]>();
+  for (const soloP of team.players) {
+    const role = (soloP.role?.toLowerCase() || "mid") as LeagueRole;
+    const lp = leaguePlayerByKey.get(soloP.playerKey);
+    const soloChamps = getRoleFilteredSoloChampions(soloP.matches, role, 5);
+    const champNames = new Set<string>();
+    for (const c of (lp?.topChampions ?? []).slice(0, 5)) champNames.add(c.name);
+    for (const c of soloChamps.slice(0, 4)) champNames.add(c.name);
+    for (const champ of champNames) {
+      const list = map.get(champ) ?? [];
+      if (!list.some((x) => x.name === soloP.displayName)) {
+        list.push({ name: soloP.displayName, role });
+      }
+      map.set(champ, list);
+    }
+  }
+  return map;
+}
+
+export function buildMatchupBreakdown(params: {
+  teamA: AggregatedTeamStats;
+  teamB: AggregatedTeamStats;
+  leagueTeams: AggregatedTeamStats[];
+  leaguePlayers: AggregatedPlayerStats[];
+  allSoloPlayers: AggregatedPlayerStats[];
+  allSeries: ScdlSeriesDetail[];
+  beforeSeriesKey?: string | null;
+  roundLabel?: string | null;
+  bestOf?: number | null;
+}): MatchupBreakdown {
+  const {
+    teamA: soloTeamA,
+    teamB: soloTeamB,
+    leagueTeams,
+    leaguePlayers,
+    allSoloPlayers,
+    allSeries,
+    beforeSeriesKey = null,
+    roundLabel = null,
+    bestOf = null,
+  } = params;
+
+  let activeSeries = allSeries;
+  let isPreMatchSnapshot = false;
+  let snapshotLabel: string | null = null;
+
+  if (beforeSeriesKey) {
+    const target = allSeries.find((s) => s.seriesKey === beforeSeriesKey);
+    if (target) {
+      const targetRank = roundOrderRank(target.roundLabel);
+      activeSeries = allSeries.filter(
+        (s) =>
+          s.seriesKey !== beforeSeriesKey &&
+          roundOrderRank(s.roundLabel) < targetRank
+      );
+      isPreMatchSnapshot = true;
+      const priorGamesCount = activeSeries.reduce(
+        (sum, s) => sum + s.games.length,
+        0
+      );
+      snapshotLabel =
+        priorGamesCount === 0
+          ? `Pre-Match Snapshot (${target.roundLabel} — Season Opener)`
+          : `Pre-Match Snapshot (Before ${target.roundLabel})`;
+    }
+  }
+
+  const effectiveLeaguePlayers = isPreMatchSnapshot
+    ? buildPreMatchLeaguePlayers(
+        allSoloPlayers,
+        activeSeries.flatMap((s) => s.games)
+      )
+    : leaguePlayers;
+
+  // Role-normalized ratings scoped to the division
+  const divisionId = soloTeamA.divisionId || soloTeamB.divisionId;
+  const ratedDivPlayers = computeRoleNormalizedRatings(
+    effectiveLeaguePlayers.filter(
+      (p) => (!divisionId || p.divisionId === divisionId) && p.games > 0
+    )
+  );
+  const leaguePlayerByKey = new Map(
+    ratedDivPlayers.map((p) => [p.playerKey, p])
+  );
+
+  // Role ranks within division
+  const roleRankByKey = new Map<string, { rank: number; total: number }>();
+  for (const r of LEAGUE_ROLES) {
+    const group = ratedDivPlayers
+      .filter((p) => p.role.toLowerCase() === r.key)
+      .sort((a, b) => b.leagueRating - a.leagueRating);
+    group.forEach((p, idx) => {
+      roleRankByKey.set(p.playerKey, { rank: idx + 1, total: group.length });
+    });
+  }
+
+  const leagueTeamA =
+    leagueTeams.find((t) => t.teamId === soloTeamA.teamId) ?? null;
+  const leagueTeamB =
+    leagueTeams.find((t) => t.teamId === soloTeamB.teamId) ?? null;
+
+  const summaryA = computeTeamMacroSummary(
+    soloTeamA,
+    leagueTeamA,
+    activeSeries,
+    isPreMatchSnapshot
+  );
+  const summaryB = computeTeamMacroSummary(
+    soloTeamB,
+    leagueTeamB,
+    activeSeries,
+    isPreMatchSnapshot
+  );
+
+  // Head-to-Head
+  const normA = normalizeTeamName(soloTeamA.teamName);
+  const normB = normalizeTeamName(soloTeamB.teamName);
+  let h2hAWins = 0;
+  let h2hBWins = 0;
+  const h2hSeries: MatchupH2HSeries[] = [];
+  for (const s of activeSeries) {
+    const sA = normalizeTeamName(s.teamA);
+    const sB = normalizeTeamName(s.teamB);
+    if (
+      (sA === normA && sB === normB) ||
+      (sA === normB && sB === normA)
+    ) {
+      const aWins = sA === normA ? s.teamAWins : s.teamBWins;
+      const bWins = sA === normA ? s.teamBWins : s.teamAWins;
+      if (aWins > bWins) h2hAWins += 1;
+      else if (bWins > aWins) h2hBWins += 1;
+      h2hSeries.push({
+        seriesKey: s.seriesKey,
+        roundLabel: s.roundLabel,
+        scoreLabel: `${aWins}–${bWins}`,
+        winnerTeamName:
+          aWins > bWins
+            ? soloTeamA.teamName
+            : bWins > aWins
+            ? soloTeamB.teamName
+            : null,
+      });
+    }
+  }
+
+  // Lane-by-lane matchups
+  function buildLanePlayer(
+    soloP: AggregatedPlayerStats | undefined,
+    role: LeagueRole
+  ): MatchupLanePlayer | null {
+    if (!soloP) return null;
+    const lp = leaguePlayerByKey.get(soloP.playerKey) ?? null;
+    const rk = roleRankByKey.get(soloP.playerKey) ?? null;
+    const cols = ROLE_EXPORT_COLUMNS[role] ?? ROLE_EXPORT_COLUMNS.mid;
+    const roleStats: MatchupRoleStat[] = cols.map((c) => {
+      const val = lp && lp.games > 0 ? c.getValue(lp) : null;
+      return {
+        key: c.key,
+        label: c.label,
+        title: c.title,
+        value: val,
+        formatted: val !== null && Number.isFinite(val) ? c.format(val) : "—",
+      };
+    });
+
+    const topChampions: MatchupLanePlayer["topChampions"] = [];
+    const seen = new Set<string>();
+    for (const c of (lp?.topChampions ?? []).slice(0, 3)) {
+      seen.add(c.name.toLowerCase());
+      topChampions.push({
+        name: c.name,
+        games: c.games,
+        wins: c.wins,
+        source: "league",
+      });
+    }
+    if (topChampions.length < 3) {
+      const soloChamps = getRoleFilteredSoloChampions(soloP.matches, role, 5);
+      for (const c of soloChamps) {
+        if (topChampions.length >= 3) break;
+        if (seen.has(c.name.toLowerCase())) continue;
+        seen.add(c.name.toLowerCase());
+        topChampions.push({
+          name: c.name,
+          games: c.games,
+          wins: c.wins,
+          source: "solo",
+        });
+      }
+    }
+
+    return {
+      playerKey: soloP.playerKey,
+      displayName: soloP.displayName,
+      riotId: soloP.riotId,
+      role,
+      leagueRating: lp?.leagueRating ?? 0,
+      roleRank: rk?.rank ?? null,
+      roleTotal: rk?.total ?? 0,
+      games: lp?.games ?? 0,
+      wins: lp?.wins ?? 0,
+      losses: lp?.losses ?? 0,
+      soloTier: soloP.soloTier,
+      soloRank: soloP.soloRank,
+      soloLp: soloP.soloLp,
+      offroleStatus: soloP.offroleStatus ?? null,
+      roleStats,
+      topChampions,
+    };
+  }
+
+  const lanes: MatchupLanePairing[] = LEAGUE_ROLES.map((r) => {
+    const pA = soloTeamA.players.find(
+      (p) => p.role.toLowerCase() === r.key
+    );
+    const pB = soloTeamB.players.find(
+      (p) => p.role.toLowerCase() === r.key
+    );
+    const playerA = buildLanePlayer(pA, r.key);
+    const playerB = buildLanePlayer(pB, r.key);
+    const ratingDelta =
+      playerA && playerB && playerA.games > 0 && playerB.games > 0
+        ? playerA.leagueRating - playerB.leagueRating
+        : null;
+    return {
+      role: r.key,
+      roleLabel: getRoleMeta(r.key).label,
+      playerA,
+      playerB,
+      ratingDelta,
+    };
+  });
+
+  // Draft Intel
+  const teamABannedAgainst = collectTeamBannedAgainst(
+    soloTeamA.teamName,
+    activeSeries
+  );
+  const teamBBannedAgainst = collectTeamBannedAgainst(
+    soloTeamB.teamName,
+    activeSeries
+  );
+  const poolA = collectTeamChampPool(soloTeamA, leaguePlayerByKey);
+  const poolB = collectTeamChampPool(soloTeamB, leaguePlayerByKey);
+
+  const contestedChampions: MatchupContestedPick[] = [];
+  for (const [champ, playersA] of poolA.entries()) {
+    const playersB = poolB.get(champ);
+    if (playersB && playersB.length > 0) {
+      contestedChampions.push({
+        name: champ,
+        teamAPlayers: playersA,
+        teamBPlayers: playersB,
+      });
+    }
+  }
+  contestedChampions.sort(
+    (a, b) =>
+      b.teamAPlayers.length +
+      b.teamBPlayers.length -
+      (a.teamAPlayers.length + a.teamBPlayers.length) ||
+      a.name.localeCompare(b.name)
+  );
+
+  const teamAFlexPicks: MatchupFlexPick[] = [...poolA.entries()]
+    .filter(([, list]) => list.length >= 2)
+    .map(([name, players]) => ({ name, players }))
+    .sort((a, b) => b.players.length - a.players.length || a.name.localeCompare(b.name))
+    .slice(0, 6);
+
+  const teamBFlexPicks: MatchupFlexPick[] = [...poolB.entries()]
+    .filter(([, list]) => list.length >= 2)
+    .map(([name, players]) => ({ name, players }))
+    .sort((a, b) => b.players.length - a.players.length || a.name.localeCompare(b.name))
+    .slice(0, 6);
+
+  // Major Key Alerts (max 4 concise, celebratory/tactical bullets)
+  const majorKeyAlerts: MajorKeyAlert[] = [];
+
+  // 1. Headliner Lane Clash
+  const rankedLanes = lanes
+    .filter(
+      (l) =>
+        l.playerA &&
+        l.playerB &&
+        l.playerA.games > 0 &&
+        l.playerB.games > 0
+    )
+    .sort(
+      (a, b) =>
+        (b.playerA!.leagueRating + b.playerB!.leagueRating) -
+        (a.playerA!.leagueRating + a.playerB!.leagueRating)
+    );
+  if (rankedLanes[0]) {
+    const hl = rankedLanes[0];
+    const pA = hl.playerA!;
+    const pB = hl.playerB!;
+    const rankStrA = pA.roleRank ? `#${pA.roleRank} ` : "";
+    const rankStrB = pB.roleRank ? `#${pB.roleRank} ` : "";
+    majorKeyAlerts.push({
+      tag: "Headliner",
+      text: `${hl.roleLabel} Lane Clash: ${rankStrA}${pA.displayName} (${pA.leagueRating.toFixed(
+        1
+      )}) vs ${rankStrB}${pB.displayName} (${pB.leagueRating.toFixed(1)} rating).`,
+    });
+  }
+
+  // 2. Early Tempo vs. Scaling
+  if (
+    summaryA.avgTeamGd15 !== null &&
+    summaryB.avgTeamGd15 !== null &&
+    Math.abs(summaryA.avgTeamGd15 - summaryB.avgTeamGd15) >= 600
+  ) {
+    const faster =
+      summaryA.avgTeamGd15 > summaryB.avgTeamGd15 ? summaryA : summaryB;
+    const gd = Math.round(faster.avgTeamGd15!);
+    majorKeyAlerts.push({
+      tag: "Early Tempo",
+      text: `${faster.teamName} averages ${gd >= 0 ? "+" : ""}${gd.toLocaleString()} team gold diff at 15 minutes.`,
+    });
+  } else if (
+    summaryA.avgGameMinutes > 0 &&
+    summaryB.avgGameMinutes > 0 &&
+    Math.abs(summaryA.avgGameMinutes - summaryB.avgGameMinutes) >= 2.5
+  ) {
+    const faster =
+      summaryA.avgGameMinutes < summaryB.avgGameMinutes ? summaryA : summaryB;
+    const slower = faster === summaryA ? summaryB : summaryA;
+    majorKeyAlerts.push({
+      tag: "Pace Clash",
+      text: `${faster.teamName} closes in ${formatMinutesSeconds(
+        faster.avgGameMinutes
+      )} vs ${slower.teamName}'s ${formatMinutesSeconds(
+        slower.avgGameMinutes
+      )} average.`,
+    });
+  }
+
+  // 3. Side Strength or Hot Streak
+  const hotTeam =
+    summaryA.seriesStreak >= 2 && summaryA.seriesStreak >= summaryB.seriesStreak
+      ? summaryA
+      : summaryB.seriesStreak >= 2
+      ? summaryB
+      : null;
+  if (hotTeam) {
+    majorKeyAlerts.push({
+      tag: "Momentum",
+      text: `${hotTeam.teamName} enters on a ${hotTeam.seriesStreak}-match win streak.`,
+    });
+  } else {
+    const sideCandidates = [
+      {
+        team: summaryA.teamName,
+        side: "Blue",
+        wins: summaryA.blueWins,
+        games: summaryA.blueGames,
+      },
+      {
+        team: summaryA.teamName,
+        side: "Red",
+        wins: summaryA.redWins,
+        games: summaryA.redGames,
+      },
+      {
+        team: summaryB.teamName,
+        side: "Blue",
+        wins: summaryB.blueWins,
+        games: summaryB.blueGames,
+      },
+      {
+        team: summaryB.teamName,
+        side: "Red",
+        wins: summaryB.redWins,
+        games: summaryB.redGames,
+      },
+    ].filter((c) => c.games >= 2 && c.wins / c.games >= 0.75);
+    sideCandidates.sort(
+      (a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games
+    );
+    if (sideCandidates[0]) {
+      const s = sideCandidates[0];
+      majorKeyAlerts.push({
+        tag: "Side Edge",
+        text: `${s.team} is ${s.wins}–${s.games - s.wins} on ${s.side} Side (${s.games} games).`,
+      });
+    }
+  }
+
+  // 4. Draft Battleground / Rematch
+  if (h2hSeries.length > 0) {
+    const last = h2hSeries[h2hSeries.length - 1];
+    majorKeyAlerts.push({
+      tag: "Rematch",
+      text: `${last.winnerTeamName ?? "Teams"} took ${last.roundLabel} (${last.scoreLabel}).`,
+    });
+  } else if (contestedChampions.length >= 2) {
+    const topNames = contestedChampions
+      .slice(0, 3)
+      .map((c) => c.name)
+      .join(", ");
+    majorKeyAlerts.push({
+      tag: "Contested Pool",
+      text: `Shared priority across both rosters: ${topNames}.`,
+    });
+  } else if (teamABannedAgainst[0] || teamBBannedAgainst[0]) {
+    const topA = teamABannedAgainst[0];
+    const topB = teamBBannedAgainst[0];
+    const pick =
+      topA && (!topB || topA.total >= topB.total)
+        ? { team: summaryA.teamName, ban: topA }
+        : { team: summaryB.teamName, ban: topB! };
+    majorKeyAlerts.push({
+      tag: "Target Ban",
+      text: `${pick.ban.name} has been banned ${pick.ban.total} times against ${pick.team}.`,
+    });
+  }
+
+  return {
+    teamA: summaryA,
+    teamB: summaryB,
+    h2h: {
+      teamAWins: h2hAWins,
+      teamBWins: h2hBWins,
+      series: h2hSeries,
+    },
+    lanes,
+    draftIntel: {
+      teamABannedAgainst,
+      teamBBannedAgainst,
+      contestedChampions: contestedChampions.slice(0, 8),
+      teamAFlexPicks,
+      teamBFlexPicks,
+    },
+    majorKeyAlerts: majorKeyAlerts.slice(0, 4),
+    isPreMatchSnapshot,
+    snapshotLabel,
+    beforeSeriesKey,
+    roundLabel,
+    bestOf,
+  };
+}

@@ -237,6 +237,57 @@ export async function getCaptainTeamIds(
 }
 
 /**
+ * Lazily fetches league IDs where the user has broadcast caster access
+ * (Site Admins get all leagues; League Operators get their operator leagues
+ * plus any explicit `league_casters` rows).
+ */
+export async function getCasterLeagueIds(
+  supabase: SupabaseClient,
+  discordId: string | null | undefined,
+  auth?: Pick<
+    ServerAuthContext,
+    "isAdmin" | "isBanned" | "operatorLeagueIds" | "viewAs"
+  >
+): Promise<{ hasCasterAccess: boolean; leagueIds: string[]; isAllLeagues: boolean }> {
+  if (auth?.isBanned) {
+    return { hasCasterAccess: false, leagueIds: [], isAllLeagues: false };
+  }
+  if (auth?.isAdmin) {
+    return { hasCasterAccess: true, leagueIds: [], isAllLeagues: true };
+  }
+  if (auth?.viewAs) {
+    if (auth.viewAs.mode === "operator") {
+      return {
+        hasCasterAccess: true,
+        leagueIds: [auth.viewAs.leagueId],
+        isAllLeagues: false,
+      };
+    }
+    return { hasCasterAccess: false, leagueIds: [], isAllLeagues: false };
+  }
+
+  const leagueSet = new Set<string>(auth?.operatorLeagueIds ?? []);
+  if (discordId) {
+    const { data, error } = await supabase
+      .from("league_casters")
+      .select("league_id")
+      .eq("discord_id", discordId);
+    if (!error && Array.isArray(data)) {
+      for (const r of data) {
+        const lid = String(r.league_id ?? "");
+        if (lid) leagueSet.add(lid);
+      }
+    }
+  }
+  const leagueIds = [...leagueSet];
+  return {
+    hasCasterAccess: leagueIds.length > 0,
+    leagueIds,
+    isAllLeagues: false,
+  };
+}
+
+/**
  * Verifies site admin OR league-scoped operator access for a specific seasonId.
  */
 export async function assertSeasonOperatorAccess(

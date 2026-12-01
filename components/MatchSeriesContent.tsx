@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, Trophy } from "lucide-react";
+import { ArrowLeft, ExternalLink, Swords, Trophy } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import { getChampionIconUrl } from "@/utils/riotApi";
@@ -16,6 +16,7 @@ import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
 import { formatSigned } from "@/utils/formatters";
 import {
   championStatsHref,
+  matchupStatsHref,
   playerStatsHref,
   statsHref,
   teamStatsHref,
@@ -492,6 +493,20 @@ export async function MatchSeriesContent({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Stats Dashboard</span>
         </Link>
+        {teamAData && teamBData && (
+          <Link
+            href={matchupStatsHref(ctx.seasonSlug, {
+              teamA: teamAData.teamId,
+              teamB: teamBData.teamId,
+              beforeSeries: series.seriesKey,
+            })}
+            prefetch={false}
+            className="xp-btn inline-flex items-center gap-1.5 text-xs"
+          >
+            <Swords className="w-3.5 h-3.5 text-[#f0c020]" />
+            <span>Pre-Match Tale of the Tape</span>
+          </Link>
+        )}
       </div>
 
       <RetroWindow title="Match Results" theme={windowTheme} customTheme={divTheme}>

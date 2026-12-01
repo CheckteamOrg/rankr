@@ -1,0 +1,131 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BookOpen, ShieldAlert } from "lucide-react";
+import { createClient } from "@/utils/supabase/server";
+import {
+  getCasterLeagueIds,
+  getServerAuthContext,
+} from "@/utils/supabase/serverAuth";
+import { RetroWindow } from "@/components/RetroWindow";
+import { SignInRequiredWindow } from "@/components/SignInRequiredWindow";
+import { BroadcastStudioClient } from "@/components/broadcast/BroadcastStudioClient";
+import type {
+  BroadcastChannel,
+  Division,
+  Season,
+  SeasonMatch,
+  Team,
+} from "@/types/database";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Broadcast Studio | Rankr",
+  robots: { index: false, follow: false },
+};
+
+export default async function BroadcastStudioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ tab }, auth, supabase] = await Promise.all([
+    searchParams,
+    getServerAuthContext(),
+    createClient(),
+  ]);
+
+  if (!auth.user) {
+    return (
+      <SignInRequiredWindow
+        title="Broadcast Studio"
+        message="Sign in with Discord to access the Rankr Broadcast Control Deck."
+      />
+    );
+  }
+
+  const casterAccess = await getCasterLeagueIds(supabase, auth.discordId, auth);
+  if (!casterAccess.hasCasterAccess) {
+    return (
+      <RetroWindow title="Broadcast Studio" theme="scdl">
+        <div className="py-10 px-4 text-center space-y-3">
+          <ShieldAlert className="w-9 h-9 mx-auto text-[#f0c020]" />
+          <h1 className="text-base font-extrabold text-[#f0ede0]">
+            Caster Access Required
+          </h1>
+          <p className="text-xs text-[#a6a89e] max-w-md mx-auto">
+            Ask a League Admin or Operator to add your Discord ID to Broadcast Casters in League Access.
+          </p>
+          <div className="pt-1">
+            <Link href="/broadcast/guide" className="xp-btn text-xs inline-flex">
+              <BookOpen className="w-3.5 h-3.5 text-[#f0c020]" />
+              <span>View OBS Setup Guide</span>
+            </Link>
+          </div>
+        </div>
+      </RetroWindow>
+    );
+  }
+
+  let channelQuery = supabase
+    .from("broadcast_channels")
+    .select("*")
+    .order("updated_at", { ascending: false });
+
+  if (!auth.isAdmin) {
+    if (auth.operatorLeagueIds.length > 0) {
+      channelQuery = channelQuery.or(
+        `owner_id.eq.${auth.user.id},league_id.in.(${auth.operatorLeagueIds.join(",")})`
+      );
+    } else {
+      channelQuery = channelQuery.eq("owner_id", auth.user.id);
+    }
+  }
+
+  const [channelsRes, seasonsRes, divisionsRes, teamsRes, matchesRes] =
+    await Promise.all([
+      channelQuery,
+      supabase
+        .from("seasons")
+        .select("*")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false }),
+      supabase.from("divisions").select("*").order("name"),
+      supabase.from("teams").select("*").order("default_order", { ascending: true }),
+      supabase
+        .from("season_matches")
+        .select("*")
+        .neq("status", "completed")
+        .order("round_number", { ascending: true }),
+    ]);
+
+  const allSeasons = (seasonsRes.data ?? []) as Season[];
+  const scopedSeasons = casterAccess.isAllLeagues
+    ? allSeasons
+    : allSeasons.filter((s) => casterAccess.leagueIds.includes(s.league_id));
+
+  const seasonIdSet = new Set(scopedSeasons.map((s) => s.id));
+  const scopedDivisions = ((divisionsRes.data ?? []) as Division[]).filter((d) =>
+    seasonIdSet.has(d.season_id)
+  );
+  const divIdSet = new Set(scopedDivisions.map((d) => d.id));
+  const scopedTeams = ((teamsRes.data ?? []) as Team[]).filter((t) =>
+    divIdSet.has(t.division_id)
+  );
+  const scopedMatches = ((matchesRes.data ?? []) as SeasonMatch[]).filter((m) =>
+    seasonIdSet.has(m.season_id)
+  );
+
+  return (
+    <BroadcastStudioClient
+      initialChannels={
+        !channelsRes.error ? ((channelsRes.data ?? []) as BroadcastChannel[]) : []
+      }
+      seasons={scopedSeasons}
+      divisions={scopedDivisions}
+      teams={scopedTeams}
+      upcomingMatches={scopedMatches}
+      defaultTab={tab === "guide" ? "guide" : "deck"}
+    />
+  );
+}

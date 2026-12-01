@@ -68,3 +68,20 @@ export function matchStatsHref(
     seasonSlug
   )}`;
 }
+
+export function matchupStatsHref(
+  seasonSlug?: string | null,
+  opts?: {
+    teamA?: string | null;
+    teamB?: string | null;
+    matchId?: string | null;
+    beforeSeries?: string | null;
+  }
+): string {
+  return `/stats/matchup${buildSeasonQuery(seasonSlug, {
+    teamA: opts?.teamA,
+    teamB: opts?.teamB,
+    match: opts?.matchId,
+    beforeSeries: opts?.beforeSeries,
+  })}`;
+}

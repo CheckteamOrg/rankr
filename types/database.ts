@@ -412,3 +412,41 @@ export interface EncryptedChampionPoolRecord {
   created_at: string;
   updated_at: string;
 }
+
+export interface LeagueCaster {
+  id: string;
+  league_id: string;
+  discord_id: string;
+  label: string | null;
+  added_by: string | null;
+  created_at: string;
+}
+
+export type BroadcastScene =
+  | "hidden"
+  | "overview"
+  | "lanes"
+  | "draft"
+  | "standings";
+
+export interface BroadcastSceneConfig {
+  laneFocus?: "all" | "top" | "jungle" | "mid" | "bot" | "support";
+}
+
+export interface BroadcastChannel {
+  id: string;
+  slug: string;
+  title: string;
+  owner_id: string;
+  league_id: string | null;
+  season_id: string | null;
+  division_id: string | null;
+  team_a_id: string | null;
+  team_b_id: string | null;
+  best_of: number;
+  round_label: string | null;
+  active_scene: BroadcastScene;
+  scene_config: BroadcastSceneConfig | null;
+  created_at: string;
+  updated_at: string;
+}

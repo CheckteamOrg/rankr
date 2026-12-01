@@ -14,6 +14,7 @@ import type {
   Edition,
   League,
   LeagueAllowedUser,
+  LeagueCaster,
   LeagueOperator,
   Profile,
   Season,
@@ -90,6 +91,7 @@ interface AdminDashboardProps {
   initialAllowedUsers: AllowedDiscordUser[];
   initialLeagueOperators: LeagueOperator[];
   initialLeagueAllowedUsers: LeagueAllowedUser[];
+  initialLeagueCasters?: LeagueCaster[];
   initialTeamCaptains: TeamCaptain[];
   initialSeasonMatches: SeasonMatch[];
   initialSeasonBackups: SeasonConfigBackup[];
@@ -119,6 +121,7 @@ export function AdminDashboard({
   initialAllowedUsers,
   initialLeagueOperators,
   initialLeagueAllowedUsers,
+  initialLeagueCasters = [],
   initialTeamCaptains,
   initialSeasonMatches,
   initialSeasonBackups,
@@ -185,6 +188,8 @@ export function AdminDashboard({
   const [leagueAllowedUsers, setLeagueAllowedUsers] = useState<
     LeagueAllowedUser[]
   >(initialLeagueAllowedUsers);
+  const [leagueCasters, setLeagueCasters] =
+    useState<LeagueCaster[]>(initialLeagueCasters);
   const [teamCaptains, setTeamCaptains] =
     useState<TeamCaptain[]>(initialTeamCaptains);
   const [seasonMatches, setSeasonMatches] =
@@ -621,6 +626,7 @@ export function AdminDashboard({
       allow,
       lOps,
       lAllow,
+      lCasters,
       tCaps,
       sMatches,
       sBackups,
@@ -655,6 +661,10 @@ export function AdminDashboard({
         .order("created_at", { ascending: false }),
       supabase
         .from("league_allowed_users")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("league_casters")
         .select("*")
         .order("created_at", { ascending: false }),
       supabase
@@ -748,6 +758,13 @@ export function AdminDashboard({
         opLeagueSet
           ? lAllow.data.filter((row) => opLeagueSet.has(row.league_id))
           : lAllow.data
+      );
+    }
+    if (!lCasters.error && lCasters.data) {
+      setLeagueCasters(
+        opLeagueSet
+          ? lCasters.data.filter((row) => opLeagueSet.has(row.league_id))
+          : lCasters.data
       );
     }
     if (!tCaps.error && tCaps.data) {
@@ -2445,6 +2462,7 @@ export function AdminDashboard({
           allowedIdSet={allowedIdSet}
           leagueOperators={leagueOperators}
           leagueAllowedUsers={leagueAllowedUsers}
+          leagueCasters={leagueCasters}
           existingBlogIds={existingBlogIds}
           moderationRules={moderationRules}
           moderationRulesError={moderationRulesError}

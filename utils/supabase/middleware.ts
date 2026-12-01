@@ -5,10 +5,20 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
 export const updateSession = async (request: NextRequest) => {
+  const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith("/overlay")) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-rankr-overlay", "1");
+    return NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
+  }
+
   const hasAuthCookie = request.cookies
     .getAll()
     .some((c) => c.name.startsWith("sb-"));
-  const pathname = request.nextUrl.pathname;
   const requiresSessionCheck =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/team-hub") ||

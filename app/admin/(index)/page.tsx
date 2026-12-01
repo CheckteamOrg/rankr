@@ -50,6 +50,7 @@ export default async function AdminPage() {
     { data: allowedUsers },
     leagueOpsRes,
     leagueAllowedRes,
+    leagueCastersRes,
     teamCaptainsRes,
     seasonMatchesRes,
     backupsRes,
@@ -84,6 +85,10 @@ export default async function AdminPage() {
       .order("created_at", { ascending: false }),
     supabase
       .from("league_allowed_users")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("league_casters")
       .select("*")
       .order("created_at", { ascending: false }),
     supabase
@@ -122,6 +127,9 @@ export default async function AdminPage() {
   const rawLeagueOps = !leagueOpsRes.error ? leagueOpsRes.data ?? [] : [];
   const rawLeagueAllowed = !leagueAllowedRes.error
     ? leagueAllowedRes.data ?? []
+    : [];
+  const rawLeagueCasters = !leagueCastersRes.error
+    ? leagueCastersRes.data ?? []
     : [];
   const rawTeamCaptains = !teamCaptainsRes.error ? teamCaptainsRes.data ?? [] : [];
   const rawMatches = !seasonMatchesRes.error ? seasonMatchesRes.data ?? [] : [];
@@ -168,6 +176,11 @@ export default async function AdminPage() {
         auth.isAdmin
           ? rawLeagueAllowed
           : rawLeagueAllowed.filter((u) => opLeagueSet.has(u.league_id))
+      }
+      initialLeagueCasters={
+        auth.isAdmin
+          ? rawLeagueCasters
+          : rawLeagueCasters.filter((c) => opLeagueSet.has(c.league_id))
       }
       initialTeamCaptains={rawTeamCaptains.filter((c) =>
         allowedTeamSet.has(c.team_id)

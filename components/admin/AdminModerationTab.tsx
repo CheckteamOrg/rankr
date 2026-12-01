@@ -25,6 +25,7 @@ import type {
   AppSettings,
   League,
   LeagueAllowedUser,
+  LeagueCaster,
   LeagueOperator,
   Profile,
 } from "@/types/database";
@@ -64,6 +65,7 @@ interface AdminModerationTabProps {
   allowedIdSet: Set<string>;
   leagueOperators: LeagueOperator[];
   leagueAllowedUsers: LeagueAllowedUser[];
+  leagueCasters?: LeagueCaster[];
   existingBlogIds: Set<string>;
   moderationRules: ModerationRuleRow[];
   moderationRulesError: string | null;
@@ -118,6 +120,7 @@ export function AdminModerationTab({
   allowedIdSet,
   leagueOperators,
   leagueAllowedUsers,
+  leagueCasters = [],
   existingBlogIds,
   moderationRules,
   moderationRulesError,
@@ -628,6 +631,7 @@ export function AdminModerationTab({
         profiles={profiles}
         leagueOperators={leagueOperators}
         leagueAllowedUsers={leagueAllowedUsers}
+        leagueCasters={leagueCasters}
         currentUserId={currentUserId}
         busy={busy}
         onRefresh={onRefresh}
