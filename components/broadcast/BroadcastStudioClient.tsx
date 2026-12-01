@@ -68,6 +68,18 @@ export function BroadcastStudioClient({
     [channels, activeId]
   );
 
+  const activeChannelIdRef = useRef<string | null>(activeChannel?.id ?? null);
+  activeChannelIdRef.current = activeChannel?.id ?? null;
+  const inFlightRef = useRef(false);
+  const pendingPatchRef = useRef<{
+    channelId: string;
+    patch: Record<string, unknown>;
+  } | null>(null);
+  const patchSeqRef = useRef(0);
+  const lastConfirmedRef = useRef<Map<string, BroadcastChannel>>(
+    new Map(initialChannels.map((c) => [c.id, c]))
+  );
+
   useEffect(() => {
     setRoundDraft(activeChannel?.round_label ?? "");
   }, [activeChannel?.id, activeChannel?.round_label]);
@@ -130,78 +142,126 @@ export function BroadcastStudioClient({
     activeChannel?.best_of,
   ]);
 
-  const patchChannel = useCallback(
-    async (patch: Record<string, unknown>) => {
-      if (!activeChannel) return;
-      setErrorMsg(null);
-      // Snapshot for rollback if PATCH fails
-      let snapshot: BroadcastChannel[] | null = null;
-      // Optimistic update for snappy control deck feel
-      setChannels((prev) => {
-        snapshot = prev;
-        return prev.map((c) => {
-          if (c.id !== activeChannel.id) return c;
-          return {
-            ...c,
-            ...(patch.title !== undefined ? { title: String(patch.title) } : {}),
-            ...(patch.leagueId !== undefined
-              ? { league_id: (patch.leagueId as string | null) ?? null }
-              : {}),
-            ...(patch.seasonId !== undefined
-              ? { season_id: (patch.seasonId as string | null) ?? null }
-              : {}),
-            ...(patch.divisionId !== undefined
-              ? { division_id: (patch.divisionId as string | null) ?? null }
-              : {}),
-            ...(patch.teamAId !== undefined
-              ? { team_a_id: (patch.teamAId as string | null) ?? null }
-              : {}),
-            ...(patch.teamBId !== undefined
-              ? { team_b_id: (patch.teamBId as string | null) ?? null }
-              : {}),
-            ...(patch.bestOf !== undefined
-              ? { best_of: Number(patch.bestOf) }
-              : {}),
-            ...(patch.roundLabel !== undefined
-              ? { round_label: (patch.roundLabel as string | null) ?? null }
-              : {}),
-            ...(patch.activeScene !== undefined
-              ? { active_scene: patch.activeScene as BroadcastScene }
-              : {}),
-            ...(patch.sceneConfig !== undefined
-              ? {
-                  scene_config: {
-                    ...(c.scene_config ?? {}),
-                    ...(patch.sceneConfig as Record<string, unknown>),
-                  },
-                }
-              : {}),
-          };
-        });
-      });
+  const patchChannel = useCallback(async (patch: Record<string, unknown>) => {
+    const channelId = activeChannelIdRef.current;
+    if (!channelId) return;
+    setErrorMsg(null);
+    patchSeqRef.current += 1;
 
-      const res = await fetch("/api/broadcast/channel", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: activeChannel.id, ...patch }),
-      }).catch(() => null);
+    // Optimistic update for snappy control deck feel
+    setChannels((prev) =>
+      prev.map((c) => {
+        if (c.id !== channelId) return c;
+        return {
+          ...c,
+          ...(patch.title !== undefined ? { title: String(patch.title) } : {}),
+          ...(patch.leagueId !== undefined
+            ? { league_id: (patch.leagueId as string | null) ?? null }
+            : {}),
+          ...(patch.seasonId !== undefined
+            ? { season_id: (patch.seasonId as string | null) ?? null }
+            : {}),
+          ...(patch.divisionId !== undefined
+            ? { division_id: (patch.divisionId as string | null) ?? null }
+            : {}),
+          ...(patch.teamAId !== undefined
+            ? { team_a_id: (patch.teamAId as string | null) ?? null }
+            : {}),
+          ...(patch.teamBId !== undefined
+            ? { team_b_id: (patch.teamBId as string | null) ?? null }
+            : {}),
+          ...(patch.bestOf !== undefined
+            ? { best_of: Number(patch.bestOf) }
+            : {}),
+          ...(patch.roundLabel !== undefined
+            ? { round_label: (patch.roundLabel as string | null) ?? null }
+            : {}),
+          ...(patch.activeScene !== undefined
+            ? { active_scene: patch.activeScene as BroadcastScene }
+            : {}),
+          ...(patch.sceneConfig !== undefined
+            ? {
+                scene_config: {
+                  ...(c.scene_config ?? {}),
+                  ...(patch.sceneConfig as Record<string, unknown>),
+                },
+              }
+            : {}),
+        };
+      })
+    );
 
-      const json = (await res?.json().catch(() => null)) as {
-        channel?: BroadcastChannel;
-        error?: string;
-      } | null;
+    // Coalesce rapid clicks into the single latest pending patch
+    if (
+      pendingPatchRef.current &&
+      pendingPatchRef.current.channelId === channelId
+    ) {
+      const prevPatch = pendingPatchRef.current.patch;
+      const mergedSceneConfig =
+        prevPatch.sceneConfig || patch.sceneConfig
+          ? {
+              ...((prevPatch.sceneConfig as Record<string, unknown> | undefined) ??
+                {}),
+              ...((patch.sceneConfig as Record<string, unknown> | undefined) ??
+                {}),
+            }
+          : undefined;
+      pendingPatchRef.current = {
+        channelId,
+        patch: {
+          ...prevPatch,
+          ...patch,
+          ...(mergedSceneConfig ? { sceneConfig: mergedSceneConfig } : {}),
+        },
+      };
+    } else {
+      pendingPatchRef.current = { channelId, patch };
+    }
 
-      if (!res?.ok || !json?.channel) {
-        if (snapshot) setChannels(snapshot);
-        setErrorMsg(json?.error ?? "Failed to update channel.");
-        return;
+    if (inFlightRef.current) return;
+
+    inFlightRef.current = true;
+    try {
+      while (pendingPatchRef.current) {
+        const next = pendingPatchRef.current;
+        pendingPatchRef.current = null;
+        const seqAtSend = patchSeqRef.current;
+
+        const res = await fetch("/api/broadcast/channel", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: next.channelId, ...next.patch }),
+        }).catch(() => null);
+
+        const json = (await res?.json().catch(() => null)) as {
+          channel?: BroadcastChannel;
+          error?: string;
+        } | null;
+
+        if (!res?.ok || !json?.channel) {
+          setErrorMsg(json?.error ?? "Failed to update channel.");
+          if (!pendingPatchRef.current && patchSeqRef.current === seqAtSend) {
+            const confirmed = lastConfirmedRef.current.get(next.channelId);
+            if (confirmed) {
+              setChannels((prev) =>
+                prev.map((c) => (c.id === confirmed.id ? confirmed : c))
+              );
+            }
+          }
+          continue;
+        }
+
+        lastConfirmedRef.current.set(json.channel.id, json.channel);
+        if (!pendingPatchRef.current && patchSeqRef.current === seqAtSend) {
+          setChannels((prev) =>
+            prev.map((c) => (c.id === json.channel!.id ? json.channel! : c))
+          );
+        }
       }
-      setChannels((prev) =>
-        prev.map((c) => (c.id === json.channel!.id ? json.channel! : c))
-      );
-    },
-    [activeChannel]
-  );
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, []);
 
   async function handleCreateChannel(e: React.FormEvent) {
     e.preventDefault();
@@ -236,6 +296,7 @@ export function BroadcastStudioClient({
         setErrorMsg(json?.error ?? "Failed to create channel.");
         return;
       }
+      lastConfirmedRef.current.set(json.channel.id, json.channel);
       setChannels((prev) => [json.channel!, ...prev]);
       setActiveId(json.channel.id);
       setNewTitle("");

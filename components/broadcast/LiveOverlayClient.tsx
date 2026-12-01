@@ -82,13 +82,24 @@ export function LiveOverlayClient({
   useEffect(() => {
     const supabase = createClient();
 
+    function applyIncomingChannel(incoming: BroadcastChannel) {
+      setChannel((prev) => {
+        const prevTs = prev.updated_at ? Date.parse(prev.updated_at) : NaN;
+        const nextTs = incoming.updated_at ? Date.parse(incoming.updated_at) : NaN;
+        if (!Number.isNaN(prevTs) && !Number.isNaN(nextTs) && nextTs < prevTs) {
+          return prev;
+        }
+        return incoming;
+      });
+    }
+
     async function resyncChannel() {
       const { data } = await supabase
         .from("broadcast_channels")
         .select("*")
         .eq("id", initialChannel.id)
         .maybeSingle();
-      if (data) setChannel(data as BroadcastChannel);
+      if (data) applyIncomingChannel(data as BroadcastChannel);
     }
 
     const sub = supabase
@@ -103,7 +114,7 @@ export function LiveOverlayClient({
         },
         (ev) => {
           if (ev.new) {
-            setChannel(ev.new as BroadcastChannel);
+            applyIncomingChannel(ev.new as BroadcastChannel);
           }
         }
       )
