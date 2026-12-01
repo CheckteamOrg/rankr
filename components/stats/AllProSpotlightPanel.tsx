@@ -216,8 +216,6 @@ export function AllProSpotlightPanel({
               {leagueName} {seasonName}
               {divisionName ? ` • ${divisionName}` : ""}
             </span>
-            <span className="text-[#c89b3c]">•</span>
-            <span className="text-[#a6a89e]">leaguerankr.com</span>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">

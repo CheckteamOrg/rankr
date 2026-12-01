@@ -201,6 +201,13 @@ export default async function RootLayout({
               Broadcast
             </Link>
             <span className="text-white/20">•</span>
+            <Link
+              href="/contact"
+              className="text-[#c7c5b8] hover:text-[#f0c020] underline"
+            >
+              Contact
+            </Link>
+            <span className="text-white/20">•</span>
             <a
               href="https://github.com/side-click/rankr"
               target="_blank"
