@@ -38,7 +38,10 @@ export function getSpotlightTitle(role: LeagueRole): string {
 
 export interface ContestedPairingGroup {
   key: string;
+  sharedRole: LeagueRole | null;
   role: LeagueRole;
+  teamAPlayers: { name: string; role: LeagueRole; playerKey?: string }[];
+  teamBPlayers: { name: string; role: LeagueRole; playerKey?: string }[];
   teamALabel: string;
   teamBLabel: string;
   teamAPlayerKeys: string[];
@@ -80,8 +83,9 @@ export function groupContestedByPairing(
     );
     const key = `${labelA}|||${labelB}`;
 
-    const rolesA = new Set(sortedA.map((p) => p.role));
-    const sharedRole = sortedB.find((p) => rolesA.has(p.role))?.role;
+    const allRoleSet = new Set([...sortedA, ...sortedB].map((p) => p.role));
+    const sharedRole: LeagueRole | null =
+      allRoleSet.size === 1 ? ([...allRoleSet][0] as LeagueRole) : null;
     const allRoles = [...sortedA, ...sortedB]
       .map((p) => p.role)
       .sort((x, y) => (ROLE_ORDER[x] ?? 99) - (ROLE_ORDER[y] ?? 99));
@@ -105,7 +109,10 @@ export function groupContestedByPairing(
     } else {
       map.set(key, {
         key,
+        sharedRole,
         role,
+        teamAPlayers: sortedA,
+        teamBPlayers: sortedB,
         teamALabel: labelA,
         teamBLabel: labelB,
         teamAPlayerKeys: keysA,
@@ -120,12 +127,21 @@ export function groupContestedByPairing(
       ...g,
       champions: [...g.champions].sort((a, b) => a.localeCompare(b)),
     }))
-    .sort(
-      (a, b) =>
-        (ROLE_ORDER[a.role] ?? 99) - (ROLE_ORDER[b.role] ?? 99) ||
+    .sort((a, b) => {
+      const aFlex = a.sharedRole === null ? 1 : 0;
+      const bFlex = b.sharedRole === null ? 1 : 0;
+      if (aFlex !== bFlex) return aFlex - bFlex;
+      if (a.sharedRole !== null && b.sharedRole !== null) {
+        const roleDiff =
+          (ROLE_ORDER[a.sharedRole] ?? 99) - (ROLE_ORDER[b.sharedRole] ?? 99);
+        if (roleDiff !== 0) return roleDiff;
+      }
+      return (
         b.champions.length - a.champions.length ||
+        (ROLE_ORDER[a.role] ?? 99) - (ROLE_ORDER[b.role] ?? 99) ||
         a.teamALabel.localeCompare(b.teamALabel)
-    );
+      );
+    });
 }
 
 export const RANK_COLOR_MAP: Record<string, string> = {

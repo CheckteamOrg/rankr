@@ -290,6 +290,7 @@ export async function discoverSiteEntities(browser, baseUrl) {
     playerHref: null,
     teamHref: null,
     matchHref: null,
+    scheduledMatchupHref: null,
     championHref: null,
     rankingHref: null,
     tierlistHref: null,
@@ -311,6 +312,9 @@ export async function discoverSiteEntities(browser, baseUrl) {
       if (!entities.playerHref && h.startsWith("/stats/player/")) entities.playerHref = h;
       if (!entities.teamHref && h.startsWith("/stats/team/")) entities.teamHref = h;
       if (!entities.matchHref && h.startsWith("/stats/match/")) entities.matchHref = h;
+      if (!entities.scheduledMatchupHref && /^\/stats\/matchup\/[a-z0-9-]+/i.test(h)) {
+        entities.scheduledMatchupHref = h;
+      }
       if (!entities.championHref && h.startsWith("/stats/champion/")) entities.championHref = h;
       if (!entities.rankingHref && /^\/rankings\/[a-z0-9-]+/i.test(h)) entities.rankingHref = h;
       if (!entities.tierlistHref && /^\/tierlist\/[a-z0-9-]+/i.test(h)) entities.tierlistHref = h;
@@ -391,6 +395,14 @@ export async function discoverSiteEntities(browser, baseUrl) {
     if (!entities.tierlistHref) {
       await page
         .goto(`${baseUrl}/browse?type=player&season=`, { waitUntil: "networkidle", timeout: 45000 })
+        .catch(() => {});
+      await harvestLinks();
+    }
+
+    // 6. Team Hub for scheduled matchup breakdown link (/stats/matchup/[matchId])
+    if (!entities.scheduledMatchupHref) {
+      await page
+        .goto(`${baseUrl}/team-hub`, { waitUntil: "networkidle", timeout: 45000 })
         .catch(() => {});
       await harvestLinks();
     }

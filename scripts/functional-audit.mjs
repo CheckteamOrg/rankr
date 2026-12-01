@@ -84,16 +84,16 @@ async function assertNavbarInvariant(page, suite, contextLabel) {
     .evaluateAll((els) => els.map((e) => e.getAttribute("href") || ""))
     .catch(() => []);
   const leaks = navHrefs.filter(
-    (h) => h === "/matches" || h.startsWith("/matches?") || h === "/team-hub" || h.startsWith("/team-hub?")
+    (h) => h === "/matches" || h.startsWith("/matches?")
   );
   reporter.record({
     suite,
     category: "invariant",
-    name: `Navbar excludes /matches & /team-hub (${contextLabel})`,
+    name: `Navbar excludes /matches (${contextLabel})`,
     status: leaks.length === 0 ? "PASS" : "FAIL",
     details: leaks.length ? `leaked=[${leaks.join(", ")}]` : "clean",
     recommendation: leaks.length
-      ? "Keep /matches and /team-hub out of public header navbars (AGENTS.md invariant)"
+      ? "Keep /matches out of public header navbars and redirecting to /team-hub (AGENTS.md invariant)"
       : null,
   });
 }
@@ -801,6 +801,114 @@ async function runSignedOutSuite(browser, entities) {
           });
         }
       }
+    }
+
+    // 7B. MATCHUP PAGES (Generic & Scheduled)
+    if (matchesPageFilter(cfg, "stats-matchup", "/stats/matchup")) {
+      await gotoClean(page, "/stats/matchup", suite, "matchup", "Generic Matchup Breakdown");
+      const mBody = await page.locator("body").innerText();
+      const hasMatrix = mBody.includes("TEAM PROFILES") || mBody.includes("Team Profiles");
+      reporter.record({
+        suite,
+        category: "matchup",
+        name: "Generic Matchup Breakdown renders Team Profiles",
+        status: hasMatrix ? "PASS" : "WARN",
+      });
+    }
+    if (
+      entities.scheduledMatchupHref &&
+      matchesPageFilter(cfg, "stats-matchup-scheduled", entities.scheduledMatchupHref)
+    ) {
+      await gotoClean(
+        page,
+        entities.scheduledMatchupHref,
+        suite,
+        "matchup",
+        "Scheduled Matchup Breakdown"
+      );
+      const smBody = await page.locator("body").innerText();
+      const hasMatrix = smBody.includes("TEAM PROFILES") || smBody.includes("Team Profiles");
+      reporter.record({
+        suite,
+        category: "matchup",
+        name: "Scheduled Matchup Breakdown renders Team Profiles",
+        status: hasMatrix ? "PASS" : "WARN",
+      });
+    }
+
+    // 7C. BROADCAST DEMO & SIGNED-OUT BROADCAST GATE
+    if (matchesPageFilter(cfg, "broadcast-demo", "/broadcast/demo")) {
+      let patchCount = 0;
+      const onReq = (req) => {
+        if (req.url().includes("/api/broadcast/channel") && req.method() !== "GET") {
+          patchCount += 1;
+        }
+      };
+      page.on("request", onReq);
+      await gotoClean(page, "/broadcast/demo", suite, "broadcast", "Broadcast Demo load");
+      const demoBody = await page.locator("body").innerText();
+      const hasDemoBanner = demoBody.includes("DEMO MODE") || demoBody.includes("Demo Mode");
+      const copyObsDisabled = await page
+        .locator('button:has-text("Copy OBS URL")')
+        .first()
+        .isDisabled()
+        .catch(() => false);
+      const openOverlayDisabled = await page
+        .locator('button:has-text("Open Overlay")')
+        .first()
+        .isDisabled()
+        .catch(() => false);
+      reporter.record({
+        suite,
+        category: "broadcast",
+        name: "Broadcast Demo shows banner & disables live OBS actions",
+        status: hasDemoBanner && copyObsDisabled && openOverlayDisabled ? "PASS" : "FAIL",
+        details: `banner=${hasDemoBanner}, copyDisabled=${copyObsDisabled}, openDisabled=${openOverlayDisabled}`,
+      });
+
+      const matchupsBtn = page.locator('button:has-text("Matchups")').first();
+      if ((await matchupsBtn.count()) > 0) {
+        await matchupsBtn.click();
+        await page.waitForTimeout(150);
+      }
+      const badgeAfterMatchups = await page.locator("body").innerText();
+      const bracketBtn = page.locator('button:has-text("Bracket")').first();
+      if ((await bracketBtn.count()) > 0) {
+        await bracketBtn.click();
+        await page.waitForTimeout(150);
+      }
+      const badgeAfterBracket = await page.locator("body").innerText();
+      const topBtn = page.locator('button:has-text("Top")').first();
+      if ((await topBtn.count()) > 0) {
+        await topBtn.click();
+        await page.waitForTimeout(150);
+      }
+      const badgeAfterTop = await page.locator("body").innerText();
+      page.off("request", onReq);
+
+      const badgesOk =
+        /DEMO\s*•\s*MATCHUPS/i.test(badgeAfterMatchups) &&
+        /DEMO\s*•\s*BRACKET/i.test(badgeAfterBracket) &&
+        /DEMO\s*•\s*SPOTLIGHTS/i.test(badgeAfterTop);
+      reporter.record({
+        suite,
+        category: "broadcast",
+        name: "Broadcast Demo scene switches update badges with zero DB writes",
+        status: badgesOk && patchCount === 0 ? "PASS" : "FAIL",
+        details: `badgesOk=${badgesOk}, channelWrites=${patchCount}`,
+      });
+    }
+
+    if (matchesPageFilter(cfg, "broadcast", "/broadcast")) {
+      await gotoClean(page, "/broadcast", suite, "broadcast", "Signed-out Broadcast gate");
+      const bBody = await page.locator("body").innerText();
+      const hasDemoCta = bBody.includes("Try Interactive Demo");
+      reporter.record({
+        suite,
+        category: "broadcast",
+        name: "Signed-out /broadcast gate offers Try Interactive Demo CTA",
+        status: hasDemoCta ? "PASS" : "WARN",
+      });
     }
 
     // 8. REDIRECTS, LEGAL & SIGNED-OUT GATES

@@ -629,6 +629,11 @@ async function main() {
       { alias: "consensus", path: "/consensus", auth: false },
       { alias: "stats", path: "/stats", auth: false },
       { alias: "team-hub", path: "/team-hub", auth: false },
+      { alias: "stats-matchup", path: "/stats/matchup", auth: false },
+      ...(entities.scheduledMatchupHref
+        ? [{ alias: "stats-matchup-scheduled", path: entities.scheduledMatchupHref, auth: false }]
+        : []),
+      { alias: "broadcast-demo", path: "/broadcast/demo", auth: false },
       { alias: "legal", path: "/terms", auth: false },
       ...(entities.playerHref ? [{ alias: "stats-player", path: entities.playerHref, auth: false }] : []),
       ...(entities.teamHref ? [{ alias: "stats-team", path: entities.teamHref, auth: false }] : []),
@@ -640,6 +645,7 @@ async function main() {
       ...(canAuth
         ? [
             { alias: "create", path: "/create", auth: true },
+            { alias: "broadcast", path: "/broadcast", auth: true },
             { alias: "my-history", path: "/my-history", auth: true },
             { alias: "admin", path: "/admin", auth: true },
             { alias: "admin-stats", path: "/admin/stats", auth: true },

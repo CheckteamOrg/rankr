@@ -835,6 +835,10 @@ async function main() {
       ...(entities.playerHref ? [{ alias: "stats-player", path: entities.playerHref }] : []),
       ...(entities.matchHref ? [{ alias: "stats-match", path: entities.matchHref }] : []),
       { alias: "stats-matchup", path: "/stats/matchup" },
+      ...(entities.scheduledMatchupHref
+        ? [{ alias: "stats-matchup-scheduled", path: entities.scheduledMatchupHref }]
+        : []),
+      { alias: "broadcast-demo", path: "/broadcast/demo" },
       ...(entities.championHref ? [{ alias: "stats-champion", path: entities.championHref }] : []),
       ...(entities.rankingHref ? [{ alias: "ranking", path: entities.rankingHref }] : []),
       ...(entities.tierlistHref ? [{ alias: "tierlist", path: entities.tierlistHref }] : []),
@@ -970,6 +974,17 @@ async function main() {
                   });
                 }
               }
+            }
+
+            if (matchesPageFilter(cfg, "broadcast", "/broadcast")) {
+              await page.goto(`${cfg.baseUrl}/broadcast`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
+              await runCaptureAndInspect(page, {
+                suite: "AdminVisual",
+                alias: "broadcast",
+                label: "full",
+                width: w,
+                role: "admin",
+              });
             }
 
             if (matchesPageFilter(cfg, "my-history", "/my-history")) {

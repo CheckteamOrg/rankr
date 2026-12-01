@@ -11,6 +11,7 @@ import {
   Flame,
   History,
   KeyRound,
+  Shuffle,
   Trophy,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
@@ -1104,52 +1105,127 @@ export function TaleOfTheTapeView({
                     No shared priority picks detected.
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="divide-y divide-white/10">
                     {groupContestedByPairing(
                       breakdown.draftIntel.contestedChampions
                     ).map((group) => {
-                      const roleMeta = getRoleMeta(group.role);
+                      const sharedMeta = group.sharedRole
+                        ? getRoleMeta(group.sharedRole)
+                        : null;
                       return (
                         <div
                           key={group.key}
-                          className="rounded bg-black/40 border border-white/10 px-3 py-2 space-y-1.5"
+                          className="py-2.5 first:pt-0.5 last:pb-0.5 grid grid-cols-[62px_1fr] items-center gap-3"
                         >
-                          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs sm:text-[13px]">
-                            <span className="text-[#e8e5d8] font-bold text-left leading-tight">
-                              {group.teamALabel}
-                            </span>
-                            <img
-                              src={roleMeta.icon}
-                              alt={roleMeta.label}
-                              title={roleMeta.label}
-                              className="w-4 h-4 object-contain shrink-0 opacity-90"
-                            />
-                            <span className="text-[#e8e5d8] font-bold text-right leading-tight">
-                              {group.teamBLabel}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center justify-center gap-1.5">
-                            {group.champions.map((champ) => (
-                              <Link
-                                key={champ}
-                                href={championStatsHref(
-                                  champ,
-                                  "/stats",
-                                  seasonSlug
-                                )}
-                                prefetch={false}
-                                title={champ}
-                                className="w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0"
-                              >
+                          <div className="flex flex-col items-center justify-center gap-0.5 border-r border-white/10 pr-2 shrink-0">
+                            {sharedMeta ? (
+                              <>
                                 <img
-                                  src={getChampionIconUrl(champ, ddVersion)}
-                                  alt={champ}
-                                  width={32}
-                                  height={32}
-                                  className="w-full h-full object-cover"
+                                  src={sharedMeta.icon}
+                                  alt={sharedMeta.label}
+                                  title={sharedMeta.label}
+                                  className="w-5 h-5 object-contain shrink-0 opacity-95"
                                 />
-                              </Link>
-                            ))}
+                                <span className="text-[10px] font-black uppercase tracking-wider text-[#f0c020]">
+                                  {sharedMeta.label}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Shuffle className="w-4 h-4 text-[#f0c020] shrink-0" />
+                                <span className="text-[10px] font-black uppercase tracking-wider text-[#f0c020]">
+                                  Flex
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-[13px] leading-tight">
+                              {sharedMeta ? (
+                                <>
+                                  <span className="text-[#93c5fd] font-bold break-words">
+                                    {group.teamALabel}
+                                  </span>
+                                  <span className="text-[10px] font-extrabold uppercase text-[#8e9286]">
+                                    vs
+                                  </span>
+                                  <span className="text-[#fca5a5] font-bold break-words">
+                                    {group.teamBLabel}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[#93c5fd] font-bold">
+                                    {group.teamAPlayers.map((p, idx) => {
+                                      const rm = getRoleMeta(p.role);
+                                      return (
+                                        <span
+                                          key={`${p.name}-${idx}`}
+                                          className="inline-flex items-center gap-1"
+                                        >
+                                          <img
+                                            src={rm.icon}
+                                            alt={rm.label}
+                                            title={rm.label}
+                                            className="w-3.5 h-3.5 object-contain shrink-0"
+                                          />
+                                          <span className="break-words">
+                                            {p.name}
+                                          </span>
+                                        </span>
+                                      );
+                                    })}
+                                  </span>
+                                  <span className="text-[10px] font-extrabold uppercase text-[#8e9286]">
+                                    vs
+                                  </span>
+                                  <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[#fca5a5] font-bold">
+                                    {group.teamBPlayers.map((p, idx) => {
+                                      const rm = getRoleMeta(p.role);
+                                      return (
+                                        <span
+                                          key={`${p.name}-${idx}`}
+                                          className="inline-flex items-center gap-1"
+                                        >
+                                          <img
+                                            src={rm.icon}
+                                            alt={rm.label}
+                                            title={rm.label}
+                                            className="w-3.5 h-3.5 object-contain shrink-0"
+                                          />
+                                          <span className="break-words">
+                                            {p.name}
+                                          </span>
+                                        </span>
+                                      );
+                                    })}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {group.champions.map((champ) => (
+                                <Link
+                                  key={champ}
+                                  href={championStatsHref(
+                                    champ,
+                                    "/stats",
+                                    seasonSlug
+                                  )}
+                                  prefetch={false}
+                                  title={champ}
+                                  className="w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0"
+                                >
+                                  <img
+                                    src={getChampionIconUrl(champ, ddVersion)}
+                                    alt={champ}
+                                    width={32}
+                                    height={32}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </Link>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       );

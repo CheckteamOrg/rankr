@@ -75,8 +75,31 @@ export default async function BroadcastStudioDemoPage() {
       )
     : [];
 
+  const nowMs = Date.now();
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  const upcomingSeasonMatches = seasonMatches
+    .filter((m) => {
+      const ts = m.scheduled_at ? Date.parse(m.scheduled_at) : NaN;
+      return (
+        m.status !== "completed" &&
+        (Number.isNaN(ts) || nowMs <= ts + SIX_HOURS_MS)
+      );
+    })
+    .sort((a, b) => {
+      const aTs = a.scheduled_at ? Date.parse(a.scheduled_at) : NaN;
+      const bTs = b.scheduled_at ? Date.parse(b.scheduled_at) : NaN;
+      const aValid = !Number.isNaN(aTs);
+      const bValid = !Number.isNaN(bTs);
+      if (aValid && bValid && aTs !== bTs) return aTs - bTs;
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      const aStage = a.stage === "playoffs" ? 1 : 0;
+      const bStage = b.stage === "playoffs" ? 1 : 0;
+      if (aStage !== bStage) return aStage - bStage;
+      return a.round_number - b.round_number;
+    });
+
   const showcaseMatch =
-    seasonMatches.find((m) => m.status !== "completed") ??
+    upcomingSeasonMatches[0] ??
     seasonMatches[seasonMatches.length - 1] ??
     null;
 
