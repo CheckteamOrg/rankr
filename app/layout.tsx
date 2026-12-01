@@ -181,6 +181,13 @@ export default async function RootLayout({
         <footer className="text-center text-[11px] text-[#9aa39d] px-4 py-4 border-t border-white/10 bg-black/35 space-y-2">
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
             <Link
+              href="/broadcast"
+              className="text-[#c7c5b8] hover:text-[#f0c020] underline"
+            >
+              Broadcast
+            </Link>
+            <span className="text-white/20">•</span>
+            <Link
               href="/terms"
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
@@ -192,13 +199,6 @@ export default async function RootLayout({
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Privacy Policy
-            </Link>
-            <span className="text-white/20">•</span>
-            <Link
-              href="/broadcast"
-              className="text-[#c7c5b8] hover:text-[#f0c020] underline"
-            >
-              Broadcast
             </Link>
             <span className="text-white/20">•</span>
             <Link

@@ -98,12 +98,15 @@ export default function PrivacyPage() {
           </p>
         </section>
 
-        <div className="pt-2 flex items-center gap-2">
+        <div className="pt-2 flex flex-wrap items-center gap-2">
           <Link href="/" className="xp-btn text-xs">
             ← Back to Home
           </Link>
           <Link href="/terms" className="xp-btn text-xs">
             Terms of Service
+          </Link>
+          <Link href="/contact" className="xp-btn text-xs">
+            Contact
           </Link>
         </div>
       </div>
