@@ -12,11 +12,82 @@ import { RetroWindow } from "@/components/RetroWindow";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Matchup Breakdown | Rankr",
-  description:
-    "Pre-game Tale of the Tape matchup breakdown with macro comparisons, role-specific lane matchups, draft intel, and Major Key Alerts.",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    season?: string;
+    division?: string;
+    teamA?: string;
+    teamB?: string;
+    match?: string;
+    beforeSeries?: string;
+  }>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const qs = new URLSearchParams();
+  if (params.season?.trim()) qs.set("season", params.season.trim());
+  if (params.division?.trim()) qs.set("division", params.division.trim());
+  if (params.teamA?.trim()) qs.set("teamA", params.teamA.trim());
+  if (params.teamB?.trim()) qs.set("teamB", params.teamB.trim());
+  if (params.match?.trim()) qs.set("match", params.match.trim());
+  if (params.beforeSeries?.trim()) qs.set("beforeSeries", params.beforeSeries.trim());
+
+  const ogUrl = `/api/og/matchup${qs.toString() ? `?${qs.toString()}` : ""}`;
+
+  let title = "Matchup Breakdown | Rankr";
+  let description =
+    "Tale of the Tape matchup breakdown with macro comparisons, role-specific lane matchups, draft intel, and Major Key Alerts.";
+
+  const ctx = await loadPublicStatsContext(params.season?.trim() || undefined, {
+    isExplicitSeason: Boolean(params.season?.trim()),
+    includeRiotStats: false,
+  }).catch(() => null);
+
+  if (ctx?.seasonId) {
+    let tAId = params.teamA?.trim() || "";
+    let tBId = params.teamB?.trim() || "";
+    if ((!tAId || !tBId) && params.match?.trim()) {
+      const pub = createPublicClient();
+      const { data: matchRow } = await pub
+        .from("season_matches")
+        .select("team_a_id, team_b_id")
+        .eq("id", params.match.trim())
+        .maybeSingle();
+      if (matchRow) {
+        if (!tAId && matchRow.team_a_id) tAId = String(matchRow.team_a_id);
+        if (!tBId && matchRow.team_b_id) tBId = String(matchRow.team_b_id);
+      }
+    }
+    const teamA = ctx.teams.find((t) => t.teamId === tAId);
+    const teamB = ctx.teams.find((t) => t.teamId === tBId);
+    if (teamA && teamB) {
+      const prefix = params.beforeSeries?.trim()
+        ? "Pre-Match Breakdown"
+        : "Matchup Breakdown";
+      title = `${teamA.teamName} vs ${teamB.teamName} — ${prefix} | Rankr`;
+      description = `Tale of the Tape: ${teamA.teamName} vs ${teamB.teamName} (${teamA.divisionName} • ${ctx.seasonName})`;
+    }
+  }
+
+  return {
+    title,
+    description,
+    openGraph: {
+      type: "website",
+      siteName: "Rankr",
+      title,
+      description,
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogUrl],
+    },
+  };
+}
 
 export default async function MatchupPage({
   searchParams,

@@ -1,0 +1,509 @@
+import { ImageResponse } from "next/og";
+import { loadPublicStatsContext } from "@/utils/riotStatsServer";
+import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import { createPublicClient } from "@/utils/supabase/server";
+import { buildMatchupBreakdown } from "@/utils/matchupAnalysis";
+import { deriveLeaguePrefix } from "@/utils/formatters";
+import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
+
+export const MATCHUP_OG_SIZE = { width: 1200, height: 630 };
+
+export interface MatchupOgParams {
+  seasonSlug?: string;
+  division?: string;
+  teamA?: string;
+  teamB?: string;
+  matchId?: string;
+  beforeSeries?: string;
+}
+
+function FlameSvg() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="rgba(251, 146, 60, 0.28)"
+      stroke="#fb923c"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+    </svg>
+  );
+}
+
+export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
+  const requestedSeason = params.seasonSlug?.trim() || undefined;
+  const [ctx, fonts] = await Promise.all([
+    loadPublicStatsContext(requestedSeason, {
+      isExplicitSeason: Boolean(requestedSeason),
+      includeRiotStats: false,
+    }),
+    loadOgFonts(),
+  ]);
+
+  const fontOpts = fonts.length > 0 ? { fonts } : {};
+
+  if (!ctx.seasonId || ctx.teams.length < 2) {
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#121715",
+            border: "14px solid #c89b3c",
+            color: "#f0c020",
+            fontFamily: "WowHeading, serif",
+            fontSize: "48px",
+            fontWeight: 700,
+          }}
+        >
+          Rankr — Matchup Breakdown
+        </div>
+      ),
+      { ...MATCHUP_OG_SIZE, ...fontOpts }
+    );
+  }
+
+  let teamAId = params.teamA?.trim() || "";
+  let teamBId = params.teamB?.trim() || "";
+  let roundLabel: string | null = null;
+  let bestOf: number | null = null;
+
+  if (params.matchId?.trim()) {
+    const pub = createPublicClient();
+    const { data: matchRow } = await pub
+      .from("season_matches")
+      .select("team_a_id, team_b_id, round_label, best_of")
+      .eq("id", params.matchId.trim())
+      .maybeSingle();
+    if (matchRow) {
+      if (!teamAId && matchRow.team_a_id) teamAId = String(matchRow.team_a_id);
+      if (!teamBId && matchRow.team_b_id) teamBId = String(matchRow.team_b_id);
+      roundLabel = matchRow.round_label ? String(matchRow.round_label) : null;
+      bestOf = typeof matchRow.best_of === "number" ? matchRow.best_of : null;
+    }
+  }
+
+  const requestedDiv = params.division?.trim().toLowerCase() || "";
+  const explicitDiv = requestedDiv
+    ? ctx.divisions.find(
+        (d) =>
+          d.id.toLowerCase() === requestedDiv ||
+          d.slug.toLowerCase() === requestedDiv
+      ) ?? null
+    : null;
+
+  const matchedTeamA = ctx.teams.find((t) => t.teamId === teamAId) ?? null;
+  const activeDiv =
+    explicitDiv ??
+    (matchedTeamA
+      ? ctx.divisions.find((d) => d.id === matchedTeamA.divisionId) ?? null
+      : null) ??
+    ctx.divisions[0] ??
+    null;
+
+  const divTeams = activeDiv
+    ? ctx.teams.filter((t) => t.divisionId === activeDiv.id)
+    : ctx.teams;
+
+  if (!teamAId || !divTeams.some((t) => t.teamId === teamAId)) {
+    teamAId = divTeams[0]?.teamId ?? "";
+  }
+  if (
+    !teamBId ||
+    teamBId === teamAId ||
+    !divTeams.some((t) => t.teamId === teamBId)
+  ) {
+    teamBId = divTeams.find((t) => t.teamId !== teamAId)?.teamId ?? "";
+  }
+
+  const teamA = ctx.teams.find((t) => t.teamId === teamAId) ?? null;
+  const teamB = ctx.teams.find((t) => t.teamId === teamBId) ?? null;
+
+  if (!teamA || !teamB) {
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#121715",
+            border: "14px solid #c89b3c",
+            color: "#f0c020",
+            fontFamily: "WowHeading, serif",
+            fontSize: "48px",
+            fontWeight: 700,
+          }}
+        >
+          Rankr — Matchup Breakdown
+        </div>
+      ),
+      { ...MATCHUP_OG_SIZE, ...fontOpts }
+    );
+  }
+
+  const [sheetSummary, allSeries] = await Promise.all([
+    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+      () => null
+    ),
+    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+  ]);
+
+  const breakdown = buildMatchupBreakdown({
+    teamA,
+    teamB,
+    leagueTeams: sheetSummary?.teams ?? [],
+    leaguePlayers: sheetSummary?.players ?? [],
+    allSoloPlayers: [],
+    allSeries,
+    beforeSeriesKey: params.beforeSeries?.trim() || null,
+    roundLabel,
+    bestOf,
+  });
+
+  const theme = resolveDivisionTheme(
+    activeDiv?.theme_key ?? "baron",
+    ctx.divisionThemes
+  );
+  const { bannerGradient } = getThemeGradients(theme);
+  const leaguePrefix = deriveLeaguePrefix(ctx.leagueName);
+
+  const [leagueLogoSrc, divLogoSrc, teamALogoSrc, teamBLogoSrc] =
+    await Promise.all([
+      resolveOgImageSrc(ctx.leagueLogoUrl),
+      resolveOgImageSrc(activeDiv?.logo_url),
+      resolveOgImageSrc(breakdown.teamA.logoUrl),
+      resolveOgImageSrc(breakdown.teamB.logoUrl),
+    ]);
+
+  const tA = breakdown.teamA;
+  const tB = breakdown.teamB;
+
+  const subtitleParts = [
+    "Matchup Breakdown",
+    `${leaguePrefix} ${ctx.seasonName}`.trim(),
+    activeDiv?.name || null,
+    breakdown.isPreMatchSnapshot
+      ? breakdown.snapshotLabel?.replace("Pre-Match Snapshot ", "") || "Pre-Match"
+      : roundLabel
+      ? `${roundLabel}${bestOf ? ` • Bo${bestOf}` : ""}`
+      : null,
+  ].filter(Boolean);
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          background: "#141917",
+          border: `14px solid ${theme.primary_color}`,
+          color: "#ffffff",
+          fontFamily: "SiteBody, sans-serif",
+        }}
+      >
+        {/* Header Banner */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "24px 40px",
+            gap: "20px",
+            background: bannerGradient,
+            borderBottom: "3px solid #39443f",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "16px",
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
+            {leagueLogoSrc && (
+              <img
+                src={leagueLogoSrc}
+                alt={ctx.leagueName}
+                width={74}
+                height={60}
+                style={{ objectFit: "contain", flexShrink: 0 }}
+              />
+            )}
+            {divLogoSrc && (
+              <img
+                src={divLogoSrc}
+                alt={activeDiv?.name ?? "Division"}
+                width={64}
+                height={64}
+                style={{ objectFit: "contain", flexShrink: 0 }}
+              />
+            )}
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
+                minWidth: 0,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: "WowHeading, serif",
+                  fontSize: "44px",
+                  fontWeight: 700,
+                  color: "#ffffff",
+                  lineHeight: 1.05,
+                  letterSpacing: "0.02em",
+                }}
+              >
+                TALE OF THE TAPE
+              </span>
+              <span
+                style={{
+                  fontSize: "20px",
+                  fontWeight: 700,
+                  color: "#f0c020",
+                }}
+              >
+                {subtitleParts.join(" • ")}
+              </span>
+            </div>
+          </div>
+
+          <span
+            style={{
+              fontSize: "16px",
+              fontWeight: 800,
+              letterSpacing: "0.1em",
+              color: "rgba(255,255,255,0.8)",
+            }}
+          >
+            LEAGUERANKR.COM
+          </span>
+        </div>
+
+        {/* Center Side-by-Side Team A vs Team B */}
+        <div
+          style={{
+            display: "flex",
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "32px 48px",
+            gap: "24px",
+          }}
+        >
+          {/* Team A */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              flex: 1,
+              gap: "16px",
+              minWidth: 0,
+            }}
+          >
+            {teamALogoSrc && (
+              <img
+                src={teamALogoSrc}
+                alt={tA.teamName}
+                width={168}
+                height={168}
+                style={{ objectFit: "contain" }}
+              />
+            )}
+            <span
+              style={{
+                fontFamily: "WowHeading, serif",
+                fontSize: "42px",
+                fontWeight: 700,
+                color: "#ffffff",
+                textAlign: "center",
+                lineHeight: 1.1,
+              }}
+            >
+              {tA.teamName}
+            </span>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "14px",
+                fontSize: "24px",
+                fontWeight: 800,
+                color: "#e8e5d8",
+              }}
+            >
+              {tA.seed != null && (
+                <span style={{ color: "#f0c020" }}>#{tA.seed} Seed</span>
+              )}
+              <span>
+                {tA.seriesWins}–{tA.seriesLosses} Record
+              </span>
+              {tA.seriesStreak >= 2 && (
+                <span
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    color: "#fb923c",
+                  }}
+                >
+                  <FlameSvg />
+                  <span>{tA.seriesStreak}</span>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Center VS */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "12px",
+              flexShrink: 0,
+              padding: "0 12px",
+            }}
+          >
+            <span
+              style={{
+                fontFamily: "WowHeading, serif",
+                fontSize: "68px",
+                fontWeight: 900,
+                color: "#f0c020",
+                letterSpacing: "0.06em",
+                lineHeight: 1,
+              }}
+            >
+              VS
+            </span>
+            {breakdown.h2h.series.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  padding: "6px 18px",
+                  borderRadius: "9999px",
+                  background: "rgba(0,0,0,0.55)",
+                  border: "2px solid rgba(240,192,32,0.6)",
+                  color: "#f0c020",
+                  fontSize: "20px",
+                  fontWeight: 800,
+                }}
+              >
+                H2H: {breakdown.h2h.teamAWins}–{breakdown.h2h.teamBWins}
+              </div>
+            )}
+            {breakdown.isPreMatchSnapshot && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  padding: "5px 14px",
+                  borderRadius: "6px",
+                  background: "#2a2210",
+                  border: "2px solid rgba(240,192,32,0.5)",
+                  color: "#f0c020",
+                  fontSize: "15px",
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
+                }}
+              >
+                PRE-MATCH SNAPSHOT
+              </div>
+            )}
+          </div>
+
+          {/* Team B */}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              flex: 1,
+              gap: "16px",
+              minWidth: 0,
+            }}
+          >
+            {teamBLogoSrc && (
+              <img
+                src={teamBLogoSrc}
+                alt={tB.teamName}
+                width={168}
+                height={168}
+                style={{ objectFit: "contain" }}
+              />
+            )}
+            <span
+              style={{
+                fontFamily: "WowHeading, serif",
+                fontSize: "42px",
+                fontWeight: 700,
+                color: "#ffffff",
+                textAlign: "center",
+                lineHeight: 1.1,
+              }}
+            >
+              {tB.teamName}
+            </span>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "14px",
+                fontSize: "24px",
+                fontWeight: 800,
+                color: "#e8e5d8",
+              }}
+            >
+              {tB.seed != null && (
+                <span style={{ color: "#f0c020" }}>#{tB.seed} Seed</span>
+              )}
+              <span>
+                {tB.seriesWins}–{tB.seriesLosses} Record
+              </span>
+              {tB.seriesStreak >= 2 && (
+                <span
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    color: "#fb923c",
+                  }}
+                >
+                  <FlameSvg />
+                  <span>{tB.seriesStreak}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    ),
+    { ...MATCHUP_OG_SIZE, ...fontOpts }
+  );
+}
