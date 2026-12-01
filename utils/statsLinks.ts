@@ -78,10 +78,15 @@ export function matchupStatsHref(
     beforeSeries?: string | null;
   }
 ): string {
+  const cleanMatchId = opts?.matchId?.trim();
+  const cleanBeforeSeries = opts?.beforeSeries?.trim();
+  if (cleanMatchId && !cleanBeforeSeries) {
+    return `/stats/matchup/${encodeURIComponent(cleanMatchId)}`;
+  }
   return `/stats/matchup${buildSeasonQuery(seasonSlug, {
     teamA: opts?.teamA,
     teamB: opts?.teamB,
-    match: opts?.matchId,
-    beforeSeries: opts?.beforeSeries,
+    match: cleanMatchId,
+    beforeSeries: cleanBeforeSeries,
   })}`;
 }

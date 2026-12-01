@@ -12,5 +12,6 @@ export async function GET(request: NextRequest) {
     teamB: sp.get("teamB") ?? undefined,
     matchId: sp.get("match") ?? undefined,
     beforeSeries: sp.get("beforeSeries") ?? undefined,
+    swap: sp.get("swap") === "1",
   });
 }

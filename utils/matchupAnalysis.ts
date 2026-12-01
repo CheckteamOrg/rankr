@@ -35,6 +35,15 @@ export interface MatchupTeamSummary {
   avgDragonsPerGame: number;
   avgBaronsPerGame: number;
   avgKillDiff: number;
+  teamVisionPerMin: number | null;
+  comebackRatePct: number | null;
+  comebackWins: number;
+  comebackGames: number;
+  conversionRatePct: number | null;
+  conversionWins: number;
+  conversionGames: number;
+  avgKillsPerWin: number | null;
+  avgDragonsPerWin: number | null;
 }
 
 export interface MatchupRoleStat {
@@ -43,6 +52,8 @@ export interface MatchupRoleStat {
   title: string;
   value: number | null;
   formatted: string;
+  roleRank: number | null;
+  roleTotal: number;
 }
 
 export interface MatchupLanePlayer {
@@ -336,6 +347,15 @@ function computeTeamMacroSummary(
   let dragonsSum = 0;
   let baronsSum = 0;
   let killDiffSum = 0;
+  let visionSum = 0;
+  let visionSec = 0;
+  let comebackGames = 0;
+  let comebackWins = 0;
+  let conversionGames = 0;
+  let conversionWins = 0;
+  let winGames = 0;
+  let winKillsSum = 0;
+  let winDragonsSum = 0;
   let seriesWins = 0;
   let seriesLosses = 0;
   let streak = 0;
@@ -358,7 +378,12 @@ function computeTeamMacroSummary(
       if (!isBlue && !isRed) continue;
       const won = normalizeTeamName(g.winnerTeam) === norm;
       games += 1;
-      if (won) wins += 1;
+      if (won) {
+        wins += 1;
+        winGames += 1;
+        winKillsSum += isBlue ? g.blueKills : g.redKills;
+        winDragonsSum += isBlue ? g.blueDragons : g.redDragons;
+      }
       if (isBlue) {
         blueGames += 1;
         if (won) blueWins += 1;
@@ -375,10 +400,25 @@ function computeTeamMacroSummary(
         (r) => normalizeTeamName(r.teamName) === norm
       );
       if (sideRows.length > 0) {
+        if (g.gameDuration > 0) {
+          visionSum += sideRows.reduce((sum, r) => sum + (r.visionScore ?? 0), 0);
+          visionSec += g.gameDuration;
+        }
         const hasGd15 = sideRows.some((r) => r.goldDiff15 !== 0);
         if (hasGd15) {
-          gd15Sum += sideRows.reduce((sum, r) => sum + (r.goldDiff15 ?? 0), 0);
+          const gameGd15 = sideRows.reduce(
+            (sum, r) => sum + (r.goldDiff15 ?? 0),
+            0
+          );
+          gd15Sum += gameGd15;
           gd15Games += 1;
+          if (gameGd15 <= -1000) {
+            comebackGames += 1;
+            if (won) comebackWins += 1;
+          } else if (gameGd15 >= 1000) {
+            conversionGames += 1;
+            if (won) conversionWins += 1;
+          }
         }
         if (sideRows.some((r) => typeof r.firstBlood === "boolean")) {
           fbGames += 1;
@@ -433,6 +473,17 @@ function computeTeamMacroSummary(
     avgDragonsPerGame: games > 0 ? dragonsSum / games : 0,
     avgBaronsPerGame: games > 0 ? baronsSum / games : 0,
     avgKillDiff: games > 0 ? killDiffSum / games : 0,
+    teamVisionPerMin: visionSec > 0 ? visionSum / (visionSec / 60) : null,
+    comebackRatePct:
+      comebackGames > 0 ? (comebackWins / comebackGames) * 100 : null,
+    comebackWins,
+    comebackGames,
+    conversionRatePct:
+      conversionGames > 0 ? (conversionWins / conversionGames) * 100 : null,
+    conversionWins,
+    conversionGames,
+    avgKillsPerWin: winGames > 0 ? winKillsSum / winGames : null,
+    avgDragonsPerWin: winGames > 0 ? winDragonsSum / winGames : null,
   };
 }
 
@@ -555,12 +606,16 @@ export function buildMatchupBreakdown(params: {
     ratedDivPlayers.map((p) => [p.playerKey, p])
   );
 
-  // Role ranks within division (tie-aware)
+  // Role ranks within division (tie-aware) + per-stat role ranks
   const roleRankByKey = new Map<string, { rank: number; total: number }>();
+  const roleStatRankByKey = new Map<string, { rank: number; total: number }>();
   for (const r of LEAGUE_ROLES) {
-    const group = ratedDivPlayers
-      .filter((p) => p.role.toLowerCase() === r.key)
-      .sort((a, b) => b.leagueRating - a.leagueRating);
+    const rolePlayers = ratedDivPlayers.filter(
+      (p) => p.role.toLowerCase() === r.key
+    );
+    const group = [...rolePlayers].sort(
+      (a, b) => b.leagueRating - a.leagueRating
+    );
     group.forEach((p, idx) => {
       let rank = idx + 1;
       while (rank > 1 && group[rank - 2].leagueRating === p.leagueRating) {
@@ -568,6 +623,28 @@ export function buildMatchupBreakdown(params: {
       }
       roleRankByKey.set(p.playerKey, { rank, total: group.length });
     });
+
+    const cols = ROLE_EXPORT_COLUMNS[r.key] ?? ROLE_EXPORT_COLUMNS.mid;
+    for (const col of cols) {
+      const valid = rolePlayers
+        .map((p) => ({ key: p.playerKey, val: col.getValue(p) }))
+        .filter(
+          (x): x is { key: string; val: number } =>
+            typeof x.val === "number" && Number.isFinite(x.val)
+        )
+        .sort((a, b) => b.val - a.val);
+
+      valid.forEach((entry, idx) => {
+        let rank = idx + 1;
+        while (rank > 1 && valid[rank - 2].val === entry.val) {
+          rank--;
+        }
+        roleStatRankByKey.set(`${r.key}:${col.key}:${entry.key}`, {
+          rank,
+          total: valid.length,
+        });
+      });
+    }
   }
 
   const leagueTeamA =
@@ -636,12 +713,17 @@ export function buildMatchupBreakdown(params: {
     const cols = ROLE_EXPORT_COLUMNS[role] ?? ROLE_EXPORT_COLUMNS.mid;
     const roleStats: MatchupRoleStat[] = cols.map((c) => {
       const val = lp && lp.games > 0 ? c.getValue(lp) : null;
+      const statRk = lp
+        ? roleStatRankByKey.get(`${role}:${c.key}:${lp.playerKey}`) ?? null
+        : null;
       return {
         key: c.key,
         label: c.label,
         title: c.title,
         value: val,
         formatted: val !== null && Number.isFinite(val) ? c.format(val) : "—",
+        roleRank: statRk?.rank ?? null,
+        roleTotal: statRk?.total ?? 0,
       };
     });
 

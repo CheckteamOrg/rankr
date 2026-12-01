@@ -54,6 +54,10 @@ export function BroadcastStudioClient({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [payload, setPayload] = useState<BroadcastOverlayPayload | null>(null);
   const [loadingPayload, setLoadingPayload] = useState(false);
+  const [pickedMatchId, setPickedMatchId] = useState<string | null>(null);
+  const [roundDraft, setRoundDraft] = useState<string>(
+    initialChannels[0]?.round_label ?? ""
+  );
 
   const previewWrapRef = useRef<HTMLDivElement | null>(null);
   const [previewScale, setPreviewScale] = useState(0.35);
@@ -62,6 +66,10 @@ export function BroadcastStudioClient({
     () => channels.find((c) => c.id === activeId) ?? channels[0] ?? null,
     [channels, activeId]
   );
+
+  useEffect(() => {
+    setRoundDraft(activeChannel?.round_label ?? "");
+  }, [activeChannel?.id, activeChannel?.round_label]);
 
   // Measure preview container to scale 1920x1080 canvas cleanly
   useEffect(() => {
@@ -121,9 +129,12 @@ export function BroadcastStudioClient({
     async (patch: Record<string, unknown>) => {
       if (!activeChannel) return;
       setErrorMsg(null);
+      // Snapshot for rollback if PATCH fails
+      let snapshot: BroadcastChannel[] | null = null;
       // Optimistic update for snappy control deck feel
-      setChannels((prev) =>
-        prev.map((c) => {
+      setChannels((prev) => {
+        snapshot = prev;
+        return prev.map((c) => {
           if (c.id !== activeChannel.id) return c;
           return {
             ...c,
@@ -161,8 +172,8 @@ export function BroadcastStudioClient({
                 }
               : {}),
           };
-        })
-      );
+        });
+      });
 
       const res = await fetch("/api/broadcast/channel", {
         method: "PATCH",
@@ -176,6 +187,7 @@ export function BroadcastStudioClient({
       } | null;
 
       if (!res?.ok || !json?.channel) {
+        if (snapshot) setChannels(snapshot);
         setErrorMsg(json?.error ?? "Failed to update channel.");
         return;
       }
@@ -298,28 +310,139 @@ export function BroadcastStudioClient({
     [divisions, activeChannel?.season_id]
   );
 
-  const divisionTeams = useMemo(
-    () =>
-      activeChannel?.division_id
-        ? teams.filter((t) => t.division_id === activeChannel.division_id)
-        : teams.filter((t) =>
-            seasonDivisions.some((d) => d.id === t.division_id)
-          ),
-    [teams, activeChannel?.division_id, seasonDivisions]
-  );
-
-  const seasonUpcoming = useMemo(
-    () =>
-      activeChannel?.season_id
-        ? upcomingMatches.filter((m) => m.season_id === activeChannel.season_id)
-        : upcomingMatches,
-    [upcomingMatches, activeChannel?.season_id]
-  );
-
   const teamById = useMemo(
     () => new Map(teams.map((t) => [t.id, t])),
     [teams]
   );
+
+  const divisionTeams = useMemo(() => {
+    const filtered = activeChannel?.division_id
+      ? teams.filter((t) => t.division_id === activeChannel.division_id)
+      : teams.filter((t) =>
+          seasonDivisions.some((d) => d.id === t.division_id)
+        );
+    return [...filtered].sort((a, b) => a.name.localeCompare(b.name));
+  }, [teams, activeChannel?.division_id, seasonDivisions]);
+
+  const { upcomingDivisionMatches, pastDivisionMatches, allDivisionMatches } =
+    useMemo(() => {
+      const scoped = upcomingMatches.filter((m) => {
+        if (activeChannel?.season_id && m.season_id !== activeChannel.season_id) {
+          return false;
+        }
+        if (activeChannel?.division_id) {
+          const matchDivId =
+            m.division_id ??
+            teamById.get(m.team_a_id ?? "")?.division_id ??
+            teamById.get(m.team_b_id ?? "")?.division_id ??
+            null;
+          if (matchDivId !== activeChannel.division_id) return false;
+        }
+        return true;
+      });
+
+      const compareMatches = (a: SeasonMatch, b: SeasonMatch) => {
+        const aTs = a.scheduled_at ? Date.parse(a.scheduled_at) : NaN;
+        const bTs = b.scheduled_at ? Date.parse(b.scheduled_at) : NaN;
+        const aValid = !Number.isNaN(aTs);
+        const bValid = !Number.isNaN(bTs);
+        if (aValid && bValid && aTs !== bTs) return aTs - bTs;
+        if (aValid !== bValid) return aValid ? -1 : 1;
+
+        const aStage = a.stage === "playoffs" ? 1 : 0;
+        const bStage = b.stage === "playoffs" ? 1 : 0;
+        if (aStage !== bStage) return aStage - bStage;
+
+        if (a.round_number !== b.round_number) {
+          return a.round_number - b.round_number;
+        }
+
+        const aNameA = teamById.get(a.team_a_id ?? "")?.name ?? "TBD";
+        const bNameA = teamById.get(b.team_a_id ?? "")?.name ?? "TBD";
+        const cmpA = aNameA.localeCompare(bNameA);
+        if (cmpA !== 0) return cmpA;
+
+        const aNameB = teamById.get(a.team_b_id ?? "")?.name ?? "TBD";
+        const bNameB = teamById.get(b.team_b_id ?? "")?.name ?? "TBD";
+        return aNameB.localeCompare(bNameB);
+      };
+
+      const nowMs = Date.now();
+      const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+      const upcoming: SeasonMatch[] = [];
+      const past: SeasonMatch[] = [];
+
+      for (const m of scoped) {
+        const ts = m.scheduled_at ? Date.parse(m.scheduled_at) : NaN;
+        const isPast =
+          m.status === "completed" ||
+          (!Number.isNaN(ts) && nowMs > ts + SIX_HOURS_MS);
+        if (isPast) past.push(m);
+        else upcoming.push(m);
+      }
+
+      upcoming.sort(compareMatches);
+      past.sort(compareMatches);
+
+      return {
+        upcomingDivisionMatches: upcoming,
+        pastDivisionMatches: past,
+        allDivisionMatches: [...upcoming, ...past],
+      };
+    }, [
+      upcomingMatches,
+      activeChannel?.season_id,
+      activeChannel?.division_id,
+      teamById,
+    ]);
+
+  const selectedMatchId = useMemo(() => {
+    if (
+      pickedMatchId &&
+      allDivisionMatches.some((m) => m.id === pickedMatchId)
+    ) {
+      return pickedMatchId;
+    }
+    if (!activeChannel?.team_a_id || !activeChannel?.team_b_id) return "";
+    const exact = allDivisionMatches.find((m) => {
+      const samePair =
+        (m.team_a_id === activeChannel.team_a_id &&
+          m.team_b_id === activeChannel.team_b_id) ||
+        (m.team_a_id === activeChannel.team_b_id &&
+          m.team_b_id === activeChannel.team_a_id);
+      if (!samePair) return false;
+      if (activeChannel.round_label) {
+        return (
+          m.round_label.trim().toLowerCase() ===
+          activeChannel.round_label.trim().toLowerCase()
+        );
+      }
+      return true;
+    });
+    return exact?.id ?? "";
+  }, [
+    pickedMatchId,
+    allDivisionMatches,
+    activeChannel?.team_a_id,
+    activeChannel?.team_b_id,
+    activeChannel?.round_label,
+  ]);
+
+  const formatMatchOption = (m: SeasonMatch) => {
+    const tA = teamById.get(m.team_a_id ?? "")?.name ?? "TBD";
+    const tB = teamById.get(m.team_b_id ?? "")?.name ?? "TBD";
+    let dateStr = "";
+    if (m.scheduled_at) {
+      const d = new Date(m.scheduled_at);
+      if (!Number.isNaN(d.getTime())) {
+        dateStr = ` · ${d.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        })}`;
+      }
+    }
+    return `${m.round_label} (Bo${m.best_of})${dateStr} — ${tA} vs ${tB}`;
+  };
 
   const isOnAir = activeChannel && activeChannel.active_scene !== "hidden";
   const currentLaneFocus = activeChannel?.scene_config?.laneFocus ?? "all";
@@ -454,47 +577,6 @@ export function BroadcastStudioClient({
                     Matchup Setup
                   </div>
 
-                  {/* Quick-Load Upcoming Match */}
-                  {seasonUpcoming.length > 0 && (
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#c7c5b8] mb-1">
-                        Quick-Load Scheduled Match
-                      </label>
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          const m = seasonUpcoming.find(
-                            (row) => row.id === e.target.value
-                          );
-                          if (!m) return;
-                          const divId =
-                            m.division_id ??
-                            teamById.get(m.team_a_id ?? "")?.division_id ??
-                            activeChannel.division_id;
-                          void patchChannel({
-                            divisionId: divId,
-                            teamAId: m.team_a_id,
-                            teamBId: m.team_b_id,
-                            roundLabel: m.round_label,
-                            bestOf: m.best_of,
-                          });
-                        }}
-                        className="w-full xp-inset px-2.5 py-1.5 text-xs"
-                      >
-                        <option value="">Select upcoming match...</option>
-                        {seasonUpcoming.map((m) => {
-                          const tA = teamById.get(m.team_a_id ?? "")?.name ?? "TBD";
-                          const tB = teamById.get(m.team_b_id ?? "")?.name ?? "TBD";
-                          return (
-                            <option key={m.id} value={m.id}>
-                              {m.round_label} (Bo{m.best_of}): {tA} vs {tB}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                  )}
-
                   {/* Season & Division */}
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -504,6 +586,7 @@ export function BroadcastStudioClient({
                       <select
                         value={activeChannel.season_id ?? ""}
                         onChange={(e) => {
+                          setPickedMatchId(null);
                           const nextSeason = seasons.find(
                             (s) => s.id === e.target.value
                           );
@@ -511,7 +594,9 @@ export function BroadcastStudioClient({
                             (d) => d.season_id === e.target.value
                           );
                           const nextTeams = nextDiv
-                            ? teams.filter((t) => t.division_id === nextDiv.id)
+                            ? teams
+                                .filter((t) => t.division_id === nextDiv.id)
+                                .sort((a, b) => a.name.localeCompare(b.name))
                             : [];
                           void patchChannel({
                             leagueId: nextSeason?.league_id ?? null,
@@ -519,6 +604,7 @@ export function BroadcastStudioClient({
                             divisionId: nextDiv?.id ?? null,
                             teamAId: nextTeams[0]?.id ?? null,
                             teamBId: nextTeams[1]?.id ?? null,
+                            roundLabel: null,
                           });
                         }}
                         className="w-full xp-inset px-2 py-1.5 text-xs"
@@ -537,13 +623,15 @@ export function BroadcastStudioClient({
                       <select
                         value={activeChannel.division_id ?? ""}
                         onChange={(e) => {
-                          const nextTeams = teams.filter(
-                            (t) => t.division_id === e.target.value
-                          );
+                          setPickedMatchId(null);
+                          const nextTeams = teams
+                            .filter((t) => t.division_id === e.target.value)
+                            .sort((a, b) => a.name.localeCompare(b.name));
                           void patchChannel({
                             divisionId: e.target.value || null,
                             teamAId: nextTeams[0]?.id ?? null,
                             teamBId: nextTeams[1]?.id ?? null,
+                            roundLabel: null,
                           });
                         }}
                         className="w-full xp-inset px-2 py-1.5 text-xs"
@@ -557,6 +645,75 @@ export function BroadcastStudioClient({
                     </div>
                   </div>
 
+                  {/* Quick-Load Scheduled Match (scoped to active Division) */}
+                  {allDivisionMatches.length > 0 && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#c7c5b8] mb-1">
+                        Quick-Load Scheduled Match
+                      </label>
+                      <select
+                        value={selectedMatchId}
+                        onChange={(e) => {
+                          const matchId = e.target.value;
+                          if (!matchId) {
+                            setPickedMatchId(null);
+                            return;
+                          }
+                          const m = allDivisionMatches.find(
+                            (row) => row.id === matchId
+                          );
+                          if (!m) return;
+                          setPickedMatchId(m.id);
+                          const divId =
+                            m.division_id ??
+                            teamById.get(m.team_a_id ?? "")?.division_id ??
+                            activeChannel.division_id;
+                          const g1Blue = m.game1_blue_team_id;
+                          let nextTeamA = m.team_a_id;
+                          let nextTeamB = m.team_b_id;
+                          if (
+                            g1Blue &&
+                            (g1Blue === m.team_a_id || g1Blue === m.team_b_id)
+                          ) {
+                            nextTeamA = g1Blue;
+                            nextTeamB =
+                              g1Blue === m.team_a_id
+                                ? m.team_b_id
+                                : m.team_a_id;
+                          }
+                          void patchChannel({
+                            divisionId: divId,
+                            teamAId: nextTeamA,
+                            teamBId: nextTeamB,
+                            roundLabel: m.round_label,
+                            bestOf: m.best_of,
+                          });
+                        }}
+                        className="w-full xp-inset px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="">Select scheduled match...</option>
+                        {upcomingDivisionMatches.length > 0 && (
+                          <optgroup label="Upcoming Matches">
+                            {upcomingDivisionMatches.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {formatMatchOption(m)}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {pastDivisionMatches.length > 0 && (
+                          <optgroup label="Past Scheduled Matches">
+                            {pastDivisionMatches.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {formatMatchOption(m)}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </div>
+                  )}
+
                   {/* Team A / B + Swap */}
                   <div className="space-y-2">
                     <div>
@@ -565,9 +722,18 @@ export function BroadcastStudioClient({
                       </label>
                       <select
                         value={activeChannel.team_a_id ?? ""}
-                        onChange={(e) =>
-                          void patchChannel({ teamAId: e.target.value || null })
-                        }
+                        onChange={(e) => {
+                          setPickedMatchId(null);
+                          const nextA = e.target.value || null;
+                          if (nextA && nextA === activeChannel.team_b_id) {
+                            void patchChannel({
+                              teamAId: nextA,
+                              teamBId: activeChannel.team_a_id,
+                            });
+                          } else {
+                            void patchChannel({ teamAId: nextA });
+                          }
+                        }}
                         className="w-full xp-inset px-2.5 py-1.5 text-xs font-bold"
                       >
                         <option value="">Select Team A...</option>
@@ -601,9 +767,18 @@ export function BroadcastStudioClient({
                       </label>
                       <select
                         value={activeChannel.team_b_id ?? ""}
-                        onChange={(e) =>
-                          void patchChannel({ teamBId: e.target.value || null })
-                        }
+                        onChange={(e) => {
+                          setPickedMatchId(null);
+                          const nextB = e.target.value || null;
+                          if (nextB && nextB === activeChannel.team_a_id) {
+                            void patchChannel({
+                              teamAId: activeChannel.team_b_id,
+                              teamBId: nextB,
+                            });
+                          } else {
+                            void patchChannel({ teamBId: nextB });
+                          }
+                        }}
                         className="w-full xp-inset px-2.5 py-1.5 text-xs font-bold"
                       >
                         <option value="">Select Team B...</option>
@@ -624,11 +799,18 @@ export function BroadcastStudioClient({
                       </label>
                       <input
                         type="text"
-                        defaultValue={activeChannel.round_label ?? ""}
-                        key={activeChannel.id + (activeChannel.round_label ?? "")}
-                        onBlur={(e) =>
-                          void patchChannel({ roundLabel: e.target.value })
-                        }
+                        value={roundDraft}
+                        onChange={(e) => setRoundDraft(e.target.value)}
+                        onBlur={() => {
+                          if (roundDraft !== (activeChannel.round_label ?? "")) {
+                            void patchChannel({ roundLabel: roundDraft });
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.currentTarget.blur();
+                          }
+                        }}
                         placeholder="e.g. Semifinals"
                         className="w-full xp-inset px-2.5 py-1.5 text-xs"
                       />

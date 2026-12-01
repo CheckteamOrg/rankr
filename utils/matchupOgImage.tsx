@@ -2,7 +2,10 @@ import { ImageResponse } from "next/og";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
 import { createPublicClient } from "@/utils/supabase/server";
-import { buildMatchupBreakdown } from "@/utils/matchupAnalysis";
+import {
+  buildMatchupBreakdown,
+  type MatchupSideMode,
+} from "@/utils/matchupAnalysis";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
 import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
@@ -16,6 +19,7 @@ export interface MatchupOgParams {
   teamB?: string;
   matchId?: string;
   beforeSeries?: string;
+  swap?: boolean;
 }
 
 function FlameSvg() {
@@ -36,7 +40,39 @@ function FlameSvg() {
 }
 
 export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
-  const requestedSeason = params.seasonSlug?.trim() || undefined;
+  let requestedSeason = params.seasonSlug?.trim() || undefined;
+  let matchRow: {
+    season_id: string | null;
+    division_id: string | null;
+    team_a_id: string | null;
+    team_b_id: string | null;
+    game1_blue_team_id: string | null;
+    round_label: string | null;
+    best_of: number | null;
+  } | null = null;
+
+  if (params.matchId?.trim()) {
+    const pub = createPublicClient();
+    const { data } = await pub
+      .from("season_matches")
+      .select(
+        "season_id, division_id, team_a_id, team_b_id, game1_blue_team_id, round_label, best_of"
+      )
+      .eq("id", params.matchId.trim())
+      .maybeSingle();
+    if (data) {
+      matchRow = data;
+      if (!requestedSeason && data.season_id) {
+        const { data: seasonRow } = await pub
+          .from("seasons")
+          .select("slug")
+          .eq("id", data.season_id)
+          .maybeSingle();
+        if (seasonRow?.slug) requestedSeason = String(seasonRow.slug);
+      }
+    }
+  }
+
   const [ctx, fonts] = await Promise.all([
     loadPublicStatsContext(requestedSeason, {
       isExplicitSeason: Boolean(requestedSeason),
@@ -76,29 +112,36 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
   let teamBId = params.teamB?.trim() || "";
   let roundLabel: string | null = null;
   let bestOf: number | null = null;
+  let sideMode: MatchupSideMode = "bo1";
 
-  if (params.matchId?.trim()) {
-    const pub = createPublicClient();
-    const { data: matchRow } = await pub
-      .from("season_matches")
-      .select("team_a_id, team_b_id, game1_blue_team_id, round_label, best_of")
-      .eq("id", params.matchId.trim())
-      .maybeSingle();
-    if (matchRow) {
-      const mA = matchRow.team_a_id ? String(matchRow.team_a_id) : "";
-      const mB = matchRow.team_b_id ? String(matchRow.team_b_id) : "";
-      const g1Blue = matchRow.game1_blue_team_id
-        ? String(matchRow.game1_blue_team_id)
-        : null;
-      if (!teamAId && !teamBId && g1Blue && (g1Blue === mA || g1Blue === mB)) {
-        teamAId = g1Blue;
-        teamBId = g1Blue === mA ? mB : mA;
+  if (matchRow) {
+    const mA = matchRow.team_a_id ? String(matchRow.team_a_id) : "";
+    const mB = matchRow.team_b_id ? String(matchRow.team_b_id) : "";
+    const g1Blue = matchRow.game1_blue_team_id
+      ? String(matchRow.game1_blue_team_id)
+      : null;
+    if (!teamAId && !teamBId && g1Blue && (g1Blue === mA || g1Blue === mB)) {
+      teamAId = g1Blue;
+      teamBId = g1Blue === mA ? mB : mA;
+    } else {
+      if (!teamAId && mA) teamAId = mA;
+      if (!teamBId && mB) teamBId = mB;
+    }
+    if (params.swap && teamAId && teamBId) {
+      [teamAId, teamBId] = [teamBId, teamAId];
+    }
+    roundLabel = matchRow.round_label ? String(matchRow.round_label) : null;
+    bestOf = typeof matchRow.best_of === "number" ? matchRow.best_of : null;
+    const samePair =
+      (teamAId === mA && teamBId === mB) || (teamAId === mB && teamBId === mA);
+    if (samePair) {
+      if (!g1Blue) {
+        sideMode = "neutral";
+      } else if ((bestOf ?? 1) > 1) {
+        sideMode = "game1";
       } else {
-        if (!teamAId && mA) teamAId = mA;
-        if (!teamBId && mB) teamBId = mB;
+        sideMode = "bo1";
       }
-      roundLabel = matchRow.round_label ? String(matchRow.round_label) : null;
-      bestOf = typeof matchRow.best_of === "number" ? matchRow.best_of : null;
     }
   }
 
@@ -180,6 +223,7 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
     beforeSeriesKey: params.beforeSeries?.trim() || null,
     roundLabel,
     bestOf,
+    sideMode,
   });
 
   const theme = resolveDivisionTheme(
@@ -200,14 +244,29 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
   const tA = breakdown.teamA;
   const tB = breakdown.teamB;
 
-  const subtitleText = breakdown.isPreMatchSnapshot
+  const seasonDivisionLine = [
+    `${leaguePrefix} ${ctx.seasonName}`.trim(),
+    activeDiv?.name || null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  const scheduledRoundLine = breakdown.isPreMatchSnapshot
     ? breakdown.snapshotLabel?.replace("Pre-Match Snapshot ", "Pre-Match ") ||
       "Pre-Match Snapshot"
-    : roundLabel
-    ? [roundLabel, bestOf ? `Bo${bestOf}` : null].filter(Boolean).join(" • ")
-    : [`${leaguePrefix} ${ctx.seasonName}`.trim(), activeDiv?.name || null]
+    : roundLabel || bestOf
+    ? [
+        roundLabel,
+        bestOf ? `Bo${bestOf}` : null,
+        sideMode === "neutral" ? "Sides TBD" : null,
+      ]
         .filter(Boolean)
-        .join(" • ");
+        .join(" • ")
+    : null;
+
+  const subtitleText = [seasonDivisionLine, scheduledRoundLine]
+    .filter(Boolean)
+    .join(" • ");
 
   return new ImageResponse(
     (

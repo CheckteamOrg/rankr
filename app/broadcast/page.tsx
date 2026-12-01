@@ -95,7 +95,8 @@ export default async function BroadcastStudioPage({
       supabase
         .from("season_matches")
         .select("*")
-        .neq("status", "completed")
+        .order("scheduled_at", { ascending: true, nullsFirst: false })
+        .order("stage", { ascending: true })
         .order("round_number", { ascending: true }),
     ]);
 

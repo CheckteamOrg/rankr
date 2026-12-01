@@ -228,7 +228,12 @@ export function TeamMatchHub({
   const [openDropdown, setOpenDropdown] = useState<
     "season" | "division" | "team" | null
   >(null);
+  const [lobbyCodesOpen, setLobbyCodesOpen] = useState(false);
   const selectorContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setLobbyCodesOpen(false);
+  }, [selectedTeamId]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -1136,98 +1141,137 @@ export function TeamMatchHub({
                   </div>
                 )}
 
-                {/* Tournament Codes (Visible to all; codes & actions gated to Captains / Operators / Admins) */}
-                <div className="space-y-1.5 pt-1 border-t border-white/10">
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                    <span>Tournament Lobby Codes</span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {Array.from(
-                      { length: Math.max(1, nextMatch.best_of) },
-                      (_, i) => i + 1
-                    ).map((gNum) => {
-                      const codeRow = canManageCodes
-                        ? codes.find(
-                            (c) =>
-                              c.match_id === nextMatch.id &&
-                              c.game_number === gNum
-                          )
-                        : undefined;
-                      const busyKey = `${nextMatch.id}-${gNum}`;
-                      return (
-                        <div
-                          key={busyKey}
-                          className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/10 text-xs"
-                        >
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="font-bold text-[#c89b3c] tabular-nums shrink-0">
-                              Game {gNum}
+                {/* Tournament Codes Dropdown (Collapsed by default; codes & actions gated to Captains / Operators / Admins) */}
+                {(() => {
+                  const totalGames = Math.max(1, nextMatch.best_of);
+                  const generatedCount = canManageCodes
+                    ? codes.filter(
+                        (c) =>
+                          c.match_id === nextMatch.id &&
+                          c.game_number >= 1 &&
+                          c.game_number <= totalGames
+                      ).length
+                    : 0;
+                  return (
+                    <div className="pt-1 border-t border-white/10">
+                      <button
+                        type="button"
+                        aria-expanded={lobbyCodesOpen}
+                        onClick={() => setLobbyCodesOpen((prev) => !prev)}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded bg-black/40 border border-white/10 hover:border-[#c89b3c]/60 transition cursor-pointer text-left"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <KeyRound className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#c7c5b8] truncate">
+                            Tournament Lobby Codes
+                          </span>
+                          {canManageCodes && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[10px] font-bold tabular-nums shrink-0 ${
+                                generatedCount >= totalGames
+                                  ? "bg-[#1a3320] border-[#7cd438]/50 text-[#7cd438]"
+                                  : "bg-black/50 border-white/15 text-[#a6a89e]"
+                              }`}
+                            >
+                              {generatedCount}/{totalGames} Generated
                             </span>
-                            {!canManageCodes ? (
-                              gNum === 1 ? (
-                                <span className="flex-1 text-center italic text-[#a6a89e] text-[11px]">
-                                  Tournament codes accessible only by team
-                                  captains and league admins.
-                                </span>
-                              ) : null
-                            ) : codeRow ? (
-                              <>
-                                <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px]">
-                                  {codeRow.code}
-                                </code>
-                                {codeRow.provider === "placeholder" && (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c]/50 text-[9px] font-bold uppercase text-[#f0c020]">
-                                    Preview Code
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="text-[#a6a89e] text-[11px]">
-                                Not generated yet
-                              </span>
-                            )}
-                          </div>
-                          {canManageCodes &&
-                            (codeRow ? (
-                              <button
-                                type="button"
-                                onClick={() => handleCopyCode(codeRow.code)}
-                                className="xp-btn text-[11px] px-2.5 py-1"
-                              >
-                                {copiedCode === codeRow.code ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-[#7cd438]" />
-                                    <span>Copied</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    <span>Copy</span>
-                                  </>
-                                )}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={generatingKey === busyKey}
-                                onClick={() =>
-                                  handleGenerateCode(nextMatch.id, gNum)
-                                }
-                                className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
-                              >
-                                <KeyRound className="w-3 h-3" />
-                                <span>
-                                  {generatingKey === busyKey
-                                    ? "Generating..."
-                                    : "Generate Code"}
-                                </span>
-                              </button>
-                            ))}
+                          )}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#c89b3c] shrink-0 transition-transform duration-150 ${
+                            lobbyCodesOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      {lobbyCodesOpen && (
+                        <div className="mt-2 space-y-1.5">
+                          {!canManageCodes ? (
+                            <div className="px-3 py-2 rounded bg-black/40 border border-white/10 text-center italic text-[#a6a89e] text-[11px]">
+                              Tournament codes are accessible only by team
+                              captains and league admins.
+                            </div>
+                          ) : (
+                            Array.from(
+                              { length: totalGames },
+                              (_, i) => i + 1
+                            ).map((gNum) => {
+                              const codeRow = codes.find(
+                                (c) =>
+                                  c.match_id === nextMatch.id &&
+                                  c.game_number === gNum
+                              );
+                              const busyKey = `${nextMatch.id}-${gNum}`;
+                              return (
+                                <div
+                                  key={busyKey}
+                                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/10 text-xs"
+                                >
+                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <span className="font-bold text-[#c89b3c] tabular-nums shrink-0">
+                                      Game {gNum}
+                                    </span>
+                                    {codeRow ? (
+                                      <>
+                                        <code className="px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[#7cd438] font-mono text-[11px]">
+                                          {codeRow.code}
+                                        </code>
+                                        {codeRow.provider === "placeholder" && (
+                                          <span className="px-1.5 py-0.5 rounded bg-[#2a2210] border border-[#c89b3c]/50 text-[9px] font-bold uppercase text-[#f0c020]">
+                                            Preview Code
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <span className="text-[#a6a89e] text-[11px]">
+                                        Not generated yet
+                                      </span>
+                                    )}
+                                  </div>
+                                  {codeRow ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyCode(codeRow.code)}
+                                      className="xp-btn text-[11px] px-2.5 py-1"
+                                    >
+                                      {copiedCode === codeRow.code ? (
+                                        <>
+                                          <Check className="w-3 h-3 text-[#7cd438]" />
+                                          <span>Copied</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="w-3 h-3" />
+                                          <span>Copy</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={generatingKey === busyKey}
+                                      onClick={() =>
+                                        handleGenerateCode(nextMatch.id, gNum)
+                                      }
+                                      className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
+                                    >
+                                      <KeyRound className="w-3 h-3" />
+                                      <span>
+                                        {generatingKey === busyKey
+                                          ? "Generating..."
+                                          : "Generate Code"}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>

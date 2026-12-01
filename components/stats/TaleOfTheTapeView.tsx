@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Ban,
+  Calendar,
   Clock,
   Coins,
   Diff,
@@ -25,7 +26,6 @@ import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta } from "@/utils/roles";
-import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import { resolveDivisionTheme } from "@/utils/themes";
 import {
@@ -55,6 +55,12 @@ export interface MatchupTeamOption {
   logoUrl: string | null;
 }
 
+export interface UpcomingScheduledMatchLink {
+  id: string;
+  roundLabel: string;
+  bestOf: number;
+}
+
 interface TaleOfTheTapeViewProps {
   ddVersion: string;
   leagueName: string;
@@ -69,6 +75,9 @@ interface TaleOfTheTapeViewProps {
   breakdown: MatchupBreakdown | null;
   selectedTeamAId: string;
   selectedTeamBId: string;
+  scheduledMatchId?: string | null;
+  isSwapped?: boolean;
+  upcomingScheduledMatch?: UpcomingScheduledMatchLink | null;
 }
 
 const RANK_COLOR_MAP: Record<string, string> = {
@@ -175,6 +184,31 @@ function getRoleRankRgb(
   ];
 }
 
+const STAT_NOTABLE_DELTA: Record<string, number> = {
+  kda: 0.75,
+  dpm: 75,
+  csPerMin: 0.7,
+  avgGoldDiff15: 350,
+  kpPct: 7,
+  visionPerMin: 0.25,
+  damageSharePct: 4,
+  gpm: 30,
+  assistsPerGame: 2.0,
+};
+
+function getMutedRoleStatColor(
+  rank: number | null,
+  total: number
+): string | undefined {
+  if (rank == null || total <= 0) return undefined;
+  const [r, g, b] = getRoleRankRgb(rank, Math.max(total, 1));
+  const mix = 0.45;
+  const nr = Math.round(r * (1 - mix) + 176 * mix);
+  const ng = Math.round(g * (1 - mix) + 178 * mix);
+  const nb = Math.round(b * (1 - mix) + 168 * mix);
+  return `rgb(${nr}, ${ng}, ${nb})`;
+}
+
 function ComparisonBar({
   label,
   title,
@@ -184,6 +218,7 @@ function ComparisonBar({
   rightVal,
   higherIsBetter = true,
   neutral = false,
+  showTooltipHint = false,
 }: {
   label: string;
   title?: string;
@@ -193,6 +228,7 @@ function ComparisonBar({
   rightVal: number | null;
   higherIsBetter?: boolean;
   neutral?: boolean;
+  showTooltipHint?: boolean;
 }) {
   const hasBoth = leftVal !== null && rightVal !== null;
   const leftBetter =
@@ -234,7 +270,13 @@ function ComparisonBar({
             </span>
           )}
         </span>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] text-center whitespace-nowrap">
+        <span
+          className={`text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] text-center whitespace-nowrap ${
+            showTooltipHint
+              ? "cursor-help underline decoration-dotted decoration-white/35 underline-offset-2"
+              : ""
+          }`}
+        >
           {label}
         </span>
         <span
@@ -365,6 +407,9 @@ export function TaleOfTheTapeView({
   breakdown,
   selectedTeamAId,
   selectedTeamBId,
+  scheduledMatchId = null,
+  isSwapped = false,
+  upcomingScheduledMatch = null,
 }: TaleOfTheTapeViewProps) {
   const router = useRouter();
 
@@ -406,6 +451,18 @@ export function TaleOfTheTapeView({
     );
   }
 
+  function handleSwapTeams() {
+    if (scheduledMatchId) {
+      router.push(
+        `/stats/matchup/${encodeURIComponent(scheduledMatchId)}${
+          isSwapped ? "" : "?swap=1"
+        }`
+      );
+      return;
+    }
+    handleSelectTeams(selectedTeamBId, selectedTeamAId);
+  }
+
   const tA = breakdown?.teamA;
   const tB = breakdown?.teamB;
   const sideMode = breakdown?.sideMode ?? "bo1";
@@ -418,9 +475,10 @@ export function TaleOfTheTapeView({
     v === null ? "—" : `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString()}`;
   const fmtPct = (v: number | null) =>
     v === null ? "—" : `${Math.round(v)}%`;
-  const fmtSignedDec = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
-  const fmtSide = (w: number, g: number) =>
-    g > 0 ? `${w}–${g - w} (${Math.round((w / g) * 100)}%)` : "—";
+  const fmtRecord = (wins: number, games: number) =>
+    games > 0
+      ? `${wins}–${games - wins} in ${games} ${games === 1 ? "game" : "games"}`
+      : "no qualifying games";
 
   return (
     <div className="space-y-4">
@@ -432,7 +490,7 @@ export function TaleOfTheTapeView({
               : `/team-hub${seasonSlug ? `?season=${encodeURIComponent(seasonSlug)}` : ""}`
           }
           prefetch={false}
-          className="xp-btn text-xs"
+          className="xp-btn text-xs shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>
@@ -440,13 +498,13 @@ export function TaleOfTheTapeView({
           </span>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-w-full">
           {divisionOptions.length > 1 && (
             <select
               aria-label="Division"
               value={selectedDivisionId}
               onChange={(e) => handleSelectDivision(e.target.value)}
-              className="xp-inset px-2.5 py-1 text-xs font-bold"
+              className="xp-inset px-2.5 py-1 text-xs font-bold shrink-0"
             >
               {divisionOptions.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -455,46 +513,74 @@ export function TaleOfTheTapeView({
               ))}
             </select>
           )}
-          <select
-            aria-label={isSided ? "Blue Side Team" : "Team A"}
-            title={isSided ? "Blue Side Team" : "Team A"}
-            value={selectedTeamAId}
-            onChange={(e) => handleSelectTeams(e.target.value, selectedTeamBId)}
-            className={`xp-inset px-2.5 py-1 text-xs font-bold ${
-              isSided ? "border-[#3b82f6]/55" : ""
-            }`}
-          >
-            {scopedTeams.map((t) => (
-              <option key={t.teamId} value={t.teamId}>
-                {t.teamName}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => handleSelectTeams(selectedTeamBId, selectedTeamAId)}
-            title={isSided ? "Swap Blue / Red sides" : "Swap teams"}
-            className="xp-btn text-xs px-2 py-1"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5 text-[#f0c020]" />
-          </button>
-          <select
-            aria-label={isSided ? "Red Side Team" : "Team B"}
-            title={isSided ? "Red Side Team" : "Team B"}
-            value={selectedTeamBId}
-            onChange={(e) => handleSelectTeams(selectedTeamAId, e.target.value)}
-            className={`xp-inset px-2.5 py-1 text-xs font-bold ${
-              isSided ? "border-[#ef4444]/55" : ""
-            }`}
-          >
-            {scopedTeams.map((t) => (
-              <option key={t.teamId} value={t.teamId}>
-                {t.teamName}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-nowrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+            <select
+              aria-label={isSided ? "Blue Side Team" : "Team A"}
+              title={isSided ? "Blue Side Team" : "Team A"}
+              value={selectedTeamAId}
+              onChange={(e) => handleSelectTeams(e.target.value, selectedTeamBId)}
+              className={`xp-inset px-2 sm:px-2.5 py-1 text-xs font-bold min-w-0 max-w-[138px] sm:max-w-none truncate ${
+                isSided ? "border-[#3b82f6]/55" : ""
+              }`}
+            >
+              {scopedTeams.map((t) => (
+                <option key={t.teamId} value={t.teamId}>
+                  {t.teamName}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleSwapTeams}
+              title={isSided ? "Swap Blue / Red sides" : "Swap teams"}
+              className="xp-btn text-xs !px-2 !py-1 shrink-0"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[#f0c020]" />
+            </button>
+            <select
+              aria-label={isSided ? "Red Side Team" : "Team B"}
+              title={isSided ? "Red Side Team" : "Team B"}
+              value={selectedTeamBId}
+              onChange={(e) => handleSelectTeams(selectedTeamAId, e.target.value)}
+              className={`xp-inset px-2 sm:px-2.5 py-1 text-xs font-bold min-w-0 max-w-[138px] sm:max-w-none truncate ${
+                isSided ? "border-[#ef4444]/55" : ""
+              }`}
+            >
+              {scopedTeams.map((t) => (
+                <option key={t.teamId} value={t.teamId}>
+                  {t.teamName}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
+
+      {!scheduledMatchId &&
+        !breakdown?.beforeSeriesKey &&
+        upcomingScheduledMatch && (
+          <div className="px-3.5 py-2 rounded border border-[#c89b3c]/45 bg-[#201c11] text-xs text-[#f0ede0] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold">
+              <Calendar className="w-4 h-4 text-[#f0c020] shrink-0" />
+              <span>
+                Upcoming Scheduled Match:{" "}
+                <span className="text-[#f0c020]">
+                  {upcomingScheduledMatch.roundLabel} • Bo
+                  {upcomingScheduledMatch.bestOf}
+                </span>
+              </span>
+            </div>
+            <Link
+              href={matchupStatsHref(seasonSlug, {
+                matchId: upcomingScheduledMatch.id,
+              })}
+              prefetch={false}
+              className="underline font-bold text-[#f0c020] hover:text-white"
+            >
+              View Scheduled Breakdown →
+            </Link>
+          </div>
+        )}
 
       {breakdown?.isPreMatchSnapshot && breakdown.snapshotLabel && (
         <div className="px-3.5 py-2 rounded border border-[#f0c020]/50 bg-[#2a2210] text-xs text-[#f0c020] flex flex-wrap items-center justify-between gap-2">
@@ -658,6 +744,44 @@ export function TaleOfTheTapeView({
                     Team Profiles
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                    {/* 1: Assigned Side Win % (or Overall Win % when Sides TBD) */}
+                    {isSided ? (
+                      <ComparisonBar
+                        label="Assigned Side Win %"
+                        title={`Blue Side (${tA.teamName}: ${fmtRecord(tA.blueWins, tA.blueGames)}) vs Red Side (${tB.teamName}: ${fmtRecord(tB.redWins, tB.redGames)})`}
+                        leftDisplay={fmtPct(
+                          tA.blueGames > 0
+                            ? (tA.blueWins / tA.blueGames) * 100
+                            : null
+                        )}
+                        rightDisplay={fmtPct(
+                          tB.redGames > 0
+                            ? (tB.redWins / tB.redGames) * 100
+                            : null
+                        )}
+                        leftVal={
+                          tA.blueGames > 0
+                            ? (tA.blueWins / tA.blueGames) * 100
+                            : null
+                        }
+                        rightVal={
+                          tB.redGames > 0
+                            ? (tB.redWins / tB.redGames) * 100
+                            : null
+                        }
+                      />
+                    ) : (
+                      <ComparisonBar
+                        label="Overall Win %"
+                        title={`Sides TBD — showing overall game win % (${tA.teamName}: ${fmtRecord(tA.wins, tA.games)} • ${tB.teamName}: ${fmtRecord(tB.wins, tB.games)})`}
+                        leftDisplay={tA.games > 0 ? fmtPct(tA.winRate) : "—"}
+                        rightDisplay={tB.games > 0 ? fmtPct(tB.winRate) : "—"}
+                        leftVal={tA.games > 0 ? tA.winRate : null}
+                        rightVal={tB.games > 0 ? tB.winRate : null}
+                      />
+                    )}
+
+                    {/* 2: Avg Team GD@15 */}
                     <ComparisonBar
                       label="Avg Team GD@15"
                       leftDisplay={fmtGd15(tA.avgTeamGd15)}
@@ -665,6 +789,8 @@ export function TaleOfTheTapeView({
                       leftVal={tA.avgTeamGd15}
                       rightVal={tB.avgTeamGd15}
                     />
+
+                    {/* 3: First Blood % */}
                     <ComparisonBar
                       label="First Blood %"
                       leftDisplay={fmtPct(tA.firstBloodPct)}
@@ -672,107 +798,81 @@ export function TaleOfTheTapeView({
                       leftVal={tA.firstBloodPct}
                       rightVal={tB.firstBloodPct}
                     />
+
+                    {/* 4: Team Vision / Min */}
                     <ComparisonBar
-                      label="Avg Kill Diff / Game"
-                      leftDisplay={tA.games > 0 ? fmtSignedDec(tA.avgKillDiff) : "—"}
-                      rightDisplay={tB.games > 0 ? fmtSignedDec(tB.avgKillDiff) : "—"}
-                      leftVal={tA.games > 0 ? tA.avgKillDiff : null}
-                      rightVal={tB.games > 0 ? tB.avgKillDiff : null}
-                    />
-                    <ComparisonBar
-                      label="Avg Game Time"
+                      label="Team Vision / Min"
+                      title="Combined team vision score per minute across all games"
                       leftDisplay={
-                        tA.avgGameMinutes > 0
-                          ? formatMinutesSeconds(tA.avgGameMinutes)
+                        tA.teamVisionPerMin !== null
+                          ? tA.teamVisionPerMin.toFixed(2)
                           : "—"
                       }
                       rightDisplay={
-                        tB.avgGameMinutes > 0
-                          ? formatMinutesSeconds(tB.avgGameMinutes)
+                        tB.teamVisionPerMin !== null
+                          ? tB.teamVisionPerMin.toFixed(2)
                           : "—"
                       }
-                      leftVal={tA.avgGameMinutes > 0 ? tA.avgGameMinutes : null}
-                      rightVal={tB.avgGameMinutes > 0 ? tB.avgGameMinutes : null}
-                      neutral
+                      leftVal={tA.teamVisionPerMin}
+                      rightVal={tB.teamVisionPerMin}
                     />
-                    {isSided ? (
-                      <>
-                        <ComparisonBar
-                          label={
-                            sideMode === "game1"
-                              ? "Game 1 Side W–L"
-                              : "Assigned Side W–L"
-                          }
-                          title="Blue Side W–L (left) vs Red Side W–L (right)"
-                          leftDisplay={fmtSide(tA.blueWins, tA.blueGames)}
-                          rightDisplay={fmtSide(tB.redWins, tB.redGames)}
-                          leftVal={
-                            tA.blueGames > 0
-                              ? (tA.blueWins / tA.blueGames) * 100
-                              : null
-                          }
-                          rightVal={
-                            tB.redGames > 0
-                              ? (tB.redWins / tB.redGames) * 100
-                              : null
-                          }
-                        />
-                        <ComparisonBar
-                          label="Game Win %"
-                          title="Overall game win percentage across all games"
-                          leftDisplay={tA.games > 0 ? fmtPct(tA.winRate) : "—"}
-                          rightDisplay={tB.games > 0 ? fmtPct(tB.winRate) : "—"}
-                          leftVal={tA.games > 0 ? tA.winRate : null}
-                          rightVal={tB.games > 0 ? tB.winRate : null}
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <ComparisonBar
-                          label="Blue Side W–L"
-                          leftDisplay={fmtSide(tA.blueWins, tA.blueGames)}
-                          rightDisplay={fmtSide(tB.blueWins, tB.blueGames)}
-                          leftVal={
-                            tA.blueGames > 0
-                              ? (tA.blueWins / tA.blueGames) * 100
-                              : null
-                          }
-                          rightVal={
-                            tB.blueGames > 0
-                              ? (tB.blueWins / tB.blueGames) * 100
-                              : null
-                          }
-                        />
-                        <ComparisonBar
-                          label="Red Side W–L"
-                          leftDisplay={fmtSide(tA.redWins, tA.redGames)}
-                          rightDisplay={fmtSide(tB.redWins, tB.redGames)}
-                          leftVal={
-                            tA.redGames > 0
-                              ? (tA.redWins / tA.redGames) * 100
-                              : null
-                          }
-                          rightVal={
-                            tB.redGames > 0
-                              ? (tB.redWins / tB.redGames) * 100
-                              : null
-                          }
-                        />
-                      </>
-                    )}
+
+                    {/* 5: Comeback Rate */}
                     <ComparisonBar
-                      label="Dragons / Game"
-                      leftDisplay={tA.games > 0 ? tA.avgDragonsPerGame.toFixed(1) : "—"}
-                      rightDisplay={tB.games > 0 ? tB.avgDragonsPerGame.toFixed(1) : "—"}
-                      leftVal={tA.games > 0 ? tA.avgDragonsPerGame : null}
-                      rightVal={tB.games > 0 ? tB.avgDragonsPerGame : null}
+                      label="Comeback Rate"
+                      showTooltipHint
+                      title={`Win % when trailing by at least 1,000 gold at 15 min (${tA.teamName}: ${fmtRecord(tA.comebackWins, tA.comebackGames)} • ${tB.teamName}: ${fmtRecord(tB.comebackWins, tB.comebackGames)})`}
+                      leftDisplay={fmtPct(tA.comebackRatePct)}
+                      rightDisplay={fmtPct(tB.comebackRatePct)}
+                      leftVal={tA.comebackRatePct}
+                      rightVal={tB.comebackRatePct}
                     />
+
+                    {/* 6: Conversion Rate */}
                     <ComparisonBar
-                      label="Barons / Game"
-                      leftDisplay={tA.games > 0 ? tA.avgBaronsPerGame.toFixed(1) : "—"}
-                      rightDisplay={tB.games > 0 ? tB.avgBaronsPerGame.toFixed(1) : "—"}
-                      leftVal={tA.games > 0 ? tA.avgBaronsPerGame : null}
-                      rightVal={tB.games > 0 ? tB.avgBaronsPerGame : null}
+                      label="Conversion Rate"
+                      showTooltipHint
+                      title={`Win % when leading by at least 1,000 gold at 15 min (${tA.teamName}: ${fmtRecord(tA.conversionWins, tA.conversionGames)} • ${tB.teamName}: ${fmtRecord(tB.conversionWins, tB.conversionGames)})`}
+                      leftDisplay={fmtPct(tA.conversionRatePct)}
+                      rightDisplay={fmtPct(tB.conversionRatePct)}
+                      leftVal={tA.conversionRatePct}
+                      rightVal={tB.conversionRatePct}
+                    />
+
+                    {/* 7: Avg Kills / Win */}
+                    <ComparisonBar
+                      label="Avg Kills / Win"
+                      title="Average team-wide kills in games won"
+                      leftDisplay={
+                        tA.avgKillsPerWin !== null
+                          ? tA.avgKillsPerWin.toFixed(1)
+                          : "—"
+                      }
+                      rightDisplay={
+                        tB.avgKillsPerWin !== null
+                          ? tB.avgKillsPerWin.toFixed(1)
+                          : "—"
+                      }
+                      leftVal={tA.avgKillsPerWin}
+                      rightVal={tB.avgKillsPerWin}
+                    />
+
+                    {/* 8: Avg Dragons / Win */}
+                    <ComparisonBar
+                      label="Avg Dragons / Win"
+                      title="Average dragons taken (including Elder) in games won"
+                      leftDisplay={
+                        tA.avgDragonsPerWin !== null
+                          ? tA.avgDragonsPerWin.toFixed(1)
+                          : "—"
+                      }
+                      rightDisplay={
+                        tB.avgDragonsPerWin !== null
+                          ? tB.avgDragonsPerWin.toFixed(1)
+                          : "—"
+                      }
+                      leftVal={tA.avgDragonsPerWin}
+                      rightVal={tB.avgDragonsPerWin}
                     />
                   </div>
                 </div>
@@ -946,31 +1046,83 @@ export function TaleOfTheTapeView({
                             const sB = statsB[idx];
                             const vA = sA?.value ?? null;
                             const vB = sB?.value ?? null;
-                            const aBetter = vA !== null && vB !== null && vA > vB;
-                            const bBetter = vA !== null && vB !== null && vB > vA;
+                            const threshold =
+                              STAT_NOTABLE_DELTA[col.key] ?? Number.POSITIVE_INFINITY;
+                            const isNotable =
+                              vA !== null &&
+                              vB !== null &&
+                              Math.abs(vA - vB) >= threshold;
+                            const aNotableEdge = isNotable && vA! > vB!;
+                            const bNotableEdge = isNotable && vB! > vA!;
+                            const mutedA = getMutedRoleStatColor(
+                              sA?.roleRank ?? null,
+                              sA?.roleTotal ?? 0
+                            );
+                            const mutedB = getMutedRoleStatColor(
+                              sB?.roleRank ?? null,
+                              sB?.roleTotal ?? 0
+                            );
+                            const rankSuffix =
+                              sA?.roleRank != null && sB?.roleRank != null
+                                ? ` (Role Rank: #${sA.roleRank} vs #${sB.roleRank})`
+                                : "";
                             return (
                               <div
                                 key={col.key}
-                                title={col.title}
+                                title={`${col.title}${rankSuffix}`}
                                 className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 tabular-nums"
                               >
                                 <span
-                                  className={`text-sm sm:text-base font-extrabold ${
-                                    aBetter ? "text-[#7cd438]" : "text-[#d8d6ca]"
+                                  style={
+                                    !isNotable && mutedA
+                                      ? { color: mutedA }
+                                      : undefined
+                                  }
+                                  className={`text-sm sm:text-base font-extrabold inline-flex items-center gap-1 ${
+                                    aNotableEdge
+                                      ? "text-[#7cd438]"
+                                      : bNotableEdge
+                                      ? "text-[#f87171]"
+                                      : "text-[#c7c5b8]"
                                   }`}
                                 >
-                                  {sA?.formatted ?? "—"}
+                                  <span>{sA?.formatted ?? "—"}</span>
+                                  {aNotableEdge && (
+                                    <span
+                                      className="text-[10px] text-[#7cd438]"
+                                      aria-hidden="true"
+                                    >
+                                      ◀
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="inline-flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#a6a89e] whitespace-nowrap">
                                   {renderStatIcons(col.key)}
                                   <span>{col.label}</span>
                                 </span>
                                 <span
-                                  className={`text-sm sm:text-base font-extrabold text-right ${
-                                    bBetter ? "text-[#7cd438]" : "text-[#d8d6ca]"
+                                  style={
+                                    !isNotable && mutedB
+                                      ? { color: mutedB }
+                                      : undefined
+                                  }
+                                  className={`text-sm sm:text-base font-extrabold inline-flex items-center justify-end gap-1 text-right ${
+                                    bNotableEdge
+                                      ? "text-[#7cd438]"
+                                      : aNotableEdge
+                                      ? "text-[#f87171]"
+                                      : "text-[#c7c5b8]"
                                   }`}
                                 >
-                                  {sB?.formatted ?? "—"}
+                                  {bNotableEdge && (
+                                    <span
+                                      className="text-[10px] text-[#7cd438]"
+                                      aria-hidden="true"
+                                    >
+                                      ▶
+                                    </span>
+                                  )}
+                                  <span>{sB?.formatted ?? "—"}</span>
                                 </span>
                               </div>
                             );
