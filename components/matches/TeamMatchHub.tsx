@@ -49,6 +49,11 @@ export interface MatchHubTeamStatInfo {
   seed: number | null;
 }
 
+function formatSeedRecord(stat: MatchHubTeamStatInfo): string {
+  const seedPart = stat.seed != null ? `#${stat.seed} Seed · ` : "";
+  return `${seedPart}${stat.wins}-${stat.losses} Record`;
+}
+
 export interface MatchHubPlayerKeyMap {
   [nameLower: string]: string;
 }
@@ -882,8 +887,7 @@ export function TeamMatchHub({
                           </div>
                           {tStat && (
                             <div className="text-[10px] text-[#a6a89e]">
-                              {tStat.seed != null ? `#${tStat.seed} · ` : ""}
-                              {tStat.wins}W - {tStat.losses}L
+                              {formatSeedRecord(tStat)}
                             </div>
                           )}
                         </div>
@@ -973,10 +977,7 @@ export function TeamMatchHub({
                       </div>
                       {nextOppStat && (
                         <div className="text-[11px] text-[#c7c5b8]">
-                          {nextOppStat.seed != null
-                            ? `Seed #${nextOppStat.seed} · `
-                            : ""}
-                          {nextOppStat.wins}W - {nextOppStat.losses}L
+                          {formatSeedRecord(nextOppStat)}
                         </div>
                       )}
                     </div>
@@ -1196,11 +1197,7 @@ export function TeamMatchHub({
                   </div>
                   <div className="text-[11px] text-[#a6a89e]">
                     {myDiv?.name ?? "Division"}
-                    {myStat
-                      ? ` · ${
-                          myStat.seed != null ? `#${myStat.seed} · ` : ""
-                        }${myStat.wins}W - ${myStat.losses}L`
-                      : ""}
+                    {myStat ? ` · ${formatSeedRecord(myStat)}` : ""}
                   </div>
                 </div>
               </div>
@@ -1362,8 +1359,7 @@ export function TeamMatchHub({
                         )}
                         {oppStat && (
                           <span className="text-[#a6a89e]">
-                            {oppStat.seed != null ? `#${oppStat.seed} · ` : ""}
-                            {oppStat.wins}W - {oppStat.losses}L
+                            {formatSeedRecord(oppStat)}
                           </span>
                         )}
                       </div>
@@ -1377,11 +1373,7 @@ export function TeamMatchHub({
                           )}
                         </span>
                         <span className="text-xs text-[#a6a89e] tabular-nums whitespace-nowrap shrink-0">
-                          {oppStat
-                            ? `${
-                                oppStat.seed != null ? `#${oppStat.seed} · ` : ""
-                              }${oppStat.wins}W - ${oppStat.losses}L`
-                            : ""}
+                          {oppStat ? formatSeedRecord(oppStat) : ""}
                         </span>
                       </div>
                     </div>
