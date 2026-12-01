@@ -7,8 +7,8 @@ import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 
 export function PrivateDraftBanner() {
   return (
-    <div className="mb-3 px-3.5 py-2 rounded border border-[#f0c020]/60 bg-[#2a2210] text-[#f0c020] text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 text-center">
-      <ShieldAlert className="w-4 h-4 shrink-0" />
+    <div className="mb-4 px-4 py-3.5 rounded-md border-2 border-[#f0c020]/70 bg-[#2a2210] text-[#f0c020] text-sm sm:text-base font-extrabold uppercase tracking-wider flex items-center justify-center gap-2.5 text-center shadow-sm">
+      <ShieldAlert className="w-5 h-5 shrink-0" />
       <span>PRIVATE DRAFT — Do Not Distribute</span>
     </div>
   );
@@ -115,6 +115,7 @@ interface UnpublishButtonProps {
   id: string;
   redirectToEdit?: boolean;
   compact?: boolean;
+  className?: string;
 }
 
 export function UnpublishButton({
@@ -122,6 +123,7 @@ export function UnpublishButton({
   id,
   redirectToEdit = false,
   compact = false,
+  className = "",
 }: UnpublishButtonProps) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -168,7 +170,9 @@ export function UnpublishButton({
           setConfirmOpen(true);
         }}
         title="Move back to Draft so you can edit and republish without deleting"
-        className={`xp-btn ${compact ? "text-[11px] py-1 px-2" : "text-xs"}`}
+        className={`xp-btn ${compact ? "text-[11px] py-1 px-2" : "text-xs"}${
+          className ? ` ${className}` : ""
+        }`}
       >
         <ArchiveRestore className="w-3.5 h-3.5 text-[#f0c020]" />
         <span>Unpublish</span>

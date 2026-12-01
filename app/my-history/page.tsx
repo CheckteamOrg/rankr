@@ -7,15 +7,12 @@ import { SignInRequiredWindow } from "@/components/SignInRequiredWindow";
 import { AllowlistBlockedWindow } from "@/components/AllowlistBlockedWindow";
 import { DeleteDraftButton } from "@/components/DeleteDraftButton";
 import { DeleteChampionPoolButton } from "@/components/DeleteChampionPoolButton";
-import {
-  DraftReviewLinkButton,
-  UnpublishButton,
-} from "@/components/DraftActionButtons";
+import { UnpublishButton } from "@/components/DraftActionButtons";
 import { ChampionHelmetIcon } from "@/components/ChampionHelmetIcon";
 import { getLeaguePrefix } from "@/components/ContentCard";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { resolveDivisionTheme } from "@/utils/themes";
-import { Award, Edit3, FileText, Lock, User } from "lucide-react";
+import { Award, Edit3, Eye, FileText, Lock, User } from "lucide-react";
 
 import type { Metadata } from "next";
 
@@ -340,16 +337,6 @@ export default async function MyRankingsPage() {
                   </div>
 
                   <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 shrink-0 pointer-events-auto">
-                    {!isPublished ? (
-                      <DraftReviewLinkButton
-                        kind="blog"
-                        id={blog.id}
-                        initialHasToken={Boolean((blog as { preview_token?: string | null }).preview_token)}
-                        compact
-                      />
-                    ) : (
-                      <UnpublishButton kind="blog" id={blog.id} compact />
-                    )}
                     <Link
                       href={`/create?type=blog&edit=${blog.id}`}
                       prefetch={false}
@@ -358,6 +345,22 @@ export default async function MyRankingsPage() {
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>
                     </Link>
+                    {!isPublished ? (
+                      <Link
+                        href={`/blog/${blog.id}`}
+                        prefetch={false}
+                        className="xp-btn text-xs w-[108px] justify-center"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#f0c020]" />
+                        <span>Preview</span>
+                      </Link>
+                    ) : (
+                      <UnpublishButton
+                        kind="blog"
+                        id={blog.id}
+                        className="w-[108px] justify-center"
+                      />
+                    )}
                     <DeleteDraftButton
                       ballotId={blog.id}
                       table="blogs"
@@ -606,14 +609,20 @@ export default async function MyRankingsPage() {
                       })()
                     )}
                     {!isPublished ? (
-                      <DraftReviewLinkButton
+                      <Link
+                        href={isPlayer ? `/tierlist/${b.id}` : `/rankings/${b.id}`}
+                        prefetch={false}
+                        className="xp-btn text-xs w-[108px] justify-center"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#f0c020]" />
+                        <span>Preview</span>
+                      </Link>
+                    ) : (auth.isAdmin || canEdit) ? (
+                      <UnpublishButton
                         kind="ranking"
                         id={b.id}
-                        initialHasToken={Boolean((b as { preview_token?: string | null }).preview_token)}
-                        compact
+                        className="w-[108px] justify-center"
                       />
-                    ) : (auth.isAdmin || canEdit) ? (
-                      <UnpublishButton kind="ranking" id={b.id} compact />
                     ) : null}
                     {(!isPublished || auth.isAdmin || canEdit) && (
                       <DeleteDraftButton
