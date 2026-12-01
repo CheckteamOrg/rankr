@@ -36,7 +36,7 @@ interface StatsTeamsTabProps {
   stageBucket?: StatsStageBucket;
   playoffSeries?: PlayoffSeriesMatchup[];
   playoffBracket?: DivisionPlayoffBracket | null;
-  onNavigateTeam: (href: string) => void;
+  onNavigateTeam?: (href: string) => void;
 }
 
 export function StatsTeamsTab({
@@ -49,7 +49,6 @@ export function StatsTeamsTab({
   stageBucket = "regular",
   playoffSeries = [],
   playoffBracket = null,
-  onNavigateTeam,
 }: StatsTeamsTabProps) {
   if (!selectedDivision) {
     return (
@@ -77,11 +76,6 @@ export function StatsTeamsTab({
         qs ? `?${qs}` : ""
       }`;
     };
-
-    const teamHref = (teamId: string) =>
-      `${basePath}/team/${encodeURIComponent(teamId)}${
-        seasonSlug ? `?season=${encodeURIComponent(seasonSlug)}` : ""
-      }`;
 
     interface ResolvedBracketSide {
       teamId: string | null;
@@ -440,41 +434,58 @@ export function StatsTeamsTab({
                                 <span className="text-[11px] sm:text-sm lg:text-base font-black text-[#c89b3c] w-5 sm:w-7 text-center shrink-0 tabular-nums">
                                   {side.seed != null ? `#${side.seed}` : "—"}
                                 </span>
-                                {side.logo && (
-                                  <img
-                                    src={side.logo}
-                                    alt={side.name}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="w-5 h-5 sm:w-8 sm:h-8 lg:w-10 lg:h-10 object-contain shrink-0"
-                                  />
-                                )}
                                 {side.teamId ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onNavigateTeam(teamHref(side.teamId!))
-                                    }
-                                    className={`text-xs sm:text-base lg:text-lg font-extrabold truncate text-left hover:text-[#f0c020] hover:underline transition cursor-pointer ${
-                                      side.won
-                                        ? "text-[#f0c020]"
-                                        : "text-[#f0ede0]"
-                                    }`}
+                                  <Link
+                                    href={teamStatsHref(
+                                      side.teamId,
+                                      basePath,
+                                      seasonSlug
+                                    )}
+                                    prefetch={false}
+                                    className="flex items-center gap-2 sm:gap-3 min-w-0 group"
                                   >
-                                    {side.name}
-                                  </button>
+                                    {side.logo && (
+                                      <img
+                                        src={side.logo}
+                                        alt={side.name}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="w-5 h-5 sm:w-8 sm:h-8 lg:w-10 lg:h-10 object-contain shrink-0"
+                                      />
+                                    )}
+                                    <span
+                                      className={`text-xs sm:text-base lg:text-lg font-extrabold truncate text-left group-hover:text-[#f0c020] group-hover:underline transition ${
+                                        side.won
+                                          ? "text-[#f0c020]"
+                                          : "text-[#f0ede0]"
+                                      }`}
+                                    >
+                                      {side.name}
+                                    </span>
+                                  </Link>
                                 ) : (
-                                  <span
-                                    className={`text-xs sm:text-sm lg:text-base truncate pr-1 ${
-                                      side.isPlaceholder
-                                        ? "italic text-[#a6a89e]"
-                                        : side.won
-                                        ? "font-extrabold text-[#f0c020]"
-                                        : "font-extrabold text-[#f0ede0]"
-                                    }`}
-                                  >
-                                    {side.name}
-                                  </span>
+                                  <>
+                                    {side.logo && (
+                                      <img
+                                        src={side.logo}
+                                        alt={side.name}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="w-5 h-5 sm:w-8 sm:h-8 lg:w-10 lg:h-10 object-contain shrink-0"
+                                      />
+                                    )}
+                                    <span
+                                      className={`text-xs sm:text-sm lg:text-base truncate pr-1 ${
+                                        side.isPlaceholder
+                                          ? "italic text-[#a6a89e]"
+                                          : side.won
+                                          ? "font-extrabold text-[#f0c020]"
+                                          : "font-extrabold text-[#f0ede0]"
+                                      }`}
+                                    >
+                                      {side.name}
+                                    </span>
+                                  </>
                                 )}
                               </div>
                               <span
@@ -640,14 +651,10 @@ export function StatsTeamsTab({
                 const sWins = t.seriesWins ?? gWins;
                 const sLosses = t.seriesLosses ?? gLosses;
                 return (
-                  <button
+                  <Link
                     key={t.teamId}
-                    type="button"
-                    onClick={() =>
-                      onNavigateTeam(
-                        teamStatsHref(t.teamId, basePath, seasonSlug)
-                      )
-                    }
+                    href={teamStatsHref(t.teamId, basePath, seasonSlug)}
+                    prefetch={false}
                     className="group w-full text-left rounded-lg border border-white/15 bg-black/40 hover:!bg-[#f0c020]/10 hover:!border-[#f0c020]/80 hover:shadow-[0_0_18px_rgba(240,192,32,0.18)] transition-all duration-150 px-2.5 py-2.5 sm:px-8 sm:py-6 flex items-center justify-between gap-2 sm:gap-6 cursor-pointer"
                   >
                     <div className="flex items-center gap-1.5 sm:gap-7 min-w-0 flex-1">
@@ -723,7 +730,7 @@ export function StatsTeamsTab({
                       </div>
                       <ChevronRight className="w-4 h-4 sm:w-7 sm:h-7 self-center text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-1 transition-all" />
                     </div>
-                  </button>
+                  </Link>
                 );
               })}
             </div>

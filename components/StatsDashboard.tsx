@@ -2239,7 +2239,6 @@ export function StatsDashboard({
                 ? playoffBrackets?.[selectedDivision.id] ?? null
                 : null
             }
-            onNavigateTeam={(href) => router.push(href)}
           />
         )}
         </>
