@@ -75,9 +75,13 @@ export function BroadcastStudioClient({
   useEffect(() => {
     const el = previewWrapRef.current;
     if (!el) return;
+    const syncScale = (width: number) => {
+      if (width > 0) setPreviewScale(width / 1920);
+    };
+    syncScale(el.getBoundingClientRect().width);
     const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? 640;
-      setPreviewScale(w / 1920);
+      const w = entries[0]?.contentRect.width ?? el.getBoundingClientRect().width;
+      syncScale(w);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -572,7 +576,7 @@ export function BroadcastStudioClient({
             {activeChannel && (
               <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 items-start">
                 {/* Left Column: Matchup & Schedule Controls */}
-                <div className="xp-panel p-3.5 space-y-3">
+                <div className="xp-panel p-3.5 space-y-3 min-w-0">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2">
                     Matchup Setup
                   </div>
@@ -714,13 +718,14 @@ export function BroadcastStudioClient({
                     </div>
                   )}
 
-                  {/* Team A / B + Swap */}
-                  <div className="space-y-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#c7c5b8] mb-1">
-                        Team A (Left)
+                  {/* Blue Side / Red Side + Wordless Swap */}
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1.5 items-end">
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-bold text-[#93c5fd] mb-1 truncate">
+                        Blue Side
                       </label>
                       <select
+                        aria-label="Blue Side Team"
                         value={activeChannel.team_a_id ?? ""}
                         onChange={(e) => {
                           setPickedMatchId(null);
@@ -734,9 +739,9 @@ export function BroadcastStudioClient({
                             void patchChannel({ teamAId: nextA });
                           }
                         }}
-                        className="w-full xp-inset px-2.5 py-1.5 text-xs font-bold"
+                        className="w-full xp-inset border-[#3b82f6]/55 px-2 py-1.5 text-xs font-bold min-w-0"
                       >
-                        <option value="">Select Team A...</option>
+                        <option value="">Select Blue...</option>
                         {divisionTeams.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name}
@@ -745,27 +750,27 @@ export function BroadcastStudioClient({
                       </select>
                     </div>
 
-                    <div className="flex justify-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void patchChannel({
-                            teamAId: activeChannel.team_b_id,
-                            teamBId: activeChannel.team_a_id,
-                          })
-                        }
-                        className="xp-btn text-[11px] px-2.5 py-1"
-                      >
-                        <ArrowLeftRight className="w-3 h-3 text-[#f0c020]" />
-                        <span>Swap Sides</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void patchChannel({
+                          teamAId: activeChannel.team_b_id,
+                          teamBId: activeChannel.team_a_id,
+                        })
+                      }
+                      title="Swap Blue / Red sides"
+                      aria-label="Swap Blue / Red sides"
+                      className="xp-btn !px-2 !py-1.5 shrink-0"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5 text-[#f0c020]" />
+                    </button>
 
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#c7c5b8] mb-1">
-                        Team B (Right)
+                    <div className="min-w-0">
+                      <label className="block text-[11px] font-bold text-[#fca5a5] mb-1 truncate">
+                        Red Side
                       </label>
                       <select
+                        aria-label="Red Side Team"
                         value={activeChannel.team_b_id ?? ""}
                         onChange={(e) => {
                           setPickedMatchId(null);
@@ -779,9 +784,9 @@ export function BroadcastStudioClient({
                             void patchChannel({ teamBId: nextB });
                           }
                         }}
-                        className="w-full xp-inset px-2.5 py-1.5 text-xs font-bold"
+                        className="w-full xp-inset border-[#ef4444]/55 px-2 py-1.5 text-xs font-bold min-w-0"
                       >
-                        <option value="">Select Team B...</option>
+                        <option value="">Select Red...</option>
                         {divisionTeams.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.name}
@@ -833,9 +838,9 @@ export function BroadcastStudioClient({
                 </div>
 
                 {/* Right Column: Live 16:9 Preview + Scene Deck */}
-                <div className="space-y-3">
+                <div className="space-y-3 min-w-0">
                   {/* Live Preview Monitor */}
-                  <div className="xp-panel p-3 space-y-2">
+                  <div className="xp-panel p-3 space-y-2 min-w-0">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-extrabold uppercase tracking-wider text-[#f0c020]">
                         Live OBS Preview (1920×1080)
@@ -876,6 +881,7 @@ export function BroadcastStudioClient({
                         </div>
                       )}
                       <div
+                        className="absolute top-0 left-0"
                         style={{
                           width: 1920,
                           height: 1080,
