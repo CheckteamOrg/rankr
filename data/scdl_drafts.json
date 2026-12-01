@@ -624,15 +624,15 @@
     "redTeam": "Ghoulblins",
     "blueBans": [
       "KSante",
-      "Blitzcrank",
+      "Amumu",
       "Aphelios",
-      "Teemo",
+      "Gnar",
       "Hwei"
     ],
     "redBans": [
       "Anivia",
-      "Pantheon",
-      "Nocturne",
+      "Galio",
+      "Urgot",
       "Zyra",
       "Olaf"
     ],
@@ -652,13 +652,13 @@
     ],
     "bans": [
       "KSante",
-      "Blitzcrank",
+      "Amumu",
       "Aphelios",
-      "Teemo",
+      "Gnar",
       "Hwei",
       "Anivia",
-      "Pantheon",
-      "Nocturne",
+      "Galio",
+      "Urgot",
       "Zyra",
       "Olaf"
     ],
@@ -712,17 +712,17 @@
     "redTeam": "Miners",
     "blueBans": [
       "MonkeyKing",
-      "Ahri",
-      "Kayn",
+      "Kaisa",
+      "Nautilus",
       "MissFortune",
-      "Jhin"
+      "Mordekaiser"
     ],
     "redBans": [
-      "Darius",
+      "XinZhao",
       "Qiyana",
       "Nocturne",
       "Ambessa",
-      "Mordekaiser"
+      "RekSai"
     ],
     "bluePicks": [
       "Syndra",
@@ -740,15 +740,15 @@
     ],
     "bans": [
       "MonkeyKing",
-      "Ahri",
-      "Kayn",
+      "Kaisa",
+      "Nautilus",
       "MissFortune",
-      "Jhin",
-      "Darius",
+      "Mordekaiser",
+      "XinZhao",
       "Qiyana",
       "Nocturne",
       "Ambessa",
-      "Mordekaiser"
+      "RekSai"
     ],
     "sourceUrl": "https://drafter.lol/draft/WLv7Y_1v?game=1"
   },
@@ -844,16 +844,16 @@
     "blueBans": [
       "Jayce",
       "Graves",
-      "Swain",
+      "Ekko",
       "JarvanIV",
-      "Renekton"
+      "Naafiri"
     ],
     "redBans": [
       "Yorick",
-      "Darius",
+      "XinZhao",
       "Jhin",
       "MonkeyKing",
-      "Sivir"
+      "Leona"
     ],
     "bluePicks": [
       "Hwei",
@@ -872,14 +872,14 @@
     "bans": [
       "Jayce",
       "Graves",
-      "Swain",
+      "Ekko",
       "JarvanIV",
-      "Renekton",
+      "Naafiri",
       "Yorick",
-      "Darius",
+      "XinZhao",
       "Jhin",
       "MonkeyKing",
-      "Sivir"
+      "Leona"
     ],
     "sourceUrl": "https://drafter.lol/draft/BRLhSRp8?game=1"
   },
@@ -932,18 +932,18 @@
     "blueTeam": "Miners",
     "redTeam": "Gunkers",
     "blueBans": [
-      "Kayn",
+      "Akali",
       "MissFortune",
-      "Ashe",
-      "Ambessa",
+      "Lillia",
+      "Mel",
       "Renekton"
     ],
     "redBans": [
       "Malphite",
-      "Cassiopeia",
+      "Syndra",
       "Ryze",
-      "Sivir",
-      "Aphelios"
+      "Kaisa",
+      "Taliyah"
     ],
     "bluePicks": [
       "MonkeyKing",
@@ -960,16 +960,16 @@
       "Viktor"
     ],
     "bans": [
-      "Kayn",
+      "Akali",
       "MissFortune",
-      "Ashe",
-      "Ambessa",
+      "Lillia",
+      "Mel",
       "Renekton",
       "Malphite",
-      "Cassiopeia",
+      "Syndra",
       "Ryze",
-      "Sivir",
-      "Aphelios"
+      "Kaisa",
+      "Taliyah"
     ],
     "sourceUrl": "https://drafter.lol/draft/D5_IPtFs?game=1"
   },
@@ -1022,17 +1022,17 @@
     "blueTeam": "Ghoulblins",
     "redTeam": "Chickens",
     "blueBans": [
-      "Kayn",
       "Akali",
+      "Aurora",
       "Gwen",
-      "Galio",
-      "Zed"
+      "Zaahen",
+      "Shen"
     ],
     "redBans": [
       "Poppy",
-      "Sivir",
+      "Leona",
       "Amumu",
-      "Graves"
+      "MonkeyKing"
     ],
     "bluePicks": [
       "Syndra",
@@ -1049,15 +1049,15 @@
       "Nautilus"
     ],
     "bans": [
-      "Kayn",
       "Akali",
+      "Aurora",
       "Gwen",
-      "Galio",
-      "Zed",
+      "Zaahen",
+      "Shen",
       "Poppy",
-      "Sivir",
+      "Leona",
       "Amumu",
-      "Graves"
+      "MonkeyKing"
     ],
     "sourceUrl": "https://drafter.lol/draft/yH6PwNnA?game=1"
   }

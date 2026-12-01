@@ -21,7 +21,7 @@ const DRAFTER_EXTRACTOR_SNIPPET = `(() => {
   const bluePicks = picks.filter((x) => x.r.left < vw / 2).sort((a, b) => a.r.top - b.r.top).map((x) => x.champ).slice(0, 5);
   const redPicks = picks.filter((x) => x.r.left >= vw / 2).sort((a, b) => a.r.top - b.r.top).map((x) => x.champ).slice(0, 5);
   const blueBans = bans.filter((x) => x.r.left < vw / 2).sort((a, b) => a.r.left - b.r.left).map((x) => x.champ).slice(0, 5);
-  const redBans = bans.filter((x) => x.r.left >= vw / 2).sort((a, b) => a.r.left - b.r.left).map((x) => x.champ).slice(0, 5);
+  const redBans = bans.filter((x) => x.r.left >= vw / 2).sort((a, b) => b.r.left - a.r.left).map((x) => x.champ).slice(0, 5);
   const sideNodes = [...document.querySelectorAll("*")].filter((el) => el.children.length === 0 && /^(blue|red) side$/i.test((el.textContent || "").trim()));
   const findTeam = (re) => {
     const node = sideNodes.find((el) => re.test((el.textContent || "").trim()));
