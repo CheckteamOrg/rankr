@@ -814,16 +814,16 @@ export function BroadcastStudioClient({
                 </div>
               </div>
             ) : (
-              <div className="xp-panel p-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase text-[#a6a89e]">
+              <div className="xp-panel p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+                  <span className="text-[11px] font-bold uppercase text-[#a6a89e] shrink-0">
                     Channel:
                   </span>
                   {channels.length > 0 ? (
                     <select
                       value={activeChannel?.id ?? ""}
                       onChange={(e) => setActiveId(e.target.value)}
-                      className="xp-inset px-2.5 py-1 text-xs font-bold min-w-[180px]"
+                      className="xp-inset px-2.5 py-1 text-xs font-bold w-full sm:w-auto max-w-full min-w-0 sm:min-w-[180px]"
                     >
                       {channels.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -888,14 +888,14 @@ export function BroadcastStudioClient({
                   )}
                 </div>
 
-                <form onSubmit={handleCreateChannel} className="flex items-center gap-1.5">
+                <form onSubmit={handleCreateChannel} className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
                   <input
                     type="text"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     placeholder="New channel name..."
                     maxLength={50}
-                    className="xp-inset px-2.5 py-1 text-xs w-44"
+                    className="xp-inset px-2.5 py-1 text-xs flex-1 sm:w-44 min-w-0"
                   />
                   <button
                     type="submit"
