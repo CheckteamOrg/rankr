@@ -451,6 +451,8 @@ export interface BroadcastChannel {
   round_label: string | null;
   active_scene: BroadcastScene;
   scene_config: BroadcastSceneConfig | null;
+  is_shared?: boolean;
+  is_match_locked?: boolean;
   created_at: string;
   updated_at: string;
 }

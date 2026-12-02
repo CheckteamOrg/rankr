@@ -8,6 +8,8 @@ import {
   Copy,
   EyeOff,
   ExternalLink,
+  Globe,
+  Lock,
   Palette,
   Plus,
   Radio,
@@ -38,6 +40,8 @@ interface BroadcastStudioClientProps {
   defaultTab?: "deck" | "guide";
   demoMode?: boolean;
   initialPayload?: BroadcastOverlayPayload | null;
+  isAdmin?: boolean;
+  operatorLeagueIds?: string[];
 }
 
 export function BroadcastStudioClient({
@@ -49,6 +53,8 @@ export function BroadcastStudioClient({
   defaultTab = "deck",
   demoMode = false,
   initialPayload = null,
+  isAdmin = false,
+  operatorLeagueIds = [],
 }: BroadcastStudioClientProps) {
   const [tab, setTab] = useState<"deck" | "guide">(defaultTab);
   const [channels, setChannels] = useState<BroadcastChannel[]>(initialChannels);
@@ -199,6 +205,12 @@ export function BroadcastStudioClient({
             : {}),
           ...(patch.activeScene !== undefined
             ? { active_scene: patch.activeScene as BroadcastScene }
+            : {}),
+          ...(patch.isShared !== undefined
+            ? { is_shared: Boolean(patch.isShared) }
+            : {}),
+          ...(patch.isMatchLocked !== undefined
+            ? { is_match_locked: Boolean(patch.isMatchLocked) }
             : {}),
           ...(patch.sceneConfig !== undefined
             ? {
@@ -640,6 +652,16 @@ export function BroadcastStudioClient({
   const currentStandingsView =
     activeChannel?.scene_config?.standingsView ?? "table";
   const isRankrBackdrop = activeChannel?.scene_config?.backdrop === "rankr";
+  const canManageSharingAndLock = Boolean(
+    !demoMode &&
+      activeChannel &&
+      (isAdmin ||
+        (activeChannel.league_id &&
+          operatorLeagueIds.includes(activeChannel.league_id)))
+  );
+  const isMatchLockedForUser = Boolean(
+    !demoMode && activeChannel?.is_match_locked && !canManageSharingAndLock
+  );
   const activeSceneLabel =
     activeChannel?.active_scene === "overview"
       ? "overview"
@@ -805,6 +827,7 @@ export function BroadcastStudioClient({
                     >
                       {channels.map((c) => (
                         <option key={c.id} value={c.id}>
+                          {c.is_shared ? "[Shared] " : ""}
                           {c.title} ({c.slug})
                         </option>
                       ))}
@@ -814,7 +837,45 @@ export function BroadcastStudioClient({
                       No channels yet — create one to get your OBS URL.
                     </span>
                   )}
-                  {activeChannel && (
+                  {canManageSharingAndLock && activeChannel && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void patchChannel({ isShared: !activeChannel.is_shared })
+                        }
+                        title="Share this channel with all casters in this league"
+                        className={`xp-btn text-xs px-2.5 py-1 ${
+                          activeChannel.is_shared ? "xp-btn-primary" : ""
+                        }`}
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        <span>{activeChannel.is_shared ? "Shared" : "Private"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void patchChannel({
+                            isMatchLocked: !activeChannel.is_match_locked,
+                          })
+                        }
+                        title="Lock matchup settings so casters can only control the Scene Deck and Roster Subs"
+                        className={`xp-btn text-xs px-2.5 py-1 ${
+                          activeChannel.is_match_locked
+                            ? "border-[#f0c020]/70 bg-[#2a2210] text-[#f0c020]"
+                            : ""
+                        }`}
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>
+                          {activeChannel.is_match_locked
+                            ? "Matchup Locked"
+                            : "Lock Matchup"}
+                        </span>
+                      </button>
+                    </>
+                  )}
+                  {activeChannel && (!activeChannel.is_shared || canManageSharingAndLock) && (
                     <button
                       type="button"
                       disabled={busy}
@@ -852,9 +913,24 @@ export function BroadcastStudioClient({
               <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 items-start">
                 {/* Left Column: Matchup & Schedule Controls */}
                 <div className="xp-panel p-3.5 space-y-3 min-w-0">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] border-b border-white/10 pb-2">
-                    Matchup Setup
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
+                      Matchup Setup
+                    </span>
+                    {isMatchLockedForUser && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2a2210] border border-[#f0c020]/50 text-[10px] font-bold uppercase text-[#f0c020]">
+                        <Lock className="w-2.5 h-2.5" />
+                        <span>Locked by Operator</span>
+                      </span>
+                    )}
                   </div>
+
+                  <fieldset
+                    disabled={isMatchLockedForUser}
+                    className={`space-y-3 min-w-0 ${
+                      isMatchLockedForUser ? "opacity-60" : ""
+                    }`}
+                  >
 
                   {/* Season & Division */}
                   <div className="grid grid-cols-2 gap-2">
@@ -1125,6 +1201,7 @@ export function BroadcastStudioClient({
                       ))}
                     </div>
                   </div>
+                  </fieldset>
 
                   {/* Compact Roster Subs Toggle */}
                   {payload?.matchup && (

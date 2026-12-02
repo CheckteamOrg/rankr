@@ -76,13 +76,19 @@ export async function GET(request: Request) {
     .order("updated_at", { ascending: false });
 
   if (!auth.isAdmin) {
+    const orParts = [`owner_id.eq.${auth.user.id}`];
     if (auth.operatorLeagueIds.length > 0) {
-      query = query.or(
-        `owner_id.eq.${auth.user.id},league_id.in.(${auth.operatorLeagueIds.join(",")})`
-      );
-    } else {
-      query = query.eq("owner_id", auth.user.id);
+      orParts.push(`league_id.in.(${auth.operatorLeagueIds.join(",")})`);
     }
+    if (casterAccess.isAllLeagues) {
+      orParts.push("is_shared.eq.true");
+    } else if (casterAccess.leagueIds.length > 0) {
+      orParts.push(
+        `and(is_shared.eq.true,league_id.in.(${casterAccess.leagueIds.join(",")}))`
+      );
+      orParts.push("and(is_shared.eq.true,league_id.is.null)");
+    }
+    query = query.or(orParts.join(","));
   }
 
   const { data, error } = await query;
@@ -188,6 +194,8 @@ export async function PATCH(request: Request) {
     bestOf?: number;
     roundLabel?: string | null;
     activeScene?: BroadcastScene;
+    isShared?: boolean;
+    isMatchLocked?: boolean;
     sceneConfig?: {
       laneFocus?: string;
       standingsView?: string;
@@ -211,13 +219,58 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Channel not found." }, { status: 404 });
   }
 
-  const canManage =
-    existing.owner_id === auth.user.id ||
+  const isAdminOrOperator =
     auth.isAdmin ||
-    (existing.league_id && auth.operatorLeagueIds.includes(existing.league_id));
+    Boolean(
+      existing.league_id && auth.operatorLeagueIds.includes(existing.league_id)
+    );
+
+  let canManage = existing.owner_id === auth.user.id || isAdminOrOperator;
+  if (!canManage && existing.is_shared) {
+    const casterAccess = await getCasterLeagueIds(supabase, auth.discordId, auth);
+    if (
+      casterAccess.hasCasterAccess &&
+      (casterAccess.isAllLeagues ||
+        !existing.league_id ||
+        casterAccess.leagueIds.includes(existing.league_id))
+    ) {
+      canManage = true;
+    }
+  }
 
   if (!canManage) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+
+  if (
+    !isAdminOrOperator &&
+    (body && ("isShared" in body || "isMatchLocked" in body))
+  ) {
+    return NextResponse.json(
+      { error: "Only Admins or League Operators can change sharing or lock settings." },
+      { status: 403 }
+    );
+  }
+
+  const isMatchLockedForUser = Boolean(
+    existing.is_match_locked && !isAdminOrOperator
+  );
+  if (
+    isMatchLockedForUser &&
+    body &&
+    ("title" in body ||
+      "leagueId" in body ||
+      "seasonId" in body ||
+      "divisionId" in body ||
+      "teamAId" in body ||
+      "teamBId" in body ||
+      "bestOf" in body ||
+      "roundLabel" in body)
+  ) {
+    return NextResponse.json(
+      { error: "Matchup settings are locked by a League Operator." },
+      { status: 403 }
+    );
   }
 
   const updates: Record<string, unknown> = {
@@ -240,6 +293,12 @@ export async function PATCH(request: Request) {
   }
   if (body?.activeScene && VALID_SCENES.has(body.activeScene)) {
     updates.active_scene = body.activeScene;
+  }
+  if (isAdminOrOperator && typeof body?.isShared === "boolean") {
+    updates.is_shared = body.isShared;
+  }
+  if (isAdminOrOperator && typeof body?.isMatchLocked === "boolean") {
+    updates.is_match_locked = body.isMatchLocked;
   }
   if (body?.sceneConfig && typeof body.sceneConfig === "object") {
     const nextConfig: Record<string, unknown> = {

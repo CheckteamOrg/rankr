@@ -100,13 +100,19 @@ export default async function BroadcastStudioPage({
     .order("updated_at", { ascending: false });
 
   if (!auth.isAdmin) {
+    const orParts = [`owner_id.eq.${auth.user.id}`];
     if (auth.operatorLeagueIds.length > 0) {
-      channelQuery = channelQuery.or(
-        `owner_id.eq.${auth.user.id},league_id.in.(${auth.operatorLeagueIds.join(",")})`
-      );
-    } else {
-      channelQuery = channelQuery.eq("owner_id", auth.user.id);
+      orParts.push(`league_id.in.(${auth.operatorLeagueIds.join(",")})`);
     }
+    if (casterAccess.isAllLeagues) {
+      orParts.push("is_shared.eq.true");
+    } else if (casterAccess.leagueIds.length > 0) {
+      orParts.push(
+        `and(is_shared.eq.true,league_id.in.(${casterAccess.leagueIds.join(",")}))`
+      );
+      orParts.push("and(is_shared.eq.true,league_id.is.null)");
+    }
+    channelQuery = channelQuery.or(orParts.join(","));
   }
 
   const [channelsRes, seasonsRes, divisionsRes, teamsRes, matchesRes] =
@@ -154,6 +160,8 @@ export default async function BroadcastStudioPage({
       teams={scopedTeams}
       upcomingMatches={scopedMatches}
       defaultTab={tab === "guide" ? "guide" : "deck"}
+      isAdmin={auth.isAdmin}
+      operatorLeagueIds={auth.operatorLeagueIds}
     />
   );
 }
