@@ -210,7 +210,7 @@ export default async function RootLayout({
             </Link>
             <span className="text-white/20">•</span>
             <a
-              href="https://github.com/side-click/rankr"
+              href="https://github.com/CheckteamOrg/rankr"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#c89b3c]/60 text-[#d6d3c4] hover:text-[#f0c020] transition"
@@ -228,8 +228,8 @@ export default async function RootLayout({
             <a
               href={
                 commitSha
-                  ? `https://github.com/side-click/rankr/commit/${commitSha}`
-                  : "https://github.com/side-click/rankr"
+                  ? `https://github.com/CheckteamOrg/rankr/commit/${commitSha}`
+                  : "https://github.com/CheckteamOrg/rankr"
               }
               target="_blank"
               rel="noopener noreferrer"

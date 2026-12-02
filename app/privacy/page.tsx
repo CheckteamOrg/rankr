@@ -74,7 +74,7 @@ export default function PrivacyPage() {
             page. To request full removal of your account profile, contact a
             Rankr administrator via Discord or open an issue on{" "}
             <a
-              href="https://github.com/side-click/rankr/issues"
+              href="https://github.com/CheckteamOrg/rankr/issues"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#f0c020] underline"

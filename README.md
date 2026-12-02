@@ -24,7 +24,7 @@ Rankr is a property and brand of **[Checkteam](https://checkteam.org)**.
 See [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Feedback & Bug Reports
-Found a bug or have a feature request? Feel free to open an issue in the **[Issues](https://github.com/side-click/rankr/issues)** tab.
+Found a bug or have a feature request? Feel free to open an issue in the **[Issues](https://github.com/CheckteamOrg/rankr/issues)** tab.
 
 ## Copyright & Trademark
 © 2026 [Checkteam™](https://checkteam.org). All rights reserved.

@@ -56,7 +56,7 @@ export default function ContactPage() {
             Found a bug or have an idea for a new feature? Please open an issue
             on{" "}
             <a
-              href="https://github.com/side-click/rankr/issues"
+              href="https://github.com/CheckteamOrg/rankr/issues"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#f0c020] underline"
