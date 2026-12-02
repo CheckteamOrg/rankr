@@ -27,7 +27,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md).
 Found a bug or have a feature request? Feel free to open an issue in the **[Issues](https://github.com/side-click/rankr/issues)** tab.
 
 ## Copyright & Trademark
-© 2026 Checkteam. All rights reserved. Checkteam™ and Rankr™ are trademarks of Checkteam.
+© 2026 [Checkteam™](https://checkteam.org). All rights reserved.
 
 See [LICENSE](./LICENSE) for full repository terms. Source code is publicly viewable for transparency and issue tracking only and is not licensed for redistribution or commercial reuse.
 
