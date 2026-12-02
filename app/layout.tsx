@@ -246,7 +246,16 @@ export default async function RootLayout({
             </a>
           </div>
           <div className="text-[11px] font-semibold text-[#c7c5b8]">
-            © 2026 Checkteam. All rights reserved. Rankr™ is a property of Checkteam™.
+            © 2026 Checkteam. All rights reserved. Rankr™ is a property of{" "}
+            <a
+              href="https://checkteam.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#f0c020] underline"
+            >
+              Checkteam™
+            </a>
+            .
           </div>
           <div className="max-w-3xl mx-auto text-[10px] text-[#7e8781] leading-relaxed">
             Rankr is an independent community platform and isn&apos;t endorsed
