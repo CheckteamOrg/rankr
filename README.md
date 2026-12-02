@@ -4,6 +4,8 @@
 
 Community content publishing tools, stat leaderboards and scouting pages for League of Legends amateur leagues and tournaments — live at **[leaguerankr.com](https://leaguerankr.com)**.
 
+Rankr is a property and brand of **[Checkteam](https://github.com/CheckteamOrg)**.
+
 <img width="600" alt="image" src="https://github.com/user-attachments/assets/1dd5182c-b732-4453-b61b-da5c38f806c7" />
 
 ## Key Features
@@ -24,9 +26,12 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md).
 ## Feedback & Bug Reports
 Found a bug or have a feature request? Feel free to open an issue in the **[Issues](https://github.com/side-click/rankr/issues)** tab.
 
----
+## Copyright & Trademark
+© 2026 Checkteam. All rights reserved. Checkteam™ and Rankr™ are trademarks of Checkteam.
 
-*All rights reserved. Source code is publicly viewable for transparency and issue tracking only and is not licensed for redistribution or commercial reuse.*
+See [LICENSE](./LICENSE) for full repository terms. Source code is publicly viewable for transparency and issue tracking only and is not licensed for redistribution or commercial reuse.
+
+---
 
 *Rankr is an independent community platform and isn't endorsed by, affiliated with, or officially representing Scuttle Crab Draft League (SCDL) or any other hosted league, nor does it reflect the views or opinions of their organizers or staff. All league, team, and player names, logos, stats, and related content remain the property of their respective leagues and owners.*
 

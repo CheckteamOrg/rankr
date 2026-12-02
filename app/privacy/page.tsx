@@ -6,7 +6,7 @@ export default function PrivacyPage() {
     <RetroWindow title="Privacy Policy" theme="scdl">
       <div className="space-y-4 text-xs sm:text-sm text-[#e3e0d3] leading-relaxed max-w-3xl">
         <p className="text-[11px] text-[#a6a89e]">
-          Last updated: November 2026
+          Last updated: December 2026
         </p>
 
         <section className="space-y-1.5">
@@ -87,14 +87,15 @@ export default function PrivacyPage() {
 
         <section className="space-y-1.5">
           <h2 className="font-bold text-[#f0c020] text-sm">
-            5. Riot Games Disclaimer
+            5. Ownership &amp; Riot Games Disclaimer
           </h2>
           <p className="text-[#c7c5b8]">
-            Rankr isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the
-            views or opinions of Riot Games or anyone officially involved in
-            producing or managing Riot Games properties. Riot Games, and all
-            associated properties are trademarks or registered trademarks of
-            Riot Games, Inc.
+            Rankr is a property of Checkteam (© 2026 Checkteam. All rights
+            reserved.). Rankr isn&apos;t endorsed by Riot Games and doesn&apos;t
+            reflect the views or opinions of Riot Games or anyone officially
+            involved in producing or managing Riot Games properties. Riot Games,
+            and all associated properties are trademarks or registered trademarks
+            of Riot Games, Inc.
           </p>
         </section>
 
