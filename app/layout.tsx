@@ -258,8 +258,8 @@ export default async function RootLayout({
             .
           </div>
           <div className="max-w-3xl mx-auto text-[10px] text-[#7e8781] leading-relaxed">
-            Rankr is an independent community platform and isn&apos;t endorsed
-            by, affiliated with, or officially representing Scuttle Crab Draft
+            Rankr isn&apos;t endorsed by, affiliated with, or officially
+            representing Scuttle Crab Draft League (SCDL) or any other hosted
             League (SCDL) or any other hosted league, nor does it reflect the
             views or opinions of their organizers or staff. All league, team,
             and player names, logos, stats, and related content remain the
