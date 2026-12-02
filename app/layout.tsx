@@ -20,10 +20,10 @@ import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { ShieldAlert } from "lucide-react";
 import { Analytics } from "@vercel/analytics/next";
 
-const siteTitle = "Rankr — League Rankings & Tier Lists";
-const siteOgTitle = "League Rankings, Tier Lists & Stats";
+const siteTitle = "Rankr";
+const siteOgTitle = "Rankr";
 const siteDescription =
-  "Power rankings, tier lists, scouting, and league stats for League of Legends amateur leagues.";
+  "Amateur League of Legends stats, scouting, and power rankings.";
 
 export const viewport: Viewport = {
   themeColor: "#c89b3c",
