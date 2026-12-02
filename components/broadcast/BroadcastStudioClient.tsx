@@ -825,12 +825,16 @@ export function BroadcastStudioClient({
                       onChange={(e) => setActiveId(e.target.value)}
                       className="xp-inset px-2.5 py-1 text-xs font-bold w-full sm:w-auto max-w-full min-w-0 sm:min-w-[180px]"
                     >
-                      {channels.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.is_shared ? "[Shared] " : ""}
-                          {c.title} ({c.slug})
-                        </option>
-                      ))}
+                      {channels.map((c) => {
+                        const slugSuffix =
+                          c.slug.split("-").pop() || c.slug.slice(-4);
+                        return (
+                          <option key={c.id} value={c.id}>
+                            {c.is_shared ? "[Shared] " : ""}
+                            {c.title} ({slugSuffix})
+                          </option>
+                        );
+                      })}
                     </select>
                   ) : (
                     <span className="text-xs text-[#a6a89e]">
