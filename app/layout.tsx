@@ -23,7 +23,7 @@ import { Analytics } from "@vercel/analytics/next";
 const siteTitle = "Rankr";
 const siteOgTitle = "Rankr";
 const siteDescription =
-  "Amateur League of Legends stats, scouting, and power rankings.";
+  "Content publishing, season management, stats, scouting and more for League of Legends.";
 
 export const viewport: Viewport = {
   themeColor: "#c89b3c",
