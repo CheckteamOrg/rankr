@@ -25,8 +25,7 @@ export async function generateMetadata({
   if (!hasSpecificScope) {
     const genericTitle = "Consensus Rankings | Rankr";
     const genericOgTitle = "Consensus Rankings";
-    const genericDescription =
-      "Average community power rankings across published ballots.";
+    const genericDescription = "See what the hivemind thinks.";
     const deploySha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
     const genericOgUrl = `/consensus/opengraph-image?v=${deploySha}`;
     return {
