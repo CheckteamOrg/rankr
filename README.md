@@ -2,7 +2,7 @@
   <img src="public/images/brand/rankr-wordmark.png" alt="Rankr" height="48" />
 </p>
 
-Content publishing, season management, stats, scouting and more - a web platform for amateur competitive League of Legends communities. Live at **[leaguerankr.com](https://leaguerankr.com)**.
+Content publishing, season management, stats, scouting and more - a platform for amateur competitive League of Legends communities. Live at **[leaguerankr.com](https://leaguerankr.com)**.
 
 <img width="600" alt="image" src="https://github.com/user-attachments/assets/1dd5182c-b732-4453-b61b-da5c38f806c7" />
 
