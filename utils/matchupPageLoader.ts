@@ -211,9 +211,15 @@ export async function buildMatchupPageMetadata(
     }
   }
 
+  const canonicalPath =
+    cleanMatchId && !cleanBeforeSeries
+      ? `/stats/matchup/${encodeURIComponent(cleanMatchId)}`
+      : "/stats/matchup";
+
   return {
     title: pageTitle,
     description,
+    alternates: { canonical: canonicalPath },
     openGraph: {
       type: "website",
       siteName: "Rankr",

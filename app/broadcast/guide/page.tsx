@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "OBS Caster Setup Guide | Rankr",
   description:
     "Step-by-step OBS Browser Source setup guide for Rankr Broadcast Overlays.",
+  alternates: { canonical: "/broadcast/guide" },
 };
 
 export default function BroadcastGuidePage() {

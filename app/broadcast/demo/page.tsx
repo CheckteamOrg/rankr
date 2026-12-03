@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   title: "Broadcast Studio Demo | Rankr",
   description:
     "Try Rankr's interactive OBS Broadcast Studio with live league stats — local browser sandbox, nothing saved.",
+  alternates: { canonical: "/broadcast/demo" },
   openGraph: {
     title: "Broadcast Studio Demo | Rankr",
     description:
