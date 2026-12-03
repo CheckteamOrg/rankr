@@ -2,9 +2,8 @@
   <img src="public/images/brand/rankr-wordmark.png" alt="Rankr" height="48" />
 </p>
 
-Community content publishing tools, stat leaderboards and scouting pages for League of Legends amateur leagues and tournaments — live at **[leaguerankr.com](https://leaguerankr.com)**.
+User-generated content publishing, season management, stat visualizers, match prep and more - a web platform for amateur competitive League of Legends communities. Live at **[leaguerankr.com](https://leaguerankr.com)**.
 
-Rankr is a property and brand of **[Checkteam](https://checkteam.org)**.
 
 <img width="600" alt="image" src="https://github.com/user-attachments/assets/1dd5182c-b732-4453-b61b-da5c38f806c7" />
 
