@@ -264,9 +264,9 @@ export default async function RootLayout({
             property of their respective leagues and owners. Rankr isn&apos;t
             endorsed by Riot Games and doesn&apos;t reflect the views or
             opinions of Riot Games or anyone officially involved in producing or
-            managing Riot Games properties. Riot Games, and all associated
-            properties are trademarks or registered trademarks of Riot Games,
-            Inc.
+            managing Riot Games properties. Riot Games, League of Legends, and
+            all associated properties are trademarks or registered trademarks of
+            Riot Games, Inc.
           </div>
         </footer>
         <Analytics />
