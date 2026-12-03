@@ -17,6 +17,13 @@ export async function generateMetadata({
   const encodedKey = encodeURIComponent(decodedKey);
   const ogTitle = "Match Series";
   const title = "Match Series | Rankr";
+  const effectiveSeason = await getFocusedSeasonSlug(season).catch(() => undefined);
+  const seasonCtx = await loadPublicStatsContext(effectiveSeason, {
+    includeRiotStats: false,
+  }).catch(() => null);
+  const description =
+    [seasonCtx?.leagueName, seasonCtx?.seasonName].filter(Boolean).join(" ").trim() ||
+    "Match series box score & draft.";
 
   const ogUrl = season
     ? `/api/og/match/${encodedKey}?season=${encodeURIComponent(season)}`
@@ -24,15 +31,18 @@ export async function generateMetadata({
 
   return {
     title,
+    description,
     openGraph: {
       type: "website",
       siteName: "Rankr",
       title: ogTitle,
+      description,
       images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
       title: ogTitle,
+      description,
       images: [ogUrl],
     },
   };

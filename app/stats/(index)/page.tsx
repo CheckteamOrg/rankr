@@ -23,8 +23,7 @@ export const dynamic = "force-dynamic";
 const deploySha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
 const statsTitle = "Stats Dashboard | Rankr";
 const statsOgTitle = "Stats Dashboard";
-const statsDescription =
-  "Player leaderboards, team standings, champion stats, and scouting.";
+const statsDescription = "Who's topping the leaderboards this week?";
 const statsOgUrl = `/stats/opengraph-image?v=${deploySha}`;
 
 export const metadata: Metadata = {

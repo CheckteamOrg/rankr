@@ -176,6 +176,7 @@ export async function buildMatchupPageMetadata(
     let tBId = opts.teamB?.trim() || "";
     let roundLabel: string | null = null;
     let bestOf: number | null = null;
+    let sideMode: MatchupSideMode = "bo1";
 
     if (matchRow) {
       const resolved = resolveScheduledTeamsAndSide(matchRow, tAId, tBId, swap);
@@ -183,6 +184,7 @@ export async function buildMatchupPageMetadata(
       tBId = resolved.teamBId;
       roundLabel = resolved.roundLabel;
       bestOf = resolved.bestOf;
+      sideMode = resolved.sideMode;
     }
 
     const teamA = ctx.teams.find((t) => t.teamId === tAId);
@@ -190,21 +192,22 @@ export async function buildMatchupPageMetadata(
     if (teamA && teamB) {
       const leaguePrefix = deriveLeaguePrefix(ctx.leagueName);
       const seasonDiv = `${leaguePrefix} ${ctx.seasonName}`.trim();
+      const sideNote =
+        matchRow && sideMode === "neutral" ? "Sides TBD" : null;
       const roundParts = [
         roundLabel,
         bestOf ? `Bo${bestOf}` : null,
+        sideNote,
       ].filter(Boolean);
       const roundTag = roundParts.length > 0 ? roundParts.join(" • ") : null;
 
       if (cleanBeforeSeries) {
         ogTitle = `${teamA.teamName} vs ${teamB.teamName} — Pre-Match Breakdown`;
-      } else if (roundTag) {
-        ogTitle = `${teamA.teamName} vs ${teamB.teamName} — ${roundTag}`;
       } else {
         ogTitle = `${teamA.teamName} vs ${teamB.teamName} — Matchup Breakdown`;
       }
       pageTitle = `${ogTitle} | Rankr`;
-      description = `${seasonDiv} • ${teamA.divisionName}`;
+      description = roundTag || `${seasonDiv} • ${teamA.divisionName}`;
     }
   }
 

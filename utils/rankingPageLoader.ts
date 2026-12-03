@@ -113,20 +113,12 @@ export async function generateRankingMetadata(
   const authorName = profile?.username ?? "Voter";
   const isPlayerTierList = ballot.ranking_type === "player";
 
-  let title: string;
-  if (isPlayerTierList) {
-    const scopeTitle = divisionName
-      ? `${divisionName} Player Tier List`
-      : `${leagueShortName || seasonName || "League"} Player Tier List`;
-    title = editionName
-      ? `${scopeTitle} — ${editionName}`
-      : ballot.title || scopeTitle;
-  } else {
-    title =
-      divisionName && editionName
-        ? `${divisionName} — ${editionName}`
-        : ballot.title || `${seasonName} ${divisionName} — ${editionName}`.trim();
-  }
+  const title =
+    divisionName && editionName
+      ? `${divisionName} — ${editionName}`
+      : `${seasonName} ${divisionName} — ${editionName}`.trim() ||
+        leagueShortName ||
+        "Rankr";
 
   const rawNotes = ballot.author_notes?.trim() ?? "";
   const trimmedNotes =

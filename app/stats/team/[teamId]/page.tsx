@@ -21,14 +21,24 @@ export async function generateMetadata({
   const decodedId = decodeURIComponent(teamId);
   const encodedId = encodeURIComponent(decodedId);
   let teamName: string | null = null;
+  let description = "Team scouting & statistics.";
   try {
     const pub = createPublicClient();
     const { data } = await pub
       .from("teams")
-      .select("name")
+      .select("name, divisions(seasons(name, leagues(short_name, name)))")
       .eq("id", decodedId)
       .maybeSingle();
     if (data?.name) teamName = String(data.name);
+    const divRel = data?.divisions as
+      | { seasons?: { name?: string; leagues?: { short_name?: string | null; name?: string } | null } | null }
+      | null
+      | undefined;
+    const seasonName = divRel?.seasons?.name ?? "";
+    const leagueLabel =
+      divRel?.seasons?.leagues?.short_name || divRel?.seasons?.leagues?.name || "";
+    const ls = [leagueLabel, seasonName].filter(Boolean).join(" ").trim();
+    if (ls) description = ls;
   } catch {
     // Fallback to generic Team Stats title
   }
@@ -38,16 +48,19 @@ export async function generateMetadata({
 
   return {
     title,
+    description,
     alternates: { canonical: `/stats/team/${encodedId}` },
     openGraph: {
       type: "website",
       siteName: "Rankr",
       title: ogTitle,
+      description,
       images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
       title: ogTitle,
+      description,
       images: [ogUrl],
     },
   };
