@@ -11,12 +11,6 @@ export default async function OpenGraphImage() {
     loadOgFonts(),
   ]);
 
-  const listRows = [
-    { num: "1.", barWidth: 230, opacity: 1 },
-    { num: "2.", barWidth: 195, opacity: 0.88 },
-    { num: "3.", barWidth: 160, opacity: 0.76 },
-  ];
-
   return new ImageResponse(
     (
       <div
@@ -24,11 +18,12 @@ export default async function OpenGraphImage() {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "row",
+          flexDirection: "column",
           alignItems: "center",
-          justifyContent: "space-between",
-          padding: "56px 68px",
-          gap: "48px",
+          justifyContent: "center",
+          textAlign: "center",
+          padding: "56px 80px",
+          gap: "36px",
           background:
             "linear-gradient(135deg, #0b110f 0%, #14221d 55%, #1d2b24 100%)",
           border: "14px solid #c89b3c",
@@ -36,113 +31,49 @@ export default async function OpenGraphImage() {
           fontFamily: "SiteBody, sans-serif",
         }}
       >
-        {/* Left column: Larger Logo + Wordmark + Tagline */}
         <div
           style={{
             display: "flex",
-            flexDirection: "column",
+            alignItems: "center",
             justifyContent: "center",
-            gap: "34px",
-            flex: 1,
+            gap: "30px",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "28px",
-            }}
-          >
-            {logoUrl && (
-              <img
-                src={logoUrl}
-                alt="Rankr"
-                width={132}
-                height={132}
-                style={{ objectFit: "contain" }}
-              />
-            )}
-            <span
-              style={{
-                fontFamily: "WowHeading, serif",
-                fontSize: "108px",
-                fontWeight: 700,
-                letterSpacing: "1px",
-                color: "#f0c020",
-                lineHeight: 1.0,
-                textShadow: "0 4px 10px rgba(0, 0, 0, 0.75)",
-              }}
-            >
-              Rankr
-            </span>
-          </div>
-
-          <div
+          {logoUrl && (
+            <img
+              src={logoUrl}
+              alt="Rankr"
+              width={140}
+              height={140}
+              style={{ objectFit: "contain" }}
+            />
+          )}
+          <span
             style={{
               fontFamily: "WowHeading, serif",
-              fontSize: "40px",
+              fontSize: "120px",
               fontWeight: 700,
-              color: "#ffffff",
-              lineHeight: 1.24,
-              maxWidth: "660px",
+              letterSpacing: "1px",
+              color: "#f0c020",
+              lineHeight: 1.0,
+              textShadow: "0 4px 10px rgba(0, 0, 0, 0.75)",
             }}
           >
-            Rank teams or players, drop your hot takes, and share them with the world.
-          </div>
+            Rankr
+          </span>
         </div>
 
-        {/* Right column: Big golden 1. - 2. - 3. ordered list emblem */}
         <div
           style={{
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            gap: "28px",
-            padding: "40px 38px",
-            borderRadius: "20px",
-            background: "rgba(12, 18, 16, 0.72)",
-            border: "3px solid rgba(240, 192, 32, 0.45)",
-            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.45)",
-            width: "390px",
-            flexShrink: 0,
+            fontFamily: "WowHeading, serif",
+            fontSize: "42px",
+            fontWeight: 700,
+            color: "#ffffff",
+            lineHeight: 1.28,
+            maxWidth: "900px",
           }}
         >
-          {listRows.map((row) => (
-            <div
-              key={row.num}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "20px",
-                opacity: row.opacity,
-              }}
-            >
-              <span
-                style={{
-                  display: "flex",
-                  fontFamily: "WowHeading, serif",
-                  fontSize: "52px",
-                  fontWeight: 700,
-                  color: "#f0c020",
-                  lineHeight: 1,
-                  width: "60px",
-                  flexShrink: 0,
-                }}
-              >
-                {row.num}
-              </span>
-              <div
-                style={{
-                  height: "18px",
-                  width: `${row.barWidth}px`,
-                  flexShrink: 0,
-                  borderRadius: "9px",
-                  background:
-                    "linear-gradient(90deg, #f0c020 0%, #c89b3c 100%)",
-                }}
-              />
-            </div>
-          ))}
+          Content publishing, season management, stats, scouting and more.
         </div>
       </div>
     ),
