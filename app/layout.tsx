@@ -50,7 +50,6 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "Rankr",
     title: siteOgTitle,
     description: siteDescription,
   },
