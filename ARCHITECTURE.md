@@ -1,6 +1,6 @@
 # Rankr Architecture
 
-Rankr is a Next.js 15 (App Router, React 19, Tailwind CSS v4) community platform for League of Legends draft leagues, built on Supabase (Auth, Postgres, Storage).
+Rankr is a Next.js 15 (App Router, React 19, Tailwind CSS v4) platform for amateur competitive League of Legends communities, built on Supabase (Auth, Postgres, Storage).
 
 ## Routes
 
