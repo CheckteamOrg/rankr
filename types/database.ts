@@ -447,6 +447,7 @@ export interface BroadcastGuestPass {
   revoked_at: string | null;
   last_used_at: string | null;
   created_at: string;
+  access_path?: string | null;
 }
 
 export interface BroadcastChannel {

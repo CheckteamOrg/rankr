@@ -3,6 +3,8 @@ import { createServiceClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import {
   BROADCAST_PASS_TTL_HOURS,
+  decryptBroadcastPassToken,
+  encryptBroadcastPassToken,
   generateBroadcastPassToken,
 } from "@/utils/broadcastAuth";
 
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
   let query = service
     .from("broadcast_guest_passes")
     .select(
-      "id, league_id, label, token_prefix, created_by, expires_at, revoked_at, last_used_at, created_at"
+      "id, league_id, label, token_prefix, token_encrypted, created_by, expires_at, revoked_at, last_used_at, created_at"
     )
     .is("revoked_at", null)
     .gt("expires_at", new Date().toISOString())
@@ -50,7 +52,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ passes: data ?? [] });
+  const passes = (data ?? []).map((row) => {
+    const { token_encrypted, ...rest } = row as Record<string, unknown> & {
+      token_encrypted?: string | null;
+    };
+    const raw = decryptBroadcastPassToken(token_encrypted);
+    return {
+      ...rest,
+      access_path: raw ? `/broadcast/access/${raw}` : null,
+    };
+  });
+
+  return NextResponse.json({ passes });
 }
 
 export async function POST(request: Request) {
@@ -92,6 +105,7 @@ export async function POST(request: Request) {
 
   const label = (body?.label ?? "").trim().slice(0, 80) || "Guest Caster";
   const { rawToken, tokenHash, tokenPrefix } = generateBroadcastPassToken();
+  const tokenEncrypted = encryptBroadcastPassToken(rawToken);
   const expiresAt = new Date(
     Date.now() + BROADCAST_PASS_TTL_HOURS * 60 * 60 * 1000
   ).toISOString();
@@ -104,6 +118,7 @@ export async function POST(request: Request) {
       label,
       token_hash: tokenHash,
       token_prefix: tokenPrefix,
+      token_encrypted: tokenEncrypted,
       created_by: auth.user.id,
       expires_at: expiresAt,
     })
@@ -119,10 +134,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const accessPath = `/broadcast/access/${rawToken}`;
   return NextResponse.json(
     {
-      pass: data,
-      accessPath: `/broadcast/access/${rawToken}`,
+      pass: { ...data, access_path: accessPath },
+      accessPath,
     },
     { status: 201 }
   );

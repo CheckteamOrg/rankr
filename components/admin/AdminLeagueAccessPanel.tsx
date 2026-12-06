@@ -66,6 +66,7 @@ export function AdminLeagueAccessPanel({
   const [creatingPass, setCreatingPass] = useState(false);
   const [generatedPassUrl, setGeneratedPassUrl] = useState<string | null>(null);
   const [copiedPassUrl, setCopiedPassUrl] = useState(false);
+  const [copiedPassId, setCopiedPassId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!leagues.some((l) => l.id === selectedLeagueId)) {
@@ -231,6 +232,20 @@ export function AdminLeagueAccessPanel({
       await navigator.clipboard.writeText(generatedPassUrl);
       setCopiedPassUrl(true);
       setTimeout(() => setCopiedPassUrl(false), 1800);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  }
+
+  async function handleCopyPassRow(pass: BroadcastGuestPass) {
+    if (!pass.access_path || typeof window === "undefined") return;
+    const fullUrl = `${window.location.origin}${pass.access_path}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedPassId(pass.id);
+      setTimeout(() => {
+        setCopiedPassId((cur) => (cur === pass.id ? null : cur));
+      }, 1800);
     } catch {
       // Clipboard fallback ignored
     }
@@ -750,7 +765,7 @@ export function AdminLeagueAccessPanel({
           <div className="rounded border border-[#f0c020]/60 bg-[#2a2210]/80 p-2.5 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#f0c020]">
-                Copy &amp; Share Privately (Shown Once)
+                Link Ready to Share Privately
               </span>
               <button
                 type="button"
@@ -818,15 +833,37 @@ export function AdminLeagueAccessPanel({
                     )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleRevokeGuestPass(p)}
-                  className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a] shrink-0"
-                  title="Revoke broadcast link immediately"
-                >
-                  Revoke
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {p.access_path && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyPassRow(p)}
+                      className="xp-btn xp-btn-primary px-2 py-0.5 text-[11px]"
+                      title="Copy temporary broadcast link"
+                    >
+                      {copiedPassId === p.id ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy Link</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleRevokeGuestPass(p)}
+                    className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a]"
+                    title="Revoke broadcast link immediately"
+                  >
+                    Revoke
+                  </button>
+                </div>
               </div>
             ))
           )}

@@ -30,6 +30,52 @@ export function generateBroadcastPassToken(): {
   };
 }
 
+function getBroadcastPassEncryptionKey(): Buffer {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!secret) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured.");
+  }
+  return crypto
+    .createHash("sha256")
+    .update(`rankr-broadcast-pass:${secret}`)
+    .digest();
+}
+
+export function encryptBroadcastPassToken(rawToken: string): string {
+  const key = getBroadcastPassEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(rawToken.trim(), "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `v1.${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+export function decryptBroadcastPassToken(
+  encrypted: string | null | undefined
+): string | null {
+  if (!encrypted || typeof encrypted !== "string") return null;
+  const parts = encrypted.split(".");
+  if (parts.length !== 4 || parts[0] !== "v1") return null;
+  try {
+    const key = getBroadcastPassEncryptionKey();
+    const iv = Buffer.from(parts[1], "base64url");
+    const tag = Buffer.from(parts[2], "base64url");
+    const ciphertext = Buffer.from(parts[3], "base64url");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
 export type BroadcastActor =
   | {
       kind: "user";
