@@ -143,37 +143,19 @@ export function LiveOverlayClient({
   const wantsRankrBackdrop =
     channel.active_scene !== "hidden" &&
     channel.scene_config?.backdrop === "rankr";
-  const [showBackdrop, setShowBackdrop] = useState(wantsRankrBackdrop);
-  const [exitingBackdrop, setExitingBackdrop] = useState(false);
-
-  useEffect(() => {
-    if (wantsRankrBackdrop) {
-      setShowBackdrop(true);
-      setExitingBackdrop(false);
-      return;
-    }
-    if (!showBackdrop) return;
-    setExitingBackdrop(true);
-    const t = setTimeout(() => {
-      setShowBackdrop(false);
-      setExitingBackdrop(false);
-    }, 270);
-    return () => clearTimeout(t);
-  }, [wantsRankrBackdrop, showBackdrop]);
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-transparent cursor-none flex items-center justify-center">
-      {showBackdrop && (
-        <div
-          style={{
-            backgroundColor: "#0e1311",
-            backgroundImage: RANKR_BACKDROP_GRADIENT,
-          }}
-          className={`fixed inset-0 pointer-events-none transition-opacity duration-200 ${
-            exitingBackdrop ? "opacity-0" : "opacity-100"
-          }`}
-        />
-      )}
+      <div
+        aria-hidden="true"
+        style={{
+          backgroundColor: "#0e1311",
+          backgroundImage: RANKR_BACKDROP_GRADIENT,
+        }}
+        className={`fixed inset-0 pointer-events-none transition-opacity duration-[260ms] ease-out ${
+          wantsRankrBackdrop ? "opacity-100" : "opacity-0"
+        }`}
+      />
       <div
         style={{
           width: 1920,
