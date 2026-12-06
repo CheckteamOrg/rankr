@@ -66,6 +66,31 @@ export function CasterSetupGuide({ channelUrl }: CasterSetupGuideProps) {
             <strong className="text-[#ff857a]">Unchecked (OFF)</strong>
           </div>
         </div>
+
+        <p className="text-[11px] text-[#c7c5b8]">
+          <strong>Tip:</strong> After adding the Browser Source, select it in OBS and press{" "}
+          <kbd className="px-1.5 py-0.5 rounded bg-black/60 border border-[#c89b3c]/60 font-mono text-[10px] font-bold text-[#f0c020]">
+            Ctrl+F
+          </kbd>{" "}
+          (Fit to Screen) to snap the overlay cleanly to your canvas.
+        </p>
+
+        {/* Ultrawide / Non-16:9 Canvas Note */}
+        <div className="xp-inset border border-white/10 px-3 py-2.5 space-y-1 text-[11px]">
+          <div className="font-extrabold uppercase tracking-wider text-[10px] text-[#93c5fd]">
+            Ultrawide &amp; Non-16:9 Canvases
+          </div>
+          <p className="text-[#c7c5b8] leading-relaxed">
+            For standard 16:9 streams (1080p, 1440p, or 4K), keep Width × Height at{" "}
+            <strong className="text-[#f0ede0] font-mono">1920 × 1080</strong> and press{" "}
+            <strong className="text-[#f0ede0]">Ctrl+F</strong> in OBS. If your OBS Base Canvas is
+            ultrawide or non-16:9 (e.g.{" "}
+            <span className="font-mono text-[#f0ede0]">3440 × 1440</span>), set the Browser Source
+            Width × Height to match your OBS Canvas dimensions instead — the overlay stays centered
+            at full height while the <strong>Rankr Background</strong> extends seamlessly edge-to-edge
+            across your entire screen.
+          </p>
+        </div>
       </div>
 
       {/* Step 2: How Control Deck + ON AIR + HIDE Work */}

@@ -2,7 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { LiveOverlayCanvas } from "@/components/broadcast/LiveOverlayCanvas";
+import {
+  LiveOverlayCanvas,
+  RANKR_BACKDROP_GRADIENT,
+} from "@/components/broadcast/LiveOverlayCanvas";
 import type { BroadcastChannel } from "@/types/database";
 import type { BroadcastOverlayPayload } from "@/utils/broadcastPayloadServer";
 
@@ -137,8 +140,40 @@ export function LiveOverlayClient({
     };
   }, [initialChannel.id]);
 
+  const wantsRankrBackdrop =
+    channel.active_scene !== "hidden" &&
+    channel.scene_config?.backdrop === "rankr";
+  const [showBackdrop, setShowBackdrop] = useState(wantsRankrBackdrop);
+  const [exitingBackdrop, setExitingBackdrop] = useState(false);
+
+  useEffect(() => {
+    if (wantsRankrBackdrop) {
+      setShowBackdrop(true);
+      setExitingBackdrop(false);
+      return;
+    }
+    if (!showBackdrop) return;
+    setExitingBackdrop(true);
+    const t = setTimeout(() => {
+      setShowBackdrop(false);
+      setExitingBackdrop(false);
+    }, 270);
+    return () => clearTimeout(t);
+  }, [wantsRankrBackdrop, showBackdrop]);
+
   return (
-    <div className="w-screen h-screen overflow-hidden bg-transparent cursor-none flex items-center justify-center">
+    <div className="relative w-screen h-screen overflow-hidden bg-transparent cursor-none flex items-center justify-center">
+      {showBackdrop && (
+        <div
+          style={{
+            backgroundColor: "#0e1311",
+            backgroundImage: RANKR_BACKDROP_GRADIENT,
+          }}
+          className={`fixed inset-0 pointer-events-none transition-opacity duration-200 ${
+            exitingBackdrop ? "opacity-0" : "opacity-100"
+          }`}
+        />
+      )}
       <div
         style={{
           width: 1920,
@@ -146,9 +181,13 @@ export function LiveOverlayClient({
           transform: `scale(${scale})`,
           transformOrigin: "center center",
         }}
-        className="shrink-0"
+        className="relative z-10 shrink-0"
       >
-        <LiveOverlayCanvas channel={channel} payload={payload} />
+        <LiveOverlayCanvas
+          channel={channel}
+          payload={payload}
+          disableInnerBackdrop
+        />
       </div>
     </div>
   );

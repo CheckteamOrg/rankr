@@ -40,11 +40,12 @@ interface LiveOverlayCanvasProps {
     | "team_b_id"
   >;
   payload: BroadcastOverlayPayload | null;
+  disableInnerBackdrop?: boolean;
 }
 
 const EXIT_ANIMATION_MS = 270;
 
-const RANKR_BACKDROP_GRADIENT =
+export const RANKR_BACKDROP_GRADIENT =
   "radial-gradient(circle at 18% 12%, rgba(45, 90, 63, 0.34) 0%, transparent 48%), radial-gradient(circle at 82% 85%, rgba(107, 45, 139, 0.24) 0%, transparent 48%), linear-gradient(160deg, #0d1210 0%, #131917 55%, #11131a 100%)";
 
 function fmtGd15(v: number | null): string {
@@ -520,12 +521,17 @@ function buildOverlayBracketRounds(payload: BroadcastOverlayPayload): {
   return { upperRounds: [], lowerRounds: [], isDoubleElim: false };
 }
 
-export function LiveOverlayCanvas({ channel, payload }: LiveOverlayCanvasProps) {
+export function LiveOverlayCanvas({
+  channel,
+  payload,
+  disableInnerBackdrop = false,
+}: LiveOverlayCanvasProps) {
   const incomingScene: BroadcastScene = channel.active_scene ?? "hidden";
   const incomingLaneFocus = channel.scene_config?.laneFocus ?? "all";
   const incomingStandingsView =
     channel.scene_config?.standingsView ?? "table";
-  const isRankrBackdrop = channel.scene_config?.backdrop === "rankr";
+  const isRankrBackdrop =
+    !disableInnerBackdrop && channel.scene_config?.backdrop === "rankr";
   const subbedOutSet = new Set(channel.scene_config?.subbedOut ?? []);
   const isSubbedOut = (playerKey?: string | null) =>
     Boolean(playerKey && subbedOutSet.has(playerKey));
