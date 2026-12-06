@@ -14,6 +14,7 @@ import {
 import { RetroWindow } from "@/components/RetroWindow";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { RecentContentPanel } from "@/components/RecentContentPanel";
+import { RunbackAnnouncementBanner } from "@/components/RunbackAnnouncementBanner";
 import { getRankColor } from "@/utils/rankColors";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import type { HomeData } from "@/utils/homeData";
@@ -70,6 +71,16 @@ export function HomeView({ data }: { data: HomeData }) {
 
   return (
     <div className="space-y-5">
+      {data.focusedSeason &&
+        !data.focusedSeason.isArchived &&
+        data.focusedSeason.runbackEnabled && (
+          <RunbackAnnouncementBanner
+            leagueName={data.focusedSeason.leagueShortName}
+            seasonName={data.focusedSeason.name}
+            seasonSlug={data.focusedSeason.slug}
+          />
+        )}
+
       {/* 1. Top Row: Start Menu (left, stacked in navbar order) + Seasons Directory (right) */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
         <div className="md:col-span-5 flex flex-col">

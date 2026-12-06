@@ -1,0 +1,390 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Search,
+  Sparkles,
+  Swords,
+  Trophy,
+  X,
+} from "lucide-react";
+import { getChampionIconUrl } from "@/utils/riotApi";
+import { getRoleMeta, type LeagueRole } from "@/utils/roles";
+import {
+  championStatsHref,
+  matchStatsHref,
+  matchupStatsHref,
+  playerRunbackHref,
+  playerStatsHref,
+  teamRunbackHref,
+  teamStatsHref,
+} from "@/utils/statsLinks";
+import type {
+  AggregatedPlayerStats,
+  AggregatedTeamStats,
+} from "@/utils/riotStatsAggregation";
+
+export interface QuickSearchSeriesItem {
+  seriesKey: string;
+  roundLabel: string;
+  teamA: string;
+  teamB: string;
+  score: string;
+}
+
+export interface QuickSearchMatchupItem {
+  matchId: string;
+  roundLabel: string;
+  teamAId: string;
+  teamAName: string;
+  teamBId: string;
+  teamBName: string;
+}
+
+interface StatsQuickSearchProps {
+  players: AggregatedPlayerStats[];
+  teams: AggregatedTeamStats[];
+  seriesItems?: QuickSearchSeriesItem[];
+  matchupItems?: QuickSearchMatchupItem[];
+  ddVersion: string;
+  basePath: string;
+  seasonSlug?: string | null;
+  divisionSlug?: string | null;
+  isRunbackLive?: boolean;
+}
+
+interface SearchHit {
+  key: string;
+  href: string;
+  label: string;
+  sublabel: string;
+  iconType: "role" | "team" | "champ" | "match" | "runback";
+  iconSrc?: string | null;
+}
+
+export function StatsQuickSearch({
+  players,
+  teams,
+  seriesItems = [],
+  matchupItems = [],
+  ddVersion,
+  basePath,
+  seasonSlug,
+  divisionSlug,
+  isRunbackLive = false,
+}: StatsQuickSearchProps) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      } else if (e.key === "Escape") {
+        setOpen(false);
+        inputRef.current?.blur();
+      }
+    }
+    function handleOutside(e: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleOutside);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleOutside);
+    };
+  }, []);
+
+  // Build deduplicated champion index from active players
+  const champions = useMemo(() => {
+    const map = new Map<string, { name: string; games: number; wins: number }>();
+    for (const p of players) {
+      for (const c of p.topChampions) {
+        const cur = map.get(c.name) ?? { name: c.name, games: 0, wins: 0 };
+        cur.games += c.games;
+        cur.wins += c.wins;
+        map.set(c.name, cur);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.games - a.games);
+  }, [players]);
+
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+
+    const out: { title: string; hits: SearchHit[] }[] = [];
+
+    // 1. Runback (only when live)
+    if (isRunbackLive) {
+      const rbHits: SearchHit[] = [];
+      for (const p of players) {
+        if (rbHits.length >= 3) break;
+        if (
+          p.displayName.toLowerCase().includes(q) ||
+          p.riotId.toLowerCase().includes(q)
+        ) {
+          const rm = getRoleMeta(p.role as LeagueRole);
+          rbHits.push({
+            key: `rb-p-${p.playerKey}`,
+            href: playerRunbackHref(p.playerKey, seasonSlug),
+            label: `${p.displayName} Runback`,
+            sublabel: `${p.teamName} • ${p.divisionName}`,
+            iconType: "role",
+            iconSrc: rm.icon,
+          });
+        }
+      }
+      for (const t of teams) {
+        if (rbHits.length >= 4) break;
+        if (t.teamName.toLowerCase().includes(q)) {
+          rbHits.push({
+            key: `rb-t-${t.teamId}`,
+            href: teamRunbackHref(t.teamId, seasonSlug),
+            label: `${t.teamName} Team Runback`,
+            sublabel: t.divisionName,
+            iconType: "team",
+            iconSrc: t.logoUrl,
+          });
+        }
+      }
+      if (rbHits.length > 0) out.push({ title: "Runback", hits: rbHits });
+    }
+
+    // 2. Players
+    const playerHits: SearchHit[] = players
+      .filter(
+        (p) =>
+          p.displayName.toLowerCase().includes(q) ||
+          p.riotId.toLowerCase().includes(q) ||
+          p.teamName.toLowerCase().includes(q)
+      )
+      .slice(0, 4)
+      .map((p) => {
+        const rm = getRoleMeta(p.role as LeagueRole);
+        return {
+          key: `p-${p.playerKey}`,
+          href: playerStatsHref(p.playerKey, basePath, seasonSlug),
+          label: p.displayName,
+          sublabel: `${p.teamName} • ${p.divisionName}`,
+          iconType: "role",
+          iconSrc: rm.icon,
+        };
+      });
+    if (playerHits.length > 0) out.push({ title: "Players", hits: playerHits });
+
+    // 3. Teams
+    const teamHits: SearchHit[] = teams
+      .filter((t) => t.teamName.toLowerCase().includes(q))
+      .slice(0, 4)
+      .map((t) => ({
+        key: `t-${t.teamId}`,
+        href: teamStatsHref(t.teamId, basePath, seasonSlug),
+        label: t.teamName,
+        sublabel: `${t.wins}W-${Math.max(0, t.games - t.wins)}L • ${t.divisionName}`,
+        iconType: "team",
+        iconSrc: t.logoUrl,
+      }));
+    if (teamHits.length > 0) out.push({ title: "Teams", hits: teamHits });
+
+    // 4. Champions
+    const champHits: SearchHit[] = champions
+      .filter((c) => c.name.toLowerCase().includes(q))
+      .slice(0, 4)
+      .map((c) => ({
+        key: `c-${c.name}`,
+        href: championStatsHref(c.name, basePath, seasonSlug, divisionSlug),
+        label: c.name,
+        sublabel: `${c.games} games • ${
+          c.games > 0 ? Math.round((c.wins / c.games) * 100) : 0
+        }% WR`,
+        iconType: "champ",
+        iconSrc: getChampionIconUrl(c.name, ddVersion),
+      }));
+    if (champHits.length > 0) out.push({ title: "Champions", hits: champHits });
+
+    // 5. Match Results
+    const seriesHits: SearchHit[] = seriesItems
+      .filter(
+        (s) =>
+          s.teamA.toLowerCase().includes(q) ||
+          s.teamB.toLowerCase().includes(q) ||
+          s.roundLabel.toLowerCase().includes(q)
+      )
+      .slice(0, 4)
+      .map((s) => ({
+        key: `s-${s.seriesKey}`,
+        href: matchStatsHref(s.seriesKey, basePath, seasonSlug),
+        label: `${s.teamA} vs. ${s.teamB} (${s.score})`,
+        sublabel: s.roundLabel,
+        iconType: "match",
+      }));
+    if (seriesHits.length > 0)
+      out.push({ title: "Match Results", hits: seriesHits });
+
+    // 6. Matchups (Tale of the Tape)
+    const matchupHits: SearchHit[] = matchupItems
+      .filter(
+        (m) =>
+          m.teamAName.toLowerCase().includes(q) ||
+          m.teamBName.toLowerCase().includes(q) ||
+          m.roundLabel.toLowerCase().includes(q)
+      )
+      .slice(0, 4)
+      .map((m) => ({
+        key: `m-${m.matchId}`,
+        href: matchupStatsHref(seasonSlug, {
+          matchId: m.matchId,
+          teamA: m.teamAId,
+          teamB: m.teamBId,
+        }),
+        label: `${m.teamAName} vs. ${m.teamBName}`,
+        sublabel: `Matchup Breakdown • ${m.roundLabel}`,
+        iconType: "match",
+      }));
+    if (matchupHits.length > 0)
+      out.push({ title: "Matchups", hits: matchupHits });
+
+    return out;
+  }, [
+    query,
+    isRunbackLive,
+    players,
+    teams,
+    champions,
+    seriesItems,
+    matchupItems,
+    basePath,
+    seasonSlug,
+    divisionSlug,
+    ddVersion,
+  ]);
+
+  const firstHitHref = groups[0]?.hits[0]?.href ?? null;
+
+  return (
+    <div ref={containerRef} className="relative h-full">
+      <div className="w-full h-full rounded-xl border border-white/15 bg-[#151d1a]/95 hover:border-[#c89b3c]/70 px-3.5 py-3 flex items-center gap-2.5 transition shadow-md">
+        <Search className="w-4 h-4 text-[#c89b3c] shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+            Quick Search
+          </div>
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onFocus={() => setOpen(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && firstHitHref) {
+                e.preventDefault();
+                setOpen(false);
+                router.push(firstHitHref);
+              }
+            }}
+            placeholder="Quick search..."
+            aria-label="Quick search players, teams, champions, and matches"
+            className="w-full bg-transparent text-sm font-extrabold text-white placeholder:text-[#7e8781] focus:outline-none truncate"
+          />
+        </div>
+        {query ? (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="text-[#a6a89e] hover:text-white shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : (
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-[10px] font-bold text-[#a6a89e] shrink-0">
+            Ctrl K
+          </kbd>
+        )}
+      </div>
+
+      {open && query.trim().length > 0 && (
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-2 max-h-96 overflow-y-auto space-y-2.5">
+          {groups.length === 0 ? (
+            <div className="px-2 py-4 text-center text-xs text-[#a6a89e]">
+              No matches for &ldquo;{query.trim()}&rdquo;
+            </div>
+          ) : (
+            groups.map((grp) => (
+              <div key={grp.title}>
+                <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#8e9286] flex items-center gap-1.5">
+                  {grp.title === "Runback" && (
+                    <Sparkles className="w-3 h-3 text-[#f0c020]" />
+                  )}
+                  <span>{grp.title}</span>
+                </div>
+                <div className="space-y-0.5">
+                  {grp.hits.map((hit) => (
+                    <Link
+                      key={hit.key}
+                      href={hit.href}
+                      prefetch={false}
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-white/5 transition"
+                    >
+                      {hit.iconType === "role" && hit.iconSrc ? (
+                        <img
+                          src={hit.iconSrc}
+                          alt=""
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                      ) : hit.iconType === "team" && hit.iconSrc ? (
+                        <img
+                          src={hit.iconSrc}
+                          alt=""
+                          loading="lazy"
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                      ) : hit.iconType === "champ" && hit.iconSrc ? (
+                        <img
+                          src={hit.iconSrc}
+                          alt=""
+                          loading="lazy"
+                          className="w-5 h-5 rounded-sm object-cover shrink-0 border border-white/15"
+                        />
+                      ) : hit.iconType === "match" ? (
+                        <Swords className="w-4 h-4 text-[#c89b3c] shrink-0" />
+                      ) : (
+                        <Trophy className="w-4 h-4 text-[#a6a89e] shrink-0" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-white truncate">
+                          {hit.label}
+                        </div>
+                        <div className="text-[10px] text-[#a6a89e] truncate">
+                          {hit.sublabel}
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

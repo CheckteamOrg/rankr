@@ -47,6 +47,7 @@ export interface StatsSeasonOption {
   slug: string;
   isActive: boolean;
   isArchived?: boolean;
+  runbackEnabled?: boolean;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
@@ -63,6 +64,8 @@ export interface LoadedStatsContext {
   seasonId: string | null;
   seasonSlug: string | null;
   isSeasonArchived?: boolean;
+  runbackEnabled?: boolean;
+  isRunbackLive?: boolean;
   currentEditionName: string;
   allSeasons?: StatsSeasonOption[];
   divisions: { id: string; name: string; slug: string; logo_url: string | null; theme_key: string }[];
@@ -451,6 +454,9 @@ async function loadStatsContextInternal(
       slug: String(s.slug),
       isActive: Boolean(s.is_active),
       isArchived: Boolean((s as { is_archived?: boolean | null }).is_archived),
+      runbackEnabled: Boolean(
+        (s as { runback_enabled?: boolean | null }).runback_enabled
+      ),
       leagueName: lgObj?.name ?? "League",
       leagueShortName: lgObj?.short_name || lgObj?.name || "League",
       leagueLogoUrl: lgObj?.logo_url ?? null,
@@ -741,6 +747,15 @@ async function loadStatsContextInternal(
       )?.default_best_of ?? 1,
     isSeasonArchived: Boolean(
       (activeSeason as { is_archived?: boolean | null } | null)?.is_archived
+    ),
+    runbackEnabled: Boolean(
+      (activeSeason as { runback_enabled?: boolean | null } | null)
+        ?.runback_enabled
+    ),
+    isRunbackLive: Boolean(
+      (activeSeason as { is_archived?: boolean | null } | null)?.is_archived ||
+        (activeSeason as { runback_enabled?: boolean | null } | null)
+          ?.runback_enabled
     ),
     sheetConfig,
   };

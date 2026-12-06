@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { StatsDashboard } from "@/components/StatsDashboard";
 import {
   loadPublicSoloPrioMap,
   loadPublicStatsContext,
 } from "@/utils/riotStatsServer";
-import { fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
 import {
   getFocusedSeasonContext,
   getPreferredDivisionSlug,
@@ -59,23 +59,30 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       includeRiotStats: false,
       isExplicitSeason,
     });
-    const [sheetSummary, scheduleRes] = await Promise.all([
+    const [sheetSummary, allSeries, scheduleRes] = await Promise.all([
       fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
         () => null
       ),
+      fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
       ctx.seasonId
         ? createPublicClient()
             .from("season_matches")
-            .select("division_id, stage, round_number, round_label, scheduled_at")
+            .select(
+              "id, division_id, stage, round_number, round_label, scheduled_at, team_a_id, team_b_id, status"
+            )
             .eq("season_id", ctx.seasonId)
         : Promise.resolve({ data: [] }),
     ]);
     const scheduleMatches = (scheduleRes?.data ?? []) as {
+      id: string;
       division_id?: string | null;
       stage: string;
       round_number: number;
       round_label?: string | null;
       scheduled_at: string | null;
+      team_a_id: string | null;
+      team_b_id: string | null;
+      status?: string | null;
     }[];
 
     const compactSheet = sheetSummary
@@ -84,6 +91,28 @@ const loadCachedPublicStatsDashboard = unstable_cache(
           scheduleMatches,
         })
       : null;
+
+    const teamNameById = new Map(ctx.teams.map((t) => [t.teamId, t.teamName]));
+    const quickSearchSeries = allSeries.map((s) => ({
+      seriesKey: s.seriesKey,
+      roundLabel: s.roundLabel,
+      teamA: s.teamA,
+      teamB: s.teamB,
+      score: `${s.teamAWins}-${s.teamBWins}`,
+    }));
+    const quickSearchMatchups = scheduleMatches
+      .filter((m) => m.team_a_id && m.team_b_id)
+      .map((m) => ({
+        matchId: m.id,
+        roundLabel:
+          m.stage === "playoffs"
+            ? `Playoffs R${m.round_number}`
+            : `Round ${m.round_number}`,
+        teamAId: m.team_a_id!,
+        teamAName: teamNameById.get(m.team_a_id!) ?? "Team A",
+        teamBId: m.team_b_id!,
+        teamBName: teamNameById.get(m.team_b_id!) ?? "Team B",
+      }));
 
     const allProCandidatesMap = new Map<
       string,
@@ -170,6 +199,10 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       seasonId: ctx.seasonId,
       seasonSlug: ctx.seasonSlug,
       isSeasonArchived: ctx.isSeasonArchived,
+      runbackEnabled: ctx.runbackEnabled,
+      isRunbackLive: ctx.isRunbackLive,
+      quickSearchSeries,
+      quickSearchMatchups,
       allSeasons: ctx.allSeasons,
       currentEditionName: ctx.currentEditionName,
       divisions: ctx.divisions,
@@ -221,6 +254,10 @@ export default async function PublicStatsPage({
       seasonId={data.seasonId}
       seasonSlug={data.seasonSlug}
       isSeasonArchived={data.isSeasonArchived}
+      runbackEnabled={data.runbackEnabled}
+      isRunbackLive={data.isRunbackLive}
+      quickSearchSeries={data.quickSearchSeries}
+      quickSearchMatchups={data.quickSearchMatchups}
       allSeasons={data.allSeasons}
       currentEditionName={data.currentEditionName}
       divisions={data.divisions}

@@ -80,6 +80,12 @@ import {
 } from "@/utils/riotStatsAggregation";
 import type { SoloPrioEntry, StatsSeasonOption } from "@/utils/riotStatsServer";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
+import { RunbackAnnouncementBanner } from "@/components/RunbackAnnouncementBanner";
+import {
+  StatsQuickSearch,
+  type QuickSearchMatchupItem,
+  type QuickSearchSeriesItem,
+} from "@/components/stats/StatsQuickSearch";
 import type {
   DraftIntegrityIssue,
   IncompleteDataGame,
@@ -128,6 +134,10 @@ interface StatsDashboardProps {
   seasonId: string | null;
   seasonSlug?: string | null;
   isSeasonArchived?: boolean;
+  runbackEnabled?: boolean;
+  isRunbackLive?: boolean;
+  quickSearchSeries?: QuickSearchSeriesItem[];
+  quickSearchMatchups?: QuickSearchMatchupItem[];
   statsProvider?: "google_sheet" | "supabase_native" | "none";
   allSeasons?: StatsSeasonOption[];
   currentEditionName: string;
@@ -182,6 +192,10 @@ export function StatsDashboard({
   seasonId,
   seasonSlug,
   isSeasonArchived = false,
+  runbackEnabled = false,
+  isRunbackLive = false,
+  quickSearchSeries = [],
+  quickSearchMatchups = [],
   statsProvider = "google_sheet",
   allSeasons = [],
   currentEditionName,
@@ -1040,10 +1054,18 @@ export function StatsDashboard({
         />
       )}
 
-      {/* Modern Consensus-Style League & Division Selectors */}
+      {!isAdminView && !isSeasonArchived && runbackEnabled && (
+        <RunbackAnnouncementBanner
+          leagueName={leagueName}
+          seasonName={seasonName}
+          seasonSlug={seasonSlug}
+        />
+      )}
+
+      {/* Modern Consensus-Style League, Division & Quick Search Row */}
       <div
         ref={selectorContainerRef}
-        className="grid grid-cols-1 md:grid-cols-2 gap-3"
+        className="grid grid-cols-1 md:grid-cols-3 gap-3"
       >
         {/* League Selector Card */}
         <div className="relative">
@@ -1354,6 +1376,19 @@ export function StatsDashboard({
             </div>
           )}
         </div>
+
+        {/* 3rd Column: Categorized Quick Search (Ctrl+K / ⌘K) */}
+        <StatsQuickSearch
+          players={activePlayers}
+          teams={activeTeams}
+          seriesItems={quickSearchSeries}
+          matchupItems={quickSearchMatchups}
+          ddVersion={ddVersion}
+          basePath={basePath}
+          seasonSlug={seasonSlug}
+          divisionSlug={selectedDivision?.slug ?? null}
+          isRunbackLive={isRunbackLive || isSeasonArchived}
+        />
       </div>
 
       {isSeasonPending && (

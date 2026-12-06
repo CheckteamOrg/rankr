@@ -5,7 +5,7 @@ interface ArchivedSeasonBannerProps {
   seasonSlug: string;
   seasonName: string;
   leagueShortName?: string | null;
-  activePage: "stats" | "consensus" | "team-hub" | "browse";
+  activePage: "stats" | "consensus" | "team-hub" | "browse" | "runback";
 }
 
 const ARCHIVE_LINKS: {
@@ -14,6 +14,7 @@ const ARCHIVE_LINKS: {
   path: string;
 }[] = [
   { key: "stats", label: "Stats", path: "/stats" },
+  { key: "runback", label: "Season Runback", path: "/stats/runback" },
   { key: "consensus", label: "Consensus", path: "/consensus" },
   { key: "team-hub", label: "Team Hubs", path: "/team-hub" },
   { key: "browse", label: "Browse", path: "/browse" },
