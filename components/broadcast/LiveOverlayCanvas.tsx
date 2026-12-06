@@ -830,7 +830,9 @@ export function LiveOverlayCanvas({
         isExiting && isRankrBackdrop
           ? "broadcast-scene-exit pointer-events-none"
           : ""
-      } p-[44px] flex items-center justify-center select-none overflow-hidden`}
+      } p-[44px] flex items-center justify-center select-none ${
+        disableInnerBackdrop ? "overflow-visible" : "overflow-hidden"
+      }`}
     >
       <div
         key={`${scene}-${laneFocus}-${standingsView}`}
