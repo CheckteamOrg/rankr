@@ -1,10 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { createClient } from "@/utils/supabase/server";
-import {
-  getCasterLeagueIds,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { createClient, createServiceClient } from "@/utils/supabase/server";
+import { getBroadcastActor } from "@/utils/broadcastAuth";
 import type { BroadcastScene } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -57,34 +54,35 @@ export async function GET(request: Request) {
     return NextResponse.json({ channel: data });
   }
 
-  const auth = await getServerAuthContext();
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-
-  const casterAccess = await getCasterLeagueIds(supabase, auth.discordId, auth);
-  if (!casterAccess.hasCasterAccess) {
+  const { actor, auth } = await getBroadcastActor();
+  if (!actor) {
     return NextResponse.json(
-      { error: "Caster access required." },
-      { status: 403 }
+      { error: auth.user ? "Caster access required." : "Unauthorized." },
+      { status: auth.user ? 403 : 401 }
     );
   }
 
-  let query = supabase
+  const db = actor.kind === "guest_pass" ? createServiceClient() : supabase;
+
+  let query = db
     .from("broadcast_channels")
     .select("*")
     .order("updated_at", { ascending: false });
 
-  if (!auth.isAdmin) {
-    const orParts = [`owner_id.eq.${auth.user.id}`];
-    if (auth.operatorLeagueIds.length > 0) {
-      orParts.push(`league_id.in.(${auth.operatorLeagueIds.join(",")})`);
+  if (!actor.isAdmin) {
+    const orParts = [
+      actor.kind === "user"
+        ? `owner_id.eq.${actor.userId}`
+        : `guest_pass_id.eq.${actor.guestPassId}`,
+    ];
+    if (actor.operatorLeagueIds.length > 0) {
+      orParts.push(`league_id.in.(${actor.operatorLeagueIds.join(",")})`);
     }
-    if (casterAccess.isAllLeagues) {
+    if (actor.isAllLeagues) {
       orParts.push("is_shared.eq.true");
-    } else if (casterAccess.leagueIds.length > 0) {
+    } else if (actor.casterLeagueIds.length > 0) {
       orParts.push(
-        `and(is_shared.eq.true,league_id.in.(${casterAccess.leagueIds.join(",")}))`
+        `and(is_shared.eq.true,league_id.in.(${actor.casterLeagueIds.join(",")}))`
       );
       orParts.push("and(is_shared.eq.true,league_id.is.null)");
     }
@@ -99,19 +97,16 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await getServerAuthContext();
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  }
-
-  const supabase = await createClient();
-  const casterAccess = await getCasterLeagueIds(supabase, auth.discordId, auth);
-  if (!casterAccess.hasCasterAccess) {
+  const { actor, auth } = await getBroadcastActor();
+  if (!actor) {
     return NextResponse.json(
-      { error: "Caster access required." },
-      { status: 403 }
+      { error: auth.user ? "Caster access required." : "Unauthorized." },
+      { status: auth.user ? 403 : 401 }
     );
   }
+
+  const db =
+    actor.kind === "guest_pass" ? createServiceClient() : await createClient();
 
   const body = (await request.json().catch(() => null)) as {
     title?: string;
@@ -129,8 +124,8 @@ export async function POST(request: Request) {
 
   if (
     leagueId &&
-    !casterAccess.isAllLeagues &&
-    !casterAccess.leagueIds.includes(leagueId)
+    !actor.isAllLeagues &&
+    !actor.casterLeagueIds.includes(leagueId)
   ) {
     return NextResponse.json(
       { error: "You do not have caster access for this league." },
@@ -146,12 +141,13 @@ export async function POST(request: Request) {
   const slug = makeUniqueSlug(title);
   const nowIso = new Date().toISOString();
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from("broadcast_channels")
     .insert({
       slug,
       title,
-      owner_id: auth.user.id,
+      owner_id: actor.kind === "user" ? actor.userId : null,
+      guest_pass_id: actor.kind === "guest_pass" ? actor.guestPassId : null,
       league_id: leagueId,
       season_id: body?.seasonId?.trim() || null,
       division_id: body?.divisionId?.trim() || null,
@@ -177,12 +173,13 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await getServerAuthContext();
-  if (!auth.user) {
+  const { actor } = await getBroadcastActor();
+  if (!actor) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const supabase = await createClient();
+  const db =
+    actor.kind === "guest_pass" ? createServiceClient() : await createClient();
   const body = (await request.json().catch(() => null)) as {
     id?: string;
     title?: string;
@@ -209,7 +206,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Channel id is required." }, { status: 400 });
   }
 
-  const { data: existing, error: fetchErr } = await supabase
+  const { data: existing, error: fetchErr } = await db
     .from("broadcast_channels")
     .select("*")
     .eq("id", id)
@@ -220,23 +217,24 @@ export async function PATCH(request: Request) {
   }
 
   const isAdminOrOperator =
-    auth.isAdmin ||
-    Boolean(
-      existing.league_id && auth.operatorLeagueIds.includes(existing.league_id)
-    );
+    actor.kind === "user" &&
+    (actor.isAdmin ||
+      Boolean(
+        existing.league_id && actor.operatorLeagueIds.includes(existing.league_id)
+      ));
 
-  let canManage = existing.owner_id === auth.user.id || isAdminOrOperator;
-  if (!canManage && existing.is_shared) {
-    const casterAccess = await getCasterLeagueIds(supabase, auth.discordId, auth);
-    if (
-      casterAccess.hasCasterAccess &&
-      (casterAccess.isAllLeagues ||
-        !existing.league_id ||
-        casterAccess.leagueIds.includes(existing.league_id))
-    ) {
-      canManage = true;
-    }
-  }
+  const isOwner =
+    (actor.kind === "user" && existing.owner_id === actor.userId) ||
+    (actor.kind === "guest_pass" &&
+      existing.guest_pass_id === actor.guestPassId);
+
+  const canManageShared =
+    Boolean(existing.is_shared) &&
+    (actor.isAllLeagues ||
+      !existing.league_id ||
+      actor.casterLeagueIds.includes(existing.league_id));
+
+  const canManage = isOwner || isAdminOrOperator || canManageShared;
 
   if (!canManage) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
@@ -336,7 +334,7 @@ export async function PATCH(request: Request) {
     updates.scene_config = nextConfig;
   }
 
-  const { data: updated, error: updateErr } = await supabase
+  const { data: updated, error: updateErr } = await db
     .from("broadcast_channels")
     .update(updates)
     .eq("id", id)
@@ -354,21 +352,22 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await getServerAuthContext();
-  if (!auth.user) {
+  const { actor } = await getBroadcastActor();
+  if (!actor) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const supabase = await createClient();
+  const db =
+    actor.kind === "guest_pass" ? createServiceClient() : await createClient();
   const body = (await request.json().catch(() => null)) as { id?: string } | null;
   const id = body?.id?.trim();
   if (!id) {
     return NextResponse.json({ error: "Channel id is required." }, { status: 400 });
   }
 
-  const { data: existing } = await supabase
+  const { data: existing } = await db
     .from("broadcast_channels")
-    .select("id, owner_id, league_id")
+    .select("id, owner_id, guest_pass_id, league_id")
     .eq("id", id)
     .maybeSingle();
 
@@ -376,16 +375,24 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Channel not found." }, { status: 404 });
   }
 
-  const canDelete =
-    existing.owner_id === auth.user.id ||
-    auth.isAdmin ||
-    (existing.league_id && auth.operatorLeagueIds.includes(existing.league_id));
+  const isOwner =
+    (actor.kind === "user" && existing.owner_id === actor.userId) ||
+    (actor.kind === "guest_pass" &&
+      existing.guest_pass_id === actor.guestPassId);
+  const isAdminOrOperator =
+    actor.kind === "user" &&
+    (actor.isAdmin ||
+      Boolean(
+        existing.league_id && actor.operatorLeagueIds.includes(existing.league_id)
+      ));
+
+  const canDelete = isOwner || isAdminOrOperator;
 
   if (!canDelete) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 
-  const { error } = await supabase
+  const { error } = await db
     .from("broadcast_channels")
     .delete()
     .eq("id", id);

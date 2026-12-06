@@ -9,7 +9,9 @@ import {
   EyeOff,
   ExternalLink,
   Globe,
+  KeyRound,
   Lock,
+  LogOut,
   Palette,
   Plus,
   Radio,
@@ -18,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
+import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { LiveOverlayCanvas } from "@/components/broadcast/LiveOverlayCanvas";
 import { CasterSetupGuide } from "@/components/broadcast/CasterSetupGuide";
 import { LEAGUE_ROLES, getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -42,6 +45,11 @@ interface BroadcastStudioClientProps {
   initialPayload?: BroadcastOverlayPayload | null;
   isAdmin?: boolean;
   operatorLeagueIds?: string[];
+  guestPassInfo?: {
+    id: string;
+    label: string;
+    expiresAt: string;
+  } | null;
 }
 
 export function BroadcastStudioClient({
@@ -55,6 +63,7 @@ export function BroadcastStudioClient({
   initialPayload = null,
   isAdmin = false,
   operatorLeagueIds = [],
+  guestPassInfo = null,
 }: BroadcastStudioClientProps) {
   const [tab, setTab] = useState<"deck" | "guide">(defaultTab);
   const [channels, setChannels] = useState<BroadcastChannel[]>(initialChannels);
@@ -698,11 +707,51 @@ export function BroadcastStudioClient({
     setErrorMsg(null);
   };
 
+  async function handleLeaveGuestSession() {
+    setBusy(true);
+    try {
+      await fetch("/api/broadcast/access/logout", { method: "POST" });
+      window.location.href = "/broadcast";
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <RetroWindow
-      title={demoMode ? "Broadcast Studio — Interactive Demo" : "Broadcast Studio"}
-      theme="scdl"
-    >
+    <div className="space-y-3">
+      {guestPassInfo && !demoMode && (
+        <div className="xp-panel border border-[#c89b3c]/60 bg-[#17281e]/90 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/50 text-[10px] font-extrabold uppercase tracking-wider text-[#f0c020] shrink-0">
+              <KeyRound className="w-3 h-3" />
+              <span>Guest Pass</span>
+            </span>
+            <span className="font-bold text-[#f5f2e6] truncate">
+              {guestPassInfo.label}
+            </span>
+            <span className="text-[#a6a89e]">
+              • Expires{" "}
+              <strong className="text-[#f0ede0]">
+                <LocalTimestamp iso={guestPassInfo.expiresAt} />
+              </strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleLeaveGuestSession()}
+            className="xp-btn text-[11px] px-2.5 py-1 text-[#ff857a] shrink-0"
+          >
+            <LogOut className="w-3 h-3" />
+            <span>Leave Session</span>
+          </button>
+        </div>
+      )}
+
+      <RetroWindow
+        title={demoMode ? "Broadcast Studio — Interactive Demo" : "Broadcast Studio"}
+        theme="scdl"
+      >
       <div className="space-y-4">
         {/* Top Mode Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -1563,5 +1612,6 @@ export function BroadcastStudioClient({
         )}
       </div>
     </RetroWindow>
+    </div>
   );
 }

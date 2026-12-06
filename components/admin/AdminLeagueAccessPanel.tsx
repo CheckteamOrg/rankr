@@ -3,13 +3,26 @@
 import React, { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type {
+  BroadcastGuestPass,
   League,
   LeagueAllowedUser,
   LeagueCaster,
   LeagueOperator,
   Profile,
 } from "@/types/database";
-import { Lock, Plus, Radio, Shield, Trash2, Unlock, UserCheck } from "lucide-react";
+import {
+  Check,
+  Copy,
+  KeyRound,
+  Lock,
+  Plus,
+  Radio,
+  Shield,
+  Trash2,
+  Unlock,
+  UserCheck,
+} from "lucide-react";
+import { LocalTimestamp } from "@/components/LocalTimestamp";
 
 interface AdminLeagueAccessPanelProps {
   isSiteAdmin: boolean;
@@ -46,6 +59,13 @@ export function AdminLeagueAccessPanel({
   const [newAllowedLabel, setNewAllowedLabel] = useState("");
   const [newCasterDiscordId, setNewCasterDiscordId] = useState("");
   const [newCasterLabel, setNewCasterLabel] = useState("");
+  const [guestPasses, setGuestPasses] = useState<BroadcastGuestPass[]>([]);
+  const [loadingPasses, setLoadingPasses] = useState(false);
+  const [newPassLabel, setNewPassLabel] = useState("");
+  const [newPassAllLeagues, setNewPassAllLeagues] = useState(false);
+  const [creatingPass, setCreatingPass] = useState(false);
+  const [generatedPassUrl, setGeneratedPassUrl] = useState<string | null>(null);
+  const [copiedPassUrl, setCopiedPassUrl] = useState(false);
 
   useEffect(() => {
     if (!leagues.some((l) => l.id === selectedLeagueId)) {
@@ -55,6 +75,34 @@ export function AdminLeagueAccessPanel({
 
   const activeLeague =
     leagues.find((l) => l.id === selectedLeagueId) ?? leagues[0] ?? null;
+
+  useEffect(() => {
+    if (!activeLeague?.id) {
+      setGuestPasses([]);
+      return;
+    }
+    let cancelled = false;
+    async function loadPasses() {
+      setLoadingPasses(true);
+      try {
+        const res = await fetch(
+          `/api/broadcast/guest-passes?leagueId=${encodeURIComponent(
+            activeLeague!.id
+          )}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as { passes?: BroadcastGuestPass[] };
+        if (!cancelled) setGuestPasses(json.passes ?? []);
+      } finally {
+        if (!cancelled) setLoadingPasses(false);
+      }
+    }
+    void loadPasses();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLeague?.id]);
 
   if (!activeLeague) return null;
 
@@ -115,6 +163,77 @@ export function AdminLeagueAccessPanel({
     }
     onStatusMsg(`Removed broadcast caster ${row.label || row.discord_id}.`);
     await onRefresh();
+  }
+
+  async function handleGenerateGuestPass(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeLeague || creatingPass) return;
+    setCreatingPass(true);
+    setGeneratedPassUrl(null);
+    try {
+      const res = await fetch("/api/broadcast/guest-passes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leagueId: activeLeague.id,
+          label: newPassLabel.trim() || `${activeLeague.short_name || activeLeague.name} Guest Caster`,
+          allLeagues: isSiteAdmin && newPassAllLeagues,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        pass?: BroadcastGuestPass;
+        accessPath?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.pass || !json.accessPath) {
+        onStatusMsg(`Error: ${json?.error ?? "Failed to generate link."}`);
+        return;
+      }
+      const fullUrl =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${json.accessPath}`
+          : json.accessPath;
+      setGeneratedPassUrl(fullUrl);
+      setCopiedPassUrl(false);
+      setNewPassLabel("");
+      setGuestPasses((prev) => [json.pass!, ...prev]);
+      onStatusMsg(`Generated 24-hour broadcast link "${json.pass.label}".`);
+    } finally {
+      setCreatingPass(false);
+    }
+  }
+
+  async function handleRevokeGuestPass(pass: BroadcastGuestPass) {
+    if (
+      !window.confirm(
+        `Revoke temporary broadcast link "${pass.label}"? Anyone using it will lose access immediately.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch("/api/broadcast/guest-passes", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: pass.id }),
+    });
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      onStatusMsg(`Error: ${json?.error ?? "Failed to revoke link."}`);
+      return;
+    }
+    setGuestPasses((prev) => prev.filter((p) => p.id !== pass.id));
+    onStatusMsg(`Revoked broadcast link "${pass.label}".`);
+  }
+
+  async function handleCopyGeneratedPass() {
+    if (!generatedPassUrl) return;
+    try {
+      await navigator.clipboard.writeText(generatedPassUrl);
+      setCopiedPassUrl(true);
+      setTimeout(() => setCopiedPassUrl(false), 1800);
+    } catch {
+      // Clipboard fallback ignored
+    }
   }
 
   async function handleToggleLeagueAllowlist() {
@@ -582,6 +701,134 @@ export function AdminLeagueAccessPanel({
                 </div>
               );
             })
+          )}
+        </div>
+      </div>
+
+      {/* Temporary Broadcast Links (24h — No Discord Sign-In) */}
+      <div className="xp-inset p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>Temporary Broadcast Links ({guestPasses.length})</span>
+          </h3>
+          <span className="text-[10px] text-[#a6a89e]">
+            24-hour reusable links — full shared channel &amp; personal channel access without Discord sign-in
+          </span>
+        </div>
+
+        <form onSubmit={handleGenerateGuestPass} className="flex flex-wrap items-center gap-1.5">
+          <input
+            type="text"
+            value={newPassLabel}
+            onChange={(e) => setNewPassLabel(e.target.value)}
+            placeholder="Label (e.g. Week 6 Guest Caster)"
+            className="flex-1 min-w-[160px] xp-inset px-2 py-1 text-xs"
+          />
+          {isSiteAdmin && (
+            <label className="inline-flex items-center gap-1 text-[11px] text-[#c7c5b8] px-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={newPassAllLeagues}
+                onChange={(e) => setNewPassAllLeagues(e.target.checked)}
+                className="accent-[#f0c020]"
+              />
+              <span>All Leagues</span>
+            </label>
+          )}
+          <button
+            type="submit"
+            disabled={busy || creatingPass}
+            className="xp-btn xp-btn-gold text-xs px-2.5 py-1 font-bold"
+          >
+            <Plus className="w-3 h-3" />
+            <span>{creatingPass ? "Generating..." : "Generate 24h Link"}</span>
+          </button>
+        </form>
+
+        {generatedPassUrl && (
+          <div className="rounded border border-[#f0c020]/60 bg-[#2a2210]/80 p-2.5 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#f0c020]">
+                Copy &amp; Share Privately (Shown Once)
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleCopyGeneratedPass()}
+                className="xp-btn xp-btn-primary text-[11px] px-2 py-0.5"
+              >
+                {copiedPassUrl ? (
+                  <>
+                    <Check className="w-3 h-3" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>Copy Link</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <input
+              type="text"
+              readOnly
+              value={generatedPassUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full xp-inset px-2 py-1 text-[11px] font-mono text-[#f5f2e6]"
+            />
+            <div className="text-[10px] text-[#c7c5b8]">
+              Reusable for 24 hours. Opening the link sets a secure session cookie and redirects to /broadcast with no token in the URL bar.
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-1 max-h-44 overflow-y-auto">
+          {loadingPasses ? (
+            <div className="text-[11px] text-[#a6a89e] py-1">
+              Loading active broadcast links...
+            </div>
+          ) : guestPasses.length === 0 ? (
+            <div className="text-[11px] text-[#a6a89e] py-1">
+              No active temporary broadcast links for {activeLeague.name}.
+            </div>
+          ) : (
+            guestPasses.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/30 border border-white/10 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-[#f0ede0] truncate">
+                      {p.label}
+                    </span>
+                    <span className="px-1 py-0.2 rounded bg-white/10 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
+                      {p.league_id ? activeLeague.short_name || "League" : "All Leagues"}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-[#a6a89e] tabular-nums">
+                    Expires <LocalTimestamp iso={p.expires_at} /> •{" "}
+                    {p.last_used_at ? (
+                      <>
+                        Last used <LocalTimestamp iso={p.last_used_at} />
+                      </>
+                    ) : (
+                      "Unused"
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleRevokeGuestPass(p)}
+                  className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a] shrink-0"
+                  title="Revoke broadcast link immediately"
+                >
+                  Revoke
+                </button>
+              </div>
+            ))
           )}
         </div>
       </div>

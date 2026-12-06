@@ -437,11 +437,24 @@ export interface BroadcastSceneConfig {
   subbedOut?: string[];
 }
 
+export interface BroadcastGuestPass {
+  id: string;
+  league_id: string | null;
+  label: string;
+  token_prefix: string;
+  created_by: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+}
+
 export interface BroadcastChannel {
   id: string;
   slug: string;
   title: string;
-  owner_id: string;
+  owner_id: string | null;
+  guest_pass_id?: string | null;
   league_id: string | null;
   season_id: string | null;
   division_id: string | null;

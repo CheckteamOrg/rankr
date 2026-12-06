@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, ShieldAlert, Sparkles } from "lucide-react";
-import { createClient } from "@/utils/supabase/server";
-import {
-  getCasterLeagueIds,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { createClient, createServiceClient } from "@/utils/supabase/server";
+import { getBroadcastActor } from "@/utils/broadcastAuth";
 import { RetroWindow } from "@/components/RetroWindow";
 import { SignInRequiredWindow } from "@/components/SignInRequiredWindow";
 import { BroadcastStudioClient } from "@/components/broadcast/BroadcastStudioClient";
@@ -27,54 +24,69 @@ export const metadata: Metadata = {
 export default async function BroadcastStudioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; pass?: string }>;
 }) {
-  const [{ tab }, auth, supabase] = await Promise.all([
+  const [{ tab, pass }, actorResult] = await Promise.all([
     searchParams,
-    getServerAuthContext(),
-    createClient(),
+    getBroadcastActor(),
   ]);
+  const { actor, auth, invalidPassCookie } = actorResult;
+  const showExpiredBanner = pass === "expired" || invalidPassCookie;
 
-  if (!auth.user) {
-    return (
-      <div className="space-y-4">
-        <SignInRequiredWindow
-          title="Broadcast Studio"
-          message="Sign in with Discord to access the Rankr Broadcast Control Deck."
-        />
-        <div className="xp-panel p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="text-xs font-extrabold text-[#f0c020] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Want to try it out first?</span>
+  if (!actor) {
+    if (!auth.user) {
+      return (
+        <div className="space-y-4">
+          {showExpiredBanner && (
+            <div className="xp-panel border border-[#ff857a]/60 bg-[#451717]/80 px-4 py-3 text-xs text-[#ffece8] flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 text-[#ff857a] shrink-0 mt-0.5" />
+              <div>
+                <div className="font-extrabold text-[#ff857a]">
+                  Broadcast Link Expired or Revoked
+                </div>
+                <p className="text-[#f0ede0]/90 mt-0.5">
+                  Ask a League Admin or Operator for a fresh 24-hour broadcast link, or sign in with Discord below.
+                </p>
+              </div>
             </div>
-            <p className="text-xs text-[#a6a89e]">
-              Launch the interactive Broadcast Studio demo with real league stats — no sign-in required and nothing is saved.
-            </p>
+          )}
+          <SignInRequiredWindow
+            title="Broadcast Studio"
+            message="Sign in with Discord or open a temporary 24-hour broadcast link to access the Rankr Broadcast Control Deck."
+          />
+          <div className="xp-panel p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-extrabold text-[#f0c020] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Want to try it out first?</span>
+              </div>
+              <p className="text-xs text-[#a6a89e]">
+                Launch the interactive Broadcast Studio demo with real league stats — no sign-in required and nothing is saved.
+              </p>
+            </div>
+            <Link
+              href="/broadcast/demo"
+              className="xp-btn xp-btn-primary text-xs shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Try Interactive Demo</span>
+            </Link>
           </div>
-          <Link
-            href="/broadcast/demo"
-            className="xp-btn xp-btn-primary text-xs shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Try Interactive Demo</span>
-          </Link>
         </div>
-      </div>
-    );
-  }
+      );
+    }
 
-  const casterAccess = await getCasterLeagueIds(supabase, auth.discordId, auth);
-  if (!casterAccess.hasCasterAccess) {
     return (
       <RetroWindow title="Broadcast Studio" theme="scdl">
         <div className="py-10 px-4 text-center space-y-3">
           <ShieldAlert className="w-9 h-9 mx-auto text-[#f0c020]" />
           <h1 className="text-base font-extrabold text-[#f0ede0]">
-            Caster Access Required
+            {showExpiredBanner
+              ? "Broadcast Link Expired or Revoked"
+              : "Caster Access Required"}
           </h1>
           <p className="text-xs text-[#a6a89e] max-w-md mx-auto">
-            Ask a League Admin or Operator to add your Discord ID to Broadcast Casters in League Access.
+            Ask a League Admin or Operator to add your Discord ID to Broadcast Casters or send you a fresh 24-hour broadcast link.
           </p>
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
             <Link
@@ -94,21 +106,28 @@ export default async function BroadcastStudioPage({
     );
   }
 
-  let channelQuery = supabase
+  const db =
+    actor.kind === "guest_pass" ? createServiceClient() : await createClient();
+
+  let channelQuery = db
     .from("broadcast_channels")
     .select("*")
     .order("updated_at", { ascending: false });
 
-  if (!auth.isAdmin) {
-    const orParts = [`owner_id.eq.${auth.user.id}`];
-    if (auth.operatorLeagueIds.length > 0) {
-      orParts.push(`league_id.in.(${auth.operatorLeagueIds.join(",")})`);
+  if (!actor.isAdmin) {
+    const orParts = [
+      actor.kind === "user"
+        ? `owner_id.eq.${actor.userId}`
+        : `guest_pass_id.eq.${actor.guestPassId}`,
+    ];
+    if (actor.operatorLeagueIds.length > 0) {
+      orParts.push(`league_id.in.(${actor.operatorLeagueIds.join(",")})`);
     }
-    if (casterAccess.isAllLeagues) {
+    if (actor.isAllLeagues) {
       orParts.push("is_shared.eq.true");
-    } else if (casterAccess.leagueIds.length > 0) {
+    } else if (actor.casterLeagueIds.length > 0) {
       orParts.push(
-        `and(is_shared.eq.true,league_id.in.(${casterAccess.leagueIds.join(",")}))`
+        `and(is_shared.eq.true,league_id.in.(${actor.casterLeagueIds.join(",")}))`
       );
       orParts.push("and(is_shared.eq.true,league_id.is.null)");
     }
@@ -118,14 +137,14 @@ export default async function BroadcastStudioPage({
   const [channelsRes, seasonsRes, divisionsRes, teamsRes, matchesRes] =
     await Promise.all([
       channelQuery,
-      supabase
+      db
         .from("seasons")
         .select("*")
         .eq("is_active", true)
         .order("created_at", { ascending: false }),
-      supabase.from("divisions").select("*").order("name"),
-      supabase.from("teams").select("*").order("default_order", { ascending: true }),
-      supabase
+      db.from("divisions").select("*").order("name"),
+      db.from("teams").select("*").order("default_order", { ascending: true }),
+      db
         .from("season_matches")
         .select("*")
         .order("scheduled_at", { ascending: true, nullsFirst: false })
@@ -134,9 +153,9 @@ export default async function BroadcastStudioPage({
     ]);
 
   const allSeasons = (seasonsRes.data ?? []) as Season[];
-  const scopedSeasons = casterAccess.isAllLeagues
+  const scopedSeasons = actor.isAllLeagues
     ? allSeasons
-    : allSeasons.filter((s) => casterAccess.leagueIds.includes(s.league_id));
+    : allSeasons.filter((s) => actor.casterLeagueIds.includes(s.league_id));
 
   const seasonIdSet = new Set(scopedSeasons.map((s) => s.id));
   const scopedDivisions = ((divisionsRes.data ?? []) as Division[]).filter((d) =>
@@ -160,8 +179,17 @@ export default async function BroadcastStudioPage({
       teams={scopedTeams}
       upcomingMatches={scopedMatches}
       defaultTab={tab === "guide" ? "guide" : "deck"}
-      isAdmin={auth.isAdmin}
-      operatorLeagueIds={auth.operatorLeagueIds}
+      isAdmin={actor.isAdmin}
+      operatorLeagueIds={actor.operatorLeagueIds}
+      guestPassInfo={
+        actor.kind === "guest_pass"
+          ? {
+              id: actor.guestPassId,
+              label: actor.label,
+              expiresAt: actor.expiresAt,
+            }
+          : null
+      }
     />
   );
 }
