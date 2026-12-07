@@ -910,7 +910,7 @@ export function AdminDashboard({
   function revalidateStatsCache(opts?: {
     seasonId?: string | null;
     scope?: "settings" | "content";
-  }) {
+  }): Promise<void> {
     const payload: Record<string, string> = {};
     if (opts?.scope) {
       payload.scope = opts.scope;
@@ -918,11 +918,13 @@ export function AdminDashboard({
       const targetSeasonId = opts?.seasonId ?? selectedSeasonId;
       if (targetSeasonId) payload.seasonId = targetSeasonId;
     }
-    fetch("/api/admin/revalidate-stats", {
+    return fetch("/api/admin/revalidate-stats", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    }).catch(() => {});
+    })
+      .then(() => undefined)
+      .catch(() => undefined);
   }
 
   async function handleSaveTeam(team: Team) {

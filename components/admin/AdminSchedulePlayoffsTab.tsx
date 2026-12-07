@@ -46,7 +46,7 @@ interface AdminSchedulePlayoffsTabProps {
     divisionName: string,
     bracket: DivisionPlayoffBracket | null
   ) => Promise<void>;
-  onRevalidate: () => void;
+  onRevalidate: () => void | Promise<void>;
   onRefresh: () => Promise<void>;
   onStatusMsg: (msg: string) => void;
 }
@@ -317,7 +317,7 @@ export function AdminSchedulePlayoffsTab({
       onStatusMsg(
         `Generated ${rows.length} regular-season matches for ${divName}.`
       );
-      onRevalidate();
+      await onRevalidate();
       await onRefresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to generate schedule";
@@ -367,6 +367,7 @@ export function AdminSchedulePlayoffsTab({
       setNewTeamAId("");
       setNewTeamBId("");
       onStatusMsg(`Added ${label} match.`);
+      await onRevalidate();
       await onRefresh();
     } catch (err) {
       onStatusMsg(
@@ -394,6 +395,7 @@ export function AdminSchedulePlayoffsTab({
     if (error) {
       onStatusMsg(`Error: ${error.message}`);
     } else {
+      await onRevalidate();
       await onRefresh();
     }
     setLocalBusy(false);
@@ -416,6 +418,7 @@ export function AdminSchedulePlayoffsTab({
       if (error) {
         onStatusMsg(`Error: ${error.message}`);
       } else {
+        await onRevalidate();
         await onRefresh();
       }
     } finally {
@@ -568,6 +571,7 @@ export function AdminSchedulePlayoffsTab({
       onStatusMsg(`Error: ${error.message}`);
     } else {
       onStatusMsg("Deleted scheduled match.");
+      await onRevalidate();
       await onRefresh();
     }
     setLocalBusy(false);
@@ -670,7 +674,7 @@ export function AdminSchedulePlayoffsTab({
           if (error) throw new Error(error.message);
         }
         onStatusMsg(`Restored ${restoreRows.length} scheduled matches.`);
-        onRevalidate();
+        await onRevalidate();
         await onRefresh();
       }
     } catch (err) {
@@ -852,6 +856,7 @@ export function AdminSchedulePlayoffsTab({
                       onStatusMsg(
                         `Synced round dates & formats from ${srcDiv?.name ?? "division"} into ${divName}.`
                       );
+                      await onRevalidate();
                       await onRefresh();
                     } catch (err) {
                       onStatusMsg(
@@ -885,6 +890,7 @@ export function AdminSchedulePlayoffsTab({
                     onStatusMsg(
                       `Copied ${copyRows.length} match slots from ${srcDiv?.name ?? "division"} into ${divName} (assign teams below).`
                     );
+                    await onRevalidate();
                     await onRefresh();
                   } catch (err) {
                     onStatusMsg(
