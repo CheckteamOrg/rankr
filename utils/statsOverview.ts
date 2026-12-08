@@ -37,6 +37,11 @@ export interface CompactSheetDashboardData {
   rowCount: number;
   matchCount: number;
   unrosteredPlayers?: SheetSyncSummary["unrosteredPlayers"];
+  missingDraftGames?: SheetSyncSummary["missingDraftGames"];
+  incompleteDataGames?: SheetSyncSummary["incompleteDataGames"];
+  draftIntegrityIssues?: SheetSyncSummary["draftIntegrityIssues"];
+  activeOverrideGameIds?: string[];
+  bouncedBackGameIds?: string[];
   precomputed: PrecomputedSheetDashboardMeta;
 }
 
@@ -571,6 +576,11 @@ export function compactSheetSummaryForDashboard(
     rowCount: sheetSummary.rowCount,
     matchCount: sheetSummary.matchCount,
     unrosteredPlayers: sheetSummary.unrosteredPlayers,
+    missingDraftGames: sheetSummary.missingDraftGames,
+    incompleteDataGames: sheetSummary.incompleteDataGames,
+    draftIntegrityIssues: sheetSummary.draftIntegrityIssues,
+    activeOverrideGameIds: sheetSummary.activeOverrideGameIds ?? [],
+    bouncedBackGameIds: sheetSummary.bouncedBackGameIds ?? [],
     precomputed,
   };
 }

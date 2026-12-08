@@ -33,6 +33,7 @@ import {
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
+import type { RefreshSyncReport } from "@/components/stats/StatsAdminControls";
 const StatsAdminControls = dynamic(
   () =>
     import("@/components/stats/StatsAdminControls").then(
@@ -150,6 +151,8 @@ interface StatsDashboardProps {
     incompleteDataGames?: IncompleteDataGame[];
     draftIntegrityIssues?: DraftIntegrityIssue[];
     playoffSeries?: PlayoffSeriesMatchup[];
+    activeOverrideGameIds?: string[];
+    bouncedBackGameIds?: string[];
     fetchedAt: string;
     rowCount: number;
     matchCount: number;
@@ -265,6 +268,8 @@ export function StatsDashboard({
     incompleteDataGames: IncompleteDataGame[];
     draftIntegrityIssues: DraftIntegrityIssue[];
     playoffSeries: PlayoffSeriesMatchup[];
+    activeOverrideGameIds?: string[];
+    bouncedBackGameIds?: string[];
     fetchedAt: string;
     rowCount: number;
     matchCount: number;
@@ -279,12 +284,16 @@ export function StatsDashboard({
           incompleteDataGames: initialSheetData.incompleteDataGames ?? [],
           draftIntegrityIssues: initialSheetData.draftIntegrityIssues ?? [],
           playoffSeries: initialSheetData.playoffSeries ?? [],
+          activeOverrideGameIds: initialSheetData.activeOverrideGameIds ?? [],
+          bouncedBackGameIds: initialSheetData.bouncedBackGameIds ?? [],
         }
       : null
   );
   const [includeSubs, setIncludeSubs] = useState(false);
   const [sheetLoading, setSheetLoading] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
+  const [lastRefreshReport, setLastRefreshReport] =
+    useState<RefreshSyncReport | null>(null);
   const [importingDrafts, setImportingDrafts] = useState(false);
   const [draftImportResult, setDraftImportResult] =
     useState<DraftImportSummary | null>(null);
@@ -294,6 +303,7 @@ export function StatsDashboard({
   const [noticeDraft, setNoticeDraft] = useState<string>(
     initialStatsNotice ?? ""
   );
+  const [noticeSuccess, setNoticeSuccess] = useState<string | null>(null);
   const [savingNotice, setSavingNotice] = useState(false);
   const [noticeError, setNoticeError] = useState<string | null>(null);
   const [showIncompleteDetails, setShowIncompleteDetails] = useState(false);
@@ -476,6 +486,9 @@ export function StatsDashboard({
 
   async function loadSheetStats(force = false) {
     if (!force && sheetData) return;
+    const prevGames = sheetData?.matchCount ?? 0;
+    const prevRows = sheetData?.rowCount ?? 0;
+    const prevIncomplete = sheetData?.incompleteDataGames.length ?? 0;
     setSheetLoading(true);
     setSheetError(null);
     try {
@@ -495,6 +508,8 @@ export function StatsDashboard({
         incompleteDataGames?: IncompleteDataGame[];
         draftIntegrityIssues?: DraftIntegrityIssue[];
         playoffSeries?: PlayoffSeriesMatchup[];
+        activeOverrideGameIds?: string[];
+        bouncedBackGameIds?: string[];
         fetchedAt?: string;
         rowCount?: number;
         matchCount?: number;
@@ -503,6 +518,12 @@ export function StatsDashboard({
       if (!res.ok || !json.players || !json.teams) {
         throw new Error(json.error || `Sheet load failed (${res.status})`);
       }
+      const nextGames = json.matchCount ?? 0;
+      const nextRows = json.rowCount ?? 0;
+      const nextIncomplete = json.incompleteDataGames?.length ?? 0;
+      const nextFetchedAt = json.fetchedAt ?? new Date().toISOString();
+      const nextActiveOverrides = json.activeOverrideGameIds ?? [];
+      const nextBouncedBack = json.bouncedBackGameIds ?? [];
       setSheetData({
         players: json.players,
         subPlayers: json.subPlayers ?? [],
@@ -512,11 +533,26 @@ export function StatsDashboard({
         incompleteDataGames: json.incompleteDataGames ?? [],
         draftIntegrityIssues: json.draftIntegrityIssues ?? [],
         playoffSeries: json.playoffSeries ?? [],
-        fetchedAt: json.fetchedAt ?? new Date().toISOString(),
-        rowCount: json.rowCount ?? 0,
-        matchCount: json.matchCount ?? 0,
+        activeOverrideGameIds: nextActiveOverrides,
+        bouncedBackGameIds: nextBouncedBack,
+        fetchedAt: nextFetchedAt,
+        rowCount: nextRows,
+        matchCount: nextGames,
         precomputed: json.precomputed,
       });
+      if (force) {
+        setLastRefreshReport({
+          refreshedAt: nextFetchedAt,
+          prevGames,
+          nextGames,
+          prevRows,
+          nextRows,
+          prevIncomplete,
+          nextIncomplete,
+          activeOverridesCount: nextActiveOverrides.length,
+          bouncedBackCount: nextBouncedBack.length,
+        });
+      }
     } catch (err) {
       setSheetError(
         err instanceof Error ? err.message : "Failed to load SCDL sheet stats"
@@ -735,6 +771,7 @@ export function StatsDashboard({
   async function saveStatsNotice(nextNotice: string | null) {
     setSavingNotice(true);
     setNoticeError(null);
+    setNoticeSuccess(null);
     try {
       const res = await fetch("/api/admin/stats-notice", {
         method: "POST",
@@ -748,8 +785,14 @@ export function StatsDashboard({
       if (!res.ok) {
         throw new Error(json.error || `Failed (${res.status})`);
       }
-      setStatsNotice(json.statsNotice ?? null);
-      setNoticeDraft(json.statsNotice ?? "");
+      const saved = json.statsNotice ?? null;
+      setStatsNotice(saved);
+      setNoticeDraft(saved ?? "");
+      setNoticeSuccess(
+        saved
+          ? "Published live broadcast banner to /stats."
+          : "Cleared broadcast notice — banner is now hidden from /stats."
+      );
     } catch (err) {
       setNoticeError(
         err instanceof Error ? err.message : "Failed to save stats notice"
@@ -880,6 +923,8 @@ export function StatsDashboard({
           sheetLoading={sheetLoading}
           sheetError={sheetError}
           setSheetError={setSheetError}
+          lastRefreshReport={lastRefreshReport}
+          onDismissRefreshReport={() => setLastRefreshReport(null)}
           importingDrafts={importingDrafts}
           draftImportResult={draftImportResult}
           setDraftImportResult={setDraftImportResult}
@@ -891,6 +936,8 @@ export function StatsDashboard({
           setNoticeDraft={setNoticeDraft}
           savingNotice={savingNotice}
           noticeError={noticeError}
+          noticeSuccess={noticeSuccess}
+          onDismissNoticeSuccess={() => setNoticeSuccess(null)}
           onOpenUnrosteredModal={() => setShowUnrosteredModal(true)}
           onImportMissingDrafts={() => void handleImportMissingDrafts()}
           onRefreshSheet={() => void loadSheetStats(true)}

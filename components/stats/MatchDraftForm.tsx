@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Check, ClipboardPaste, Copy, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ClipboardPaste, Copy, X } from "lucide-react";
 import { getChampionIconUrl } from "@/utils/riotApi";
 
 const DRAFTER_EXTRACTOR_SNIPPET = `(() => {
@@ -217,9 +217,16 @@ function ChampionMultiInput({
   );
 }
 
+export interface MatchDraftPrefill {
+  gameId: string;
+  matchLabel?: string;
+  sourceUrl?: string;
+}
+
 interface MatchDraftFormProps {
   seasonId: string | null;
   ddVersion: string;
+  prefillGame?: MatchDraftPrefill | null;
   onSaved: () => void;
   onError: (msg: string) => void;
 }
@@ -227,6 +234,7 @@ interface MatchDraftFormProps {
 export function MatchDraftForm({
   seasonId,
   ddVersion,
+  prefillGame,
   onSaved,
   onError,
 }: MatchDraftFormProps) {
@@ -243,6 +251,14 @@ export function MatchDraftForm({
   const [copiedExtractor, setCopiedExtractor] = useState(false);
   const [pasteJson, setPasteJson] = useState("");
   const [pasteFeedback, setPasteFeedback] = useState<string | null>(null);
+  const [savedReceipt, setSavedReceipt] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!prefillGame) return;
+    if (prefillGame.gameId) setGameId(prefillGame.gameId);
+    if (prefillGame.sourceUrl) setSourceUrl(prefillGame.sourceUrl);
+    setSavedReceipt(null);
+  }, [prefillGame]);
 
   const champLookup = useMemo(() => {
     const map = new Map<string, string>();
@@ -355,15 +371,22 @@ export function MatchDraftForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setSavedReceipt(null);
+    const submittedGameId = gameId.trim();
+    const submittedBlue = blueTeam.trim();
+    const submittedRed = redTeam.trim();
+    const bCount = blueBans.length;
+    const rCount = redBans.length;
+    const pCount = bluePicks.length + redPicks.length;
     try {
       const res = await fetch("/api/admin/scdl-sheet-stats", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          gameId: gameId.trim(),
+          gameId: submittedGameId,
           seasonId,
-          blueTeam: blueTeam.trim(),
-          redTeam: redTeam.trim(),
+          blueTeam: submittedBlue,
+          redTeam: submittedRed,
           blueBans,
           redBans,
           bluePicks,
@@ -383,6 +406,9 @@ export function MatchDraftForm({
         setRedBans([]);
         setBluePicks([]);
         setRedPicks([]);
+        setSavedReceipt(
+          `Saved draft for Game ${submittedGameId} (${submittedBlue} vs ${submittedRed} · ${bCount} Blue bans, ${rCount} Red bans, ${pCount} picks). Recovery snapshot saved & /stats refreshed.`
+        );
         onSaved();
       }
     } finally {
@@ -391,142 +417,200 @@ export function MatchDraftForm({
   }
 
   return (
-    <details className="xp-inset p-2.5 text-xs">
-      <summary className="cursor-pointer font-bold text-[#f0c020] select-none">
-        + Add / Update Match Draft (public.match_drafts)
-      </summary>
-
-      {/* Zero-bot-check drafter.lol DOM extractor + JSON paste */}
-      <div className="mt-2.5 p-2 rounded bg-black/35 border border-white/10 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold text-[#c7c5b8]">
-            Quick Import from drafter.lol (runs in your browser — no bot-check):
-          </span>
-          <button
-            type="button"
-            onClick={handleCopyExtractor}
-            className="xp-btn text-[11px] !px-2 !py-0.5"
-            title="Open the drafter.lol link in Chrome, open DevTools Console, paste & press Enter, then paste the copied JSON below"
-          >
-            {copiedExtractor ? (
-              <>
-                <Check className="w-3 h-3 text-[#7cd438]" />
-                <span>Copied Script!</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3 h-3" />
-                <span>Copy Extractor Script</span>
-              </>
-            )}
-          </button>
+    <div className="space-y-3 text-xs">
+      {/* Collapsed-by-default drafter.lol helper */}
+      <details className="p-2.5 rounded bg-black/35 border border-white/10">
+        <summary className="cursor-pointer text-[11px] font-bold text-[#c7c5b8] select-none">
+          Optional: Quick Auto-Fill from drafter.lol (3-step browser helper)
+        </summary>
+        <div className="mt-2 space-y-2">
+          <ol className="list-decimal pl-4 text-[11px] text-[#a6a89e] space-y-0.5">
+            <li>Click <strong>Copy Extractor Script</strong> below.</li>
+            <li>Open the drafter.lol link in Chrome, press <code>F12</code> → Console, paste, and press Enter.</li>
+            <li>Paste the copied JSON below and click <strong>Auto-Fill Form</strong>.</li>
+          </ol>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleCopyExtractor}
+              className="xp-btn text-[11px] !px-2.5 !py-1 shrink-0"
+            >
+              {copiedExtractor ? (
+                <>
+                  <Check className="w-3 h-3 text-[#7cd438]" />
+                  <span>Copied Script!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  <span>Copy Extractor Script</span>
+                </>
+              )}
+            </button>
+            <input
+              type="text"
+              value={pasteJson}
+              onChange={(e) => setPasteJson(e.target.value)}
+              placeholder='Paste extractor JSON here ({"blueTeam":...})'
+              className="flex-1 min-w-[200px] xp-inset px-2 py-1 text-[11px]"
+            />
+            <button
+              type="button"
+              onClick={handleApplyPastedJson}
+              disabled={!pasteJson.trim()}
+              className="xp-btn text-[11px] !px-2.5 !py-1 disabled:opacity-50"
+            >
+              <ClipboardPaste className="w-3 h-3" />
+              <span>Auto-Fill Form</span>
+            </button>
+          </div>
+          {pasteFeedback && (
+            <div className="text-[11px] text-[#f0c020]">{pasteFeedback}</div>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input
-            type="text"
-            value={pasteJson}
-            onChange={(e) => setPasteJson(e.target.value)}
-            placeholder='Paste extractor JSON here ({"blueTeam":...})'
-            className="flex-1 min-w-[200px] xp-inset px-2 py-1 text-[11px]"
-          />
-          <button
-            type="button"
-            onClick={handleApplyPastedJson}
-            disabled={!pasteJson.trim()}
-            className="xp-btn text-[11px] !px-2.5 !py-1 disabled:opacity-50"
-          >
-            <ClipboardPaste className="w-3 h-3" />
-            <span>Auto-Fill</span>
-          </button>
-        </div>
-        {pasteFeedback && (
-          <div className="text-[11px] text-[#f0c020]">{pasteFeedback}</div>
-        )}
-      </div>
+      </details>
 
       {integrityErrors.length > 0 && (
-        <div className="mt-2 p-2 rounded bg-[#451717] border border-[#9e3535] text-[11px] text-[#ff857a] font-bold flex items-center gap-1.5">
+        <div className="p-2 rounded bg-[#451717] border border-[#9e3535] text-[11px] text-[#ff857a] font-bold flex items-center gap-1.5">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           <span>{integrityErrors.join(" • ")}</span>
         </div>
       )}
 
+      {savedReceipt && (
+        <div className="p-2.5 rounded bg-[#143320]/90 border border-[#3a804d] text-[11px] text-[#7cd438] flex items-center justify-between gap-2 font-bold">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{savedReceipt}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSavedReceipt(null)}
+            className="text-[#a6a89e] hover:text-white text-[10px] shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2.5"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
       >
-        {/* Row 1: Blue Team (left), Red Team (middle), Game ID (right) */}
-        <input
-          name="blueTeam"
-          required
-          value={blueTeam}
-          onChange={(e) => setBlueTeam(e.target.value)}
-          placeholder="Blue Team Name"
-          className="xp-inset px-2 py-1 text-xs"
-        />
-        <input
-          name="redTeam"
-          required
-          value={redTeam}
-          onChange={(e) => setRedTeam(e.target.value)}
-          placeholder="Red Team Name"
-          className="xp-inset px-2 py-1 text-xs"
-        />
-        <input
-          name="gameId"
-          required
-          value={gameId}
-          onChange={(e) => setGameId(e.target.value)}
-          placeholder="Game ID (e.g. 5680632994)"
-          className="xp-inset px-2 py-1 text-xs"
-        />
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+            Blue Team *
+          </label>
+          <input
+            name="blueTeam"
+            required
+            value={blueTeam}
+            onChange={(e) => setBlueTeam(e.target.value)}
+            placeholder="e.g. Checkmates"
+            className="w-full xp-inset px-2 py-1 text-xs"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+            Red Team *
+          </label>
+          <input
+            name="redTeam"
+            required
+            value={redTeam}
+            onChange={(e) => setRedTeam(e.target.value)}
+            placeholder="e.g. Catboys"
+            className="w-full xp-inset px-2 py-1 text-xs"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+            Game ID *
+          </label>
+          <input
+            name="gameId"
+            required
+            value={gameId}
+            onChange={(e) => setGameId(e.target.value)}
+            placeholder="e.g. 5693579634"
+            className="w-full xp-inset px-2 py-1 text-xs font-mono"
+          />
+        </div>
 
-        {/* Row 2: Blue Bans (left), Red Bans (middle), Draft URL (right) */}
-        <ChampionMultiInput
-          label="Blue Bans (B1-B5)"
-          value={blueBans}
-          onChange={setBlueBans}
-          allChampions={allChampions}
-          ddVersion={ddVersion}
-        />
-        <ChampionMultiInput
-          label="Red Bans (R1-R5)"
-          value={redBans}
-          onChange={setRedBans}
-          allChampions={allChampions}
-          ddVersion={ddVersion}
-        />
-        <input
-          name="sourceUrl"
-          value={sourceUrl}
-          onChange={(e) => setSourceUrl(e.target.value)}
-          placeholder="Draft URL (optional)"
-          className="xp-inset px-2 py-1 text-xs"
-        />
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6fb1fc]">
+            Blue Bans (B1–B5)
+          </label>
+          <ChampionMultiInput
+            label="Add Blue ban..."
+            value={blueBans}
+            onChange={setBlueBans}
+            allChampions={allChampions}
+            ddVersion={ddVersion}
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#ff857a]">
+            Red Bans (R1–R5)
+          </label>
+          <ChampionMultiInput
+            label="Add Red ban..."
+            value={redBans}
+            onChange={setRedBans}
+            allChampions={allChampions}
+            ddVersion={ddVersion}
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+            Draft URL (Optional)
+          </label>
+          <input
+            name="sourceUrl"
+            value={sourceUrl}
+            onChange={(e) => setSourceUrl(e.target.value)}
+            placeholder="https://drafter.lol/..."
+            className="w-full xp-inset px-2 py-1 text-xs"
+          />
+        </div>
 
-        {/* Row 3: Blue Picks (left), Red Picks (middle), Save button (right) */}
-        <ChampionMultiInput
-          label="Blue Picks (B1-B5 in order)"
-          value={bluePicks}
-          onChange={setBluePicks}
-          allChampions={allChampions}
-          ddVersion={ddVersion}
-        />
-        <ChampionMultiInput
-          label="Red Picks (R1-R5 in order)"
-          value={redPicks}
-          onChange={setRedPicks}
-          allChampions={allChampions}
-          ddVersion={ddVersion}
-        />
-        <button
-          type="submit"
-          disabled={saving || integrityErrors.length > 0}
-          className="xp-btn xp-btn-primary text-xs justify-center disabled:opacity-50"
-        >
-          {saving ? "Saving..." : "Save Draft to DB"}
-        </button>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6fb1fc]">
+            Blue Picks (B1–B5)
+          </label>
+          <ChampionMultiInput
+            label="Add Blue pick..."
+            value={bluePicks}
+            onChange={setBluePicks}
+            allChampions={allChampions}
+            ddVersion={ddVersion}
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#ff857a]">
+            Red Picks (R1–R5)
+          </label>
+          <ChampionMultiInput
+            label="Add Red pick..."
+            value={redPicks}
+            onChange={setRedPicks}
+            allChampions={allChampions}
+            ddVersion={ddVersion}
+          />
+        </div>
+        <div className="flex flex-col justify-end space-y-1">
+          <span className="text-[10px] text-[#a6a89e]">
+            Auto-snapshots before saving &amp; refreshes /stats.
+          </span>
+          <button
+            type="submit"
+            disabled={saving || integrityErrors.length > 0}
+            className="xp-btn xp-btn-primary text-xs justify-center disabled:opacity-50"
+          >
+            {saving ? "Snapshotting & Saving Draft..." : "Save Draft Override"}
+          </button>
+        </div>
       </form>
-    </details>
+    </div>
   );
 }

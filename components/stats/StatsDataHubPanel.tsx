@@ -21,6 +21,8 @@ interface StatsDataHubPanelProps {
   seasonName: string;
   statsProvider?: "google_sheet" | "supabase_native" | "none";
   ddVersion: string;
+  mode?: "all" | "match_import" | "backup_restore";
+  onGoToSafety?: () => void;
   onDataChanged: () => void;
   onError: (msg: string) => void;
 }
@@ -52,7 +54,78 @@ interface ParsedManualRow {
   cs: number;
   damage_dealt: number;
   vision_score: number;
+  double_kills?: number;
+  triple_kills?: number;
+  quadra_kills?: number;
+  penta_kills?: number;
+  solo_kills?: number;
+  first_blood?: boolean;
+  team_kills?: number;
+  damage_taken?: number;
+  damage_mitigated?: number;
+  cc_score?: number;
+  wards_placed?: number;
+  wards_destroyed?: number;
+  control_wards_bought?: number;
+  damage_to_objectives?: number;
+  damage_to_turrets?: number;
+  dragons?: number;
+  barons?: number;
+  largest_killing_spree?: number;
+  gold_diff_15?: number;
+  turret_plates?: number;
+  objectives_stolen?: number;
+  question_pings?: number;
+  flash_key?: "D" | "F" | null;
+  gold_at_10?: number | null;
+  gold_at_15?: number | null;
+  gold_at_20?: number | null;
+  cs_at_10?: number | null;
+  cs_at_15?: number | null;
+  cs_diff_15?: number | null;
+  xp_diff_15?: number | null;
+  source?: string;
   row_order: number;
+}
+
+interface ManualImportReport {
+  insertedCount: number;
+  gamesCount: number;
+  newGamesCount: number;
+  replacedGamesCount: number;
+  replacedGameIds: string[];
+  inBatchDeduplicatedCount: number;
+  skippedRows: { row: number; reason: string }[];
+  mappedColumnsCount: number;
+  extraneousColumns: string[];
+  snapshotSaved: boolean;
+  snapshotLabel: string;
+}
+
+function parseDurationSeconds(raw: string): number {
+  const s = raw.trim();
+  if (!s) return 0;
+  if (s.includes(":")) {
+    const parts = s.split(":").map((p) => Number(p));
+    if (parts.every((n) => Number.isFinite(n))) {
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+    }
+  }
+  const n = Number(s.replace(/[%,$]/g, ""));
+  return Number.isFinite(n) ? Math.round(n) : 0;
+}
+
+function parseOptInt(raw: string): number | null {
+  const s = raw.replace(/[%,$]/g, "").trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+function parseBoolLoose(raw: string): boolean {
+  const s = raw.trim().toLowerCase();
+  return s === "1" || s === "true" || s === "w" || s === "win" || s === "yes";
 }
 
 function splitCsvLine(line: string, delim: string): string[] {
@@ -79,10 +152,18 @@ export function StatsDataHubPanel({
   seasonName,
   statsProvider = "google_sheet",
   ddVersion,
+  mode = "all",
+  onGoToSafety,
   onDataChanged,
   onError,
 }: StatsDataHubPanelProps) {
-  const [activeTab, setActiveTab] = useState<DataHubTab>("riot_id");
+  const defaultTab: DataHubTab =
+    mode === "backup_restore"
+      ? "backup_restore"
+      : statsProvider === "google_sheet"
+      ? "manual_csv"
+      : "riot_id";
+  const [activeTab, setActiveTab] = useState<DataHubTab>(defaultTab);
 
   // Tab 1: Riot Match ID
   const [riotMatchId, setRiotMatchId] = useState("");
@@ -95,7 +176,7 @@ export function StatsDataHubPanel({
   const [rawInput, setRawInput] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [uploadingManual, setUploadingManual] = useState(false);
-  const [manualSuccess, setManualSuccess] = useState<string | null>(null);
+  const [manualReport, setManualReport] = useState<ManualImportReport | null>(null);
   const [manualError, setManualError] = useState<string | null>(null);
 
   // Tab 4: Stats Backup & Restore
@@ -130,10 +211,10 @@ export function StatsDataHubPanel({
   }, [seasonId]);
 
   useEffect(() => {
-    if (activeTab === "backup_restore" && seasonId) {
+    if ((activeTab === "backup_restore" || mode === "backup_restore") && seasonId) {
       void loadStatsSnapshots();
     }
-  }, [activeTab, seasonId, loadStatsSnapshots]);
+  }, [activeTab, mode, seasonId, loadStatsSnapshots]);
 
   async function handleCreateStatsBackup() {
     if (!seasonId) return;
@@ -229,16 +310,27 @@ export function StatsDataHubPanel({
     rows: ParsedManualRow[];
     gamesCount: number;
     duplicateWarnings: string[];
+    skippedRows: { line: number; reason: string }[];
+    mappedColumns: string[];
+    extraneousColumns: string[];
     error: string | null;
   }>(() => {
+    const empty = {
+      rows: [],
+      gamesCount: 0,
+      duplicateWarnings: [],
+      skippedRows: [],
+      mappedColumns: [],
+      extraneousColumns: [],
+      error: null,
+    };
     const text = rawInput.trim();
-    if (!text) {
-      return { rows: [], gamesCount: 0, duplicateWarnings: [], error: null };
-    }
+    if (!text) return empty;
 
     const rows: ParsedManualRow[] = [];
     const seenKeys = new Set<string>();
     const duplicateWarnings: string[] = [];
+    const skippedRows: { line: number; reason: string }[] = [];
 
     if (text.startsWith("{") || text.startsWith("[")) {
       try {
@@ -254,9 +346,7 @@ export function StatsDataHubPanel({
           const gameId = String(info?.gameId ?? m?.metadata?.matchId ?? "");
           if (!gameId || !Array.isArray(info?.participants)) {
             return {
-              rows: [],
-              gamesCount: 0,
-              duplicateWarnings: [],
+              ...empty,
               error:
                 "Invalid Riot Match-V5 JSON: expected an object with info.participants and a gameId/matchId.",
             };
@@ -266,13 +356,19 @@ export function StatsDataHubPanel({
             const playerName = p.riotIdGameName
               ? `${String(p.riotIdGameName)}#${String(p.riotIdTagline || "NA1")}`
               : String(p.summonerName || "");
-            if (!playerName) return;
+            if (!playerName) {
+              skippedRows.push({ line: idx + 1, reason: "Missing player name in JSON" });
+              return;
+            }
             const key = `${gameId}::${playerName.toLowerCase()}`;
             if (seenKeys.has(key)) {
               duplicateWarnings.push(`${playerName} in Game ${gameId}`);
             } else {
               seenKeys.add(key);
             }
+            const ch = (p.challenges ?? {}) as Record<string, unknown>;
+            const s1 = Number(p.summoner1Id ?? 0);
+            const s2 = Number(p.summoner2Id ?? 0);
             rows.push({
               game_id: gameId,
               match_label: String(info.gameName || gameId),
@@ -294,6 +390,28 @@ export function StatsDataHubPanel({
                 Number(p.neutralMinionsKilled ?? 0),
               damage_dealt: Number(p.totalDamageDealtToChampions ?? 0),
               vision_score: Number(p.visionScore ?? 0),
+              double_kills: Number(p.doubleKills ?? 0),
+              triple_kills: Number(p.tripleKills ?? 0),
+              quadra_kills: Number(p.quadraKills ?? 0),
+              penta_kills: Number(p.pentaKills ?? 0),
+              solo_kills: Number(ch.soloKills ?? 0),
+              first_blood: Boolean(p.firstBloodKill || p.firstBloodAssist),
+              damage_taken: Number(p.totalDamageTaken ?? 0),
+              damage_mitigated: Number(p.damageSelfMitigated ?? 0),
+              cc_score: Number(p.timeCCingOthers ?? 0),
+              wards_placed: Number(p.wardsPlaced ?? 0),
+              wards_destroyed: Number(p.wardsKilled ?? 0),
+              control_wards_bought: Number(p.visionWardsBoughtInGame ?? 0),
+              damage_to_objectives: Number(p.damageDealtToObjectives ?? 0),
+              damage_to_turrets: Number(p.damageDealtToTurrets ?? 0),
+              dragons: Number(p.dragonKills ?? 0),
+              barons: Number(p.baronKills ?? 0),
+              largest_killing_spree: Number(p.largestKillingSpree ?? 0),
+              turret_plates: Number(ch.turretPlatesTaken ?? 0),
+              objectives_stolen: Number(p.objectivesStolen ?? 0),
+              question_pings: Number(p.enemyMissingPings ?? 0),
+              flash_key: s1 === 4 ? "D" : s2 === 4 ? "F" : null,
+              source: "manual_json",
               row_order: idx + 1,
             });
           });
@@ -302,6 +420,9 @@ export function StatsDataHubPanel({
           rows,
           gamesCount: new Set(rows.map((r) => r.game_id)).size,
           duplicateWarnings,
+          skippedRows,
+          mappedColumns: ["Riot Match-V5 JSON (full participant schema)"],
+          extraneousColumns: [],
           error:
             rows.length === 0
               ? "No valid participant rows found in JSON."
@@ -309,9 +430,7 @@ export function StatsDataHubPanel({
         };
       } catch (err) {
         return {
-          rows: [],
-          gamesCount: 0,
-          duplicateWarnings: [],
+          ...empty,
           error: `Malformed JSON: ${
             err instanceof Error ? err.message : "Could not parse"
           }`,
@@ -325,42 +444,92 @@ export function StatsDataHubPanel({
       .filter(Boolean);
     if (lines.length < 2) {
       return {
-        rows: [],
-        gamesCount: 0,
-        duplicateWarnings: [],
+        ...empty,
         error: "Need a header row and at least 1 data row.",
       };
     }
 
     const delim = lines[0].includes("\t") ? "\t" : ",";
-    const headers = splitCsvLine(lines[0], delim).map((h) =>
+    const rawHeaders = splitCsvLine(lines[0], delim);
+    const normHeaders = rawHeaders.map((h) =>
       h.toLowerCase().replace(/[^a-z0-9]/g, "")
     );
-    const findCol = (names: string[]) =>
-      headers.findIndex((h) => names.includes(h));
+    const usedColIndices = new Set<number>();
+    const mappedColumns: string[] = [];
 
-    const idxGame = findCol(["gameid", "game", "id"]);
-    const idxMatch = findCol(["matchlabel", "match", "series"]);
-    const idxTeam = findCol(["teamname", "team"]);
-    const idxPlayer = findCol(["playername", "player", "summoner", "riotid"]);
-    const idxChamp = findCol(["champion", "champ"]);
-    const idxRole = findCol(["role", "pos", "position"]);
-    const idxSide = findCol(["side"]);
-    const idxWin = findCol(["win", "result"]);
-    const idxLen = findCol(["gamelength", "length", "duration"]);
-    const idxK = findCol(["kills", "k"]);
-    const idxD = findCol(["deaths", "d"]);
-    const idxA = findCol(["assists", "a"]);
-    const idxGold = findCol(["gold", "goldearned"]);
-    const idxCs = findCol(["cs", "creep"]);
-    const idxDmg = findCol(["damagedealt", "damage", "dmg"]);
-    const idxVis = findCol(["visionscore", "vision"]);
+    const findCol = (canonical: string, aliases: string[], exactRaw?: RegExp) => {
+      const idx = normHeaders.findIndex((h, i) => {
+        if (exactRaw && exactRaw.test(rawHeaders[i].trim())) return true;
+        return aliases.includes(h);
+      });
+      if (idx >= 0) {
+        usedColIndices.add(idx);
+        mappedColumns.push(canonical);
+      }
+      return idx;
+    };
+
+    const idxGame = findCol("game_id", ["gameid", "game", "id", "matchid"]);
+    const idxMatch = findCol("match_label", ["matchlabel", "match", "series", "round"]);
+    const idxTeam = findCol("team_name", ["teamname", "team"]);
+    const idxPlayer = findCol("player_name", ["playername", "player", "summoner", "riotid", "ign"]);
+    const idxChamp = findCol("champion", ["champion", "champ", "championname"]);
+    const idxRole = findCol("role", ["role", "pos", "position", "lane"]);
+    const idxSide = findCol("side", ["side", "bluered", "teamside"]);
+    const idxWin = findCol("win", ["win", "result", "victory"]);
+    const idxLen = findCol("game_length", ["gamelength", "length", "duration", "gameduration"]);
+    const idxK = findCol("kills", ["kills", "k"]);
+    const idxD = findCol("deaths", ["deaths", "d"]);
+    const idxA = findCol("assists", ["assists", "a"]);
+    const idxGold = findCol("gold", ["gold", "goldearned", "totalgold"]);
+    const idxCs = findCol("cs", ["cs", "creep", "creepscore", "totalcs"]);
+    const idxDmg = findCol("damage_dealt", ["damagedealt", "damage", "dmg", "damagetochampions", "totaldamagedealttochampions"]);
+    const idxVis = findCol("vision_score", ["visionscore", "vision", "vs"]);
+
+    // Extended backend columns (all exist on league_game_participants)
+    const idx2k = findCol("double_kills", ["doublekills", "doubles"]);
+    const idx3k = findCol("triple_kills", ["triplekills", "triples"]);
+    const idx4k = findCol("quadra_kills", ["quadrakills", "quadras"]);
+    const idx5k = findCol("penta_kills", ["pentakills", "pentas"]);
+    const idxSolo = findCol("solo_kills", ["solokills", "solokill"]);
+    const idxFb = findCol("first_blood", ["firstbloodparticipation", "firstblood", "fb", "firstbloodkill"]);
+    const idxTeamK = findCol("team_kills", ["teamkills"]);
+    const idxDmgTaken = findCol("damage_taken", ["damagetaken", "totaldamagetaken"]);
+    const idxDmgMit = findCol("damage_mitigated", ["damagemitigated", "damageselfmitigated"]);
+    const idxCc = findCol("cc_score", ["ccscore", "timeccingothers", "cc"]);
+    const idxWardsP = findCol("wards_placed", ["wardsplaced"]);
+    const idxWardsD = findCol("wards_destroyed", ["wardsdestroyed", "wardskilled"]);
+    const idxCtrlWards = findCol("control_wards_bought", ["controlwardsbought", "pinkwardsbought", "visionwardsbought"]);
+    const idxDmgObj = findCol("damage_to_objectives", ["damagetoobjectives", "objectivedamage"]);
+    const idxDmgTur = findCol("damage_to_turrets", ["damagetoturrets", "turretdamage"]);
+    const idxDrag = findCol("dragons", ["dragons", "dragonkills"]);
+    const idxBaron = findCol("barons", ["barons", "baronkills"]);
+    const idxSpree = findCol("largest_killing_spree", ["largestkillingspree", "killingspree"]);
+    const idxGd15 = findCol("gold_diff_15", ["gdiff15", "golddiff15", "gd15"]);
+    const idxPlates = findCol("turret_plates", ["turretplates", "turretplatestaken", "plates"]);
+    const idxObjStolen = findCol("objectives_stolen", ["objectivesstolen"]);
+    const idxQPings = findCol("question_pings", ["questionpings", "enemymissingpings"], /^\?\s*pings$/i);
+    const idxFlashKey = findCol("flash_key", ["flashkey"]);
+    const idxSumD = findCol("summoner_d", ["summonerd", "spelld"]);
+    const idxSumF = findCol("summoner_f", ["summonerf", "spellf"]);
+    const idxG10 = findCol("gold_at_10", ["gold10", "goldat10"]);
+    const idxG15 = findCol("gold_at_15", ["gold15", "goldat15"]);
+    const idxG20 = findCol("gold_at_20", ["gold20", "goldat20"]);
+    const idxCs10 = findCol("cs_at_10", ["cs10", "csat10"]);
+    const idxCs15 = findCol("cs_at_15", ["cs15", "csat15"]);
+    const idxCsd15 = findCol("cs_diff_15", ["csdiff15", "csd15"]);
+    const idxXpd15 = findCol("xp_diff_15", ["xpdiff15", "xpd15"]);
+
+    const extraneousColumns = rawHeaders
+      .map((h, i) => ({ h: h.trim(), i }))
+      .filter(({ h, i }) => h.length > 0 && !usedColIndices.has(i))
+      .map(({ h }) => h);
 
     if (idxPlayer < 0 || idxChamp < 0) {
       return {
-        rows: [],
-        gamesCount: 0,
-        duplicateWarnings: [],
+        ...empty,
+        mappedColumns,
+        extraneousColumns,
         error:
           "Missing required columns: your CSV/TSV header must include at least 'player' and 'champion'.",
       };
@@ -368,9 +537,16 @@ export function StatsDataHubPanel({
 
     for (let i = 1; i < lines.length; i++) {
       const cells = splitCsvLine(lines[i], delim);
-      const get = (idx: number) => (idx >= 0 ? cells[idx] ?? "" : "");
+      const get = (idx: number) => (idx >= 0 ? (cells[idx] ?? "").trim() : "");
       const playerName = get(idxPlayer);
-      if (!playerName) continue;
+      const champion = get(idxChamp);
+      if (!playerName || !champion) {
+        skippedRows.push({
+          line: i + 1,
+          reason: !playerName ? "Missing player name" : "Missing champion",
+        });
+        continue;
+      }
       const gameId = get(idxGame) || get(idxMatch) || `upload-${i}`;
       const key = `${gameId}::${playerName.toLowerCase()}`;
       if (seenKeys.has(key)) {
@@ -378,28 +554,67 @@ export function StatsDataHubPanel({
       } else {
         seenKeys.add(key);
       }
-      const winRaw = get(idxWin).toLowerCase();
+
+      let flashKey: "D" | "F" | null = null;
+      const explicitFlash = get(idxFlashKey).toUpperCase();
+      if (explicitFlash === "D" || explicitFlash === "F") {
+        flashKey = explicitFlash;
+      } else if (get(idxSumD).toLowerCase() === "flash") {
+        flashKey = "D";
+      } else if (get(idxSumF).toLowerCase() === "flash") {
+        flashKey = "F";
+      }
+
+      const num0 = (idx: number) => parseOptInt(get(idx)) ?? 0;
+
       rows.push({
         game_id: gameId,
         match_label: get(idxMatch) || get(idxGame) || "Uploaded Match",
         team_name: get(idxTeam) || "Unknown",
         player_name: playerName,
-        champion: get(idxChamp) || "Unknown",
+        champion,
         role: (get(idxRole) || "mid").toLowerCase(),
         side: get(idxSide).toLowerCase() === "red" ? "Red" : "Blue",
-        win:
-          winRaw === "1" ||
-          winRaw === "true" ||
-          winRaw === "w" ||
-          winRaw === "win",
-        game_length: Number(get(idxLen) || 0),
-        kills: Number(get(idxK) || 0),
-        deaths: Number(get(idxD) || 0),
-        assists: Number(get(idxA) || 0),
-        gold: Number(get(idxGold) || 0),
-        cs: Number(get(idxCs) || 0),
-        damage_dealt: Number(get(idxDmg) || 0),
-        vision_score: Number(get(idxVis) || 0),
+        win: parseBoolLoose(get(idxWin)),
+        game_length: parseDurationSeconds(get(idxLen)),
+        kills: num0(idxK),
+        deaths: num0(idxD),
+        assists: num0(idxA),
+        gold: num0(idxGold),
+        cs: num0(idxCs),
+        damage_dealt: num0(idxDmg),
+        vision_score: num0(idxVis),
+        double_kills: num0(idx2k),
+        triple_kills: num0(idx3k),
+        quadra_kills: num0(idx4k),
+        penta_kills: num0(idx5k),
+        solo_kills: num0(idxSolo),
+        first_blood: parseBoolLoose(get(idxFb)),
+        team_kills: num0(idxTeamK),
+        damage_taken: num0(idxDmgTaken),
+        damage_mitigated: num0(idxDmgMit),
+        cc_score: num0(idxCc),
+        wards_placed: num0(idxWardsP),
+        wards_destroyed: num0(idxWardsD),
+        control_wards_bought: num0(idxCtrlWards),
+        damage_to_objectives: num0(idxDmgObj),
+        damage_to_turrets: num0(idxDmgTur),
+        dragons: num0(idxDrag),
+        barons: num0(idxBaron),
+        largest_killing_spree: num0(idxSpree),
+        gold_diff_15: num0(idxGd15),
+        turret_plates: num0(idxPlates),
+        objectives_stolen: num0(idxObjStolen),
+        question_pings: num0(idxQPings),
+        flash_key: flashKey,
+        gold_at_10: parseOptInt(get(idxG10)),
+        gold_at_15: parseOptInt(get(idxG15)),
+        gold_at_20: parseOptInt(get(idxG20)),
+        cs_at_10: parseOptInt(get(idxCs10)),
+        cs_at_15: parseOptInt(get(idxCs15)),
+        cs_diff_15: parseOptInt(get(idxCsd15)),
+        xp_diff_15: parseOptInt(get(idxXpd15)),
+        source: "manual_csv",
         row_order: i,
       });
     }
@@ -408,6 +623,9 @@ export function StatsDataHubPanel({
       rows,
       gamesCount: new Set(rows.map((r) => r.game_id)).size,
       duplicateWarnings,
+      skippedRows,
+      mappedColumns,
+      extraneousColumns,
       error: rows.length === 0 ? "No valid player rows found." : null,
     };
   }, [rawInput]);
@@ -459,7 +677,7 @@ export function StatsDataHubPanel({
     if (!seasonId || parsedManual.rows.length === 0) return;
     setUploadingManual(true);
     setManualError(null);
-    setManualSuccess(null);
+    setManualReport(null);
     try {
       const res = await fetch("/api/admin/import-matches", {
         method: "POST",
@@ -473,15 +691,34 @@ export function StatsDataHubPanel({
         error?: string;
         insertedCount?: number;
         gamesCount?: number;
+        newGamesCount?: number;
+        replacedGamesCount?: number;
+        replacedGameIds?: string[];
+        inBatchDeduplicatedCount?: number;
+        skippedRows?: { row: number; reason: string }[];
+        snapshotSaved?: boolean;
+        snapshotLabel?: string;
       };
       if (!res.ok) {
         throw new Error(json.error || `Upload failed (${res.status})`);
       }
-      setManualSuccess(
-        `Imported ${json.insertedCount ?? parsedManual.rows.length} player rows across ${
-          json.gamesCount ?? parsedManual.gamesCount
-        } game(s) into ${seasonName}.`
-      );
+      const combinedSkipped = [
+        ...parsedManual.skippedRows.map((s) => ({ row: s.line, reason: s.reason })),
+        ...(json.skippedRows ?? []),
+      ];
+      setManualReport({
+        insertedCount: json.insertedCount ?? parsedManual.rows.length,
+        gamesCount: json.gamesCount ?? parsedManual.gamesCount,
+        newGamesCount: json.newGamesCount ?? parsedManual.gamesCount,
+        replacedGamesCount: json.replacedGamesCount ?? 0,
+        replacedGameIds: json.replacedGameIds ?? [],
+        inBatchDeduplicatedCount: json.inBatchDeduplicatedCount ?? 0,
+        skippedRows: combinedSkipped,
+        mappedColumnsCount: parsedManual.mappedColumns.length,
+        extraneousColumns: parsedManual.extraneousColumns,
+        snapshotSaved: Boolean(json.snapshotSaved),
+        snapshotLabel: json.snapshotLabel ?? "Pre-Manual Upload",
+      });
       setRawInput("");
       setFileName(null);
       onDataChanged();
@@ -495,47 +732,66 @@ export function StatsDataHubPanel({
     }
   }
 
-  return (
-    <details className="p-2.5 bg-black/30 border border-white/10 rounded space-y-2.5">
-      <summary className="cursor-pointer font-bold text-xs uppercase tracking-wider text-[#f0c020] select-none flex items-center gap-2">
-        <Database className="w-3.5 h-3.5 shrink-0" />
-        <span>Data Import &amp; Overrides</span>
-      </summary>
+  const effectiveTab: DataHubTab =
+    mode === "backup_restore"
+      ? "backup_restore"
+      : mode === "match_import" &&
+        activeTab !== "riot_id" &&
+        activeTab !== "manual_csv"
+      ? statsProvider === "google_sheet"
+        ? "manual_csv"
+        : "riot_id"
+      : activeTab;
 
-      <div className="pt-2 space-y-3 border-t border-white/10">
-        {/* Segmented 3-Tab Switcher */}
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ["riot_id", "Riot Match ID", KeyRound],
-              ["manual_csv", "Manual Stats (CSV / JSON)", FileSpreadsheet],
-              ["draft_override", "Manual Draft Override", Swords],
-              ["backup_restore", "Backup & Restore", Archive],
-            ] as const
-          ).map(([key, label, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setActiveTab(key)}
-              className={`xp-btn text-[11px] px-2.5 py-1 ${
-                activeTab === key ? "xp-btn-primary" : ""
-              }`}
-            >
-              <Icon className="w-3 h-3" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+  const tabOptions =
+    mode === "match_import"
+      ? ([
+          ["manual_csv", "Upload CSV / TSV / JSON", FileSpreadsheet],
+          ["riot_id", "Pull Single Riot Match ID", KeyRound],
+        ] as const)
+      : ([
+          ["riot_id", "Riot Match ID", KeyRound],
+          ["manual_csv", "Manual Stats (CSV / JSON)", FileSpreadsheet],
+          ["draft_override", "Manual Draft Override", Swords],
+          ["backup_restore", "Backup & Restore", Archive],
+        ] as const);
+
+  const innerContent = (
+      <div className={mode === "all" ? "pt-2 space-y-3 border-t border-white/10" : "space-y-3"}>
+        {mode !== "backup_restore" && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {tabOptions.map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key)}
+                className={`xp-btn text-[11px] px-2.5 py-1 ${
+                  effectiveTab === key ? "xp-btn-primary" : ""
+                }`}
+              >
+                <Icon className="w-3 h-3" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* TAB 1: RIOT MATCH ID */}
-        {activeTab === "riot_id" && (
+        {effectiveTab === "riot_id" && (
           <form onSubmit={handleRiotMatchImport} className="space-y-2.5">
-            <p className="text-[11px] text-[#a6a89e]">
-              Pulls full 10-player stats, @15 gold diff, and draft picks/bans
-              directly from Riot Match-V5 into <strong>{seasonName}</strong>.
-              Re-importing an existing Game ID safely replaces that game&apos;s
-              data without duplicates.
-            </p>
+            <div className="p-2 rounded bg-black/30 border border-white/10 text-[11px] text-[#a6a89e] space-y-1">
+              <p>
+                Pulls full 10-player stats, @15 gold diff, and draft picks/bans
+                directly from Riot Match-V5 into <strong>{seasonName}</strong>{" "}
+                (auto-snapshots &amp; replaces any existing Game ID).
+              </p>
+              <p className="text-[#c7c5b8]">
+                <strong>Note:</strong> Riot Match-V5 only indexes{" "}
+                <strong>Tournament Code</strong>, Ranked, or Normal games. For
+                standard custom lobbies (<code>.rofl</code> exports), use{" "}
+                <strong>Upload CSV / TSV / JSON</strong> instead.
+              </p>
+            </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
@@ -558,7 +814,9 @@ export function StatsDataHubPanel({
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>
-                  {importingRiot ? "Importing..." : "Import from Riot"}
+                  {importingRiot
+                    ? "Fetching Match-V5 & Saving..."
+                    : "Import from Riot"}
                 </span>
               </button>
             </div>
@@ -578,20 +836,29 @@ export function StatsDataHubPanel({
         )}
 
         {/* TAB 2: MANUAL CSV / JSON */}
-        {activeTab === "manual_csv" && (
+        {effectiveTab === "manual_csv" && (
           <div className="space-y-2.5">
             <div className="space-y-1 text-[11px] text-[#a6a89e]">
               <p>
                 Upload or paste custom match stats into{" "}
-                <strong>{seasonName}</strong>. Existing rows with the same Game
-                ID are replaced automatically.
+                <strong>{seasonName}</strong>. Existing DB rows with the same Game
+                ID are snapshotted and replaced automatically.
               </p>
+              {statsProvider === "google_sheet" && (
+                <p className="text-[#f0c020]/90">
+                  <strong>Google Sheet-backed season:</strong> Uploaded games
+                  temporarily override missing or incomplete rows from the master
+                  sheet and automatically bounce back once the master sheet is
+                  complete.
+                </p>
+              )}
               <p className="break-words">
-                <strong>CSV/TSV headers:</strong>{" "}
-                <code>
-                  game_id, match, team, player, champion, role, kills, deaths,
-                  assists, gold, cs, damage, vision, length, win, side
-                </code>
+                <strong>Flexible CSV/TSV/JSON:</strong> Auto-maps standard and
+                extended league columns (e.g.{" "}
+                <code>Blue/Red</code>, <code>GDiff@15</code>,{" "}
+                <code>Solo Kills</code>, <code>First Blood Participation</code>,{" "}
+                <code>? Pings</code>, <code>Summoner D/F</code>) and ignores
+                extraneous derived columns.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -636,15 +903,34 @@ export function StatsDataHubPanel({
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-[#c7c5b8]">
+              <div className="text-[11px] text-[#c7c5b8] space-y-0.5">
                 {parsedManual.error ? (
                   <span className="text-[#ff857a] font-bold">
                     {parsedManual.error}
                   </span>
+                ) : parsedManual.rows.length > 0 ? (
+                  <>
+                    <div>
+                      <strong>Pre-flight:</strong> {parsedManual.rows.length}{" "}
+                      rows ({parsedManual.gamesCount} games) ready ·{" "}
+                      {parsedManual.mappedColumns.length} cols mapped
+                      {parsedManual.extraneousColumns.length > 0 &&
+                        ` · ${parsedManual.extraneousColumns.length} extraneous ignored`}
+                      {parsedManual.skippedRows.length > 0 &&
+                        ` · ${parsedManual.skippedRows.length} skipped`}
+                    </div>
+                    <div className="text-[10px] text-[#a6a89e]">
+                      Will snapshot existing DB rows, replace matching Game IDs,
+                      and refresh public /stats.
+                    </div>
+                  </>
                 ) : (
-                  `${parsedManual.rows.length} rows (${parsedManual.gamesCount} games) ready`
+                  <span className="text-[#a6a89e]">
+                    Select a file or paste CSV/TSV/JSON above to preview before
+                    importing.
+                  </span>
                 )}
-              </span>
+              </div>
               <button
                 type="button"
                 disabled={
@@ -658,14 +944,69 @@ export function StatsDataHubPanel({
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>
-                  {uploadingManual ? "Importing..." : "Import Manual Stats"}
+                  {uploadingManual
+                    ? "Snapshotting & Importing..."
+                    : `Import ${parsedManual.gamesCount || ""} ${
+                        parsedManual.gamesCount === 1 ? "Game" : "Games"
+                      }`.trim()}
                 </span>
               </button>
             </div>
-            {manualSuccess && (
-              <div className="p-2 bg-[#143320]/90 border border-[#3a804d] rounded text-[11px] text-[#7cd438] flex items-center gap-2 font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>{manualSuccess}</span>
+            {manualReport && (
+              <div className="p-2.5 bg-[#143320]/90 border border-[#3a804d] rounded text-[11px] text-[#d5f5c6] space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold text-[#7cd438]">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Imported {manualReport.insertedCount} rows across{" "}
+                      {manualReport.gamesCount} game(s) into {seasonName}
+                    </span>
+                  </div>
+                  {onGoToSafety && manualReport.snapshotSaved && (
+                    <button
+                      type="button"
+                      onClick={onGoToSafety}
+                      className="text-[10px] underline text-[#f0c020] hover:text-white shrink-0"
+                    >
+                      View Snapshot in Stage 4 →
+                    </button>
+                  )}
+                </div>
+                <ul className="list-disc pl-5 space-y-0.5 text-[10px]">
+                  <li>
+                    <strong>Games:</strong> {manualReport.newGamesCount} new,{" "}
+                    {manualReport.replacedGamesCount} overwritten/deduplicated
+                    {manualReport.inBatchDeduplicatedCount > 0
+                      ? ` (${manualReport.inBatchDeduplicatedCount} in-file duplicate row(s) collapsed)`
+                      : ""}
+                  </li>
+                  <li>
+                    <strong>Columns:</strong> {manualReport.mappedColumnsCount}{" "}
+                    mapped
+                    {manualReport.extraneousColumns.length > 0
+                      ? `; ${manualReport.extraneousColumns.length} extraneous ignored (${manualReport.extraneousColumns
+                          .slice(0, 6)
+                          .join(", ")}${
+                          manualReport.extraneousColumns.length > 6 ? ", ..." : ""
+                        })`
+                      : ""}
+                  </li>
+                  {manualReport.skippedRows.length > 0 && (
+                    <li className="text-[#f0c020]">
+                      <strong>Skipped rows ({manualReport.skippedRows.length}):</strong>{" "}
+                      {manualReport.skippedRows
+                        .slice(0, 3)
+                        .map((s) => `Row ${s.row} (${s.reason})`)
+                        .join(", ")}
+                    </li>
+                  )}
+                  <li>
+                    <strong>Recovery Snapshot:</strong>{" "}
+                    {manualReport.snapshotSaved
+                      ? `Saved "${manualReport.snapshotLabel}" (reversible in Stage 4: Backup & Restore)`
+                      : "Skipped (no prior DB rows or snapshot unavailable)"}
+                  </li>
+                </ul>
               </div>
             )}
             {manualError && (
@@ -678,7 +1019,7 @@ export function StatsDataHubPanel({
         )}
 
         {/* TAB 3: MANUAL DRAFT OVERRIDE */}
-        {activeTab === "draft_override" && (
+        {effectiveTab === "draft_override" && (
           <div className="space-y-2">
             <p className="text-[11px] text-[#a6a89e]">
               Add or override champion picks and bans for any Game ID in{" "}
@@ -694,7 +1035,7 @@ export function StatsDataHubPanel({
         )}
 
         {/* TAB 4: BACKUP & RESTORE */}
-        {activeTab === "backup_restore" && (
+        {effectiveTab === "backup_restore" && (
           <div className="space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <p className="text-[11px] text-[#a6a89e]">
@@ -808,6 +1149,19 @@ export function StatsDataHubPanel({
           </div>
         )}
       </div>
+  );
+
+  if (mode !== "all") {
+    return innerContent;
+  }
+
+  return (
+    <details className="p-2.5 bg-black/30 border border-white/10 rounded space-y-2.5">
+      <summary className="cursor-pointer font-bold text-xs uppercase tracking-wider text-[#f0c020] select-none flex items-center gap-2">
+        <Database className="w-3.5 h-3.5 shrink-0" />
+        <span>Data Import &amp; Overrides</span>
+      </summary>
+      {innerContent}
     </details>
   );
 }

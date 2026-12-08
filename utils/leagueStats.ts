@@ -80,6 +80,8 @@ export interface SheetSyncSummary {
   missingDraftGames: { gameId: string; matchLabel: string }[];
   incompleteDataGames: IncompleteDataGame[];
   draftIntegrityIssues: DraftIntegrityIssue[];
+  activeOverrideGameIds?: string[];
+  bouncedBackGameIds?: string[];
   playoffSeries: PlayoffSeriesMatchup[];
   fetchedAt: string;
   rowCount: number;
@@ -308,6 +310,9 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
     if (colIndex.has("GDiff@15") && !get(cols, "GDiff@15")) {
       missingFields.push("GDiff@15");
     }
+    if (colIndex.has("Solo Kills") && !get(cols, "Solo Kills")) {
+      missingFields.push("Solo Kills");
+    }
     if (
       colIndex.has("Control Wards Bought") &&
       !get(cols, "Control Wards Bought")
@@ -470,9 +475,10 @@ const loadMergedDraftsCached = cache(
 );
 
 const fetchSupabaseNativeRowsCached = unstable_cache(
-  async (seasonId: string): Promise<ParsedSheetRow[]> => {
+  async (seasonId: string, regularRoundsKey: string): Promise<ParsedSheetRow[]> => {
     const sb = getSnapshotClient(false);
     if (!sb) return [];
+    const regularSeasonRounds = regularRoundsKey ? Number(regularRoundsKey) : null;
     try {
       const { data, error } = await fetchAllPages((from, to) =>
         sb
@@ -485,59 +491,67 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
           .range(from, to)
       );
       if (error || !Array.isArray(data)) return [];
-      return data.map((r, idx) => ({
-        matchLabel: String(r.match_label ?? r.game_id ?? ""),
-        gameId: String(r.game_id ?? ""),
-        teamName: String(r.team_name ?? ""),
-        playerName: String(r.player_name ?? ""),
-        champion: String(r.champion ?? ""),
-        role: normalizeRoleKey(String(r.role ?? "mid")),
-        kills: Number(r.kills ?? 0),
-        deaths: Number(r.deaths ?? 0),
-        assists: Number(r.assists ?? 0),
-        gold: Number(r.gold ?? 0),
-        cs: Number(r.cs ?? 0),
-        damageDealt: Number(r.damage_dealt ?? 0),
-        gameLength: Number(r.game_length ?? 0),
-        visionScore: Number(r.vision_score ?? 0),
-        win: Boolean(r.win),
-        side: String(r.side ?? "Blue").toLowerCase() === "red" ? "Red" : "Blue",
-        doubleKills: Number(r.double_kills ?? 0),
-        tripleKills: Number(r.triple_kills ?? 0),
-        quadraKills: Number(r.quadra_kills ?? 0),
-        pentaKills: Number(r.penta_kills ?? 0),
-        soloKills: r.solo_kills != null ? Number(r.solo_kills) : undefined,
-        firstBlood: r.first_blood != null ? Boolean(r.first_blood) : undefined,
-        teamKills: Number(r.team_kills ?? 0),
-        damageTaken: Number(r.damage_taken ?? 0),
-        damageMitigated: Number(r.damage_mitigated ?? 0),
-        ccScore: Number(r.cc_score ?? 0),
-        wardsPlaced: Number(r.wards_placed ?? 0),
-        wardsDestroyed: Number(r.wards_destroyed ?? 0),
-        controlWardsBought: Number(r.control_wards_bought ?? 0),
-        damageToObjectives: Number(r.damage_to_objectives ?? 0),
-        damageToTurrets: Number(r.damage_to_turrets ?? 0),
-        dragons: Number(r.dragons ?? 0),
-        barons: Number(r.barons ?? 0),
-        largestKillingSpree: Number(r.largest_killing_spree ?? 0),
-        goldDiff15: r.gold_diff_15 != null ? Number(r.gold_diff_15) : undefined,
-        turretPlates: Number(r.turret_plates ?? 0),
-        objectivesStolen: Number(r.objectives_stolen ?? 0),
-        questionPings: Number(r.question_pings ?? 0),
-        flashKey:
-          r.flash_key === "D" || r.flash_key === "F" ? r.flash_key : undefined,
-        rowOrder: Number(r.row_order ?? idx + 1),
-      }));
+      return data.map((r, idx) => {
+        const matchLabel = String(r.match_label ?? r.game_id ?? "");
+        return {
+          matchLabel,
+          gameId: String(r.game_id ?? ""),
+          teamName: String(r.team_name ?? ""),
+          playerName: String(r.player_name ?? ""),
+          champion: String(r.champion ?? ""),
+          role: normalizeRoleKey(String(r.role ?? "mid")),
+          kills: Number(r.kills ?? 0),
+          deaths: Number(r.deaths ?? 0),
+          assists: Number(r.assists ?? 0),
+          gold: Number(r.gold ?? 0),
+          cs: Number(r.cs ?? 0),
+          damageDealt: Number(r.damage_dealt ?? 0),
+          gameLength: Number(r.game_length ?? 0),
+          visionScore: Number(r.vision_score ?? 0),
+          win: Boolean(r.win),
+          side: String(r.side ?? "Blue").toLowerCase() === "red" ? "Red" : "Blue",
+          doubleKills: Number(r.double_kills ?? 0),
+          tripleKills: Number(r.triple_kills ?? 0),
+          quadraKills: Number(r.quadra_kills ?? 0),
+          pentaKills: Number(r.penta_kills ?? 0),
+          soloKills: r.solo_kills != null ? Number(r.solo_kills) : undefined,
+          firstBlood: r.first_blood != null ? Boolean(r.first_blood) : undefined,
+          teamKills: Number(r.team_kills ?? 0),
+          damageTaken: Number(r.damage_taken ?? 0),
+          damageMitigated: Number(r.damage_mitigated ?? 0),
+          ccScore: Number(r.cc_score ?? 0),
+          wardsPlaced: Number(r.wards_placed ?? 0),
+          wardsDestroyed: Number(r.wards_destroyed ?? 0),
+          controlWardsBought: Number(r.control_wards_bought ?? 0),
+          damageToObjectives: Number(r.damage_to_objectives ?? 0),
+          damageToTurrets: Number(r.damage_to_turrets ?? 0),
+          dragons: Number(r.dragons ?? 0),
+          barons: Number(r.barons ?? 0),
+          largestKillingSpree: Number(r.largest_killing_spree ?? 0),
+          goldDiff15: r.gold_diff_15 != null ? Number(r.gold_diff_15) : undefined,
+          turretPlates: Number(r.turret_plates ?? 0),
+          objectivesStolen: Number(r.objectives_stolen ?? 0),
+          questionPings: Number(r.question_pings ?? 0),
+          flashKey:
+            r.flash_key === "D" || r.flash_key === "F" ? r.flash_key : undefined,
+          isPlayoff: isPlayoffMatchLabel(matchLabel, regularSeasonRounds),
+          rowOrder: Number(r.row_order ?? idx + 1),
+        };
+      });
     } catch {
       return [];
     }
   },
-  ["supabase-native-rows-v1"],
+  ["supabase-native-rows-v2"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
-const loadSupabaseNativeRows = cache(async (seasonId: string) =>
-  fetchSupabaseNativeRowsCached(seasonId)
+const loadSupabaseNativeRows = cache(
+  async (seasonId: string, regularSeasonRounds?: number | null) =>
+    fetchSupabaseNativeRowsCached(
+      seasonId,
+      regularSeasonRounds ? String(regularSeasonRounds) : ""
+    )
 );
 
 const SNAPSHOT_WRITE_INTERVAL_MS = 5 * 60_000;
@@ -765,14 +779,90 @@ function dedupeParsedRows(
   return uniqueRows;
 }
 
-export async function loadUniqueSheetRows(
-  config?: SheetSourceConfig
-): Promise<ParsedSheetRow[]> {
+/**
+ * Temporarily override missing or incomplete Google Sheet games with manually
+ * uploaded `league_game_participants` rows. Once the master Google Sheet has
+ * complete rows (>=10 players, zero missingFields) for a gameId, it automatically
+ * bounces back to the master Google Sheet.
+ */
+function mergeSheetWithTemporaryOverrides(
+  sheetRows: ParsedSheetRow[],
+  overrideRows: ParsedSheetRow[]
+): {
+  rows: ParsedSheetRow[];
+  activeOverrideGameIds: string[];
+  bouncedBackGameIds: string[];
+} {
+  if (overrideRows.length === 0) {
+    return {
+      rows: sheetRows,
+      activeOverrideGameIds: [],
+      bouncedBackGameIds: [],
+    };
+  }
+
+  const sheetByGame = new Map<string, ParsedSheetRow[]>();
+  for (const r of sheetRows) {
+    const list = sheetByGame.get(r.gameId) ?? [];
+    list.push(r);
+    sheetByGame.set(r.gameId, list);
+  }
+
+  const overrideByGame = new Map<string, ParsedSheetRow[]>();
+  for (const r of overrideRows) {
+    const list = overrideByGame.get(r.gameId) ?? [];
+    list.push(r);
+    overrideByGame.set(r.gameId, list);
+  }
+
+  const overriddenGameIds = new Set<string>();
+  const bouncedBackGameIds: string[] = [];
+  const extraOverrideRows: ParsedSheetRow[] = [];
+
+  for (const [gameId, oRows] of overrideByGame.entries()) {
+    const sRows = sheetByGame.get(gameId);
+    const sheetIsComplete =
+      Boolean(sRows) &&
+      sRows!.length >= 10 &&
+      sRows!.every((r) => !r.missingFields || r.missingFields.length === 0);
+
+    if (!sheetIsComplete) {
+      overriddenGameIds.add(gameId);
+      extraOverrideRows.push(...oRows);
+    } else {
+      bouncedBackGameIds.push(gameId);
+    }
+  }
+
+  if (overriddenGameIds.size === 0) {
+    return {
+      rows: sheetRows,
+      activeOverrideGameIds: [],
+      bouncedBackGameIds,
+    };
+  }
+
+  const keptSheetRows = sheetRows.filter((r) => !overriddenGameIds.has(r.gameId));
+  return {
+    rows: [...keptSheetRows, ...extraOverrideRows],
+    activeOverrideGameIds: Array.from(overriddenGameIds),
+    bouncedBackGameIds,
+  };
+}
+
+async function loadUniqueSheetRowsWithMeta(config?: SheetSourceConfig): Promise<{
+  rows: ParsedSheetRow[];
+  activeOverrideGameIds: string[];
+  bouncedBackGameIds: string[];
+}> {
   if (config?.provider === "none") {
-    return [];
+    return { rows: [], activeOverrideGameIds: [], bouncedBackGameIds: [] };
   }
   if (config?.provider === "supabase_native") {
-    return config.seasonId ? loadSupabaseNativeRows(config.seasonId) : [];
+    const rows = config.seasonId
+      ? await loadSupabaseNativeRows(config.seasonId, config.regularSeasonRounds)
+      : [];
+    return { rows, activeOverrideGameIds: [], bouncedBackGameIds: [] };
   }
 
   const isLegacy45 =
@@ -782,7 +872,9 @@ export async function loadUniqueSheetRows(
     config.seasonSlug.includes("4-5");
   const sheetId =
     config?.sheetId?.trim() || (isLegacy45 ? SCDL_SHEET_ID : "");
-  if (!sheetId) return [];
+  if (!sheetId) {
+    return { rows: [], activeOverrideGameIds: [], bouncedBackGameIds: [] };
+  }
 
   const regGids =
     config?.gids && config.gids.length > 0
@@ -792,7 +884,9 @@ export async function loadUniqueSheetRows(
       : [];
   const playoffGids = (config?.playoffGids ?? []).filter(Boolean);
   const gids = [...new Set([...regGids, ...playoffGids])];
-  if (gids.length === 0) return [];
+  if (gids.length === 0) {
+    return { rows: [], activeOverrideGameIds: [], bouncedBackGameIds: [] };
+  }
 
   const playoffSet = new Set(playoffGids);
   const playoffIndices = new Set<number>();
@@ -800,9 +894,16 @@ export async function loadUniqueSheetRows(
     if (playoffSet.has(g)) playoffIndices.add(idx);
   });
 
+  const overridePromise = config?.seasonId
+    ? loadSupabaseNativeRows(config.seasonId, config.regularSeasonRounds)
+    : Promise.resolve<ParsedSheetRow[]>([]);
+
   if (config?.bypassCache) {
     try {
-      const csvTexts = await fetchCsvTabsFromGoogle(sheetId, gids, true);
+      const [csvTexts, overrideRows] = await Promise.all([
+        fetchCsvTabsFromGoogle(sheetId, gids, true),
+        overridePromise,
+      ]);
       const rows = dedupeParsedRows(
         csvTexts,
         playoffIndices,
@@ -810,25 +911,41 @@ export async function loadUniqueSheetRows(
       );
       if (rows.length > 0) {
         await saveSheetSnapshot(sheetId, gids, csvTexts, true);
-        return rows;
+        return mergeSheetWithTemporaryOverrides(rows, overrideRows);
       }
     } catch (err) {
-      const fallback = await loadSheetSnapshotFallback(
-        sheetId,
-        playoffSet,
-        config?.regularSeasonRounds
-      );
-      if (fallback) return fallback.rows;
+      const [fallback, overrideRows] = await Promise.all([
+        loadSheetSnapshotFallback(
+          sheetId,
+          playoffSet,
+          config?.regularSeasonRounds
+        ),
+        overridePromise,
+      ]);
+      if (fallback) {
+        return mergeSheetWithTemporaryOverrides(fallback.rows, overrideRows);
+      }
       throw err;
     }
   }
 
-  return fetchUniqueSheetRowsCached(
-    sheetId,
-    gids.join(","),
-    playoffGids.join(","),
-    config?.regularSeasonRounds ? String(config.regularSeasonRounds) : ""
-  );
+  const [sheetRows, overrideRows] = await Promise.all([
+    fetchUniqueSheetRowsCached(
+      sheetId,
+      gids.join(","),
+      playoffGids.join(","),
+      config?.regularSeasonRounds ? String(config.regularSeasonRounds) : ""
+    ),
+    overridePromise,
+  ]);
+  return mergeSheetWithTemporaryOverrides(sheetRows, overrideRows);
+}
+
+export async function loadUniqueSheetRows(
+  config?: SheetSourceConfig
+): Promise<ParsedSheetRow[]> {
+  const res = await loadUniqueSheetRowsWithMeta(config);
+  return res.rows;
 }
 
 export async function fetchScdlSheetStats(
@@ -836,13 +953,14 @@ export async function fetchScdlSheetStats(
   rosterTeams: AggregatedTeamStats[],
   config?: SheetSourceConfig
 ): Promise<SheetSyncSummary> {
-  const [uniqueRows, draftsByGameId] = await Promise.all([
-    loadUniqueSheetRows(config),
+  const [sheetMeta, draftsByGameId] = await Promise.all([
+    loadUniqueSheetRowsWithMeta(config),
     loadMergedDraftsCached(
       config?.seasonId ?? undefined,
       config?.seasonSlug ?? undefined
     ),
   ]);
+  const { rows: uniqueRows, activeOverrideGameIds, bouncedBackGameIds } = sheetMeta;
 
   // Group by gameId + teamName for team totals
   const teamGameTotals = new Map<
@@ -1711,6 +1829,8 @@ export async function fetchScdlSheetStats(
     missingDraftGames,
     incompleteDataGames,
     draftIntegrityIssues,
+    activeOverrideGameIds,
+    bouncedBackGameIds,
     playoffSeries,
     fetchedAt: nowIso,
     rowCount: uniqueRows.length,
