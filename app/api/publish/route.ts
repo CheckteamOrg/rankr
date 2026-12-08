@@ -77,12 +77,17 @@ function isAllowedByLeagueCheck(params: {
   isAdmin: boolean;
   isOperatorForLeague: boolean;
   leagueRequireAllowlist: boolean;
+  globalRequireAllowlist: boolean;
   discordId: string | null;
   isUserInLeagueAllowlist: boolean;
+  isUserInGlobalAllowlist: boolean;
 }): boolean {
   if (params.isAdmin || params.isOperatorForLeague) return true;
-  if (!params.leagueRequireAllowlist) return true;
-  return Boolean(params.discordId && params.isUserInLeagueAllowlist);
+  if (params.leagueRequireAllowlist) {
+    return Boolean(params.discordId && params.isUserInLeagueAllowlist);
+  }
+  if (!params.globalRequireAllowlist) return true;
+  return Boolean(params.discordId && params.isUserInGlobalAllowlist);
 }
 
 async function checkCreatorPermission(
@@ -146,29 +151,37 @@ async function checkCreatorPermission(
     };
   }
 
-  const [{ data: league }, opRes, allowedRes] = await Promise.all([
-    adminDb
-      .from("leagues")
-      .select("id, require_allowlist")
-      .eq("id", leagueId)
-      .maybeSingle(),
-    discordId
-      ? adminDb
-          .from("league_operators")
-          .select("id")
-          .eq("league_id", leagueId)
-          .eq("discord_id", discordId)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-    discordId
-      ? adminDb
-          .from("league_allowed_users")
-          .select("id")
-          .eq("league_id", leagueId)
-          .eq("discord_id", discordId)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-  ]);
+  const [{ data: league }, opRes, allowedRes, globalAllowedRes] =
+    await Promise.all([
+      adminDb
+        .from("leagues")
+        .select("id, require_allowlist")
+        .eq("id", leagueId)
+        .maybeSingle(),
+      discordId
+        ? adminDb
+            .from("league_operators")
+            .select("id")
+            .eq("league_id", leagueId)
+            .eq("discord_id", discordId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      discordId
+        ? adminDb
+            .from("league_allowed_users")
+            .select("id")
+            .eq("league_id", leagueId)
+            .eq("discord_id", discordId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      discordId
+        ? adminDb
+            .from("allowed_discord_users")
+            .select("discord_id")
+            .eq("discord_id", discordId)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
   if (!league) {
     return { ok: false as const, status: 404, error: "League not found." };
@@ -178,15 +191,19 @@ async function checkCreatorPermission(
     isAdmin,
     isOperatorForLeague: Boolean(opRes.data),
     leagueRequireAllowlist: Boolean(league.require_allowlist),
+    globalRequireAllowlist: Boolean(settings?.require_allowlist),
     discordId,
     isUserInLeagueAllowlist: Boolean(allowedRes.data),
+    isUserInGlobalAllowlist: Boolean(globalAllowedRes.data),
   });
 
   if (!allowed) {
     return {
       ok: false as const,
       status: 403,
-      error: "You do not have creator access for this league.",
+      error: league.require_allowlist
+        ? "You do not have creator access for this league."
+        : "Rankr creator access is currently invite-only.",
     };
   }
 

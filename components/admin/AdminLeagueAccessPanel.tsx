@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type {
+  AllowedDiscordUser,
   BroadcastGuestPass,
   League,
   LeagueAllowedUser,
@@ -31,6 +32,8 @@ interface AdminLeagueAccessPanelProps {
   leagueOperators: LeagueOperator[];
   leagueAllowedUsers: LeagueAllowedUser[];
   leagueCasters?: LeagueCaster[];
+  globalRequireAllowlist?: boolean;
+  globalAllowedUsers?: AllowedDiscordUser[];
   currentUserId: string;
   busy: boolean;
   onRefresh: () => Promise<void>;
@@ -44,6 +47,8 @@ export function AdminLeagueAccessPanel({
   leagueOperators,
   leagueAllowedUsers,
   leagueCasters = [],
+  globalRequireAllowlist = false,
+  globalAllowedUsers = [],
   currentUserId,
   busy,
   onRefresh,
@@ -67,6 +72,8 @@ export function AdminLeagueAccessPanel({
   const [generatedPassUrl, setGeneratedPassUrl] = useState<string | null>(null);
   const [copiedPassUrl, setCopiedPassUrl] = useState(false);
   const [copiedPassId, setCopiedPassId] = useState<string | null>(null);
+  const [showGlobalCreators, setShowGlobalCreators] = useState(false);
+  const [globalCreatorSearch, setGlobalCreatorSearch] = useState("");
 
   useEffect(() => {
     if (!leagues.some((l) => l.id === selectedLeagueId)) {
@@ -269,7 +276,7 @@ export function AdminLeagueAccessPanel({
     }
     onStatusMsg(
       `${activeLeague.name} creator access set to ${
-        nextVal ? "Approval Required" : "Open to All"
+        nextVal ? "League-Specific Only" : "Inherit Site-Wide Policy"
       }.`
     );
     await onRefresh();
@@ -510,17 +517,17 @@ export function AdminLeagueAccessPanel({
               className={`xp-btn text-[11px] px-2.5 py-1 ${
                 activeLeague.require_allowlist ? "xp-btn-primary" : ""
               }`}
-              title="Controls who can create TPRs, Tier Lists, and League-tagged Blogs for this league"
+              title="Switch between inheriting Rankr's Site-Wide creator policy and restricting to this league's own creator list"
             >
               {activeLeague.require_allowlist ? (
                 <>
                   <Lock className="w-3 h-3" />
-                  <span>Approval Required</span>
+                  <span>League-Specific Only</span>
                 </>
               ) : (
                 <>
                   <Unlock className="w-3 h-3" />
-                  <span>Open to All</span>
+                  <span>Inheriting Site-Wide</span>
                 </>
               )}
             </button>
@@ -575,9 +582,116 @@ export function AdminLeagueAccessPanel({
             )}
           </form>
 
-          {!activeLeague.require_allowlist && (
+          {!activeLeague.require_allowlist ? (
+            <div
+              className={`rounded border p-2.5 space-y-2 text-[11px] ${
+                globalRequireAllowlist
+                  ? "bg-[#2a2210]/70 border-[#c89b3c]/50 text-[#e8e5d8]"
+                  : "bg-black/30 border-white/10 text-[#a6a89e]"
+              }`}
+            >
+              <div className="space-y-0.5">
+                <div className="font-bold text-[#f0ede0]">
+                  {globalRequireAllowlist
+                    ? `Inheriting Site-Wide Policy: Invite-Only (${globalAllowedUsers.length} approved)`
+                    : "Inheriting Site-Wide Policy: Open to All"}
+                </div>
+                <p className="text-[#c7c5b8]">
+                  {globalRequireAllowlist
+                    ? `Only Site Admins, ${activeLeague.name} Operators, and users on Rankr's Site-Wide Allowlist can create content for ${activeLeague.name}. Click "Inheriting Site-Wide" above to lock to a league-specific list.`
+                    : `Any signed-in Discord user can create content for ${activeLeague.name} while Rankr's site-wide policy is open. Click "Inheriting Site-Wide" above to require league-specific approval.`}
+                </p>
+              </div>
+              {globalRequireAllowlist && (
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowGlobalCreators((v) => !v)}
+                      className="xp-btn text-[11px] px-2 py-0.5"
+                    >
+                      {showGlobalCreators
+                        ? "Hide Site-Wide Creators"
+                        : `Inspect Site-Wide Creators (${globalAllowedUsers.length})`}
+                    </button>
+                    <span className="text-[10px] text-[#a6a89e]">
+                      Read-only — managed by Site Admin
+                    </span>
+                  </div>
+                  {showGlobalCreators && (
+                    <div className="space-y-1.5">
+                      {globalAllowedUsers.length > 6 && (
+                        <input
+                          type="text"
+                          value={globalCreatorSearch}
+                          onChange={(e) =>
+                            setGlobalCreatorSearch(e.target.value)
+                          }
+                          placeholder="Filter site-wide creators..."
+                          className="w-full xp-inset px-2 py-1 text-[11px]"
+                        />
+                      )}
+                      {globalAllowedUsers.length === 0 ? (
+                        <div className="text-[11px] text-[#a6a89e]">
+                          No site-wide creators approved yet.
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                          {globalAllowedUsers
+                            .filter((entry) => {
+                              const q = globalCreatorSearch
+                                .trim()
+                                .toLowerCase();
+                              if (!q) return true;
+                              const matched = profiles.find(
+                                (p) => p.discord_id === entry.discord_id
+                              );
+                              const label = (
+                                entry.label ||
+                                matched?.username ||
+                                ""
+                              ).toLowerCase();
+                              return (
+                                label.includes(q) ||
+                                entry.discord_id.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((entry) => {
+                              const matched = profiles.find(
+                                (p) => p.discord_id === entry.discord_id
+                              );
+                              const displayName =
+                                entry.label || matched?.username || "Approved";
+                              const shortId =
+                                entry.discord_id.length > 4
+                                  ? `#${entry.discord_id.slice(-4)}`
+                                  : entry.discord_id;
+                              return (
+                                <span
+                                  key={entry.discord_id}
+                                  title={`Discord ID: ${entry.discord_id}`}
+                                  className="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[11px] text-[#f0ede0] inline-flex items-center gap-1"
+                                >
+                                  <span className="font-semibold">
+                                    {displayName}
+                                  </span>
+                                  <code className="text-[10px] text-[#a6a89e] font-mono">
+                                    {shortId}
+                                  </code>
+                                </span>
+                              );
+                            })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
             <div className="text-[11px] text-[#a6a89e]">
-              League-associated content creation is currently open to any signed-in user.
+              Only Site Admins, Operators, and the approved creators below can
+              create content for {activeLeague.name}.
             </div>
           )}
 

@@ -10,6 +10,7 @@ import {
   Plus,
   Power,
   Save,
+  Shield,
   ShieldAlert,
   Trash2,
   User,
@@ -21,7 +22,11 @@ import type { AdminRankingItem } from "@/utils/adminRankingActions";
 import type {
   AllowedDiscordUser,
   AppSettings,
+  League,
+  LeagueAllowedUser,
+  LeagueOperator,
   Profile,
+  Season,
 } from "@/types/database";
 
 interface AdminSiteAdminTabProps {
@@ -29,6 +34,10 @@ interface AdminSiteAdminTabProps {
   currentUserId: string;
   appSettings: AppSettings;
   setAppSettings: React.Dispatch<React.SetStateAction<AppSettings>>;
+  leagues: League[];
+  seasons: Season[];
+  leagueOperators: LeagueOperator[];
+  leagueAllowedUsers: LeagueAllowedUser[];
   profiles: Profile[];
   publishedBallots: AdminRankingItem[];
   allowedUsers: AllowedDiscordUser[];
@@ -51,6 +60,7 @@ interface AdminSiteAdminTabProps {
   onOpenMoveEditionModal: (ballot: AdminRankingItem) => void;
   onDeleteBallot: (ballot: AdminRankingItem) => void;
   onToggleBanUser: (profile: Profile) => void;
+  onNavigateToAccess?: () => void;
 }
 
 export function AdminSiteAdminTab({
@@ -58,6 +68,10 @@ export function AdminSiteAdminTab({
   currentUserId,
   appSettings,
   setAppSettings,
+  leagues,
+  seasons,
+  leagueOperators,
+  leagueAllowedUsers,
   profiles,
   publishedBallots,
   allowedUsers,
@@ -80,7 +94,15 @@ export function AdminSiteAdminTab({
   onOpenMoveEditionModal,
   onDeleteBallot,
   onToggleBanUser,
+  onNavigateToAccess,
 }: AdminSiteAdminTabProps) {
+  const profilesWithDiscord = profiles.filter((p) => Boolean(p.discord_id));
+  const leagueById = new Map(leagues.map((l) => [l.id, l]));
+  const leagueBySeasonId = new Map<string, League>();
+  for (const s of seasons) {
+    const l = leagueById.get(s.league_id);
+    if (l) leagueBySeasonId.set(s.id, l);
+  }
   return (
     <div className="space-y-4">
       {/* Global Kill Switch */}
@@ -159,12 +181,11 @@ export function AdminSiteAdminTab({
             />
             <div>
               <h2 className="font-bold text-xs uppercase text-[#f0c020]">
-                Global Discord Creator Allowlist (Blogs &amp; Site-Wide)
+                Site-Wide Creator Access Policy
               </h2>
               <p className="text-[11px] text-[#a6a89e]">
-                Controls who can create untagged general blog posts.
-                League-specific TPRs, Tier Lists, and league-tagged Blogs are
-                governed by each league&apos;s Access Control settings.
+                Applies to untagged general blogs and any league set to{" "}
+                <strong className="text-[#f0ede0]">Inherit Site-Wide</strong>.
               </p>
             </div>
           </div>
@@ -179,8 +200,8 @@ export function AdminSiteAdminTab({
             <UserCheck className="w-3.5 h-3.5" />
             <span>
               {appSettings.require_allowlist
-                ? "Allowlist Active (Click to Open)"
-                : "Require Allowlist"}
+                ? "Site-Wide Invite-Only (Click to Open)"
+                : "Site-Wide Open (Click to Restrict)"}
             </span>
           </button>
         </div>
@@ -190,30 +211,54 @@ export function AdminSiteAdminTab({
             e.preventDefault();
             onAddAllowedUser(newAllowedDiscordId, newAllowedLabel);
           }}
-          className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10"
+          className="space-y-1.5 pt-2 border-t border-white/10"
         >
-          <input
-            type="text"
-            value={newAllowedDiscordId}
-            onChange={(e) => setNewAllowedDiscordId(e.target.value)}
-            placeholder="Discord User ID (e.g. 123456789012345678)"
-            className="flex-1 min-w-[200px] xp-inset px-2.5 py-1.5 text-xs font-mono"
-          />
-          <input
-            type="text"
-            value={newAllowedLabel}
-            onChange={(e) => setNewAllowedLabel(e.target.value)}
-            placeholder="Label / Name (optional)"
-            className="w-48 xp-inset px-2.5 py-1.5 text-xs"
-          />
-          <button
-            type="submit"
-            disabled={busy || !newAllowedDiscordId.trim()}
-            className="xp-btn xp-btn-primary text-xs"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Discord ID</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={newAllowedDiscordId}
+              onChange={(e) => setNewAllowedDiscordId(e.target.value)}
+              placeholder="Discord User ID (e.g. 123456789012345678)"
+              className="flex-1 min-w-[200px] xp-inset px-2.5 py-1.5 text-xs font-mono"
+            />
+            <input
+              type="text"
+              value={newAllowedLabel}
+              onChange={(e) => setNewAllowedLabel(e.target.value)}
+              placeholder="Label / Name (optional)"
+              className="w-48 xp-inset px-2.5 py-1.5 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={busy || !newAllowedDiscordId.trim()}
+              className="xp-btn xp-btn-primary text-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Discord ID</span>
+            </button>
+          </div>
+          {profilesWithDiscord.length > 0 && (
+            <select
+              value=""
+              onChange={(e) => {
+                const p = profilesWithDiscord.find(
+                  (pr) => pr.discord_id === e.target.value
+                );
+                if (p?.discord_id) {
+                  setNewAllowedDiscordId(p.discord_id);
+                  setNewAllowedLabel(p.username ?? "");
+                }
+              }}
+              className="w-full xp-inset px-2 py-1 text-[11px] text-[#a6a89e]"
+            >
+              <option value="">Quick-pick registered user...</option>
+              {profilesWithDiscord.map((p) => (
+                <option key={p.id} value={p.discord_id ?? ""}>
+                  {p.username || "User"} ({p.discord_id})
+                </option>
+              ))}
+            </select>
+          )}
         </form>
 
         {allowedUsers.length > 0 && (
@@ -309,6 +354,73 @@ export function AdminSiteAdminTab({
         )}
       </div>
 
+      {/* League Access Overview (Multi-League Posture) */}
+      <div className="xp-panel p-3 space-y-2.5 border border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#f0c020]" />
+            <h2 className="font-bold text-xs uppercase text-[#f0c020]">
+              League Access Overview ({leagues.length})
+            </h2>
+          </div>
+          {onNavigateToAccess && (
+            <button
+              type="button"
+              onClick={onNavigateToAccess}
+              className="xp-btn text-[11px] px-2.5 py-1"
+            >
+              Manage in Access Control &rarr;
+            </button>
+          )}
+        </div>
+        {leagues.length === 0 ? (
+          <div className="xp-inset p-2.5 text-xs text-[#a6a89e]">
+            No leagues configured yet.
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            {leagues.map((l) => {
+              const opCount = leagueOperators.filter(
+                (o) => o.league_id === l.id
+              ).length;
+              const leagueCreatorCount = leagueAllowedUsers.filter(
+                (u) => u.league_id === l.id
+              ).length;
+              const badgeLabel = l.require_allowlist
+                ? `League-Specific Only (${leagueCreatorCount})`
+                : appSettings.require_allowlist
+                ? `Inheriting Site-Wide · Invite-Only (${allowedUsers.length})`
+                : "Inheriting Site-Wide · Open to All";
+              const badgeCls = l.require_allowlist
+                ? "bg-[#173b24] text-[#7cd438] border-[#3a804d]"
+                : appSettings.require_allowlist
+                ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
+                : "bg-white/5 text-[#c7c5b8] border-white/15";
+              return (
+                <div
+                  key={l.id}
+                  className="xp-inset px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-bold text-[#f0ede0] truncate">
+                      {l.name}
+                    </span>
+                    <span className="text-[11px] text-[#a6a89e]">
+                      {opCount} {opCount === 1 ? "operator" : "operators"}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold ${badgeCls}`}
+                  >
+                    {badgeLabel}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Recent Published Rankings */}
         <div className="lg:col-span-6 xp-panel p-3 flex flex-col justify-between gap-2.5">
@@ -329,6 +441,9 @@ export function AdminSiteAdminTab({
                   const author = Array.isArray(b.profiles)
                     ? b.profiles[0]
                     : b.profiles;
+                  const ballotLeague = b.season_id
+                    ? leagueBySeasonId.get(b.season_id) ?? null
+                    : null;
                   return (
                     <div
                       key={b.id}
@@ -350,6 +465,11 @@ export function AdminSiteAdminTab({
                               <TeamGroupIcon className="w-3 h-3 text-[#f0c020]" />
                             )}
                           </span>
+                          {ballotLeague && (
+                            <span className="px-1.5 py-0.5 rounded border border-[#c89b3c]/40 bg-[#2a2210] text-[9px] font-bold uppercase text-[#f0c020] shrink-0">
+                              {ballotLeague.short_name || ballotLeague.name}
+                            </span>
+                          )}
                           <span className="font-bold text-[#f0ede0] truncate">
                             {b.title || "Untitled Ranking"}
                           </span>
@@ -465,8 +585,11 @@ export function AdminSiteAdminTab({
                           {!p.is_admin &&
                             p.discord_id &&
                             allowedIdSet.has(p.discord_id) && (
-                              <span className="px-1 py-0.5 text-[9px] font-bold uppercase bg-[#1f3d5a] text-[#7cc4ff] rounded-xs">
-                                Allowed
+                              <span
+                                title="Approved on Site-Wide Creator Allowlist"
+                                className="px-1 py-0.5 text-[9px] font-bold uppercase bg-[#1f3d5a] text-[#7cc4ff] rounded-xs"
+                              >
+                                Site-Wide
                               </span>
                             )}
                           {p.is_banned && (
@@ -492,10 +615,10 @@ export function AdminSiteAdminTab({
                                 onRemoveAllowedUser(p.discord_id!)
                               }
                               className="xp-btn text-[11px] px-2 py-1"
-                              title="Remove from allowlist"
+                              title="Remove from Site-Wide Creator Allowlist"
                             >
                               <X className="w-3 h-3" />
-                              <span>Revoke</span>
+                              <span>Revoke Site-Wide</span>
                             </button>
                           ) : (
                             <button
@@ -505,10 +628,10 @@ export function AdminSiteAdminTab({
                                 onAddAllowedUser(p.discord_id!, p.username)
                               }
                               className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
-                              title="Approve Discord user for ranking"
+                              title="Approve on Site-Wide Creator Allowlist"
                             >
                               <Check className="w-3 h-3" />
-                              <span>Approve</span>
+                              <span>Approve Site-Wide</span>
                             </button>
                           ))}
                         <button

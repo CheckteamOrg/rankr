@@ -74,7 +74,7 @@ export async function getCreatorAccessSummary(
   const allowedLeagueIds = leagues
     .filter((l) => {
       if (operatorSet.has(l.id)) return true;
-      if (!l.require_allowlist) return true;
+      if (!l.require_allowlist) return canCreateUntaggedBlog;
       return leagueAllowedSet.has(l.id);
     })
     .map((l) => l.id);

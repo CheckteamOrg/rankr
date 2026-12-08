@@ -3020,6 +3020,8 @@ export function AdminDashboard({
           leagueOperators={leagueOperators}
           leagueAllowedUsers={leagueAllowedUsers}
           leagueCasters={leagueCasters}
+          globalRequireAllowlist={appSettings.require_allowlist}
+          globalAllowedUsers={allowedUsers}
           currentUserId={currentUserId}
           busy={busy}
           onRefresh={refreshAll}
@@ -3067,6 +3069,10 @@ export function AdminDashboard({
           currentUserId={currentUserId}
           appSettings={appSettings}
           setAppSettings={setAppSettings}
+          leagues={leagues}
+          seasons={seasons}
+          leagueOperators={leagueOperators}
+          leagueAllowedUsers={leagueAllowedUsers}
           profiles={profiles}
           publishedBallots={publishedBallots}
           allowedUsers={allowedUsers}
@@ -3089,6 +3095,7 @@ export function AdminDashboard({
           onOpenMoveEditionModal={(b) => void openMoveEditionModal(b)}
           onDeleteBallot={(b) => void handleAdminDeleteBallot(b)}
           onToggleBanUser={handleToggleBanUser}
+          onNavigateToAccess={() => handleSelectTab("access")}
         />
       )}
 
