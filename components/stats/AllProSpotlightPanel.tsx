@@ -89,7 +89,7 @@ export function AllProSpotlightPanel({
 
   const preliminaryBadgeText = isRegularInProgress
     ? latestRegularRound
-      ? `PRELIMINARY — REGULAR SEASON IN PROGRESS (THROUGH ROUND ${latestRegularRound})`
+      ? `PRELIMINARY — THROUGH ROUND ${latestRegularRound}`
       : "PRELIMINARY — REGULAR SEASON IN PROGRESS"
     : isPlayoffsInProgress
     ? "PRELIMINARY — PLAYOFFS IN PROGRESS"
@@ -295,24 +295,24 @@ export function AllProSpotlightPanel({
         )}
       </div>
 
-      {/* Preliminary / In-Progress Safeguard Banner (always visible on export when Season All-Pro is preliminary) */}
-      {effectiveMode === "season_all_pro" && (isPreliminary || exporting) && (
+      {/* Fixed-height Context Sub-bar (h-[38px] in all modes/stages so cards never bounce vertically) */}
+      {effectiveMode === "season_all_pro" && (
         <div
-          className={`px-3 sm:px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-wider border-b border-white/10 flex items-center justify-between gap-2 ${
+          className={`h-[38px] px-3 sm:px-4 text-[10px] font-extrabold uppercase tracking-wider border-b border-white/10 flex items-center justify-between gap-2 ${
             isPreliminary
               ? "bg-[#2a2210] text-[#f0c020]"
               : "bg-[#132219] text-[#7ee288]"
           }`}
         >
-          <span>{preliminaryBadgeText}</span>
+          <span className="truncate">{preliminaryBadgeText}</span>
         </div>
       )}
 
-      {/* Week Selector Sub-bar (pinned below header so mode toggles never shift horizontally; hidden during PNG export) */}
+      {/* Week Selector Sub-bar (same exact h-[38px] height; hidden during PNG export) */}
       {effectiveMode !== "season_all_pro" &&
         weeklyBuckets.length > 0 &&
         !exporting && (
-          <div className="px-3 sm:px-4 py-1.5 bg-[#101513] border-b border-white/10 flex items-center justify-between sm:justify-end gap-2">
+          <div className="h-[38px] px-3 sm:px-4 bg-[#101513] border-b border-white/10 flex items-center justify-between sm:justify-end gap-2">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#a6a89e] shrink-0">
               Week
             </span>
@@ -326,7 +326,7 @@ export function AllProSpotlightPanel({
                 disabled={!canPrevWeek}
                 title="Previous week"
                 aria-label="Previous week"
-                className="xp-btn !px-1.5 !py-1 min-w-[26px]"
+                className="xp-btn !px-1.5 !py-0.5 min-w-[26px]"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -334,7 +334,7 @@ export function AllProSpotlightPanel({
                 aria-label="Select stat week"
                 value={activeBucket?.key ?? ""}
                 onChange={(e) => setSelectedWeekKey(e.target.value)}
-                className="xp-input text-[11px] py-1 px-2 flex-1 sm:flex-initial sm:min-w-[175px] max-w-[240px]"
+                className="xp-input text-[11px] py-0.5 px-2 flex-1 sm:flex-initial sm:min-w-[175px] max-w-[240px]"
               >
                 {weeklyBuckets.map((b) => (
                   <option key={b.key} value={b.key}>
@@ -351,7 +351,7 @@ export function AllProSpotlightPanel({
                 disabled={!canNextWeek}
                 title="Next week"
                 aria-label="Next week"
-                className="xp-btn !px-1.5 !py-1 min-w-[26px]"
+                className="xp-btn !px-1.5 !py-0.5 min-w-[26px]"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>

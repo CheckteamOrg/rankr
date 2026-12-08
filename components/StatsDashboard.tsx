@@ -1212,6 +1212,18 @@ export function StatsDashboard({
           isSeasonPending ? "opacity-45 pointer-events-none" : ""
         }`}
       >
+      {/* Stats Notice Broadcast (pinned above section tabs so it never shifts across Players / Teams / General) */}
+      {statsNotice && (
+        <div
+          role="status"
+          data-testid="stats-notice-banner"
+          className="w-full sm:w-fit sm:max-w-[85%] mx-auto rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5"
+        >
+          <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
+          <span className="leading-snug">{statsNotice}</span>
+        </div>
+      )}
+
       {/* Section Toggle Buttons: Players | Teams | Division */}
       <div className="grid grid-cols-3 gap-2.5">
         {(
@@ -1248,18 +1260,10 @@ export function StatsDashboard({
       </div>
 
       {!sheetData ? (
-        <>
-          {statsNotice && (
-            <div className="xp-panel border border-[#c89b3c]/60 bg-[#2a2210]/85 px-3.5 py-2.5 text-xs text-[#f0ede0] flex items-start gap-2.5">
-              <Megaphone className="w-4 h-4 text-[#f0c020] shrink-0 mt-0.5" />
-              <span className="leading-relaxed">{statsNotice}</span>
-            </div>
-          )}
-          <div className="xp-panel p-8 text-center text-xs text-[#a6a89e] flex items-center justify-center gap-2">
-            <RefreshCw className="w-4 h-4 animate-spin text-[#f0c020]" />
-            <span>Loading league stats...</span>
-          </div>
-        </>
+        <div className="xp-panel p-8 text-center text-xs text-[#a6a89e] flex items-center justify-center gap-2">
+          <RefreshCw className="w-4 h-4 animate-spin text-[#f0c020]" />
+          <span>Loading league stats...</span>
+        </div>
       ) : (
         <>
         {(() => {
@@ -1267,8 +1271,7 @@ export function StatsDashboard({
             (activeSection === "players" || activeSection === "teams") &&
             (seasonStructure === "regular_playoffs" ||
               (activeSection === "players" && stagedSubCount > 0));
-          const hasNotice = Boolean(statsNotice);
-          if (!hasNotice && !showStageControls) return null;
+          if (!showStageControls) return null;
 
           const showSubsToggle =
             activeSection === "players" &&
@@ -1301,92 +1304,66 @@ export function StatsDashboard({
           ) : null;
 
           return (
-            <div
-              className={
-                hasNotice && showStageControls
-                  ? "flex flex-col lg:flex-row lg:items-stretch gap-2.5"
-                  : undefined
-              }
-            >
-              {showStageControls && (
+            <div className="xp-panel w-full sm:w-fit px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+              <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                  {seasonStructure === "regular_playoffs"
+                    ? "Competition Stage"
+                    : "Player Filter"}
+                </div>
+                {seasonStructure === "regular_playoffs" && subsToggleButton && (
+                  <div className="sm:hidden">{subsToggleButton}</div>
+                )}
+              </div>
+
+              {seasonStructure === "regular_playoffs" && (
                 <div
-                  className={`xp-panel px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 ${
-                    hasNotice ? "order-2 lg:order-1 lg:shrink-0" : ""
-                  }`}
+                  className="xp-seg grid grid-cols-2 w-full sm:inline-flex sm:w-auto"
+                  role="tablist"
+                  aria-label="Competition stage"
                 >
-                  <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                      {seasonStructure === "regular_playoffs"
-                        ? "Competition Stage"
-                        : "Player Filter"}
-                    </div>
-                    {seasonStructure === "regular_playoffs" &&
-                      subsToggleButton && (
-                        <div className="sm:hidden">{subsToggleButton}</div>
-                      )}
-                  </div>
-
-                  {seasonStructure === "regular_playoffs" && (
-                    <div
-                      className="xp-seg grid grid-cols-2 w-full sm:inline-flex sm:w-auto"
-                      role="tablist"
-                      aria-label="Competition stage"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={stageBucket === "regular"}
-                        onClick={() => setStageBucket("regular")}
-                        className={`xp-seg-item ${
-                          stageBucket === "regular" ? "xp-seg-active" : ""
-                        }`}
-                      >
-                        <span className="sm:hidden">Regular</span>
-                        <span className="hidden sm:inline">Regular Season</span>
-                        <span className="text-[10px] opacity-80 tabular-nums">
-                          ({stageMatchCounts.regular})
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={stageBucket === "playoffs"}
-                        onClick={() => setStageBucket("playoffs")}
-                        className={`xp-seg-item ${
-                          stageBucket === "playoffs" ? "xp-seg-active" : ""
-                        }`}
-                      >
-                        <Trophy className="w-3.5 h-3.5 shrink-0" />
-                        <span>Playoffs</span>
-                        <span className="text-[10px] opacity-80 tabular-nums">
-                          ({stageMatchCounts.playoffs})
-                        </span>
-                      </button>
-                    </div>
-                  )}
-
-                  {subsToggleButton && (
-                    <div
-                      className={`${
-                        seasonStructure === "regular_playoffs"
-                          ? "hidden sm:flex"
-                          : "flex"
-                      } items-center ${!hasNotice ? "sm:ml-auto" : ""}`}
-                    >
-                      {subsToggleButton}
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={stageBucket === "regular"}
+                    onClick={() => setStageBucket("regular")}
+                    className={`xp-seg-item ${
+                      stageBucket === "regular" ? "xp-seg-active" : ""
+                    }`}
+                  >
+                    <span className="sm:hidden">Regular</span>
+                    <span className="hidden sm:inline">Regular Season</span>
+                    <span className="text-[10px] opacity-80 tabular-nums">
+                      ({stageMatchCounts.regular})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={stageBucket === "playoffs"}
+                    onClick={() => setStageBucket("playoffs")}
+                    className={`xp-seg-item ${
+                      stageBucket === "playoffs" ? "xp-seg-active" : ""
+                    }`}
+                  >
+                    <Trophy className="w-3.5 h-3.5 shrink-0" />
+                    <span>Playoffs</span>
+                    <span className="text-[10px] opacity-80 tabular-nums">
+                      ({stageMatchCounts.playoffs})
+                    </span>
+                  </button>
                 </div>
               )}
 
-              {hasNotice && (
+              {subsToggleButton && (
                 <div
-                  className={`xp-panel border border-[#c89b3c]/60 bg-[#2a2210]/85 px-3.5 py-2 text-xs text-[#f0ede0] flex items-center gap-2.5 ${
-                    showStageControls ? "order-1 lg:order-2 lg:flex-1 min-w-0" : ""
-                  }`}
+                  className={`${
+                    seasonStructure === "regular_playoffs"
+                      ? "hidden sm:flex"
+                      : "flex"
+                  } items-center`}
                 >
-                  <Megaphone className="w-4 h-4 text-[#f0c020] shrink-0" />
-                  <span className="leading-snug">{statsNotice}</span>
+                  {subsToggleButton}
                 </div>
               )}
             </div>
