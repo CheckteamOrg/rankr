@@ -1271,21 +1271,29 @@ export function StatsDashboard({
           if (!hasNotice && !showStageControls) return null;
 
           const showSubsToggle =
-            activeSection === "players" && stagedSubCount > 0;
+            activeSection === "players" &&
+            (stagedSubCount > 0 || seasonStructure === "regular_playoffs");
+          const subsDisabled = stagedSubCount === 0;
+          const subsActive = includeSubs && !subsDisabled;
           const subsToggleButton = showSubsToggle ? (
             <button
               type="button"
+              disabled={subsDisabled}
               onClick={() => setIncludeSubs((v) => !v)}
-              aria-pressed={includeSubs}
-              title="Include unrostered substitute players in leaderboards and player table (separated by role)"
-              className={`xp-seg-item border rounded-[5px] ${
-                includeSubs
+              aria-pressed={subsActive}
+              title={
+                subsDisabled
+                  ? "No substitute players recorded in this stage"
+                  : "Include unrostered substitute players in leaderboards and player table (separated by role)"
+              }
+              className={`xp-seg-item border rounded-[5px] min-w-[84px] ${
+                subsActive
                   ? "xp-seg-active"
                   : "bg-[#0d110f] border-white/15 text-[#a6a89e] hover:text-[#f0ede0]"
               }`}
             >
               <Users className="w-3.5 h-3.5 shrink-0" />
-              <span>{includeSubs ? "Subs On" : "Subs"}</span>
+              <span>Subs</span>
               <span className="text-[10px] opacity-80 tabular-nums">
                 ({stagedSubCount})
               </span>
