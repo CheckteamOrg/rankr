@@ -298,10 +298,10 @@ export function AllProSpotlightPanel({
       {/* Fixed-height Context Sub-bar (h-[38px] in all modes/stages so cards never bounce vertically) */}
       {effectiveMode === "season_all_pro" && (
         <div
-          className={`h-[38px] px-3 sm:px-4 text-[10px] font-extrabold uppercase tracking-wider border-b border-white/10 flex items-center justify-between gap-2 ${
+          className={`h-[38px] px-3 sm:px-4 text-[10px] font-extrabold uppercase tracking-wider border-b flex items-center justify-between gap-2 ${
             isPreliminary
-              ? "bg-[#2a2210] text-[#f0c020]"
-              : "bg-[#132219] text-[#7ee288]"
+              ? "bg-[#2b1215]/95 text-[#ff8e86] border-[#d94f4f]/35"
+              : "bg-[#132219] text-[#7ee288] border-white/10"
           }`}
         >
           <span className="truncate">{preliminaryBadgeText}</span>
