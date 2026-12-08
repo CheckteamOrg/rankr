@@ -19,8 +19,9 @@ interface AdminTeamsTabProps {
   >;
   newTeamName: string;
   setNewTeamName: (v: string) => void;
+  hideSaveButtons?: boolean;
   onAddTeam: (e: React.FormEvent) => void;
-  onSaveTeam: (team: Team) => void;
+  onSaveTeam?: (team: Team) => void;
   onDeleteTeam: (team: Team) => void;
   onLogoUpload: (teamId: string, file: File) => void;
   onOpenAltModal: (payload: {
@@ -48,6 +49,7 @@ export function AdminTeamsTab({
   setNewCaptainDiscordByTeam,
   newTeamName,
   setNewTeamName,
+  hideSaveButtons = false,
   onAddTeam,
   onSaveTeam,
   onDeleteTeam,
@@ -429,15 +431,17 @@ export function AdminTeamsTab({
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onSaveTeam(team)}
-                    className="xp-btn xp-btn-primary text-xs"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Save Team</span>
-                  </button>
+                  {!hideSaveButtons && onSaveTeam && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onSaveTeam(team)}
+                      className="xp-btn xp-btn-primary text-xs"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>Save Team</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

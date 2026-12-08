@@ -40,18 +40,19 @@ interface AdminDivisionsEditionsTabProps {
   setNewThemeSecondary: (v: string) => void;
   newThemeText: string;
   setNewThemeText: (v: string) => void;
+  hideSaveButtons?: boolean;
   onAddDivision: (e: React.FormEvent) => void;
-  onSaveDivision: (division: Division) => void;
+  onSaveDivision?: (division: Division) => void;
   onDeleteDivision: (division: Division) => void;
   onDivisionLogoUpload: (divisionId: string, file: File) => void;
   onAddEdition: (e: React.FormEvent) => void;
-  onSaveEdition: (ed: Edition) => void;
+  onSaveEdition?: (ed: Edition) => void;
   onDeleteEdition: (ed: Edition) => void;
   onMoveEdition: (index: number, direction: -1 | 1) => void;
   onToggleEditionPlayersOnly: (ed: Edition) => void;
   onToggleEditionOpen: (ed: Edition) => void;
   onToggleEditionArchived: (ed: Edition) => void;
-  onSaveTheme: (theme: DivisionTheme) => void;
+  onSaveTheme?: (theme: DivisionTheme) => void;
   onDeleteTheme: (theme: DivisionTheme) => void;
   onThemeLogoUpload: (themeKey: string, file: File) => void;
   onAddTheme: (e: React.FormEvent) => void;
@@ -82,6 +83,7 @@ export function AdminDivisionsEditionsTab({
   setNewThemeSecondary,
   newThemeText,
   setNewThemeText,
+  hideSaveButtons = false,
   onAddDivision,
   onSaveDivision,
   onDeleteDivision,
@@ -180,15 +182,17 @@ export function AdminDivisionsEditionsTab({
                     </select>
                     {!needsCustomLogo && (
                       <>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => onSaveDivision(d)}
-                          className="xp-btn xp-btn-primary text-[11px] px-2 py-1 shrink-0"
-                          title="Save Division"
-                        >
-                          <Save className="w-3 h-3" />
-                        </button>
+                        {!hideSaveButtons && onSaveDivision && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onSaveDivision(d)}
+                            className="xp-btn xp-btn-primary text-[11px] px-2 py-1 shrink-0"
+                            title="Save Division"
+                          >
+                            <Save className="w-3 h-3" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busy}
@@ -231,15 +235,17 @@ export function AdminDivisionsEditionsTab({
                           }}
                         />
                       </label>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onSaveDivision(d)}
-                        className="xp-btn xp-btn-primary text-[11px] px-2 py-1 shrink-0"
-                        title="Save Division"
-                      >
-                        <Save className="w-3 h-3" />
-                      </button>
+                      {!hideSaveButtons && onSaveDivision && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onSaveDivision(d)}
+                          className="xp-btn xp-btn-primary text-[11px] px-2 py-1 shrink-0"
+                          title="Save Division"
+                        >
+                          <Save className="w-3 h-3" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={busy}
@@ -369,15 +375,17 @@ export function AdminDivisionsEditionsTab({
                     )}
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onSaveEdition(ed)}
-                    className="xp-btn !px-1.5 !py-1 shrink-0 order-6 sm:order-4"
-                    title="Save Edition Name"
-                  >
-                    <Save className="w-3.5 h-3.5 shrink-0" />
-                  </button>
+                  {!hideSaveButtons && onSaveEdition && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onSaveEdition(ed)}
+                      className="xp-btn !px-1.5 !py-1 shrink-0 order-6 sm:order-4"
+                      title="Save Edition Name"
+                    >
+                      <Save className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  )}
 
                   <span
                     className={`w-16 text-center shrink-0 px-1 py-0.5 text-[9px] font-bold uppercase rounded-xs border order-3 sm:order-5 ${
@@ -523,15 +531,17 @@ export function AdminDivisionsEditionsTab({
                   style={{ color: th.accent_text_color }}
                   className="flex-1 bg-transparent border border-white/10 px-2 py-1 font-bold focus:outline-none focus:border-[#c89b3c]"
                 />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onSaveTheme(th)}
-                  className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
-                  title="Save Theme"
-                >
-                  <Save className="w-3 h-3" />
-                </button>
+                {!hideSaveButtons && onSaveTheme && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSaveTheme(th)}
+                    className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+                    title="Save Theme"
+                  >
+                    <Save className="w-3 h-3" />
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busy}

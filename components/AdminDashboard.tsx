@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
@@ -37,7 +37,12 @@ import {
   type ModerationEventRow,
 } from "@/components/admin/AdminModerationTab";
 import { AdminPlayersTab } from "@/components/admin/AdminPlayersTab";
-import { AdminSchedulePlayoffsTab } from "@/components/admin/AdminSchedulePlayoffsTab";
+import {
+  AdminSchedulePlayoffsTab,
+  type AdminSchedulePlayoffsTabHandle,
+} from "@/components/admin/AdminSchedulePlayoffsTab";
+import { RetroConfirmModal } from "@/components/RetroConfirmModal";
+import { useUnsavedChangesGuard } from "@/utils/useUnsavedChangesGuard";
 import {
   AdminSeasonsTab,
   type SeasonLifecycleStatus,
@@ -53,6 +58,7 @@ import { DEFAULT_DIVISION_THEMES } from "@/utils/themes";
 import {
   Archive,
   ArrowRightLeft,
+  CheckCircle2,
   ExternalLink,
   Eye,
   Plus,
@@ -61,6 +67,7 @@ import {
   Trash2,
   User,
   X,
+  XCircle,
 } from "lucide-react";
 
 import {
@@ -151,8 +158,22 @@ export function AdminDashboard({
       : "seasons"
   );
 
-  function handleSelectTab(nextTab: AdminTab) {
+  type PendingAdminNav =
+    | { type: "tab"; tab: AdminTab }
+    | { type: "season"; seasonId: string }
+    | { type: "division"; divisionId: string }
+    | null;
+  const [pendingNav, setPendingNav] = useState<PendingAdminNav>(null);
+  const [saveReceipt, setSaveReceipt] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const scheduleTabRef = useRef<AdminSchedulePlayoffsTabHandle | null>(null);
+  const [scheduleDirty, setScheduleDirty] = useState(false);
+
+  function commitSelectTab(nextTab: AdminTab) {
     setTab(nextTab);
+    setSaveReceipt(null);
     const params = new URLSearchParams(searchParams.toString());
     if (nextTab === "seasons") {
       params.delete("tab");
@@ -172,6 +193,22 @@ export function AdminDashboard({
   );
   const [editions, setEditions] = useState<Edition[]>(initialEditions);
   const [teams, setTeams] = useState<Team[]>(initialTeams);
+  const [savedBaseline, setSavedBaseline] = useState<{
+    seasons: Season[];
+    divisions: Division[];
+    themes: DivisionTheme[];
+    editions: Edition[];
+    teams: Team[];
+  }>(() => ({
+    seasons: initialSeasons,
+    divisions: initialDivisions,
+    themes:
+      initialThemes.length > 0
+        ? initialThemes
+        : Object.values(DEFAULT_DIVISION_THEMES),
+    editions: initialEditions,
+    teams: initialTeams,
+  }));
   const [seasonPlayers, setSeasonPlayers] =
     useState<SeasonPlayer[]>(initialSeasonPlayers);
   const [appSettings, setAppSettings] =
@@ -718,17 +755,23 @@ export function AdminDashboard({
           : l.data
       );
     }
+    const scopedEditions = e.data
+      ? opSeasonSet
+        ? e.data.filter((row) => opSeasonSet.has(row.season_id))
+        : e.data
+      : null;
     if (scopedSeasons) setSeasons(scopedSeasons);
     if (scopedDivisions) setDivisions(scopedDivisions);
     if (th.data && th.data.length > 0) setThemes(th.data);
-    if (e.data) {
-      setEditions(
-        opSeasonSet
-          ? e.data.filter((row) => opSeasonSet.has(row.season_id))
-          : e.data
-      );
-    }
+    if (scopedEditions) setEditions(scopedEditions);
     if (scopedTeams) setTeams(scopedTeams);
+    setSavedBaseline((prev) => ({
+      seasons: scopedSeasons ?? prev.seasons,
+      divisions: scopedDivisions ?? prev.divisions,
+      themes: th.data && th.data.length > 0 ? th.data : prev.themes,
+      editions: scopedEditions ?? prev.editions,
+      teams: scopedTeams ?? prev.teams,
+    }));
     if (sp.data) {
       setSeasonPlayers(
         opSeasonSet
@@ -964,7 +1007,7 @@ export function AdminDashboard({
     setTeams((prev) =>
       prev.map((t) => (t.id === teamId ? { ...t, logo_url: publicUrl } : t))
     );
-    setStatusMsg("Logo uploaded. Click Save Team.");
+    setStatusMsg("Logo uploaded. Click Save Teams* above.");
     setBusy(false);
   }
 
@@ -1227,7 +1270,7 @@ export function AdminDashboard({
         d.id === divisionId ? { ...d, logo_url: publicUrl } : d
       )
     );
-    setStatusMsg("Division logo uploaded. Click Save.");
+    setStatusMsg("Division logo uploaded. Click Save Divisions* above.");
     setBusy(false);
   }
 
@@ -1260,7 +1303,7 @@ export function AdminDashboard({
         t.key === themeKey ? { ...t, default_logo_url: publicUrl } : t
       )
     );
-    setStatusMsg("Theme logo uploaded. Click Save.");
+    setStatusMsg("Theme logo uploaded. Click Save Divisions* above.");
     setBusy(false);
   }
 
@@ -1824,7 +1867,7 @@ export function AdminDashboard({
         });
       }
       setRecoveryRefreshKey((k) => k + 1);
-      setStatusMsg(`Deleted ${entityName} (recovery snapshot saved).`);
+      setStatusMsg(`Deleted ${entityName} (backup saved).`);
       await refreshAll();
     } finally {
       setBusy(false);
@@ -2054,6 +2097,330 @@ export function AdminDashboard({
   const filteredSeasonPlayers = selectedSeasonId
     ? seasonPlayers.filter((p) => p.season_id === selectedSeasonId)
     : [];
+
+  const seasonConfigSig = (s: Season) =>
+    JSON.stringify([
+      s.roster_type ?? "draft",
+      s.season_structure ?? "regular_playoffs",
+      s.default_best_of ?? 1,
+      s.stats_round_label ?? "",
+      s.stats_provider ?? "google_sheet",
+      s.riot_tournament_id ?? "",
+      s.stats_sheet_id ?? "",
+      s.stats_sheet_gids ?? [],
+      s.stats_playoff_gids ?? [],
+      s.stats_schedule_gid ?? "",
+      s.regular_season_rounds ?? null,
+      s.stats_credits_label ?? "",
+      s.stats_credits_url ?? "",
+      s.stats_credits_attribution ?? "",
+    ]);
+  const divisionSig = (d: Division) =>
+    JSON.stringify([d.name, d.theme_key, d.logo_url ?? ""]);
+  const themeSig = (t: DivisionTheme) =>
+    JSON.stringify([
+      t.name,
+      t.primary_color,
+      t.secondary_color,
+      t.accent_text_color,
+      t.default_logo_url ?? "",
+    ]);
+  const teamSig = (t: Team) =>
+    JSON.stringify([
+      t.name,
+      t.captain ?? "",
+      t.logo_url ?? "",
+      t.roster ?? [],
+      t.default_order ?? 0,
+      t.is_active ?? true,
+    ]);
+  const editionSig = (e: Edition) => JSON.stringify([e.name]);
+
+  const isConfigDirty = (() => {
+    if (!selectedSeason) return false;
+    const base = savedBaseline.seasons.find((s) => s.id === selectedSeason.id);
+    if (!base) return false;
+    return seasonConfigSig(selectedSeason) !== seasonConfigSig(base);
+  })();
+
+  const dirtyDivisions = seasonDivisions.filter((d) => {
+    const base = savedBaseline.divisions.find((b) => b.id === d.id);
+    return base ? divisionSig(d) !== divisionSig(base) : false;
+  });
+  const dirtyThemes = visibleThemes.filter((th) => {
+    const base = savedBaseline.themes.find((b) => b.key === th.key);
+    return base ? themeSig(th) !== themeSig(base) : false;
+  });
+  const isDivisionsDirty = dirtyDivisions.length > 0 || dirtyThemes.length > 0;
+
+  const dirtyTeams = filteredTeams.filter((t) => {
+    const base = savedBaseline.teams.find((b) => b.id === t.id);
+    return base ? teamSig(t) !== teamSig(base) : false;
+  });
+  const isTeamsDirty = dirtyTeams.length > 0;
+
+  const dirtyEditions = filteredEditions.filter((ed) => {
+    const base = savedBaseline.editions.find((b) => b.id === ed.id);
+    return base ? editionSig(ed) !== editionSig(base) : false;
+  });
+  const isEditionsDirty = dirtyEditions.length > 0;
+
+  const isActiveTabDirty =
+    tab === "config"
+      ? isConfigDirty
+      : tab === "divisions"
+      ? isDivisionsDirty
+      : tab === "teams"
+      ? isTeamsDirty
+      : tab === "schedule"
+      ? scheduleDirty
+      : tab === "editions"
+      ? isEditionsDirty
+      : false;
+
+  useUnsavedChangesGuard(isActiveTabDirty);
+
+  function discardUnsavedEdits() {
+    setSeasons(savedBaseline.seasons);
+    setDivisions(savedBaseline.divisions);
+    setThemes(savedBaseline.themes);
+    setEditions(savedBaseline.editions);
+    setTeams(savedBaseline.teams);
+    setScheduleDirty(false);
+    setSaveReceipt(null);
+  }
+
+  function commitNav(nav: NonNullable<PendingAdminNav>) {
+    if (nav.type === "tab") {
+      commitSelectTab(nav.tab);
+    } else if (nav.type === "season") {
+      setSaveReceipt(null);
+      setSelectedSeasonId(nav.seasonId);
+      const firstDiv = divisions.find((d) => d.season_id === nav.seasonId);
+      setSelectedDivisionId(firstDiv?.id ?? "");
+    } else if (nav.type === "division") {
+      setSaveReceipt(null);
+      setSelectedDivisionId(nav.divisionId);
+    }
+  }
+
+  function handleSelectTab(nextTab: AdminTab) {
+    if (nextTab === tab) return;
+    if (isActiveTabDirty) {
+      setPendingNav({ type: "tab", tab: nextTab });
+      return;
+    }
+    commitSelectTab(nextTab);
+  }
+
+  function handleSelectSeason(nextSeasonId: string) {
+    if (nextSeasonId === selectedSeasonId) return;
+    if (isActiveTabDirty) {
+      setPendingNav({ type: "season", seasonId: nextSeasonId });
+      return;
+    }
+    commitNav({ type: "season", seasonId: nextSeasonId });
+  }
+
+  function handleSelectDivision(nextDivId: string) {
+    if (nextDivId === selectedDivisionId) return;
+    if (isActiveTabDirty) {
+      setPendingNav({ type: "division", divisionId: nextDivId });
+      return;
+    }
+    commitNav({ type: "division", divisionId: nextDivId });
+  }
+
+  async function handleSaveAllDivisions() {
+    if (dirtyDivisions.length === 0 && dirtyThemes.length === 0) {
+      setSaveReceipt({ ok: true, message: "No unsaved changes on Divisions." });
+      return;
+    }
+    setBusy(true);
+    setSaveReceipt(null);
+    try {
+      const divResults = await Promise.all(
+        dirtyDivisions.map((d) =>
+          supabase
+            .from("divisions")
+            .update({
+              name: d.name.trim(),
+              slug: slugify(d.name),
+              logo_url: d.logo_url?.trim() || null,
+              theme_key: d.theme_key,
+            })
+            .eq("id", d.id)
+        )
+      );
+      const themeResults = await Promise.all(
+        dirtyThemes.map((th) =>
+          supabase.from("division_themes").upsert({
+            key: th.key,
+            league_id: th.league_id ?? selectedSeason?.league_id ?? null,
+            name: th.name.trim(),
+            primary_color: th.primary_color,
+            secondary_color: th.secondary_color,
+            accent_text_color: th.accent_text_color,
+            default_logo_url: th.default_logo_url?.trim() || null,
+          })
+        )
+      );
+      const firstErr =
+        divResults.find((r) => r.error)?.error ??
+        themeResults.find((r) => r.error)?.error;
+      if (firstErr) {
+        const msg = `Error: ${firstErr.message}`;
+        setStatusMsg(msg);
+        setSaveReceipt({ ok: false, message: msg });
+        return;
+      }
+      const parts: string[] = [];
+      if (dirtyDivisions.length > 0) {
+        parts.push(
+          `${dirtyDivisions.length} division${
+            dirtyDivisions.length === 1 ? "" : "s"
+          }`
+        );
+      }
+      if (dirtyThemes.length > 0) {
+        parts.push(
+          `${dirtyThemes.length} theme${dirtyThemes.length === 1 ? "" : "s"}`
+        );
+      }
+      const msg = `Saved ${parts.join(" and ")}.`;
+      setStatusMsg(msg);
+      setSaveReceipt({ ok: true, message: msg });
+      revalidateStatsCache();
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveAllTeams() {
+    if (dirtyTeams.length === 0) {
+      setSaveReceipt({ ok: true, message: "No unsaved changes on Teams." });
+      return;
+    }
+    setBusy(true);
+    setSaveReceipt(null);
+    try {
+      const results = await Promise.all(
+        dirtyTeams.map((team) => {
+          const normalized = normalizeRoster(team.roster, team.captain);
+          const captainSlot = normalized.find((s) => s.is_captain);
+          const derivedCaptain = captainSlot?.name
+            ? captainSlot.name.split("#")[0].trim()
+            : team.captain;
+          return supabase
+            .from("teams")
+            .update({
+              name: team.name,
+              captain: derivedCaptain || null,
+              logo_url: team.logo_url,
+              roster: normalized,
+              default_order: team.default_order,
+              is_active: team.is_active,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", team.id);
+        })
+      );
+      const firstErr = results.find((r) => r.error)?.error;
+      if (firstErr) {
+        const msg = `Error: ${firstErr.message}`;
+        setStatusMsg(msg);
+        setSaveReceipt({ ok: false, message: msg });
+        return;
+      }
+      const msg =
+        dirtyTeams.length === 1
+          ? `Saved ${dirtyTeams[0].name}.`
+          : `Saved ${dirtyTeams.length} teams.`;
+      setStatusMsg(msg);
+      setSaveReceipt({ ok: true, message: msg });
+      revalidateStatsCache();
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveAllEditions() {
+    if (dirtyEditions.length === 0) {
+      setSaveReceipt({ ok: true, message: "No unsaved changes on Editions." });
+      return;
+    }
+    setBusy(true);
+    setSaveReceipt(null);
+    try {
+      const results = await Promise.all(
+        dirtyEditions.map((ed) =>
+          supabase
+            .from("editions")
+            .update({
+              name: ed.name.trim(),
+              slug: slugify(ed.name),
+            })
+            .eq("id", ed.id)
+        )
+      );
+      const firstErr = results.find((r) => r.error)?.error;
+      if (firstErr) {
+        const msg = `Error: ${firstErr.message}`;
+        setStatusMsg(msg);
+        setSaveReceipt({ ok: false, message: msg });
+        return;
+      }
+      const msg =
+        dirtyEditions.length === 1
+          ? `Saved ${dirtyEditions[0].name}.`
+          : `Saved ${dirtyEditions.length} editions.`;
+      setStatusMsg(msg);
+      setSaveReceipt({ ok: true, message: msg });
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveActiveTab() {
+    if (tab === "config") {
+      if (!selectedSeason) return;
+      const res = await handleSaveSeason(selectedSeason);
+      setSaveReceipt(res);
+    } else if (tab === "divisions") {
+      await handleSaveAllDivisions();
+    } else if (tab === "teams") {
+      await handleSaveAllTeams();
+    } else if (tab === "schedule") {
+      setBusy(true);
+      setSaveReceipt(null);
+      try {
+        const ok = await scheduleTabRef.current?.saveAll();
+        if (ok) {
+          setSaveReceipt({ ok: true, message: "Saved Schedule changes." });
+        }
+      } finally {
+        setBusy(false);
+      }
+    } else if (tab === "editions") {
+      await handleSaveAllEditions();
+    }
+  }
+
+  const activeSaveLabel =
+    tab === "config"
+      ? "Save Format & Sources"
+      : tab === "divisions"
+      ? "Save Divisions"
+      : tab === "teams"
+      ? "Save Teams"
+      : tab === "schedule"
+      ? "Save Schedule"
+      : tab === "editions"
+      ? "Save Editions"
+      : null;
 
   return (
     <RetroWindow
@@ -2327,14 +2694,7 @@ export function AdminDashboard({
             </label>
             <select
               value={selectedSeasonId}
-              onChange={(e) => {
-                const nextSeasonId = e.target.value;
-                setSelectedSeasonId(nextSeasonId);
-                const firstDiv = divisions.find(
-                  (d) => d.season_id === nextSeasonId
-                );
-                setSelectedDivisionId(firstDiv?.id ?? "");
-              }}
+              onChange={(e) => handleSelectSeason(e.target.value)}
               className="xp-inset px-2 py-1 text-xs font-bold mt-0.5"
             >
               {seasons.map((s) => {
@@ -2369,7 +2729,7 @@ export function AdminDashboard({
               ) : (
                 <select
                   value={selectedDivisionId}
-                  onChange={(e) => setSelectedDivisionId(e.target.value)}
+                  onChange={(e) => handleSelectDivision(e.target.value)}
                   className="xp-inset px-2 py-1 text-xs font-bold mt-0.5"
                 >
                   {seasonDivisions.map((d) => (
@@ -2379,6 +2739,26 @@ export function AdminDashboard({
                   ))}
                 </select>
               )}
+            </div>
+          )}
+
+          {activeSaveLabel && (
+            <div className="sm:ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleSaveActiveTab()}
+                className={`xp-btn text-xs ${
+                  isActiveTabDirty ? "xp-btn-primary" : ""
+                }`}
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>
+                  {busy
+                    ? "Saving..."
+                    : `${activeSaveLabel}${isActiveTabDirty ? "*" : ""}`}
+                </span>
+              </button>
             </div>
           )}
 
@@ -2403,10 +2783,38 @@ export function AdminDashboard({
         </div>
       )}
 
+      {saveReceipt && (
+        <div
+          className={`xp-inset px-3 py-2 mb-4 text-xs flex flex-wrap items-center justify-between gap-2 border ${
+            saveReceipt.ok
+              ? "bg-[#22c55e]/10 border-[#22c55e]/40 text-[#86efac]"
+              : "bg-[#ff4d3d]/10 border-[#ff4d3d]/40 text-[#ffb3ad]"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {saveReceipt.ok ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <XCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{saveReceipt.message}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSaveReceipt(null)}
+            className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+            aria-label="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* TAB 1: TEAMS */}
       {tab === "teams" && (
         <AdminTeamsTab
           busy={busy}
+          hideSaveButtons
           selectedDivisionId={selectedDivisionId}
           filteredTeams={filteredTeams}
           setTeams={setTeams}
@@ -2436,6 +2844,7 @@ export function AdminDashboard({
       {tab === "schedule" && selectedSeason && (
         <div className="space-y-4">
           <AdminSchedulePlayoffsTab
+            ref={scheduleTabRef}
             season={selectedSeason}
             divisions={seasonDivisions}
             selectedDivId={selectedDivisionId}
@@ -2444,6 +2853,8 @@ export function AdminDashboard({
             backups={seasonBackups}
             currentUserId={currentUserId}
             busy={busy}
+            hideSaveButtons
+            onDirtyChange={setScheduleDirty}
             onSavePlayoffBracket={handleSavePlayoffBracket}
             onRevalidate={() => revalidateStatsCache({ seasonId: selectedSeasonId })}
             onRefresh={refreshAll}
@@ -2483,9 +2894,7 @@ export function AdminDashboard({
         <div className="space-y-4">
           <AdminSeasonConfigPanel
             season={selectedSeason}
-            busy={busy}
             setSeasons={setSeasons}
-            onSaveSeason={handleSaveSeason}
           />
         </div>
       )}
@@ -2538,6 +2947,7 @@ export function AdminDashboard({
         <AdminDivisionsEditionsTab
           mode={tab === "divisions" ? "divisions" : "editions"}
           busy={busy}
+          hideSaveButtons
           seasonDivisions={seasonDivisions}
           setDivisions={setDivisions}
           filteredEditions={filteredEditions}
@@ -2968,6 +3378,19 @@ export function AdminDashboard({
       <ConfirmDeleteModal
         config={pendingDelete}
         onClose={() => setPendingDelete(null)}
+      />
+      <RetroConfirmModal
+        open={pendingNav !== null}
+        title="Discard Unsaved Changes?"
+        message="You have unsaved changes on this tab. Leave and discard your unsaved edits?"
+        confirmLabel="Discard & Switch"
+        danger
+        onConfirm={() => {
+          discardUnsavedEdits();
+          if (pendingNav) commitNav(pendingNav);
+          setPendingNav(null);
+        }}
+        onCancel={() => setPendingNav(null)}
       />
     </RetroWindow>
   );

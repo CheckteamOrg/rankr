@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { createClient } from "@/utils/supabase/client";
-import { AdminWeekGroupsEditor } from "@/components/admin/AdminWeekGroupsEditor";
+import {
+  AdminWeekGroupsEditor,
+  type AdminWeekGroupsEditorHandle,
+} from "@/components/admin/AdminWeekGroupsEditor";
 import type {
   Division,
   DivisionPlayoffBracket,
@@ -37,6 +46,10 @@ import {
   X,
 } from "lucide-react";
 
+export interface AdminSchedulePlayoffsTabHandle {
+  saveAll: () => Promise<boolean>;
+}
+
 interface AdminSchedulePlayoffsTabProps {
   season: Season;
   divisions: Division[];
@@ -46,6 +59,8 @@ interface AdminSchedulePlayoffsTabProps {
   backups: SeasonConfigBackup[];
   currentUserId: string;
   busy: boolean;
+  hideSaveButtons?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   onSavePlayoffBracket: (
     season: Season,
     divisionId: string,
@@ -105,23 +120,42 @@ function defaultEightPmLocalValue(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T20:00`;
 }
 
-export function AdminSchedulePlayoffsTab({
-  season,
-  divisions,
-  selectedDivId,
-  teams,
-  matches,
-  backups,
-  currentUserId,
-  busy,
-  onSavePlayoffBracket,
-  onRevalidate,
-  onRefresh,
-  onStatusMsg,
-  onWeekGroupsSaved,
-}: AdminSchedulePlayoffsTabProps) {
+export const AdminSchedulePlayoffsTab = forwardRef<
+  AdminSchedulePlayoffsTabHandle,
+  AdminSchedulePlayoffsTabProps
+>(function AdminSchedulePlayoffsTab(
+  {
+    season,
+    divisions,
+    selectedDivId,
+    teams,
+    matches,
+    backups,
+    currentUserId,
+    busy,
+    hideSaveButtons = false,
+    onDirtyChange,
+    onSavePlayoffBracket,
+    onRevalidate,
+    onRefresh,
+    onStatusMsg,
+    onWeekGroupsSaved,
+  },
+  ref
+) {
   const supabase = createClient();
   const [localBusy, setLocalBusy] = useState(false);
+  const weekGroupsRef = useRef<AdminWeekGroupsEditorHandle | null>(null);
+  const [weekGroupsDirty, setWeekGroupsDirty] = useState(false);
+  const saveAllRef = useRef<() => Promise<boolean>>(async () => true);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      saveAll: () => saveAllRef.current(),
+    }),
+    []
+  );
 
   // Add match form state
   const [newStage, setNewStage] = useState<"regular" | "playoffs">("regular");
@@ -157,6 +191,28 @@ export function AdminSchedulePlayoffsTab({
   const savedBracket = activeDiv
     ? season.playoff_brackets?.[activeDiv.id] ?? null
     : null;
+
+  const bracketDirty = (() => {
+    const savedFmt = savedBracket?.format ?? "4-team";
+    const savedCnt = getSeedCountForFormat(savedFmt);
+    const savedSeeds = Array.from(
+      { length: savedCnt },
+      (_, idx) =>
+        savedBracket?.seeds.find((sd) => sd.seed === idx + 1)?.teamId ?? ""
+    );
+    if (!savedBracket) {
+      return seedTeamIds.some(Boolean) || bracketFormat !== "4-team";
+    }
+    return (
+      bracketFormat !== savedFmt ||
+      seedTeamIds.length !== savedSeeds.length ||
+      seedTeamIds.some((id, idx) => id !== savedSeeds[idx])
+    );
+  })();
+
+  useEffect(() => {
+    onDirtyChange?.(weekGroupsDirty || bracketDirty);
+  }, [weekGroupsDirty, bracketDirty, onDirtyChange]);
 
   useEffect(() => {
     const fmt = savedBracket?.format ?? "4-team";
@@ -589,15 +645,15 @@ export function AdminSchedulePlayoffsTab({
     setLocalBusy(false);
   }
 
-  async function handleSaveBracketWithBackup() {
+  async function handleSaveBracketWithBackup(): Promise<boolean> {
     const seedCount = getSeedCountForFormat(bracketFormat);
     if (seedTeamIds.some((id) => !id)) {
       onStatusMsg(`Error: Select all ${seedCount} seed teams before saving.`);
-      return;
+      return false;
     }
     if (new Set(seedTeamIds).size !== seedCount) {
       onStatusMsg("Error: Each seed must be a different team.");
-      return;
+      return false;
     }
 
     const confirmedSeeds: PlayoffBracketSeedSlot[] = seedTeamIds.map(
@@ -624,7 +680,20 @@ export function AdminSchedulePlayoffsTab({
       );
     }
     await onSavePlayoffBracket(season, divId, divName, nextBracket);
+    return true;
   }
+
+  saveAllRef.current = async () => {
+    if (weekGroupsDirty || !bracketDirty) {
+      const okWeeks = await weekGroupsRef.current?.save();
+      if (okWeeks === false) return false;
+    }
+    if (bracketDirty) {
+      const okBracket = await handleSaveBracketWithBackup();
+      if (!okBracket) return false;
+    }
+    return true;
+  };
 
   async function handleClearBracketWithBackup() {
     if (
@@ -1434,6 +1503,7 @@ export function AdminSchedulePlayoffsTab({
       {/* Per-Division Week Groupings Section */}
       <div className="xp-panel p-4">
         <AdminWeekGroupsEditor
+          ref={weekGroupsRef}
           key={`${season.id}-${activeDiv.id}`}
           seasonId={season.id}
           initialGroups={season.stats_week_groups}
@@ -1442,6 +1512,8 @@ export function AdminSchedulePlayoffsTab({
           activeDivId={activeDiv.id}
           activeDivName={divName}
           scheduleMatches={matches}
+          hideSaveButton={hideSaveButtons}
+          onDirtyChange={setWeekGroupsDirty}
           standalone
         />
       </div>
@@ -1650,15 +1722,17 @@ export function AdminSchedulePlayoffsTab({
               <span>Clear Bracket</span>
             </button>
           )}
-          <button
-            type="button"
-            disabled={isDisabled}
-            onClick={handleSaveBracketWithBackup}
-            className="xp-btn xp-btn-primary text-xs"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save Bracket</span>
-          </button>
+          {!hideSaveButtons && (
+            <button
+              type="button"
+              disabled={isDisabled}
+              onClick={() => void handleSaveBracketWithBackup()}
+              className="xp-btn xp-btn-primary text-xs"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Save Bracket</span>
+            </button>
+          )}
         </div>
 
         {/* Config Backups & Restore */}
@@ -1929,4 +2003,4 @@ export function AdminSchedulePlayoffsTab({
       })()}
     </div>
   );
-}
+});

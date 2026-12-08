@@ -1,17 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
-import {
-  Check,
-  CheckCircle2,
-  Database,
-  ExternalLink,
-  Save,
-  Sliders,
-  X,
-  XCircle,
-} from "lucide-react";
+import React from "react";
+import { Check, Database, Sliders } from "lucide-react";
 import type {
   Season,
   SeasonRosterType,
@@ -20,28 +10,13 @@ import type {
 
 interface AdminSeasonConfigPanelProps {
   season: Season | null;
-  busy: boolean;
   setSeasons: React.Dispatch<React.SetStateAction<Season[]>>;
-  onSaveSeason: (
-    season: Season
-  ) => Promise<{ ok: boolean; message: string }> | void;
 }
 
 export function AdminSeasonConfigPanel({
   season,
-  busy,
   setSeasons,
-  onSaveSeason,
 }: AdminSeasonConfigPanelProps) {
-  const [savingSection, setSavingSection] = useState<
-    "format" | "sources" | null
-  >(null);
-  const [receipt, setReceipt] = useState<{
-    section: "format" | "sources";
-    ok: boolean;
-    message: string;
-  } | null>(null);
-
   if (!season) {
     return (
       <div className="xp-panel p-4 text-xs text-[#a6a89e]">
@@ -65,28 +40,6 @@ export function AdminSeasonConfigPanel({
   const hasCreditsUrl = Boolean(s.stats_credits_url?.trim());
   const hasCreditsAttr = Boolean(s.stats_credits_attribution?.trim());
 
-  async function handleSave(section: "format" | "sources") {
-    setSavingSection(section);
-    setReceipt(null);
-    try {
-      const res = await onSaveSeason(s);
-      if (res && typeof res === "object" && "ok" in res) {
-        setReceipt({ section, ok: res.ok, message: res.message });
-      } else {
-        setReceipt({
-          section,
-          ok: true,
-          message:
-            section === "format"
-              ? `Saved Season Format for ${s.name}.`
-              : `Saved Data Sources for ${s.name}.`,
-        });
-      }
-    } finally {
-      setSavingSection(null);
-    }
-  }
-
   return (
     <div className="space-y-4">
       {/* CARD 1: SEASON FORMAT */}
@@ -98,45 +51,7 @@ export function AdminSeasonConfigPanel({
               Season Format
             </h3>
           </div>
-          <button
-            type="button"
-            disabled={busy || savingSection !== null}
-            onClick={() => void handleSave("format")}
-            className="xp-btn xp-btn-primary text-xs shrink-0"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>
-              {savingSection === "format" ? "Saving..." : "Save Format"}
-            </span>
-          </button>
         </div>
-
-        {receipt && receipt.section === "format" && (
-          <div
-            className={`xp-inset px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 border ${
-              receipt.ok
-                ? "bg-[#22c55e]/10 border-[#22c55e]/40 text-[#86efac]"
-                : "bg-[#ff4d3d]/10 border-[#ff4d3d]/40 text-[#ffb3ad]"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              {receipt.ok ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <XCircle className="w-4 h-4 shrink-0" />
-              )}
-              <span>{receipt.message}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setReceipt(null)}
-              className="text-current opacity-70 hover:opacity-100 cursor-pointer"
-              aria-label="Dismiss"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
           <div>
@@ -258,56 +173,7 @@ export function AdminSeasonConfigPanel({
               Regular Season vs. Playoffs, and how data sources are credited.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={busy || savingSection !== null}
-            onClick={() => void handleSave("sources")}
-            className="xp-btn xp-btn-primary text-xs shrink-0"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>
-              {savingSection === "sources" ? "Saving..." : "Save Data Sources"}
-            </span>
-          </button>
         </div>
-
-        {receipt && receipt.section === "sources" && (
-          <div
-            className={`xp-inset px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 border ${
-              receipt.ok
-                ? "bg-[#22c55e]/10 border-[#22c55e]/40 text-[#86efac]"
-                : "bg-[#ff4d3d]/10 border-[#ff4d3d]/40 text-[#ffb3ad]"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              {receipt.ok ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <XCircle className="w-4 h-4 shrink-0" />
-              )}
-              <span>{receipt.message}</span>
-            </span>
-            <div className="flex items-center gap-2">
-              {receipt.ok && (
-                <Link
-                  href="/admin/stats"
-                  className="xp-btn text-[11px] px-2 py-0.5 border-[#c89b3c]/70 text-[#f0c020]"
-                >
-                  <span>Verify in Stats Management</span>
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => setReceipt(null)}
-                className="text-current opacity-70 hover:opacity-100 cursor-pointer"
-                aria-label="Dismiss"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
           <div>

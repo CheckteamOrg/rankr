@@ -1,6 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useState,
+} from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -18,11 +23,17 @@ import {
   resolveWeekGroupsForDivision,
 } from "@/utils/weeklySpotlight";
 
+export interface AdminWeekGroupsEditorHandle {
+  save: () => Promise<boolean>;
+}
+
 interface AdminWeekGroupsEditorProps {
   seasonId: string;
   initialGroups: StatsWeekGroup[] | null | undefined;
   onSaved?: (groups: StatsWeekGroup[] | null) => void;
   standalone?: boolean;
+  hideSaveButton?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
   divisions?: { id: string; name: string }[];
   activeDivId?: string;
   activeDivName?: string;
@@ -49,16 +60,24 @@ function toEditable(groups: StatsWeekGroup[] | null | undefined): EditableRow[] 
   }));
 }
 
-export function AdminWeekGroupsEditor({
-  seasonId,
-  initialGroups,
-  onSaved,
-  standalone = false,
-  divisions = [],
-  activeDivId,
-  activeDivName,
-  scheduleMatches,
-}: AdminWeekGroupsEditorProps) {
+export const AdminWeekGroupsEditor = forwardRef<
+  AdminWeekGroupsEditorHandle,
+  AdminWeekGroupsEditorProps
+>(function AdminWeekGroupsEditor(
+  {
+    seasonId,
+    initialGroups,
+    onSaved,
+    standalone = false,
+    hideSaveButton = false,
+    onDirtyChange,
+    divisions = [],
+    activeDivId,
+    activeDivName,
+    scheduleMatches,
+  },
+  ref
+) {
   const isMultiDiv = divisions.length > 1 && Boolean(activeDivId);
 
   const initialResolved = resolveWeekGroupsForDivision(
@@ -69,6 +88,9 @@ export function AdminWeekGroupsEditor({
   const [rows, setRows] = useState<EditableRow[]>(() =>
     toEditable(initialResolved)
   );
+  const [baselineJson, setBaselineJson] = useState<string>(() =>
+    JSON.stringify(toEditable(initialResolved))
+  );
   const [sourceMode, setSourceMode] = useState<"custom" | "auto">(
     initialResolved.length > 0 ? "custom" : "auto"
   );
@@ -78,6 +100,12 @@ export function AdminWeekGroupsEditor({
     "success"
   );
 
+  const isDirty = JSON.stringify(rows) !== baselineJson;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
   useEffect(() => {
     let cancelled = false;
     const resolved = resolveWeekGroupsForDivision(
@@ -85,7 +113,9 @@ export function AdminWeekGroupsEditor({
       isMultiDiv ? activeDivId : null
     );
     if (resolved.length > 0) {
-      setRows(toEditable(resolved));
+      const nextRows = toEditable(resolved);
+      setRows(nextRows);
+      setBaselineJson(JSON.stringify(nextRows));
       setSourceMode("custom");
       return;
     }
@@ -96,7 +126,9 @@ export function AdminWeekGroupsEditor({
         ? scheduleMatches.filter((m) => m.division_id === activeDivId)
         : scheduleMatches;
       const derived = deriveWeekGroupsFromSchedule(scoped);
-      setRows(toEditable(derived));
+      const nextRows = toEditable(derived);
+      setRows(nextRows);
+      setBaselineJson(JSON.stringify(nextRows));
       return;
     }
 
@@ -121,7 +153,9 @@ export function AdminWeekGroupsEditor({
         }[]
       );
       if (!cancelled) {
-        setRows(toEditable(derived));
+        const nextRows = toEditable(derived);
+        setRows(nextRows);
+        setBaselineJson(JSON.stringify(nextRows));
       }
     }
     void loadDerived();
@@ -165,7 +199,9 @@ export function AdminWeekGroupsEditor({
       setRows(toEditable(derived));
       setMsgTone("info");
       setMsg(
-        `Loaded ${derived.length} week group(s) from schedule. Click Save Weeks to lock in.`
+        `Loaded ${derived.length} week group(s) from schedule. Click ${
+          hideSaveButton ? "Save Schedule above" : "Save Weeks"
+        } to lock in.`
       );
     } finally {
       setBusy(false);
@@ -191,11 +227,13 @@ export function AdminWeekGroupsEditor({
     setRows(toEditable(sourceGroups));
     setMsgTone("info");
     setMsg(
-      `Copied ${sourceGroups.length} week group(s) from ${srcName}. Click Save Weeks to apply.`
+      `Copied ${sourceGroups.length} week group(s) from ${srcName}. Click ${
+        hideSaveButton ? "Save Schedule above" : "Save Weeks"
+      } to apply.`
     );
   }
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
     setBusy(true);
     setMsg(null);
     try {
@@ -248,7 +286,7 @@ export function AdminWeekGroupsEditor({
       if (error) {
         setMsgTone("error");
         setMsg(`Save failed: ${error.message}`);
-        return;
+        return false;
       }
       await fetch("/api/admin/revalidate-stats", {
         method: "POST",
@@ -256,6 +294,9 @@ export function AdminWeekGroupsEditor({
         body: JSON.stringify({ seasonId, scope: "all" }),
       }).catch(() => {});
       onSaved?.(payload);
+      const savedEditable = toEditable(parsedForActive);
+      setRows(savedEditable);
+      setBaselineJson(JSON.stringify(savedEditable));
       setSourceMode(parsedForActive.length > 0 ? "custom" : "auto");
       setMsgTone("success");
       const scopeLabel =
@@ -265,10 +306,15 @@ export function AdminWeekGroupsEditor({
           ? `Saved ${parsedForActive.length} week group(s)${scopeLabel} and refreshed /stats cache.`
           : `Cleared custom week groups${scopeLabel} — using automatic schedule grouping.`
       );
+      return true;
     } finally {
       setBusy(false);
     }
   }
+
+  useImperativeHandle(ref, () => ({
+    save: handleSave,
+  }));
 
   return (
     <div
@@ -351,15 +397,17 @@ export function AdminWeekGroupsEditor({
             <Plus className="w-3 h-3" />
             <span>Add Week</span>
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleSave}
-            className="xp-btn xp-btn-primary text-[11px] py-1 px-2"
-          >
-            <Save className="w-3 h-3" />
-            <span>{busy ? "Saving & updating /stats..." : "Save Weeks"}</span>
-          </button>
+          {!hideSaveButton && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleSave()}
+              className="xp-btn xp-btn-primary text-[11px] py-1 px-2"
+            >
+              <Save className="w-3 h-3" />
+              <span>{busy ? "Saving & updating /stats..." : "Save Weeks"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -373,7 +421,10 @@ export function AdminWeekGroupsEditor({
             <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
             <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
             <code>/stats</code>. Edit any row and click{" "}
-            <strong className="text-[#f0ede0]">Save Weeks</strong> to lock in.
+            <strong className="text-[#f0ede0]">
+              {hideSaveButton ? "Save Schedule" : "Save Weeks"}
+            </strong>{" "}
+            to lock in.
           </>
         ) : (
           <>
@@ -493,4 +544,4 @@ export function AdminWeekGroupsEditor({
       )}
     </div>
   );
-}
+});
