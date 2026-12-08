@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { AdminWeekGroupsEditor } from "@/components/admin/AdminWeekGroupsEditor";
 import type {
   Division,
   DivisionPlayoffBracket,
@@ -10,6 +11,7 @@ import type {
   Season,
   SeasonConfigBackup,
   SeasonMatch,
+  StatsWeekGroup,
   Team,
   TournamentCode,
 } from "@/types/database";
@@ -53,6 +55,7 @@ interface AdminSchedulePlayoffsTabProps {
   onRevalidate: () => void | Promise<void>;
   onRefresh: () => Promise<void>;
   onStatusMsg: (msg: string) => void;
+  onWeekGroupsSaved?: (groups: StatsWeekGroup[] | null) => void;
 }
 
 function generateRoundRobinPairings(
@@ -115,6 +118,7 @@ export function AdminSchedulePlayoffsTab({
   onRevalidate,
   onRefresh,
   onStatusMsg,
+  onWeekGroupsSaved,
 }: AdminSchedulePlayoffsTabProps) {
   const supabase = createClient();
   const [localBusy, setLocalBusy] = useState(false);
@@ -1425,6 +1429,17 @@ export function AdminSchedulePlayoffsTab({
             })()}
           </div>
         )}
+      </div>
+
+      {/* Season-Wide Week Groupings Section */}
+      <div className="xp-panel p-4">
+        <AdminWeekGroupsEditor
+          key={season.id}
+          seasonId={season.id}
+          initialGroups={season.stats_week_groups}
+          onSaved={onWeekGroupsSaved}
+          standalone
+        />
       </div>
 
       {/* Playoff Bracket Builder Section */}

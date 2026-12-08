@@ -10,6 +10,7 @@ interface AdminWeekGroupsEditorProps {
   seasonId: string;
   initialGroups: StatsWeekGroup[] | null | undefined;
   onSaved?: (groups: StatsWeekGroup[] | null) => void;
+  standalone?: boolean;
 }
 
 interface EditableRow {
@@ -30,6 +31,7 @@ export function AdminWeekGroupsEditor({
   seasonId,
   initialGroups,
   onSaved,
+  standalone = false,
 }: AdminWeekGroupsEditorProps) {
   const [rows, setRows] = useState<EditableRow[]>(() =>
     toEditable(initialGroups)
@@ -155,11 +157,26 @@ export function AdminWeekGroupsEditor({
   }
 
   return (
-    <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
+    <div
+      className={
+        standalone
+          ? "space-y-2.5"
+          : "mt-3 pt-3 border-t border-white/10 space-y-2"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-[#f0c020]">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#f0c020]">
           <Calendar className="w-3.5 h-3.5" />
-          <span>Stat Week Groupings (Players of the Week Override)</span>
+          <span className={standalone ? "uppercase tracking-wider" : ""}>
+            {standalone
+              ? "Week Groupings (Team Hub & Players of the Week)"
+              : "Stat Week Groupings (Players of the Week Override)"}
+          </span>
+          {standalone && (
+            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/5 text-[#c7c5b8] border border-white/15">
+              Season-Wide
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -206,15 +223,20 @@ export function AdminWeekGroupsEditor({
         {sourceMode === "auto" && rows.length > 0 ? (
           <>
             Showing active schedule-derived week groupings (not yet saved as a
-            custom override). Edit any row and click{" "}
+            custom override). Controls how rounds group into Weeks on{" "}
+            <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
+            <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
+            <code>/stats</code>. Edit any row and click{" "}
             <strong className="text-[#f0ede0]">Save Weeks</strong> to lock in
             custom groupings.
           </>
         ) : (
           <>
             Optional override for rescheduled games or multi-round Bo1 weeks
-            (e.g. <code>Week 1 → 1, 2, 3</code>). Leave empty to auto-group by
-            schedule dates.
+            (e.g. <code>Week 1 → 1, 2, 3</code>). Controls how rounds group into
+            Weeks on <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
+            <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
+            <code>/stats</code>. Leave empty to auto-group by schedule dates.
           </>
         )}
       </p>

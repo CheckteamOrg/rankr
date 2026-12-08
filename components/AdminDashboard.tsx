@@ -51,6 +51,7 @@ import {
 } from "@/utils/roles";
 import { DEFAULT_DIVISION_THEMES } from "@/utils/themes";
 import {
+  Archive,
   ArrowRightLeft,
   ExternalLink,
   Eye,
@@ -136,10 +137,11 @@ export function AdminDashboard({
     "moderation",
     "config",
     "divisions",
-    "editions",
     "players",
     "teams",
     "schedule",
+    "editions",
+    "recovery",
   ] as const;
   type AdminTab = (typeof validTabs)[number];
   const initialTabParam = searchParams.get("tab");
@@ -2147,31 +2149,136 @@ export function AdminDashboard({
           </Link>
         </div>
 
-        <div className="border-t border-white/10 pt-2.5 space-y-1.5">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-            Season Setup
+        <div className="border-t border-white/10 pt-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+              Season Setup — Step-by-Step
+            </div>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("recovery")}
+              className={`xp-btn text-[11px] py-1 px-2.5 ${
+                tab === "recovery" ? "xp-btn-primary" : ""
+              }`}
+              title="Structural season snapshots & undo recovery (scoped to selected season)"
+            >
+              <Archive className="w-3.5 h-3.5 text-[#f0c020]" />
+              <span>Season Recovery &amp; Backups</span>
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ["config", "Format, Data Sources & Recovery"],
-                ["divisions", "Divisions"],
-                ["editions", "Content Editions"],
-                ["players", "Draft Player Pool"],
-                ["teams", "Teams"],
-                ["schedule", "Schedule & Playoffs"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleSelectTab(key)}
-                className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {(() => {
+            const seasonDivIdSet = new Set(seasonDivisions.map((d) => d.id));
+            const seasonTeamsCount = teams.filter((t) =>
+              seasonDivIdSet.has(t.division_id)
+            ).length;
+            const seasonMatchesCount = seasonMatches.filter(
+              (m) => m.season_id === selectedSeasonId
+            ).length;
+            const openEditionsCount = filteredEditions.filter(
+              (e) => e.is_open && !e.is_archived
+            ).length;
+            const providerLabel =
+              selectedSeason?.stats_provider === "supabase_native"
+                ? "Riot DB"
+                : selectedSeason?.stats_provider === "none"
+                ? "Solo Only"
+                : "Google Sheet";
+            const setupSteps: {
+              key: AdminTab;
+              step: string;
+              title: string;
+              sub: string;
+            }[] = [
+              {
+                key: "config",
+                step: "1",
+                title: "Format & Sources",
+                sub: providerLabel,
+              },
+              {
+                key: "divisions",
+                step: "2",
+                title: "Divisions",
+                sub: `${seasonDivisions.length} ${
+                  seasonDivisions.length === 1 ? "division" : "divisions"
+                }`,
+              },
+              {
+                key: "players",
+                step: "3",
+                title: "Draft Pool",
+                sub: isSelectedSeasonDraft
+                  ? `${filteredSeasonPlayers.length} players`
+                  : "Premade · Skip",
+              },
+              {
+                key: "teams",
+                step: "4",
+                title: "Teams",
+                sub: `${seasonTeamsCount} ${
+                  seasonTeamsCount === 1 ? "team" : "teams"
+                }`,
+              },
+              {
+                key: "schedule",
+                step: "5",
+                title: "Schedule",
+                sub: `${seasonMatchesCount} ${
+                  seasonMatchesCount === 1 ? "match" : "matches"
+                }`,
+              },
+              {
+                key: "editions",
+                step: "6",
+                title: "Content Editions",
+                sub: `${filteredEditions.length} ${
+                  filteredEditions.length === 1 ? "edition" : "editions"
+                }${openEditionsCount > 0 ? ` · ${openEditionsCount} open` : ""}`,
+              },
+            ];
+
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+                {setupSteps.map((s) => {
+                  const active = tab === s.key;
+                  return (
+                    <button
+                      key={s.key}
+                      type="button"
+                      onClick={() => handleSelectTab(s.key)}
+                      className={`text-left px-2.5 py-2 rounded border transition-colors cursor-pointer ${
+                        active
+                          ? "bg-[#22c55e]/15 border-[#7cd438]/70 text-[#f0ede0] shadow-inner"
+                          : "bg-black/30 border-white/10 text-[#c7c5b8] hover:border-white/25 hover:bg-black/45"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded shrink-0 ${
+                            active
+                              ? "bg-[#7cd438] text-[#0d140e]"
+                              : "bg-white/10 text-[#f0c020]"
+                          }`}
+                        >
+                          {s.step}
+                        </span>
+                        <span className="text-xs font-bold truncate">
+                          {s.title}
+                        </span>
+                      </div>
+                      <div
+                        className={`text-[10px] mt-0.5 truncate ${
+                          active ? "text-[#b8f09c]" : "text-[#a6a89e]"
+                        }`}
+                      >
+                        {s.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -2211,7 +2318,8 @@ export function AdminDashboard({
         tab === "editions" ||
         tab === "teams" ||
         tab === "schedule" ||
-        tab === "players") && (
+        tab === "players" ||
+        tab === "recovery") && (
         <div className="xp-panel p-3 mb-4 flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-[10px] font-bold uppercase text-[#a6a89e]">
@@ -2340,6 +2448,15 @@ export function AdminDashboard({
             onRevalidate={() => revalidateStatsCache({ seasonId: selectedSeasonId })}
             onRefresh={refreshAll}
             onStatusMsg={(msg) => setStatusMsg(msg)}
+            onWeekGroupsSaved={(groups) =>
+              setSeasons((prev) =>
+                prev.map((item) =>
+                  item.id === selectedSeason.id
+                    ? { ...item, stats_week_groups: groups }
+                    : item
+                )
+              )
+            }
           />
         </div>
       )}
@@ -2361,7 +2478,7 @@ export function AdminDashboard({
         />
       )}
 
-      {/* TAB: FORMAT, DATA SOURCES & RECOVERY */}
+      {/* TAB: 1. FORMAT & SOURCES */}
       {tab === "config" && (
         <div className="space-y-4">
           <div className="xp-panel p-3 sm:p-4 space-y-2">
@@ -2372,7 +2489,7 @@ export function AdminDashboard({
               <div className="xp-inset p-2.5 border border-[#7cd438]/35 bg-[#22c55e]/5 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold text-[#f0ede0]">
-                    Here: Format, Data Sources &amp; Recovery
+                    Here: Season Setup (1. Format &amp; Sources)
                   </span>
                   <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#22c55e]/15 text-[#86efac] border border-[#22c55e]/30">
                     Before Season / Occasional
@@ -2380,12 +2497,10 @@ export function AdminDashboard({
                 </div>
                 <p className="text-[11px] text-[#a6a89e] leading-relaxed">
                   One-time season setup: competition format, Google Sheet / Riot
-                  data source wiring, Players of the Week round groupings, and{" "}
-                  <strong className="text-[#f0ede0]">
-                    Structural Season Snapshots
-                  </strong>{" "}
-                  (config, divisions, editions, teams, rosters, schedules &amp;
-                  linked rankings).
+                  data source wiring, and Regular Season vs. Playoffs cutoff.
+                  Follow steps 1&ndash;6 above to build Divisions, Draft Pool,
+                  Teams, Schedule (including Week Groupings), and Content
+                  Editions.
                 </p>
               </div>
               <div className="xp-inset p-2.5 border border-[#c89b3c]/35 bg-[#f0c020]/5 space-y-1.5 flex flex-col justify-between">
@@ -2428,6 +2543,12 @@ export function AdminDashboard({
             setSeasons={setSeasons}
             onSaveSeason={handleSaveSeason}
           />
+        </div>
+      )}
+
+      {/* TAB: SEASON RECOVERY & BACKUPS */}
+      {tab === "recovery" && (
+        <div className="space-y-4">
           <AdminRecoveryPanel
             isSiteAdmin={isSiteAdmin}
             selectedSeason={selectedSeason}
