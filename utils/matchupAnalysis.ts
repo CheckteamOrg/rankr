@@ -268,7 +268,7 @@ function buildPreMatchLeaguePlayers(
       acc.damage += r.damageDealt;
       acc.vision += r.visionScore;
       acc.durationSec += g.gameDuration;
-      if (Number.isFinite(r.goldDiff15)) {
+      if (typeof r.goldDiff15 === "number" && Number.isFinite(r.goldDiff15)) {
         acc.gd15Sum += r.goldDiff15;
         acc.gd15Count += 1;
       }

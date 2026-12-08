@@ -498,13 +498,16 @@ export async function PlayerStatsContent({
               },
               {
                 label: "Solo Kills",
-                val: lp && lp.games > 0 ? `${lp.soloKills ?? 0}` : "—",
+                val:
+                  lp && lp.games > 0 && lp.hasSoloKillsData
+                    ? `${lp.soloKills ?? 0}`
+                    : "—",
                 rankInfo:
-                  lp && lp.games > 0
+                  lp && lp.games > 0 && lp.hasSoloKillsData
                     ? computeStatRank(
                         sameRoleDiv,
                         lp.playerKey,
-                        (p) => p.soloKills ?? 0
+                        (p) => (p.hasSoloKillsData ? p.soloKills ?? 0 : null)
                       )
                     : null,
               },

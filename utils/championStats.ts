@@ -56,7 +56,7 @@ export interface ChampionRecentGame {
   assists: number;
   cs: number;
   dpm: number;
-  goldDiff15: number;
+  goldDiff15: number | null;
   teamId: string | null;
   teamName: string;
   teamLogoUrl: string | null;
@@ -279,7 +279,7 @@ export function computeChampionStats(
           assists: p.assists,
           cs: p.cs,
           dpm: Math.round(dpm),
-          goldDiff15: p.goldDiff15,
+          goldDiff15: p.goldDiff15 ?? null,
           teamId: meta?.teamId ?? null,
           teamName: p.teamName,
           teamLogoUrl: meta?.logoUrl ?? null,

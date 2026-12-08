@@ -740,7 +740,10 @@ export function ChampionStatsContent({
                           {g.dpm} DPM
                         </div>
                         <div className="text-[#f0c020] font-bold">
-                          GD@15 {formatSigned(g.goldDiff15)}
+                          GD@15{" "}
+                          {g.goldDiff15 == null
+                            ? "—"
+                            : formatSigned(g.goldDiff15)}
                         </div>
                         <ExternalLink className="w-4 h-4 text-[#a6a89e]" />
                       </div>

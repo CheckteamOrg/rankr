@@ -231,13 +231,17 @@ function SideBoxScore({
                   </td>
                   <td
                     className={`py-2 px-2.5 text-right font-semibold tabular-nums ${
-                      p.goldDiff15 >= 0 ? "text-[#4ade80]" : "text-[#f87171]"
+                      p.goldDiff15 == null
+                        ? "text-[#a6a89e]"
+                        : p.goldDiff15 >= 0
+                        ? "text-[#4ade80]"
+                        : "text-[#f87171]"
                     }`}
                   >
-                    {formatSigned(p.goldDiff15)}
+                    {p.goldDiff15 == null ? "—" : formatSigned(p.goldDiff15)}
                   </td>
                   <td className="py-2 px-2.5 text-right tabular-nums text-[#c4c7ba]">
-                    {p.soloKills}
+                    {p.soloKills ?? "—"}
                   </td>
                 </tr>
               );

@@ -176,6 +176,22 @@ function parseBool(raw: string | undefined): boolean {
   return (raw ?? "").trim().toUpperCase() === "TRUE";
 }
 
+function parseOptionalNum(raw: string | undefined): number | undefined {
+  if (!raw || raw.trim() === "") return undefined;
+  const cleaned = raw.replace(/[%,$]/g, "").trim();
+  if (!cleaned) return undefined;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function parseOptionalBool(raw: string | undefined): boolean | undefined {
+  if (!raw || raw.trim() === "") return undefined;
+  const upper = raw.trim().toUpperCase();
+  if (upper === "TRUE") return true;
+  if (upper === "FALSE") return false;
+  return undefined;
+}
+
 function normalizeRiotKey(raw: string): string {
   return raw.replace(/\s+#/g, "#").trim().toLowerCase();
 }
@@ -210,8 +226,8 @@ interface ParsedSheetRow {
   tripleKills: number;
   quadraKills: number;
   pentaKills: number;
-  soloKills: number;
-  firstBlood: boolean;
+  soloKills?: number;
+  firstBlood?: boolean;
   teamKills: number;
   damageTaken: number;
   damageMitigated: number;
@@ -224,7 +240,7 @@ interface ParsedSheetRow {
   dragons: number;
   barons: number;
   largestKillingSpree: number;
-  goldDiff15: number;
+  goldDiff15?: number;
   turretPlates: number;
   objectivesStolen: number;
   questionPings: number;
@@ -336,8 +352,8 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
       tripleKills: parseNum(get(cols, "Triple Kills")),
       quadraKills: parseNum(get(cols, "Quadra Kills")),
       pentaKills: parseNum(get(cols, "Penta Kills")),
-      soloKills: parseNum(get(cols, "Solo Kills")),
-      firstBlood: parseBool(get(cols, "First Blood Participation")),
+      soloKills: parseOptionalNum(get(cols, "Solo Kills")),
+      firstBlood: parseOptionalBool(get(cols, "First Blood Participation")),
       teamKills: parseNum(get(cols, "Team Kills")),
       damageTaken: parseNum(get(cols, "Damage Taken")),
       damageMitigated: parseNum(get(cols, "Damage Mitigated")),
@@ -350,7 +366,7 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
       dragons: parseNum(get(cols, "Dragons")),
       barons: parseNum(get(cols, "Barons")),
       largestKillingSpree: parseNum(get(cols, "Largest Killing Spree")),
-      goldDiff15: parseNum(get(cols, "GDiff@15")),
+      goldDiff15: parseOptionalNum(get(cols, "GDiff@15")),
       turretPlates: parseNum(get(cols, "Turret Plates")),
       objectivesStolen: parseNum(get(cols, "Objectives Stolen")),
       questionPings: parseNum(get(cols, "? Pings")),
@@ -490,8 +506,8 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
         tripleKills: Number(r.triple_kills ?? 0),
         quadraKills: Number(r.quadra_kills ?? 0),
         pentaKills: Number(r.penta_kills ?? 0),
-        soloKills: Number(r.solo_kills ?? 0),
-        firstBlood: Boolean(r.first_blood),
+        soloKills: r.solo_kills != null ? Number(r.solo_kills) : undefined,
+        firstBlood: r.first_blood != null ? Boolean(r.first_blood) : undefined,
         teamKills: Number(r.team_kills ?? 0),
         damageTaken: Number(r.damage_taken ?? 0),
         damageMitigated: Number(r.damage_mitigated ?? 0),
@@ -504,7 +520,7 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
         dragons: Number(r.dragons ?? 0),
         barons: Number(r.barons ?? 0),
         largestKillingSpree: Number(r.largest_killing_spree ?? 0),
-        goldDiff15: Number(r.gold_diff_15 ?? 0),
+        goldDiff15: r.gold_diff_15 != null ? Number(r.gold_diff_15) : undefined,
         turretPlates: Number(r.turret_plates ?? 0),
         objectivesStolen: Number(r.objectives_stolen ?? 0),
         questionPings: Number(r.question_pings ?? 0),
@@ -1718,8 +1734,8 @@ export interface ScdlGamePlayerRow {
   damageDealt: number;
   visionScore: number;
   goldDiff: number | null;
-  goldDiff15: number;
-  soloKills: number;
+  goldDiff15?: number;
+  soloKills?: number;
   firstBlood?: boolean;
   turretPlates?: number;
 }
