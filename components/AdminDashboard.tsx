@@ -26,8 +26,10 @@ import type {
   TeamCaptain,
 } from "@/types/database";
 import { AdminDivisionsEditionsTab } from "@/components/admin/AdminDivisionsEditionsTab";
+import { AdminLeagueAccessPanel } from "@/components/admin/AdminLeagueAccessPanel";
 import { AdminRecoveryPanel } from "@/components/admin/AdminRecoveryPanel";
 import { AdminSeasonConfigPanel } from "@/components/admin/AdminSeasonConfigPanel";
+import { AdminSiteAdminTab } from "@/components/admin/AdminSiteAdminTab";
 import {
   ConfirmDeleteModal,
   type ConfirmDeleteConfig,
@@ -141,7 +143,9 @@ export function AdminDashboard({
 
   const validTabs = [
     "seasons",
+    "access",
     "moderation",
+    "site-admin",
     "config",
     "divisions",
     "players",
@@ -153,7 +157,8 @@ export function AdminDashboard({
   type AdminTab = (typeof validTabs)[number];
   const initialTabParam = searchParams.get("tab");
   const [tab, setTab] = useState<AdminTab>(
-    validTabs.includes(initialTabParam as AdminTab)
+    validTabs.includes(initialTabParam as AdminTab) &&
+      (isSiteAdmin || initialTabParam !== "site-admin")
       ? (initialTabParam as AdminTab)
       : "seasons"
   );
@@ -2495,6 +2500,7 @@ export function AdminDashboard({
           {(
             [
               ["seasons", "Leagues & Seasons"],
+              ["access", "Access Control"],
               ["moderation", "Moderation"],
             ] as const
           ).map(([key, label]) => (
@@ -2514,6 +2520,21 @@ export function AdminDashboard({
             <span>Stats Management</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
+          {isSiteAdmin && (
+            <button
+              type="button"
+              onClick={() => handleSelectTab("site-admin")}
+              className={`xp-btn text-xs sm:ml-auto ${
+                tab === "site-admin"
+                  ? "xp-btn-primary"
+                  : "border-[#c89b3c]/50 text-[#f0ede0]"
+              }`}
+              title="Site-wide admin controls (Kill Switch, Global Allowlist, Users & Publishings)"
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-[#f0c020]" />
+              <span>Site Admin</span>
+            </button>
+          )}
         </div>
 
         <div className="border-t border-white/10 pt-2.5 space-y-2">
@@ -2990,52 +3011,40 @@ export function AdminDashboard({
         />
       )}
 
-      {/* TAB 4: MODERATION & SAFETY */}
+      {/* TAB: ACCESS CONTROL (LEAGUE-SCOPED) */}
+      {tab === "access" && (
+        <AdminLeagueAccessPanel
+          isSiteAdmin={isSiteAdmin}
+          leagues={leagues}
+          profiles={profiles}
+          leagueOperators={leagueOperators}
+          leagueAllowedUsers={leagueAllowedUsers}
+          leagueCasters={leagueCasters}
+          currentUserId={currentUserId}
+          busy={busy}
+          onRefresh={refreshAll}
+          onStatusMsg={(msg) => setStatusMsg(msg)}
+        />
+      )}
+
+      {/* TAB: MODERATION (RULES & ALERTS LOG) */}
       {tab === "moderation" && (
         <AdminModerationTab
           busy={busy}
           isSiteAdmin={isSiteAdmin}
-          currentUserId={currentUserId}
-          appSettings={appSettings}
-          setAppSettings={setAppSettings}
           leagues={leagues}
           profiles={profiles}
           publishedBallots={publishedBallots}
-          allowedUsers={allowedUsers}
-          allowedIdSet={allowedIdSet}
-          leagueOperators={leagueOperators}
-          leagueAllowedUsers={leagueAllowedUsers}
-          leagueCasters={leagueCasters}
           existingBlogIds={existingBlogIds}
           moderationRules={moderationRules}
           moderationRulesError={moderationRulesError}
           moderationEvents={moderationEvents}
           moderationLoading={moderationLoading}
           moderationError={moderationError}
-          newAllowedDiscordId={newAllowedDiscordId}
-          setNewAllowedDiscordId={setNewAllowedDiscordId}
-          newAllowedLabel={newAllowedLabel}
-          setNewAllowedLabel={setNewAllowedLabel}
-          showAllowlist={showAllowlist}
-          setShowAllowlist={setShowAllowlist}
-          allowlistSearch={allowlistSearch}
-          setAllowlistSearch={setAllowlistSearch}
-          userSearch={userSearch}
-          setUserSearch={setUserSearch}
           newRuleType={newRuleType}
           setNewRuleType={setNewRuleType}
           newRuleTerm={newRuleTerm}
           setNewRuleTerm={setNewRuleTerm}
-          onToggleKillSwitch={handleToggleKillSwitch}
-          onSaveMaintenanceMessage={handleSaveMaintenanceMessage}
-          onToggleAllowlistMode={handleToggleAllowlistMode}
-          onAddAllowedUser={handleAddAllowedUser}
-          onRemoveAllowedUser={handleRemoveAllowedUser}
-          onOpenMoveEditionModal={(b) => void openMoveEditionModal(b)}
-          onDeleteBallot={(b) => void handleAdminDeleteBallot(b)}
-          onToggleBanUser={handleToggleBanUser}
-          onRefresh={refreshAll}
-          onStatusMsg={(msg) => setStatusMsg(msg)}
           onAddModerationRule={handleAddModerationRule}
           onDeleteModerationRule={(id) => void handleDeleteModerationRule(id)}
           onLoadModerationEvents={() => void loadModerationEvents()}
@@ -3048,6 +3057,38 @@ export function AdminDashboard({
           onModerateContent={(ev, action) =>
             void handleModerateAlertContent(ev, action)
           }
+        />
+      )}
+
+      {/* TAB: SITE ADMIN (SITE-WIDE, ADMIN ONLY) */}
+      {tab === "site-admin" && isSiteAdmin && (
+        <AdminSiteAdminTab
+          busy={busy}
+          currentUserId={currentUserId}
+          appSettings={appSettings}
+          setAppSettings={setAppSettings}
+          profiles={profiles}
+          publishedBallots={publishedBallots}
+          allowedUsers={allowedUsers}
+          allowedIdSet={allowedIdSet}
+          newAllowedDiscordId={newAllowedDiscordId}
+          setNewAllowedDiscordId={setNewAllowedDiscordId}
+          newAllowedLabel={newAllowedLabel}
+          setNewAllowedLabel={setNewAllowedLabel}
+          showAllowlist={showAllowlist}
+          setShowAllowlist={setShowAllowlist}
+          allowlistSearch={allowlistSearch}
+          setAllowlistSearch={setAllowlistSearch}
+          userSearch={userSearch}
+          setUserSearch={setUserSearch}
+          onToggleKillSwitch={handleToggleKillSwitch}
+          onSaveMaintenanceMessage={handleSaveMaintenanceMessage}
+          onToggleAllowlistMode={handleToggleAllowlistMode}
+          onAddAllowedUser={handleAddAllowedUser}
+          onRemoveAllowedUser={handleRemoveAllowedUser}
+          onOpenMoveEditionModal={(b) => void openMoveEditionModal(b)}
+          onDeleteBallot={(b) => void handleAdminDeleteBallot(b)}
+          onToggleBanUser={handleToggleBanUser}
         />
       )}
 

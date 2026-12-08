@@ -76,9 +76,10 @@ export function AdminLeagueAccessPanel({
 
   const activeLeague =
     leagues.find((l) => l.id === selectedLeagueId) ?? leagues[0] ?? null;
+  const activeLeagueId = activeLeague?.id ?? "";
 
   useEffect(() => {
-    if (!activeLeague?.id) {
+    if (!activeLeagueId) {
       setGuestPasses([]);
       return;
     }
@@ -88,7 +89,7 @@ export function AdminLeagueAccessPanel({
       try {
         const res = await fetch(
           `/api/broadcast/guest-passes?leagueId=${encodeURIComponent(
-            activeLeague!.id
+            activeLeagueId
           )}`,
           { cache: "no-store" }
         );
@@ -103,7 +104,7 @@ export function AdminLeagueAccessPanel({
     return () => {
       cancelled = true;
     };
-  }, [activeLeague?.id]);
+  }, [activeLeagueId]);
 
   if (!activeLeague) return null;
 
@@ -142,14 +143,14 @@ export function AdminLeagueAccessPanel({
     }
     setNewCasterDiscordId("");
     setNewCasterLabel("");
-    onStatusMsg(`Added broadcast caster ${trimmed} for ${activeLeague.name}.`);
+    onStatusMsg(`Added broadcast user ${trimmed} for ${activeLeague.name}.`);
     await onRefresh();
   }
 
   async function handleRemoveCaster(row: LeagueCaster) {
     if (
       !window.confirm(
-        `Remove broadcast caster "${row.label || row.discord_id}"?`
+        `Remove broadcast user "${row.label || row.discord_id}"?`
       )
     ) {
       return;
@@ -162,7 +163,7 @@ export function AdminLeagueAccessPanel({
       onStatusMsg(`Error: ${error.message}`);
       return;
     }
-    onStatusMsg(`Removed broadcast caster ${row.label || row.discord_id}.`);
+    onStatusMsg(`Removed broadcast user ${row.label || row.discord_id}.`);
     await onRefresh();
   }
 
@@ -298,14 +299,14 @@ export function AdminLeagueAccessPanel({
     }
     setNewOperatorDiscordId("");
     setNewOperatorLabel("");
-    onStatusMsg(`Added league operator ${trimmed} for ${activeLeague.name}.`);
+    onStatusMsg(`Added operator ${trimmed} for ${activeLeague.name}.`);
     await onRefresh();
   }
 
   async function handleRemoveOperator(row: LeagueOperator) {
     if (
       !window.confirm(
-        `Remove league operator "${row.label || row.discord_id}"?`
+        `Remove operator "${row.label || row.discord_id}"?`
       )
     ) {
       return;
@@ -318,7 +319,7 @@ export function AdminLeagueAccessPanel({
       onStatusMsg(`Error: ${error.message}`);
       return;
     }
-    onStatusMsg("Removed league operator.");
+    onStatusMsg("Removed operator.");
     await onRefresh();
   }
 
@@ -353,7 +354,7 @@ export function AdminLeagueAccessPanel({
   async function handleRemoveLeagueCreator(row: LeagueAllowedUser) {
     if (
       !window.confirm(
-        `Remove league creator approval for "${row.label || row.discord_id}"?`
+        `Remove creator approval for "${row.label || row.discord_id}"?`
       )
     ) {
       return;
@@ -366,7 +367,7 @@ export function AdminLeagueAccessPanel({
       onStatusMsg(`Error: ${error.message}`);
       return;
     }
-    onStatusMsg("Removed league creator approval.");
+    onStatusMsg("Removed creator approval.");
     await onRefresh();
   }
 
@@ -398,12 +399,12 @@ export function AdminLeagueAccessPanel({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* League Operators (Site Admin editable) */}
+        {/* Operators */}
         <div className="xp-inset p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-extrabold uppercase tracking-wider text-[#c89b3c] flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
-              <span>League Operators ({operatorsForLeague.length})</span>
+              <span>Operators ({operatorsForLeague.length})</span>
             </div>
           </div>
 
@@ -459,7 +460,7 @@ export function AdminLeagueAccessPanel({
           <div className="space-y-1 max-h-48 overflow-y-auto">
             {operatorsForLeague.length === 0 ? (
               <div className="text-[11px] text-[#a6a89e] py-1">
-                No league operators assigned yet.
+                No operators assigned yet.
               </div>
             ) : (
               operatorsForLeague.map((op) => {
@@ -495,12 +496,12 @@ export function AdminLeagueAccessPanel({
           </div>
         </div>
 
-        {/* Scoped League Creator Allowlist */}
+        {/* Creators */}
         <div className="xp-inset p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-extrabold uppercase tracking-wider text-[#7cd438] flex items-center gap-1.5">
               <UserCheck className="w-3.5 h-3.5" />
-              <span>League Creators ({allowedForLeague.length})</span>
+              <span>Creators ({allowedForLeague.length})</span>
             </div>
             <button
               type="button"
@@ -622,12 +623,12 @@ export function AdminLeagueAccessPanel({
         </div>
       </div>
 
-      {/* Broadcast Casters */}
+      {/* Broadcast */}
       <div className="xp-inset p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5" />
-            <span>Broadcast Casters ({castersForLeague.length})</span>
+            <span>Broadcast ({castersForLeague.length})</span>
           </h3>
           <span className="text-[10px] text-[#a6a89e]">
             Can create &amp; control independent OBS channels on /broadcast
@@ -656,7 +657,7 @@ export function AdminLeagueAccessPanel({
               className="xp-btn xp-btn-primary text-xs px-2.5 py-1"
             >
               <Plus className="w-3 h-3" />
-              <span>Add Caster</span>
+              <span>Add</span>
             </button>
           </div>
           {profilesWithDiscord.length > 0 && (
@@ -686,7 +687,7 @@ export function AdminLeagueAccessPanel({
         <div className="space-y-1 max-h-40 overflow-y-auto">
           {castersForLeague.length === 0 ? (
             <div className="text-[11px] text-[#a6a89e] py-1">
-              No broadcast casters assigned yet (Admins &amp; League Operators always have access).
+              No broadcast users assigned yet (Admins &amp; Operators always have access).
             </div>
           ) : (
             castersForLeague.map((c) => {
@@ -709,7 +710,7 @@ export function AdminLeagueAccessPanel({
                     disabled={busy}
                     onClick={() => handleRemoveCaster(c)}
                     className="xp-btn px-2 py-0.5 text-[11px] text-[#ff857a]"
-                    title="Remove broadcast caster"
+                    title="Remove broadcast user"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
