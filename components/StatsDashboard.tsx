@@ -1473,6 +1473,7 @@ export function StatsDashboard({
               }
               soloPrioMap={soloPrioMap}
               players={players}
+              seasonPlayers={sheetData.players}
               playerHref={playerHref}
             />
           )}

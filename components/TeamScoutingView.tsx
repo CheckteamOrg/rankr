@@ -1123,11 +1123,11 @@ export function TeamScoutingView({
                       return (
                         <div
                           key={g.gameId}
-                          className="mt-2.5 pt-2.5 border-t border-white/10"
+                          className="mt-2 pt-2 border-t border-white/10"
                         >
                           {isMultiGame && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px]">
-                              <div className="flex items-center gap-2">
+                            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 mb-1.5 px-1 text-[11px]">
+                              <div className="flex items-center gap-1.5 justify-start">
                                 <span className="font-extrabold uppercase text-[#f0ede0] tabular-nums">
                                   G{gIdx + 1}
                                 </span>
@@ -1150,7 +1150,7 @@ export function TeamScoutingView({
                                   {myIsBlue ? "Blue" : "Red"}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-3 text-[#a6a89e] tabular-nums">
+                              <div className="flex items-center justify-center gap-2.5 text-[#a6a89e] tabular-nums">
                                 <span className="font-extrabold text-[#e8e6dc]">
                                   {myKills} - {oppKills}
                                 </span>
@@ -1158,6 +1158,8 @@ export function TeamScoutingView({
                                   <Clock className="w-3 h-3" />
                                   {formatMinutesSeconds(g.gameDuration / 60)}
                                 </span>
+                              </div>
+                              <div className="flex items-center justify-end">
                                 <span
                                   className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase ${
                                     myIsBlue
