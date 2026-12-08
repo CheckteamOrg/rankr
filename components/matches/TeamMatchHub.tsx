@@ -1779,7 +1779,7 @@ export function TeamMatchHub({
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="hidden sm:flex items-center gap-1 shrink-0">
                                   {gMyChamps.map((champ, cIdx) => (
                                     <img
                                       key={`${g.gameId}-my-${champ}-${cIdx}`}
