@@ -21,6 +21,7 @@ import { normalizeChampionKey } from "@/utils/formatters";
 export interface DivisionPlayerKpiLeader {
   name: string;
   count: number;
+  perGame?: number;
   teamName: string;
   teamLogoUrl?: string | null;
   tiedCount?: number;
@@ -341,7 +342,15 @@ export function StatsDivisionTab({
                 </span>
               </div>
               <div className="text-[10px] text-[#f0c020] font-bold tabular-nums">
-                {overview.topPingPlayer.count} missing pings
+                {overview.topPingPlayer.perGame !== undefined
+                  ? `${overview.topPingPlayer.perGame.toFixed(1)} pings/game`
+                  : `${overview.topPingPlayer.count} missing pings`}
+                {overview.topPingPlayer.perGame !== undefined && (
+                  <span className="text-[#a6a89e] font-semibold">
+                    {" "}
+                    ({overview.topPingPlayer.count} total)
+                  </span>
+                )}
               </div>
             </>
           ) : (

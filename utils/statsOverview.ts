@@ -19,6 +19,8 @@ export interface PrecomputedSheetDashboardMeta {
   stageMatchCountsByDiv: Record<string, { regular: number; playoffs: number }>;
   latestRegularRoundByDiv: Record<string, number | null>;
   overviewByDiv: Record<string, DivisionOverviewStats>;
+  overviewByDivRegular?: Record<string, DivisionOverviewStats>;
+  overviewByDivPlayoffs?: Record<string, DivisionOverviewStats>;
   weeklySpotlightsByDiv?: Record<string, WeeklySpotlightBucket[]>;
   regularPlayers?: AggregatedPlayerStats[];
   regularSubPlayers?: AggregatedPlayerStats[];
@@ -233,6 +235,7 @@ export function computeDivisionOverview(
   type PlayerKpiLeader = {
     name: string;
     count: number;
+    perGame?: number;
     teamName: string;
     teamLogoUrl?: string | null;
     tiedCount: number;
@@ -266,9 +269,50 @@ export function computeDivisionOverview(
     }
     return current;
   };
+  const updatePingLeader = (
+    current: PlayerKpiLeader | null,
+    pings: number,
+    perGame: number,
+    p: AggregatedPlayerStats
+  ): PlayerKpiLeader | null => {
+    const perGameRounded = Math.round(perGame * 10) / 10;
+    const curRounded =
+      current?.perGame !== undefined
+        ? Math.round(current.perGame * 10) / 10
+        : -1;
+    if (!current || perGameRounded > curRounded) {
+      return {
+        name: p.displayName,
+        count: pings,
+        perGame,
+        teamName: p.teamName,
+        teamLogoUrl: p.teamLogoUrl,
+        tiedCount: 1,
+        tiedNames: [p.displayName],
+      };
+    }
+    if (perGameRounded === curRounded) {
+      return {
+        ...current,
+        tiedCount: current.tiedCount + 1,
+        tiedNames: [...current.tiedNames, p.displayName],
+      };
+    }
+    return current;
+  };
   for (const p of allDivisionPlayers) {
-    const pings = p.matches.reduce((s, m) => s + (m.questionPings ?? 0), 0);
-    topPingPlayer = updateLeader(topPingPlayer, pings, p);
+    const gamesPlayed = p.matches.length;
+    if (gamesPlayed > 0) {
+      const pings = p.matches.reduce((s, m) => s + (m.questionPings ?? 0), 0);
+      if (pings > 0) {
+        topPingPlayer = updatePingLeader(
+          topPingPlayer,
+          pings,
+          pings / gamesPlayed,
+          p
+        );
+      }
+    }
 
     const pentas = p.matches.reduce((s, m) => s + (m.pentaKills ?? 0), 0);
     topPentaPlayer = updateLeader(topPentaPlayer, pentas, p);
@@ -484,6 +528,22 @@ export function compactSheetSummaryForDashboard(
   };
 
   if (hasPlayoffStats) {
+    const overviewByDivRegular: Record<string, DivisionOverviewStats> = {};
+    const overviewByDivPlayoffs: Record<string, DivisionOverviewStats> = {};
+    for (const scope of scopes) {
+      const scopedPlayers =
+        scope === "all"
+          ? sheetSummary.players
+          : sheetSummary.players.filter((p) => p.divisionId === scope);
+      overviewByDivRegular[scope] = computeDivisionOverview(
+        filterPlayersByStage(scopedPlayers, "regular")
+      );
+      overviewByDivPlayoffs[scope] = computeDivisionOverview(
+        filterPlayersByStage(scopedPlayers, "playoffs")
+      );
+    }
+    precomputed.overviewByDivRegular = overviewByDivRegular;
+    precomputed.overviewByDivPlayoffs = overviewByDivPlayoffs;
     precomputed.regularPlayers = stripPlayerMatches(
       filterPlayersByStage(sheetSummary.players, "regular")
     );

@@ -449,13 +449,12 @@ export function AllProSpotlightPanel({
               const signatureChamp =
                 p.topChampion ??
                 resolveSignatureChamp(p.playerKey, p.topChampions);
-              const gamesWord = p.games === 1 ? "game" : "games";
               return (
                 <Link
                   key={`${p.playerKey}-${idx}`}
                   prefetch={false}
                   href={playerHref(p.playerKey)}
-                  className="group relative min-w-[165px] h-[175px] shrink-0 snap-start md:min-w-0 md:h-[190px] rounded-lg border border-white/15 hover:border-[#f0c020]/80 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5 transition"
+                  className="group relative min-w-[155px] h-[160px] shrink-0 snap-start md:min-w-0 md:h-[180px] rounded-lg border border-white/15 hover:border-[#f0c020]/80 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5 transition"
                 >
                   {signatureChamp && (
                     <img
@@ -465,7 +464,7 @@ export function AllProSpotlightPanel({
                       className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/95 via-[#0b100e]/45 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
 
                   <div className="relative z-10 flex items-center justify-between gap-1.5">
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-[#e8e5d8]">
@@ -478,6 +477,9 @@ export function AllProSpotlightPanel({
                         className="w-3.5 h-3.5 object-contain shrink-0"
                       />
                       <span>{roleMeta.label}</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020]">
+                      {p.leagueRating.toFixed(1)} rating
                     </span>
                   </div>
 
@@ -497,10 +499,6 @@ export function AllProSpotlightPanel({
                       <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
                         {p.teamName}
                       </span>
-                    </div>
-                    <div className="mt-1 text-[10px] font-semibold text-[#f0c020] truncate">
-                      {p.wins}–{p.losses} ({p.games} {gamesWord}) •{" "}
-                      {p.leagueRating.toFixed(1)} rating
                     </div>
                   </div>
                 </Link>

@@ -235,6 +235,9 @@ export function StatsDashboard({
   const [leaderboardStyle, setLeaderboardStyle] = useState<
     "standard" | "shareable"
   >("standard");
+  const [generalStageBucket, setGeneralStageBucket] = useState<
+    "all" | "regular" | "playoffs"
+  >("all");
   const [showAllLeaderboardCards, setShowAllLeaderboardCards] = useState(false);
   const [shareableCardKeys, setShareableCardKeys] = useState<(string | null)[]>(
     DEFAULT_SHAREABLE_CARD_KEYS
@@ -761,12 +764,31 @@ export function StatsDashboard({
     [activeTeams, divisionFilter]
   );
 
-  const overview = useMemo(
-    () =>
-      sheetData?.precomputed?.overviewByDiv[divisionFilter] ??
-      computeDivisionOverview(allDivisionPlayers),
-    [sheetData, divisionFilter, allDivisionPlayers]
-  );
+  const overview = useMemo(() => {
+    const pre = sheetData?.precomputed;
+    if (seasonStructure !== "regular_playoffs" || generalStageBucket === "all") {
+      return (
+        pre?.overviewByDiv[divisionFilter] ??
+        computeDivisionOverview(allDivisionPlayers)
+      );
+    }
+    if (generalStageBucket === "regular") {
+      return (
+        pre?.overviewByDivRegular?.[divisionFilter] ??
+        computeDivisionOverview(filterPlayersByStage(allDivisionPlayers, "regular"))
+      );
+    }
+    return (
+      pre?.overviewByDivPlayoffs?.[divisionFilter] ??
+      computeDivisionOverview(filterPlayersByStage(allDivisionPlayers, "playoffs"))
+    );
+  }, [
+    sheetData,
+    divisionFilter,
+    allDivisionPlayers,
+    seasonStructure,
+    generalStageBucket,
+  ]);
 
   const leaderboardPlayers = useMemo(
     () => filteredPlayers.filter((p) => p.games >= 2),
@@ -1268,17 +1290,24 @@ export function StatsDashboard({
         <>
         {(() => {
           const showStageControls =
-            (activeSection === "players" || activeSection === "teams") &&
-            (seasonStructure === "regular_playoffs" ||
-              (activeSection === "players" && stagedSubCount > 0));
+            seasonStructure === "regular_playoffs" ||
+            (activeSection === "players" && stagedSubCount > 0);
           if (!showStageControls) return null;
+
+          const isGeneralTab = activeSection === "division";
+          const activeStageForUi = isGeneralTab
+            ? generalStageBucket
+            : stageBucket;
+          const totalStageMatches =
+            stageMatchCounts.regular + stageMatchCounts.playoffs;
 
           const showSubsToggle =
             activeSection === "players" &&
             (stagedSubCount > 0 || seasonStructure === "regular_playoffs");
           const subsDisabled = stagedSubCount === 0;
           const subsActive = includeSubs && !subsDisabled;
-          const subsToggleButton = showSubsToggle ? (
+
+          const companionButton = showSubsToggle ? (
             <button
               type="button"
               disabled={subsDisabled}
@@ -1289,7 +1318,7 @@ export function StatsDashboard({
                   ? "No substitute players recorded in this stage"
                   : "Include unrostered substitute players in leaderboards and player table (separated by role)"
               }
-              className={`xp-seg-item border rounded-[5px] min-w-[84px] ${
+              className={`xp-seg-item border rounded-[5px] min-w-[96px] ${
                 subsActive
                   ? "xp-seg-active"
                   : "bg-[#0d110f] border-white/15 text-[#a6a89e] hover:text-[#f0ede0]"
@@ -1301,18 +1330,39 @@ export function StatsDashboard({
                 ({stagedSubCount})
               </span>
             </button>
+          ) : isGeneralTab && seasonStructure === "regular_playoffs" ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={generalStageBucket === "all"}
+              onClick={() => setGeneralStageBucket("all")}
+              title="Show combined Regular Season and Playoffs stats"
+              className={`xp-seg-item border rounded-[5px] min-w-[96px] ${
+                generalStageBucket === "all"
+                  ? "xp-seg-active"
+                  : "bg-[#0d110f] border-white/15 text-[#a6a89e] hover:text-[#f0ede0]"
+              }`}
+            >
+              <span>All</span>
+              <span className="text-[10px] opacity-80 tabular-nums">
+                ({totalStageMatches})
+              </span>
+            </button>
           ) : null;
 
           return (
-            <div className="xp-panel w-full sm:w-fit px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <div
+              data-testid="competition-stage-bar"
+              className="xp-panel w-full sm:w-[530px] px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3"
+            >
               <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
                   {seasonStructure === "regular_playoffs"
                     ? "Competition Stage"
                     : "Player Filter"}
                 </div>
-                {seasonStructure === "regular_playoffs" && subsToggleButton && (
-                  <div className="sm:hidden">{subsToggleButton}</div>
+                {seasonStructure === "regular_playoffs" && companionButton && (
+                  <div className="sm:hidden">{companionButton}</div>
                 )}
               </div>
 
@@ -1325,10 +1375,14 @@ export function StatsDashboard({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={stageBucket === "regular"}
-                    onClick={() => setStageBucket("regular")}
-                    className={`xp-seg-item ${
-                      stageBucket === "regular" ? "xp-seg-active" : ""
+                    aria-selected={activeStageForUi === "regular"}
+                    onClick={() =>
+                      isGeneralTab
+                        ? setGeneralStageBucket("regular")
+                        : setStageBucket("regular")
+                    }
+                    className={`xp-seg-item sm:min-w-[144px] ${
+                      activeStageForUi === "regular" ? "xp-seg-active" : ""
                     }`}
                   >
                     <span className="sm:hidden">Regular</span>
@@ -1340,10 +1394,14 @@ export function StatsDashboard({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={stageBucket === "playoffs"}
-                    onClick={() => setStageBucket("playoffs")}
-                    className={`xp-seg-item ${
-                      stageBucket === "playoffs" ? "xp-seg-active" : ""
+                    aria-selected={activeStageForUi === "playoffs"}
+                    onClick={() =>
+                      isGeneralTab
+                        ? setGeneralStageBucket("playoffs")
+                        : setStageBucket("playoffs")
+                    }
+                    className={`xp-seg-item sm:min-w-[114px] ${
+                      activeStageForUi === "playoffs" ? "xp-seg-active" : ""
                     }`}
                   >
                     <Trophy className="w-3.5 h-3.5 shrink-0" />
@@ -1355,7 +1413,7 @@ export function StatsDashboard({
                 </div>
               )}
 
-              {subsToggleButton && (
+              {companionButton && (
                 <div
                   className={`${
                     seasonStructure === "regular_playoffs"
@@ -1363,7 +1421,7 @@ export function StatsDashboard({
                       : "flex"
                   } items-center`}
                 >
-                  {subsToggleButton}
+                  {companionButton}
                 </div>
               )}
             </div>
@@ -1511,35 +1569,27 @@ export function StatsDashboard({
               fmt: (p) => p.visionPerMin.toFixed(2),
             },
             // Row 2: Gold Diff @15, First Blood %, Team Damage %, Kill Participation
-            ...(topGoldDiff15.length > 0
-              ? [
-                  {
-                    title: "Gold Diff @15",
-                    icons: (
-                      <>
-                        <Coins className="w-3.5 h-3.5 text-[#f0c020]" />
-                        <Diff className="w-3.5 h-3.5 text-[#f0c020]" />
-                      </>
-                    ),
-                    rows: topGoldDiff15,
-                    fmt: (p: AggregatedPlayerStats) => {
-                      const val = Math.round(p.avgGoldDiff15 ?? 0);
-                      return val >= 0 ? `+${val}` : `${val}`;
-                    },
-                  },
-                ]
-              : []),
-            ...(topFirstBlood.length > 0
-              ? [
-                  {
-                    title: "First Blood %",
-                    icons: <Droplet className="w-3.5 h-3.5 text-[#f0c020]" />,
-                    rows: topFirstBlood,
-                    fmt: (p: AggregatedPlayerStats) =>
-                      `${(p.firstBloodPct ?? 0).toFixed(0)}%`,
-                  },
-                ]
-              : []),
+            {
+              title: "Gold Diff @15",
+              icons: (
+                <>
+                  <Coins className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Diff className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topGoldDiff15,
+              fmt: (p: AggregatedPlayerStats) => {
+                const val = Math.round(p.avgGoldDiff15 ?? 0);
+                return val >= 0 ? `+${val}` : `${val}`;
+              },
+            },
+            {
+              title: "First Blood %",
+              icons: <Droplet className="w-3.5 h-3.5 text-[#f0c020]" />,
+              rows: topFirstBlood,
+              fmt: (p: AggregatedPlayerStats) =>
+                `${(p.firstBloodPct ?? 0).toFixed(0)}%`,
+            },
             {
               title: "Team Damage %",
               icons: (
@@ -1563,21 +1613,17 @@ export function StatsDashboard({
               fmt: (p) => `${p.kpPct.toFixed(1)}%`,
             },
             // Row 3: Solo Kills, Kills/Game, Deaths/Game, Assists/Game
-            ...(topSoloKills.length > 0
-              ? [
-                  {
-                    title: "Solo Kills",
-                    icons: (
-                      <>
-                        <User className="w-3.5 h-3.5 text-[#f0c020]" />
-                        <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
-                      </>
-                    ),
-                    rows: topSoloKills,
-                    fmt: (p: AggregatedPlayerStats) => `${p.soloKills}`,
-                  },
-                ]
-              : []),
+            {
+              title: "Solo Kills",
+              icons: (
+                <>
+                  <User className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topSoloKills,
+              fmt: (p: AggregatedPlayerStats) => `${p.soloKills}`,
+            },
             {
               title: "Kills / Game",
               icons: <Sword className="w-3.5 h-3.5 text-[#f0c020]" />,
@@ -1605,12 +1651,14 @@ export function StatsDashboard({
 
           const selectedShareableCards = shareableCardKeys
             .map((key) =>
-              key ? allGridCards.find((c) => c.title === key) : undefined
+              key
+                ? allGridCards.find((c) => c.title === key && c.rows.length > 0)
+                : undefined
             )
             .filter((c): c is LeaderboardCard => Boolean(c));
 
           const availableShareableCards = allGridCards.filter(
-            (c) => !shareableCardKeys.includes(c.title)
+            (c) => c.rows.length > 0 && !shareableCardKeys.includes(c.title)
           );
 
           function placePillInSlot(
@@ -1656,111 +1704,151 @@ export function StatsDashboard({
             });
           }
 
-          const renderCard = (card: LeaderboardCard, fullWidth = false) => (
-            <div
-              key={card.title}
-              style={
-                selectedDivisionTheme
-                  ? {
-                      borderColor: `${selectedDivisionTheme.primary_color}66`,
-                      backgroundImage: `linear-gradient(135deg, ${selectedDivisionTheme.primary_color}22 0%, rgba(18, 22, 21, 0.94) 65%)`,
-                    }
-                  : undefined
-              }
-              className={`xp-panel border-2 border-white/20 overflow-hidden ${
-                fullWidth ? "w-full" : "w-[calc(50%-8px)]"
-              }`}
-            >
+          const renderCard = (card: LeaderboardCard, fullWidth = false) => {
+            const isPending = card.rows.length === 0;
+            return (
               <div
-                onClick={card.onHeaderClick}
-                title={card.headerTooltip}
+                key={card.title}
                 style={
-                  selectedDivisionTheme
+                  !isPending && selectedDivisionTheme
                     ? {
-                        background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, rgba(22, 24, 21, 0.9) 100%)`,
-                        borderBottomColor: `${selectedDivisionTheme.primary_color}70`,
+                        borderColor: `${selectedDivisionTheme.primary_color}66`,
+                        backgroundImage: `linear-gradient(135deg, ${selectedDivisionTheme.primary_color}22 0%, rgba(18, 22, 21, 0.94) 65%)`,
                       }
                     : undefined
                 }
-                className={`bg-[#2a2210] border-b-2 border-[#c89b3c]/70 px-3 py-1.5 text-[11px] font-bold uppercase text-[#f0c020] flex items-center justify-between gap-2 ${
-                  card.onHeaderClick ? "cursor-pointer hover:bg-[#362c16]" : ""
-                }`}
+                className={`xp-panel border-2 overflow-hidden ${
+                  isPending
+                    ? "border-white/10 bg-[#141817]"
+                    : "border-white/20"
+                } ${fullWidth ? "w-full" : "w-[calc(50%-8px)]"}`}
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <span>{card.title}</span>
-                  {card.copiedBadge && !exportingLeaderboard && (
-                    <span className="text-[9px] text-[#7cd438] normal-case font-semibold">
-                      Copied!
+                <div
+                  onClick={isPending ? undefined : card.onHeaderClick}
+                  title={isPending ? "Stats pending for this metric" : card.headerTooltip}
+                  style={
+                    !isPending && selectedDivisionTheme
+                      ? {
+                          background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, rgba(22, 24, 21, 0.9) 100%)`,
+                          borderBottomColor: `${selectedDivisionTheme.primary_color}70`,
+                        }
+                      : undefined
+                  }
+                  className={`border-b-2 px-3 py-1.5 text-[11px] font-bold uppercase flex items-center justify-between gap-2 ${
+                    isPending
+                      ? "bg-[#1b201e] border-white/10 text-[#8e9286]"
+                      : `bg-[#2a2210] border-[#c89b3c]/70 text-[#f0c020] ${
+                          card.onHeaderClick ? "cursor-pointer hover:bg-[#362c16]" : ""
+                        }`
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>{card.title}</span>
+                    {card.copiedBadge && !exportingLeaderboard && (
+                      <span className="text-[9px] text-[#7cd438] normal-case font-semibold">
+                        Copied!
+                      </span>
+                    )}
+                  </span>
+                  {card.icons && (
+                    <span
+                      className={`inline-flex items-center gap-1 shrink-0 ${
+                        isPending ? "opacity-45 grayscale" : ""
+                      }`}
+                    >
+                      {card.icons}
                     </span>
                   )}
-                </span>
-                {card.icons && (
-                  <span className="inline-flex items-center gap-1 shrink-0">
-                    {card.icons}
-                  </span>
-                )}
-              </div>
-              <div className="divide-y divide-white/10">
-                {card.rows.map((p, idx) => {
-                  const rowInner = (
+                </div>
+                <div className="relative divide-y divide-white/10">
+                  {isPending ? (
                     <>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[10px] tabular-nums text-[#a6a89e] w-3">
-                          {idx + 1}
-                        </span>
-                        {p.isSub ? (
-                          <img
-                            src={getRoleMeta(p.role as LeagueRole).icon}
-                            alt={getRoleMeta(p.role as LeagueRole).label}
-                            loading="lazy"
-                            decoding="async"
-                            crossOrigin="anonymous"
-                            className="w-4 h-4 object-contain shrink-0"
-                          />
-                        ) : p.teamLogoUrl ? (
-                          <img
-                            src={p.teamLogoUrl}
-                            alt={p.teamName}
-                            loading="lazy"
-                            decoding="async"
-                            crossOrigin="anonymous"
-                            className="w-4 h-4 object-contain shrink-0"
-                          />
-                        ) : null}
-                        <span className="font-bold text-[#f0ede0] truncate">
-                          {p.displayName}
-                        </span>
-                        {p.isSub && (
-                          <span className="px-1 py-0.5 rounded bg-black/60 border border-white/20 text-[9px] font-bold uppercase text-[#a6a89e] shrink-0">
-                            SUB
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <div
+                          key={n}
+                          className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-[#555a53] select-none"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[10px] tabular-nums w-3">
+                              {n}
+                            </span>
+                            <span className="font-bold">—</span>
+                          </div>
+                          <span className="tabular-nums font-bold shrink-0">
+                            —
                           </span>
-                        )}
+                        </div>
+                      ))}
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0d110f]/35">
+                        <span className="-rotate-12 px-3 py-1 rounded border border-[#d94f4f]/60 bg-[#2b1215]/95 text-[11px] font-black uppercase tracking-[0.2em] text-[#ff8e86] shadow-md">
+                          Pending
+                        </span>
                       </div>
-                      <span className="tabular-nums font-bold text-[#7cd438] shrink-0">
-                        {card.fmt(p)}
-                      </span>
                     </>
-                  );
-                  return p.isSub ? (
-                    <div
-                      key={p.playerKey}
-                      className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
-                    >
-                      {rowInner}
-                    </div>
                   ) : (
-                    <Link
-                      key={p.playerKey}
-                      prefetch={false} href={playerHref(p.playerKey)}
-                      className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-white/5 transition"
-                    >
-                      {rowInner}
-                    </Link>
-                  );
-                })}
+                    card.rows.map((p, idx) => {
+                      const rowInner = (
+                        <>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[10px] tabular-nums text-[#a6a89e] w-3">
+                              {idx + 1}
+                            </span>
+                            {p.isSub ? (
+                              <img
+                                src={getRoleMeta(p.role as LeagueRole).icon}
+                                alt={getRoleMeta(p.role as LeagueRole).label}
+                                loading="lazy"
+                                decoding="async"
+                                crossOrigin="anonymous"
+                                className="w-4 h-4 object-contain shrink-0"
+                              />
+                            ) : p.teamLogoUrl ? (
+                              <img
+                                src={p.teamLogoUrl}
+                                alt={p.teamName}
+                                loading="lazy"
+                                decoding="async"
+                                crossOrigin="anonymous"
+                                className="w-4 h-4 object-contain shrink-0"
+                              />
+                            ) : null}
+                            <span className="font-bold text-[#f0ede0] truncate">
+                              {p.displayName}
+                            </span>
+                            {p.isSub && (
+                              <span className="px-1 py-0.5 rounded bg-black/60 border border-white/20 text-[9px] font-bold uppercase text-[#a6a89e] shrink-0">
+                                SUB
+                              </span>
+                            )}
+                          </div>
+                          <span className="tabular-nums font-bold text-[#7cd438] shrink-0">
+                            {card.fmt(p)}
+                          </span>
+                        </>
+                      );
+                      return p.isSub ? (
+                        <div
+                          key={p.playerKey}
+                          className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+                        >
+                          {rowInner}
+                        </div>
+                      ) : (
+                        <Link
+                          key={p.playerKey}
+                          prefetch={false}
+                          href={playerHref(p.playerKey)}
+                          className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-white/5 transition"
+                        >
+                          {rowInner}
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-            </div>
-          );
+            );
+          };
 
           const cardBorderColor =
             selectedDivisionTheme?.primary_color ?? "#c89b3c";
