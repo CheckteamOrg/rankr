@@ -877,10 +877,13 @@ export function TeamScoutingView({
                 const seriesWon = myWins > oppWins;
 
                 const firstGame = s.games[0];
+                const isMultiGame = s.games.length > 1;
                 const blueTeamName = firstGame?.blueTeam ?? team.teamName;
                 const redTeamName = firstGame?.redTeam ?? oppName;
                 const blueLogo = teamLogoMap[blueTeamName.toLowerCase()] ?? null;
                 const redLogo = teamLogoMap[redTeamName.toLowerCase()] ?? null;
+                const myLogo = teamLogoMap[team.teamName.toLowerCase()] ?? null;
+                const oppLogo = teamLogoMap[oppName.toLowerCase()] ?? null;
 
                 return (
                   <Link
@@ -905,47 +908,81 @@ export function TeamScoutingView({
                           <span className="font-bold text-[#f0c020]">
                             {s.roundLabel}
                           </span>
-                          {firstGame && (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Clock className="w-3.5 h-3.5" />
-                              {formatMinutesSeconds(
-                                firstGame.gameDuration / 60
-                              )}
+                          {isMultiGame ? (
+                            <span className="tabular-nums">
+                              {s.games.length} games
                             </span>
+                          ) : (
+                            firstGame && (
+                              <span className="inline-flex items-center gap-1 tabular-nums">
+                                <Clock className="w-3.5 h-3.5" />
+                                {formatMinutesSeconds(
+                                  firstGame.gameDuration / 60
+                                )}
+                              </span>
+                            )
                           )}
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-sm sm:text-base">
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[#5ea3ff]">
-                          <span>Blue:</span>
-                          {blueLogo && (
-                            <img
-                              src={blueLogo}
-                              alt={blueTeamName}
-                              className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
-                            />
-                          )}
-                          <span>{blueTeamName}</span>
-                        </span>
-                        <span className="font-bold text-[#a6a89e]">vs.</span>
-                        <span className="inline-flex items-center gap-1.5 font-extrabold text-[#ff7b72]">
-                          <span>Red:</span>
-                          {redLogo && (
-                            <img
-                              src={redLogo}
-                              alt={redTeamName}
-                              className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
-                            />
-                          )}
-                          <span>{redTeamName}</span>
-                        </span>
+                        {isMultiGame ? (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#f0ede0]">
+                              {myLogo && (
+                                <img
+                                  src={myLogo}
+                                  alt={team.teamName}
+                                  className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                                />
+                              )}
+                              <span>{team.teamName}</span>
+                            </span>
+                            <span className="font-bold text-[#a6a89e]">vs.</span>
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#d7d4c8]">
+                              {oppLogo && (
+                                <img
+                                  src={oppLogo}
+                                  alt={oppName}
+                                  className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                                />
+                              )}
+                              <span>{oppName}</span>
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#5ea3ff]">
+                              <span>Blue:</span>
+                              {blueLogo && (
+                                <img
+                                  src={blueLogo}
+                                  alt={blueTeamName}
+                                  className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                                />
+                              )}
+                              <span>{blueTeamName}</span>
+                            </span>
+                            <span className="font-bold text-[#a6a89e]">vs.</span>
+                            <span className="inline-flex items-center gap-1.5 font-extrabold text-[#ff7b72]">
+                              <span>Red:</span>
+                              {redLogo && (
+                                <img
+                                  src={redLogo}
+                                  alt={redTeamName}
+                                  className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                                />
+                              )}
+                              <span>{redTeamName}</span>
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
                     {/* Desktop Header (lg+) */}
                     <div className="hidden lg:grid lg:grid-cols-[1fr_auto_1fr] items-center gap-2 mb-2.5">
-                      {/* Left half: <winlossbadge> on left, Blue: <logo> <name> centered */}
+                      {/* Left half: <winlossbadge> on left, team centered */}
                       <div className="flex items-center justify-center relative px-28 gap-2 min-h-[28px] min-w-0">
                         <span
                           className={`absolute left-0 px-2.5 py-0.5 rounded text-sm font-extrabold uppercase shrink-0 ${
@@ -956,17 +993,30 @@ export function TeamScoutingView({
                         >
                           {seriesWon ? "Win" : "Loss"} {myWins}-{oppWins}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#5ea3ff] min-w-0">
-                          <span className="shrink-0">Blue:</span>
-                          {blueLogo && (
-                            <img
-                              src={blueLogo}
-                              alt={blueTeamName}
-                              className="w-6 h-6 object-contain shrink-0"
-                            />
-                          )}
-                          <span className="truncate">{blueTeamName}</span>
-                        </span>
+                        {isMultiGame ? (
+                          <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#f0ede0] min-w-0">
+                            {myLogo && (
+                              <img
+                                src={myLogo}
+                                alt={team.teamName}
+                                className="w-6 h-6 object-contain shrink-0"
+                              />
+                            )}
+                            <span className="truncate">{team.teamName}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#5ea3ff] min-w-0">
+                            <span className="shrink-0">Blue:</span>
+                            {blueLogo && (
+                              <img
+                                src={blueLogo}
+                                alt={blueTeamName}
+                                className="w-6 h-6 object-contain shrink-0"
+                              />
+                            )}
+                            <span className="truncate">{blueTeamName}</span>
+                          </span>
+                        )}
                       </div>
 
                       {/* Center: vs. */}
@@ -974,30 +1024,49 @@ export function TeamScoutingView({
                         vs.
                       </span>
 
-                      {/* Right half: Red: <logo> <name> centered, <round#> <gametime> on right */}
+                      {/* Right half: opponent centered, <round#> <gametime/count> on right */}
                       <div className="flex items-center justify-center relative px-32 gap-2 min-h-[28px] min-w-0">
-                        <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#ff7b72] min-w-0">
-                          <span className="shrink-0">Red:</span>
-                          {redLogo && (
-                            <img
-                              src={redLogo}
-                              alt={redTeamName}
-                              className="w-6 h-6 object-contain shrink-0"
-                            />
-                          )}
-                          <span className="truncate">{redTeamName}</span>
-                        </span>
+                        {isMultiGame ? (
+                          <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#d7d4c8] min-w-0">
+                            {oppLogo && (
+                              <img
+                                src={oppLogo}
+                                alt={oppName}
+                                className="w-6 h-6 object-contain shrink-0"
+                              />
+                            )}
+                            <span className="truncate">{oppName}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-base font-extrabold text-[#ff7b72] min-w-0">
+                            <span className="shrink-0">Red:</span>
+                            {redLogo && (
+                              <img
+                                src={redLogo}
+                                alt={redTeamName}
+                                className="w-6 h-6 object-contain shrink-0"
+                              />
+                            )}
+                            <span className="truncate">{redTeamName}</span>
+                          </span>
+                        )}
                         <div className="absolute right-0 flex items-center gap-2.5 text-sm text-[#a6a89e] shrink-0">
                           <span className="font-bold text-[#f0c020]">
                             {s.roundLabel}
                           </span>
-                          {firstGame && (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Clock className="w-3.5 h-3.5" />
-                              {formatMinutesSeconds(
-                                firstGame.gameDuration / 60
-                              )}
+                          {isMultiGame ? (
+                            <span className="text-xs tabular-nums">
+                              {s.games.length} games
                             </span>
+                          ) : (
+                            firstGame && (
+                              <span className="inline-flex items-center gap-1 tabular-nums">
+                                <Clock className="w-3.5 h-3.5" />
+                                {formatMinutesSeconds(
+                                  firstGame.gameDuration / 60
+                                )}
+                              </span>
+                            )
                           )}
                         </div>
                       </div>
@@ -1019,84 +1088,163 @@ export function TeamScoutingView({
                           ? g.draft.redPicks
                           : redRows.map((p) => p.champion);
 
+                      // For multi-game series, pin this team on the left and opponent on the right
+                      // regardless of Blue/Red side swaps between games.
+                      const myIsBlue =
+                        g.blueTeam.trim().toLowerCase() ===
+                        team.teamName.trim().toLowerCase();
+                      const myWonGame =
+                        g.winnerTeam.trim().toLowerCase() ===
+                        team.teamName.trim().toLowerCase();
+                      const leftIsBlue = isMultiGame ? myIsBlue : true;
+                      const leftChamps = leftIsBlue ? blueChamps : redChamps;
+                      const leftBans = leftIsBlue
+                        ? g.draft?.blueBans ?? []
+                        : g.draft?.redBans ?? [];
+                      const rightChamps = leftIsBlue ? redChamps : blueChamps;
+                      const rightBans = leftIsBlue
+                        ? g.draft?.redBans ?? []
+                        : g.draft?.blueBans ?? [];
+                      const leftColor = leftIsBlue
+                        ? "text-[#5ea3ff]"
+                        : "text-[#ff7b72]";
+                      const leftBorder = leftIsBlue
+                        ? "border-[#5ea3ff]/40"
+                        : "border-[#ff7b72]/40";
+                      const rightColor = leftIsBlue
+                        ? "text-[#ff7b72]"
+                        : "text-[#5ea3ff]";
+                      const rightBorder = leftIsBlue
+                        ? "border-[#ff7b72]/40"
+                        : "border-[#5ea3ff]/40";
+                      const myKills = myIsBlue ? g.blueKills : g.redKills;
+                      const oppKills = myIsBlue ? g.redKills : g.blueKills;
+
                       return (
                         <div
                           key={g.gameId}
-                          className="mt-2.5 pt-3 border-t border-white/10 grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-0"
+                          className="mt-2.5 pt-2.5 border-t border-white/10"
                         >
-                          {/* Blue Side Picks & Bans (centered in left half) */}
-                          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:pr-5 lg:border-r lg:border-white/15">
-                            <div className="flex items-center gap-1 shrink-0">
-                              {s.games.length > 1 && (
-                                <span className="text-xs font-extrabold text-[#5ea3ff] mr-1">
+                          {isMultiGame && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px]">
+                              <div className="flex items-center gap-2">
+                                <span className="font-extrabold uppercase text-[#f0ede0] tabular-nums">
                                   G{gIdx + 1}
                                 </span>
-                              )}
-                              <span className="text-xs font-bold uppercase tracking-wider text-[#5ea3ff] mr-1">
-                                Picks:
-                              </span>
-                              {blueChamps.map((ch, i) => (
-                                <img
-                                  key={`${ch}-${i}`}
-                                  src={getChampionIconUrl(ch, ddVersion)}
-                                  alt={ch}
-                                  title={ch}
-                                  className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-[#5ea3ff]/40 object-cover"
-                                />
-                              ))}
-                            </div>
-                            {g.draft && g.draft.blueBans.length > 0 && (
-                              <div className="flex items-center gap-1 shrink-0">
-                                <span className="hidden sm:inline-block h-7 w-px bg-white/15 mr-1.5" />
-                                <span className="text-xs font-bold uppercase tracking-wider text-[#a6a89e] mr-1">
-                                  Bans:
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                                    myWonGame
+                                      ? "bg-[#7cd438]/15 text-[#7cd438] border border-[#7cd438]/40"
+                                      : "bg-[#ff857a]/15 text-[#ff857a] border border-[#ff857a]/40"
+                                  }`}
+                                >
+                                  {myWonGame ? "Win" : "Loss"}
                                 </span>
-                                {g.draft.blueBans.map((b, i) => (
-                                  <img
-                                    key={`bb-${b}-${i}`}
-                                    src={getChampionIconUrl(b, ddVersion)}
-                                    alt={b}
-                                    title={`Blue Ban: ${b}`}
-                                    className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-white/15 grayscale opacity-60 object-cover"
-                                  />
-                                ))}
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase ${
+                                    myIsBlue
+                                      ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                      : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                  }`}
+                                >
+                                  {myIsBlue ? "Blue" : "Red"}
+                                </span>
                               </div>
-                            )}
-                          </div>
+                              <div className="flex items-center gap-3 text-[#a6a89e] tabular-nums">
+                                <span className="font-extrabold text-[#e8e6dc]">
+                                  {myKills} - {oppKills}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {formatMinutesSeconds(g.gameDuration / 60)}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase ${
+                                    myIsBlue
+                                      ? "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                      : "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                  }`}
+                                >
+                                  {myIsBlue ? "Red" : "Blue"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
 
-                          {/* Red Side Picks & Bans (centered in right half) */}
-                          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:pl-5">
-                            <div className="flex items-center gap-1 shrink-0">
-                              <span className="text-xs font-bold uppercase tracking-wider text-[#ff7b72] mr-1">
-                                Picks:
-                              </span>
-                              {redChamps.map((ch, i) => (
-                                <img
-                                  key={`${ch}-${i}`}
-                                  src={getChampionIconUrl(ch, ddVersion)}
-                                  alt={ch}
-                                  title={ch}
-                                  className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-[#ff7b72]/40 object-cover"
-                                />
-                              ))}
-                            </div>
-                            {g.draft && g.draft.redBans.length > 0 && (
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-0">
+                            {/* Left Side Picks & Bans */}
+                            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:pr-5 lg:border-r lg:border-white/15">
                               <div className="flex items-center gap-1 shrink-0">
-                                <span className="hidden sm:inline-block h-7 w-px bg-white/15 mr-1.5" />
-                                <span className="text-xs font-bold uppercase tracking-wider text-[#a6a89e] mr-1">
-                                  Bans:
+                                <span
+                                  className={`text-xs font-bold uppercase tracking-wider ${leftColor} mr-1`}
+                                >
+                                  Picks:
                                 </span>
-                                {g.draft.redBans.map((b, i) => (
+                                {leftChamps.map((ch, i) => (
                                   <img
-                                    key={`rb-${b}-${i}`}
-                                    src={getChampionIconUrl(b, ddVersion)}
-                                    alt={b}
-                                    title={`Red Ban: ${b}`}
-                                    className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-white/15 grayscale opacity-60 object-cover"
+                                    key={`${ch}-${i}`}
+                                    src={getChampionIconUrl(ch, ddVersion)}
+                                    alt={ch}
+                                    title={ch}
+                                    className={`w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border ${leftBorder} object-cover`}
                                   />
                                 ))}
                               </div>
-                            )}
+                              {leftBans.length > 0 && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span className="hidden sm:inline-block h-7 w-px bg-white/15 mr-1.5" />
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#a6a89e] mr-1">
+                                    Bans:
+                                  </span>
+                                  {leftBans.map((b, i) => (
+                                    <img
+                                      key={`lb-${b}-${i}`}
+                                      src={getChampionIconUrl(b, ddVersion)}
+                                      alt={b}
+                                      title={`${leftIsBlue ? "Blue" : "Red"} Ban: ${b}`}
+                                      className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-white/15 grayscale opacity-60 object-cover"
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Right Side Picks & Bans */}
+                            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:pl-5">
+                              <div className="flex items-center gap-1 shrink-0">
+                                <span
+                                  className={`text-xs font-bold uppercase tracking-wider ${rightColor} mr-1`}
+                                >
+                                  Picks:
+                                </span>
+                                {rightChamps.map((ch, i) => (
+                                  <img
+                                    key={`${ch}-${i}`}
+                                    src={getChampionIconUrl(ch, ddVersion)}
+                                    alt={ch}
+                                    title={ch}
+                                    className={`w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border ${rightBorder} object-cover`}
+                                  />
+                                ))}
+                              </div>
+                              {rightBans.length > 0 && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span className="hidden sm:inline-block h-7 w-px bg-white/15 mr-1.5" />
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#a6a89e] mr-1">
+                                    Bans:
+                                  </span>
+                                  {rightBans.map((b, i) => (
+                                    <img
+                                      key={`rb-${b}-${i}`}
+                                      src={getChampionIconUrl(b, ddVersion)}
+                                      alt={b}
+                                      title={`${leftIsBlue ? "Red" : "Blue"} Ban: ${b}`}
+                                      className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-white/15 grayscale opacity-60 object-cover"
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );

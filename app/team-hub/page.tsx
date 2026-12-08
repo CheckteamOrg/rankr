@@ -16,6 +16,7 @@ import {
   fetchAllScdlSeries,
   fetchScdlSheetStats,
 } from "@/utils/leagueStats";
+import { getPlayoffRoundOrder, isPlayoffLabel } from "@/utils/playoffRounds";
 import {
   getFocusedSeasonContext,
   getPreferredDivisionSlug,
@@ -201,40 +202,24 @@ export default async function TeamHubPage({
     playedSeries = allSeries.map((s, idx) => {
       const roundPrefix = (s.matchLabel.split("_")[0] ?? "").trim();
       const isPlayoffs =
-        /\b(playoff|playoffs|po|quarter|quarters|qf|semi|semis|sf|final|finals|bracket|ub|lb)\b/i.test(
-          roundPrefix
-        ) ||
-        /\b(playoff|playoffs|quarter|quarters|semi|semis|final|finals)\b/i.test(
-          s.roundLabel
-        );
+        isPlayoffLabel(roundPrefix) || isPlayoffLabel(s.roundLabel);
       const roundMatch = s.roundLabel.match(/(\d+)/);
       const roundNum = roundMatch ? Number(roundMatch[1]) : idx + 1;
-      const roundOrder = (isPlayoffs ? 1000 : 0) + roundNum;
+      const roundOrder = isPlayoffs
+        ? 1000 + getPlayoffRoundOrder(s.roundLabel || roundPrefix, roundNum)
+        : roundNum;
 
       const teamALower = s.teamA.trim().toLowerCase();
       const teamBLower = s.teamB.trim().toLowerCase();
-      let teamAKills = 0;
-      let teamBKills = 0;
-      let totalDur = 0;
-      for (const g of s.games) {
-        totalDur += g.gameDuration || 0;
-        const blueLower = g.blueTeam.trim().toLowerCase();
-        if (blueLower === teamALower) {
-          teamAKills += g.blueKills;
-          teamBKills += g.redKills;
-        } else if (blueLower === teamBLower) {
-          teamBKills += g.blueKills;
-          teamAKills += g.redKills;
-        }
-      }
-
       const ROLE_ORDER = ["top", "jungle", "mid", "bot", "support"];
-      const lastGame = s.games[s.games.length - 1];
-      const getChampsForTeam = (targetLower: string): string[] => {
-        if (!lastGame) return [];
-        const blueLower = lastGame.blueTeam.trim().toLowerCase();
+
+      const getChampsForGame = (
+        game: (typeof s.games)[number],
+        targetLower: string
+      ): string[] => {
+        const blueLower = game.blueTeam.trim().toLowerCase();
         const side = blueLower === targetLower ? "Blue" : "Red";
-        return lastGame.players
+        return game.players
           .filter((p) => p.side === side && p.champion)
           .sort(
             (a, b) =>
@@ -245,6 +230,32 @@ export default async function TeamHubPage({
           .map((p) => p.champion);
       };
 
+      let teamAKills = 0;
+      let teamBKills = 0;
+      let totalDur = 0;
+      const games = s.games.map((g, gIdx) => {
+        const dur = g.gameDuration || 0;
+        totalDur += dur;
+        const blueLower = g.blueTeam.trim().toLowerCase();
+        const teamAIsBlue = blueLower === teamALower;
+        const gTeamAKills = teamAIsBlue ? g.blueKills : g.redKills;
+        const gTeamBKills = teamAIsBlue ? g.redKills : g.blueKills;
+        teamAKills += gTeamAKills;
+        teamBKills += gTeamBKills;
+        return {
+          gameId: g.gameId,
+          gameNumber: gIdx + 1,
+          winnerTeam: g.winnerTeam,
+          teamASide: (teamAIsBlue ? "Blue" : "Red") as "Blue" | "Red",
+          teamAKills: gTeamAKills,
+          teamBKills: gTeamBKills,
+          durationSec: dur,
+          teamAChamps: getChampsForGame(g, teamALower),
+          teamBChamps: getChampsForGame(g, teamBLower),
+        };
+      });
+
+      const lastGame = s.games[s.games.length - 1];
       const teamASide: "Blue" | "Red" | null =
         s.games.length === 1 && lastGame
           ? lastGame.blueTeam.trim().toLowerCase() === teamALower
@@ -267,9 +278,10 @@ export default async function TeamHubPage({
           s.games.length > 0 ? Math.round(totalDur / s.games.length) : 0,
         teamAKills,
         teamBKills,
-        teamAChamps: getChampsForTeam(teamALower),
-        teamBChamps: getChampsForTeam(teamBLower),
+        teamAChamps: lastGame ? getChampsForGame(lastGame, teamALower) : [],
+        teamBChamps: lastGame ? getChampsForGame(lastGame, teamBLower) : [],
         teamASide,
+        games,
       };
     });
 

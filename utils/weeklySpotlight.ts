@@ -1,4 +1,5 @@
 import type { StatsWeekGroup } from "@/types/database";
+import { isPlayoffLabel, parsePlayoffRoundKey } from "@/utils/playoffRounds";
 import { LEAGUE_ROLES } from "@/utils/roles";
 import {
   aggregatePlayerStats,
@@ -11,6 +12,7 @@ import {
 export interface ScheduleRoundHint {
   stage: string;
   round_number: number;
+  round_label?: string | null;
   scheduled_at: string | null;
 }
 
@@ -53,9 +55,11 @@ export interface WeeklySpotlightBucket {
 function extractMatchRoundNumber(matchLabel?: string | null): number | null {
   const raw = (matchLabel ?? "").trim();
   if (!raw) return null;
-  const m =
-    raw.match(/\b(?:round|week|wk|r|w|game|match)\s*(\d+)/i) ??
-    raw.match(/^\s*(\d+)\s*$/);
+  // For playoff labels like "Semifinals Game 2", don't mistake "Game 2" for Round 2
+  const m = isPlayoffLabel(raw)
+    ? raw.match(/\b(?:round|week|wk|r|w)\s*(\d+)/i)
+    : raw.match(/\b(?:round|week|wk|r|w|game|match)\s*(\d+)/i) ??
+      raw.match(/^\s*(\d+)\s*$/);
   if (m) {
     const n = Number(m[1]);
     if (Number.isFinite(n) && n > 0) return n;
@@ -88,12 +92,17 @@ export function deriveWeekGroupsFromSchedule(
 
   const regularDatesByRound = new Map<number, number>();
   const playoffRounds = new Set<number>();
+  const playoffLabelsByRound = new Map<number, string>();
 
   for (const m of scheduleMatches) {
     const rn = Number(m.round_number);
     if (!Number.isFinite(rn) || rn <= 0) continue;
     if (m.stage === "playoffs") {
       playoffRounds.add(rn);
+      const lbl = (m.round_label ?? "").trim();
+      if (lbl && !playoffLabelsByRound.has(rn)) {
+        playoffLabelsByRound.set(rn, lbl);
+      }
       continue;
     }
     if (m.scheduled_at) {
@@ -148,7 +157,7 @@ export function deriveWeekGroupsFromSchedule(
   const sortedPlayoffs = [...playoffRounds].sort((a, b) => a - b);
   for (const rn of sortedPlayoffs) {
     groups.push({
-      label: `Playoffs Round ${rn}`,
+      label: playoffLabelsByRound.get(rn) || `Playoffs Round ${rn}`,
       stage: "playoffs",
       rounds: [rn],
     });
@@ -263,6 +272,11 @@ export function computeWeeklySpotlightsByDiv(
         const matched = p.matches.filter((m) => {
           const isPo = isMatchPlayoff(m);
           if (isPo !== wantPlayoffs) return false;
+          if (wantPlayoffs) {
+            const matchPoKey = parsePlayoffRoundKey(m.matchLabel);
+            const grpPoKey = parsePlayoffRoundKey(grp.label);
+            if (matchPoKey && grpPoKey) return matchPoKey === grpPoKey;
+          }
           const rn = extractMatchRoundNumber(m.matchLabel);
           if (rn !== null) return roundSet.has(rn);
           // If playoff match has no numeric round in label and this is the only playoff group, include it

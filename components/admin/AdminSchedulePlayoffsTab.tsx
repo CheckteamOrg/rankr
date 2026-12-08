@@ -18,6 +18,10 @@ import {
   getSeedCountForFormat,
 } from "@/utils/playoffBrackets";
 import {
+  PLAYOFF_ROUND_PRESETS,
+  suggestPlayoffRoundLabel,
+} from "@/utils/playoffRounds";
+import {
   ArrowLeftRight,
   Calendar,
   Check,
@@ -162,6 +166,8 @@ export function AdminSchedulePlayoffsTab({
   }, [activeDiv?.id, savedBracket]);
 
   const [localTzLabel, setLocalTzLabel] = useState<string>("Local");
+  const [newPlayoffPreset, setNewPlayoffPreset] = useState<string>("Semifinals");
+  const [newCustomRoundLabel, setNewCustomRoundLabel] = useState<string>("");
 
   useEffect(() => {
     try {
@@ -341,7 +347,9 @@ export function AdminSchedulePlayoffsTab({
     try {
       const label =
         newStage === "playoffs"
-          ? `Playoffs R${newRoundNum}`
+          ? newPlayoffPreset === "__custom__"
+            ? newCustomRoundLabel.trim() || `Playoffs R${newRoundNum}`
+            : newPlayoffPreset
           : `${roundTerm} ${newRoundNum}`;
       const { error } = await supabase.from("season_matches").insert({
         season_id: season.id,
@@ -403,7 +411,7 @@ export function AdminSchedulePlayoffsTab({
 
   async function handleUpdateRound(
     roundMatches: SeasonMatch[],
-    patch: Partial<Pick<SeasonMatch, "best_of" | "scheduled_at">>
+    patch: Partial<Pick<SeasonMatch, "best_of" | "scheduled_at" | "round_label">>
   ) {
     if (roundMatches.length === 0) return;
     setLocalBusy(true);
@@ -950,6 +958,11 @@ export function AdminSchedulePlayoffsTab({
                 const nextStage = e.target.value as "regular" | "playoffs";
                 setNewStage(nextStage);
                 setNewSideChoice(nextStage === "playoffs" ? "tbd" : "a_blue");
+                if (nextStage === "playoffs" && newPlayoffPreset !== "__custom__") {
+                  setNewPlayoffPreset(
+                    suggestPlayoffRoundLabel(newRoundNum, bracketFormat)
+                  );
+                }
               }}
               className="w-full xp-inset px-2 py-1 text-xs"
             >
@@ -965,10 +978,51 @@ export function AdminSchedulePlayoffsTab({
               type="number"
               min={1}
               value={newRoundNum}
-              onChange={(e) => setNewRoundNum(Math.max(1, Number(e.target.value)))}
+              onChange={(e) => {
+                const nextNum = Math.max(1, Number(e.target.value));
+                setNewRoundNum(nextNum);
+                if (newStage === "playoffs" && newPlayoffPreset !== "__custom__") {
+                  setNewPlayoffPreset(
+                    suggestPlayoffRoundLabel(nextNum, bracketFormat)
+                  );
+                }
+              }}
               className="w-full xp-inset px-2 py-1 text-xs"
             />
           </div>
+          {newStage === "playoffs" && (
+            <div className="w-36">
+              <label className="block text-[10px] font-bold text-[#c7c5b8]">
+                Round Name
+              </label>
+              <select
+                value={newPlayoffPreset}
+                onChange={(e) => setNewPlayoffPreset(e.target.value)}
+                className="w-full xp-inset px-2 py-1 text-xs"
+              >
+                {PLAYOFF_ROUND_PRESETS.map((p) => (
+                  <option key={p.key} value={p.label}>
+                    {p.label}
+                  </option>
+                ))}
+                <option value="__custom__">Custom...</option>
+              </select>
+            </div>
+          )}
+          {newStage === "playoffs" && newPlayoffPreset === "__custom__" && (
+            <div className="w-32">
+              <label className="block text-[10px] font-bold text-[#c7c5b8]">
+                Custom Label
+              </label>
+              <input
+                type="text"
+                placeholder={`Playoffs R${newRoundNum}`}
+                value={newCustomRoundLabel}
+                onChange={(e) => setNewCustomRoundLabel(e.target.value)}
+                className="w-full xp-inset px-2 py-1 text-xs"
+              />
+            </div>
+          )}
           <div className="flex-1 min-w-[140px]">
             <label
               className={`block text-[10px] font-bold ${
@@ -1129,9 +1183,51 @@ export function AdminSchedulePlayoffsTab({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-white/[0.04] border-b border-white/10 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-black/60 border border-[#c89b3c]/40 text-[10px] font-extrabold text-[#f0c020]">
-                          {grp.roundLabel}
-                        </span>
+                        {grp.matches[0]?.stage === "playoffs" ? (
+                          <select
+                            aria-label="Playoff round label"
+                            value={grp.roundLabel}
+                            disabled={isDisabled}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === "__custom__") {
+                                const custom = window.prompt(
+                                  "Enter custom playoff round name:",
+                                  grp.roundLabel
+                                );
+                                if (custom && custom.trim()) {
+                                  void handleUpdateRound(grp.matches, {
+                                    round_label: custom.trim(),
+                                  });
+                                }
+                                return;
+                              }
+                              void handleUpdateRound(grp.matches, {
+                                round_label: val,
+                              });
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-black/60 border border-[#c89b3c]/50 text-[10px] font-extrabold text-[#f0c020] cursor-pointer"
+                            title="Rename this playoff round for all matches in the round"
+                          >
+                            {!PLAYOFF_ROUND_PRESETS.some(
+                              (p) => p.label === grp.roundLabel
+                            ) && (
+                              <option value={grp.roundLabel}>
+                                {grp.roundLabel}
+                              </option>
+                            )}
+                            {PLAYOFF_ROUND_PRESETS.map((p) => (
+                              <option key={p.key} value={p.label}>
+                                {p.label}
+                              </option>
+                            ))}
+                            <option value="__custom__">Custom...</option>
+                          </select>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded bg-black/60 border border-[#c89b3c]/40 text-[10px] font-extrabold text-[#f0c020]">
+                            {grp.roundLabel}
+                          </span>
+                        )}
                         <span className="text-[11px] text-[#a6a89e]">
                           {grp.matches.length}{" "}
                           {grp.matches.length === 1 ? "match" : "matches"}

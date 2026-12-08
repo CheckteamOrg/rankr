@@ -16,6 +16,7 @@ import { getChampionIconUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { matchupStatsHref } from "@/utils/statsLinks";
 import { deriveWeekGroupsFromSchedule } from "@/utils/weeklySpotlight";
+import { parsePlayoffRoundKey, playoffLabelsMatch } from "@/utils/playoffRounds";
 import {
   setPreferredDivisionCookie,
   setPreferredTeamCookie,
@@ -129,6 +130,18 @@ export interface MatchHubPlayerKeyMap {
   [nameLower: string]: string;
 }
 
+export interface MatchHubSeriesGame {
+  gameId: string;
+  gameNumber: number;
+  winnerTeam: string;
+  teamASide: "Blue" | "Red";
+  teamAKills: number;
+  teamBKills: number;
+  durationSec: number;
+  teamAChamps: string[];
+  teamBChamps: string[];
+}
+
 export interface MatchHubPlayedSeries {
   seriesKey: string;
   matchLabel: string;
@@ -146,6 +159,7 @@ export interface MatchHubPlayedSeries {
   teamAChamps: string[];
   teamBChamps: string[];
   teamASide: "Blue" | "Red" | null;
+  games?: MatchHubSeriesGame[];
 }
 
 function formatDurationClock(sec: number): string {
@@ -339,6 +353,17 @@ export function TeamMatchHub({
       const teamsMatch = (sA === tA && sB === tB) || (sA === tB && sB === tA);
       if (!teamsMatch) return false;
       if ((m.stage === "playoffs") !== s.isPlayoffs) return false;
+      if (m.stage === "playoffs") {
+        if (playoffLabelsMatch(m.round_label, s.roundLabel)) return true;
+        const mKey = parsePlayoffRoundKey(m.round_label);
+        const sKey = parsePlayoffRoundKey(s.roundLabel);
+        if (mKey && sKey && mKey !== sKey) return false;
+        if (m.scheduled_at) {
+          const ts = Date.parse(m.scheduled_at);
+          if (!Number.isNaN(ts) && ts > Date.now()) return false;
+        }
+        return true;
+      }
       const mRound = s.roundLabel.match(/(\d+)/);
       const sRoundNum = mRound ? Number(mRound[1]) : null;
       if (sRoundNum !== null) {
@@ -1657,49 +1682,129 @@ export function TeamMatchHub({
                       </div>
 
                       <div className="hidden sm:flex items-center justify-end md:justify-between gap-3 lg:gap-4 flex-1 min-w-0 pl-1 lg:pl-2">
-                        {myChamps.length > 0 ? (
-                          <div className="hidden md:flex items-center gap-1 lg:gap-1.5 shrink-0">
-                            {myChamps.map((champ, cIdx) => (
-                              <img
-                                key={`${s.seriesKey}-${champ}-${cIdx}`}
-                                src={getChampionIconUrl(champ, ddVersion)}
-                                alt={champ}
-                                title={champ}
-                                className="w-6 h-6 lg:w-8 lg:h-8 rounded border border-white/15 bg-black/60 object-cover"
-                              />
-                            ))}
+                        {s.games && s.games.length > 1 ? (
+                          <div className="ml-auto text-[11px] font-bold text-[#a6a89e] tabular-nums">
+                            {s.games.length} games
                           </div>
                         ) : (
-                          <div className="hidden md:block" />
+                          <>
+                            {myChamps.length > 0 ? (
+                              <div className="hidden md:flex items-center gap-1 lg:gap-1.5 shrink-0">
+                                {myChamps.map((champ, cIdx) => (
+                                  <img
+                                    key={`${s.seriesKey}-${champ}-${cIdx}`}
+                                    src={getChampionIconUrl(champ, ddVersion)}
+                                    alt={champ}
+                                    title={champ}
+                                    className="w-6 h-6 lg:w-8 lg:h-8 rounded border border-white/15 bg-black/60 object-cover"
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="hidden md:block" />
+                            )}
+                            <div className="flex items-center gap-2.5 lg:gap-5 shrink-0">
+                              {mySide && (
+                                <span
+                                  className={`w-[50px] lg:w-[56px] text-center px-1.5 lg:px-2.5 py-1 rounded border text-[10px] lg:text-[11px] font-extrabold uppercase shrink-0 ${
+                                    mySide === "Blue"
+                                      ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                      : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                  }`}
+                                >
+                                  {mySide}
+                                </span>
+                              )}
+                              {(myKills > 0 || oppKills > 0) && (
+                                <span
+                                  className="w-[62px] lg:w-[80px] text-center text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
+                                  title="Team Kills vs Opponent Kills"
+                                >
+                                  {myKills} - {oppKills}
+                                </span>
+                              )}
+                              {s.avgDurationSec > 0 && (
+                                <span className="w-[44px] lg:w-[56px] text-right text-xs text-[#a6a89e] tabular-nums shrink-0">
+                                  {formatDurationClock(s.avgDurationSec)}
+                                </span>
+                              )}
+                            </div>
+                          </>
                         )}
-                        <div className="flex items-center gap-2.5 lg:gap-5 shrink-0">
-                          {mySide && (
-                            <span
-                              className={`w-[50px] lg:w-[56px] text-center px-1.5 lg:px-2.5 py-1 rounded border text-[10px] lg:text-[11px] font-extrabold uppercase shrink-0 ${
-                                mySide === "Blue"
-                                  ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
-                                  : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
-                              }`}
-                            >
-                              {mySide}
-                            </span>
-                          )}
-                          {(myKills > 0 || oppKills > 0) && (
-                            <span
-                              className="w-[62px] lg:w-[80px] text-center text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
-                              title="Team Kills vs Opponent Kills"
-                            >
-                              {myKills} - {oppKills}
-                            </span>
-                          )}
-                          {s.avgDurationSec > 0 && (
-                            <span className="w-[44px] lg:w-[56px] text-right text-xs text-[#a6a89e] tabular-nums shrink-0">
-                              {formatDurationClock(s.avgDurationSec)}
-                            </span>
-                          )}
-                        </div>
                       </div>
                     </div>
+
+                    {/* Multi-game series per-game breakdown (Bo3 / Bo5) */}
+                    {s.games && s.games.length > 1 && (
+                      <div className="w-full mt-2 pt-2 border-t border-white/10 space-y-1.5">
+                        {s.games.map((g) => {
+                          const gMySide = isTeamA
+                            ? g.teamASide
+                            : g.teamASide === "Blue"
+                            ? "Red"
+                            : "Blue";
+                          const gMyKills = isTeamA ? g.teamAKills : g.teamBKills;
+                          const gOppKills = isTeamA ? g.teamBKills : g.teamAKills;
+                          const gMyChamps = isTeamA ? g.teamAChamps : g.teamBChamps;
+                          const gWon =
+                            g.winnerTeam.trim().toLowerCase() === myTeamNameLower;
+                          return (
+                            <div
+                              key={g.gameId}
+                              className="flex items-center justify-between gap-2 lg:gap-3 px-2 py-1 rounded bg-black/30 border border-white/[0.06]"
+                            >
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="w-[26px] text-[10px] font-extrabold uppercase text-[#a6a89e] tabular-nums">
+                                  G{g.gameNumber}
+                                </span>
+                                <span
+                                  className={`w-[22px] text-center py-0.5 rounded border text-[10px] font-extrabold uppercase ${
+                                    gWon
+                                      ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
+                                      : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
+                                  }`}
+                                >
+                                  {gWon ? "W" : "L"}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {gMyChamps.map((champ, cIdx) => (
+                                  <img
+                                    key={`${g.gameId}-${champ}-${cIdx}`}
+                                    src={getChampionIconUrl(champ, ddVersion)}
+                                    alt={champ}
+                                    title={champ}
+                                    className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 rounded border border-white/15 bg-black/60 object-cover"
+                                  />
+                                ))}
+                              </div>
+
+                              <div className="flex items-center gap-2 sm:gap-3 lg:gap-5 shrink-0">
+                                <span
+                                  className={`w-[44px] lg:w-[56px] text-center px-1.5 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${
+                                    gMySide === "Blue"
+                                      ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                      : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                  }`}
+                                >
+                                  {gMySide}
+                                </span>
+                                <span
+                                  className="w-[54px] lg:w-[80px] text-center text-[11px] lg:text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
+                                  title="Game Kills vs Opponent Kills"
+                                >
+                                  {gMyKills} - {gOppKills}
+                                </span>
+                                <span className="w-[42px] lg:w-[56px] text-right text-[11px] lg:text-xs text-[#a6a89e] tabular-nums shrink-0">
+                                  {formatDurationClock(g.durationSec)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
