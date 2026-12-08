@@ -1,16 +1,38 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, CheckCircle2, Plus, Save, Sparkles, Trash2, X, XCircle } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+  X,
+  XCircle,
+} from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import type { StatsWeekGroup } from "@/types/database";
-import { deriveWeekGroupsFromSchedule } from "@/utils/weeklySpotlight";
+import {
+  deriveWeekGroupsFromSchedule,
+  resolveWeekGroupsForDivision,
+} from "@/utils/weeklySpotlight";
 
 interface AdminWeekGroupsEditorProps {
   seasonId: string;
   initialGroups: StatsWeekGroup[] | null | undefined;
   onSaved?: (groups: StatsWeekGroup[] | null) => void;
   standalone?: boolean;
+  divisions?: { id: string; name: string }[];
+  activeDivId?: string;
+  activeDivName?: string;
+  scheduleMatches?: {
+    division_id?: string | null;
+    stage: string;
+    round_number: number;
+    round_label?: string | null;
+    scheduled_at: string | null;
+  }[];
 }
 
 interface EditableRow {
@@ -32,36 +54,69 @@ export function AdminWeekGroupsEditor({
   initialGroups,
   onSaved,
   standalone = false,
+  divisions = [],
+  activeDivId,
+  activeDivName,
+  scheduleMatches,
 }: AdminWeekGroupsEditorProps) {
+  const isMultiDiv = divisions.length > 1 && Boolean(activeDivId);
+
+  const initialResolved = resolveWeekGroupsForDivision(
+    initialGroups,
+    isMultiDiv ? activeDivId : null
+  );
+
   const [rows, setRows] = useState<EditableRow[]>(() =>
-    toEditable(initialGroups)
+    toEditable(initialResolved)
   );
   const [sourceMode, setSourceMode] = useState<"custom" | "auto">(
-    initialGroups && initialGroups.length > 0 ? "custom" : "auto"
+    initialResolved.length > 0 ? "custom" : "auto"
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [msgTone, setMsgTone] = useState<"success" | "error" | "info">("success");
+  const [msgTone, setMsgTone] = useState<"success" | "error" | "info">(
+    "success"
+  );
 
   useEffect(() => {
     let cancelled = false;
-    if (initialGroups && initialGroups.length > 0) {
-      setRows(toEditable(initialGroups));
+    const resolved = resolveWeekGroupsForDivision(
+      initialGroups,
+      isMultiDiv ? activeDivId : null
+    );
+    if (resolved.length > 0) {
+      setRows(toEditable(resolved));
       setSourceMode("custom");
       return;
     }
     setSourceMode("auto");
+
+    if (scheduleMatches && scheduleMatches.length > 0) {
+      const scoped = isMultiDiv
+        ? scheduleMatches.filter((m) => m.division_id === activeDivId)
+        : scheduleMatches;
+      const derived = deriveWeekGroupsFromSchedule(scoped);
+      setRows(toEditable(derived));
+      return;
+    }
+
     async function loadDerived() {
       const supabase = createClient();
-      const { data, error } = await supabase
+      let query = supabase
         .from("season_matches")
-        .select("stage, round_number, scheduled_at")
+        .select("division_id, stage, round_number, round_label, scheduled_at")
         .eq("season_id", seasonId);
+      if (isMultiDiv && activeDivId) {
+        query = query.eq("division_id", activeDivId);
+      }
+      const { data, error } = await query;
       if (cancelled || error) return;
       const derived = deriveWeekGroupsFromSchedule(
         (data ?? []) as {
+          division_id?: string | null;
           stage: string;
           round_number: number;
+          round_label?: string | null;
           scheduled_at: string | null;
         }[]
       );
@@ -73,17 +128,21 @@ export function AdminWeekGroupsEditor({
     return () => {
       cancelled = true;
     };
-  }, [seasonId, initialGroups]);
+  }, [seasonId, activeDivId, isMultiDiv, initialGroups, scheduleMatches]);
 
   async function handleAutoFill() {
     setBusy(true);
     setMsg(null);
     try {
       const supabase = createClient();
-      const { data, error } = await supabase
+      let query = supabase
         .from("season_matches")
-        .select("stage, round_number, scheduled_at")
+        .select("division_id, stage, round_number, round_label, scheduled_at")
         .eq("season_id", seasonId);
+      if (isMultiDiv && activeDivId) {
+        query = query.eq("division_id", activeDivId);
+      }
+      const { data, error } = await query;
       if (error) {
         setMsgTone("error");
         setMsg(`Schedule lookup failed: ${error.message}`);
@@ -91,8 +150,10 @@ export function AdminWeekGroupsEditor({
       }
       const derived = deriveWeekGroupsFromSchedule(
         (data ?? []) as {
+          division_id?: string | null;
           stage: string;
           round_number: number;
+          round_label?: string | null;
           scheduled_at: string | null;
         }[]
       );
@@ -103,17 +164,42 @@ export function AdminWeekGroupsEditor({
       }
       setRows(toEditable(derived));
       setMsgTone("info");
-      setMsg(`Loaded ${derived.length} week group(s) from schedule. Click Save Weeks to lock in.`);
+      setMsg(
+        `Loaded ${derived.length} week group(s) from schedule. Click Save Weeks to lock in.`
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleCopyFromDivision(srcDivId: string) {
+    if (!srcDivId) return;
+    const srcDiv = divisions.find((d) => d.id === srcDivId);
+    const srcName = srcDiv?.name ?? "selected division";
+    const fromSaved = resolveWeekGroupsForDivision(initialGroups, srcDivId);
+    let sourceGroups = fromSaved;
+    if (sourceGroups.length === 0 && scheduleMatches) {
+      sourceGroups = deriveWeekGroupsFromSchedule(
+        scheduleMatches.filter((m) => m.division_id === srcDivId)
+      );
+    }
+    if (sourceGroups.length === 0) {
+      setMsgTone("info");
+      setMsg(`No week groupings found for ${srcName} to copy.`);
+      return;
+    }
+    setRows(toEditable(sourceGroups));
+    setMsgTone("info");
+    setMsg(
+      `Copied ${sourceGroups.length} week group(s) from ${srcName}. Click Save Weeks to apply.`
+    );
   }
 
   async function handleSave() {
     setBusy(true);
     setMsg(null);
     try {
-      const parsed: StatsWeekGroup[] = [];
+      const parsedForActive: StatsWeekGroup[] = [];
       for (const r of rows) {
         const label = r.label.trim();
         const rounds = r.roundsText
@@ -121,13 +207,39 @@ export function AdminWeekGroupsEditor({
           .map((x) => Number(x.trim()))
           .filter((n) => Number.isInteger(n) && n > 0);
         if (!label || rounds.length === 0) continue;
-        parsed.push({
+        parsedForActive.push({
           label,
           stage: r.stage,
           rounds: [...new Set(rounds)].sort((a, b) => a - b),
+          ...(isMultiDiv && activeDivId ? { divisionId: activeDivId } : {}),
         });
       }
-      const payload = parsed.length > 0 ? parsed : null;
+
+      let payload: StatsWeekGroup[] | null;
+      if (isMultiDiv && activeDivId) {
+        const existing = initialGroups ?? [];
+        const otherExplicit = existing.filter(
+          (g) => g.divisionId && g.divisionId !== activeDivId
+        );
+        const legacyUnscoped = existing.filter((g) => !g.divisionId);
+        const preservedOther: StatsWeekGroup[] = [...otherExplicit];
+        if (legacyUnscoped.length > 0) {
+          const explicitDivIds = new Set(
+            otherExplicit.map((g) => g.divisionId).filter(Boolean)
+          );
+          for (const d of divisions) {
+            if (d.id === activeDivId || explicitDivIds.has(d.id)) continue;
+            for (const g of legacyUnscoped) {
+              preservedOther.push({ ...g, divisionId: d.id });
+            }
+          }
+        }
+        const merged = [...preservedOther, ...parsedForActive];
+        payload = merged.length > 0 ? merged : null;
+      } else {
+        payload = parsedForActive.length > 0 ? parsedForActive : null;
+      }
+
       const supabase = createClient();
       const { error } = await supabase
         .from("seasons")
@@ -144,12 +256,14 @@ export function AdminWeekGroupsEditor({
         body: JSON.stringify({ seasonId, scope: "all" }),
       }).catch(() => {});
       onSaved?.(payload);
-      setSourceMode(payload ? "custom" : "auto");
+      setSourceMode(parsedForActive.length > 0 ? "custom" : "auto");
       setMsgTone("success");
+      const scopeLabel =
+        isMultiDiv && activeDivName ? ` for ${activeDivName}` : "";
       setMsg(
-        payload
-          ? `Saved ${payload.length} custom week group(s) and refreshed /stats Players of the Week cache.`
-          : "Cleared custom week groups — /stats is now using automatic schedule grouping."
+        parsedForActive.length > 0
+          ? `Saved ${parsedForActive.length} week group(s)${scopeLabel} and refreshed /stats cache.`
+          : `Cleared custom week groups${scopeLabel} — using automatic schedule grouping.`
       );
     } finally {
       setBusy(false);
@@ -160,25 +274,55 @@ export function AdminWeekGroupsEditor({
     <div
       className={
         standalone
-          ? "space-y-2.5"
+          ? "space-y-3"
           : "mt-3 pt-3 border-t border-white/10 space-y-2"
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#f0c020]">
-          <Calendar className="w-3.5 h-3.5" />
-          <span className={standalone ? "uppercase tracking-wider" : ""}>
-            {standalone
-              ? "Week Groupings (Team Hub & Players of the Week)"
-              : "Stat Week Groupings (Players of the Week Override)"}
-          </span>
-          {standalone && (
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/5 text-[#c7c5b8] border border-white/15">
-              Season-Wide
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${
+          standalone ? "border-b border-white/10 pb-2" : ""
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <Calendar
+            className={
+              standalone
+                ? "w-4 h-4 text-[#f0c020]"
+                : "w-3.5 h-3.5 text-[#f0c020]"
+            }
+          />
+          {standalone ? (
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
+              Week Groupings
+            </h3>
+          ) : (
+            <span className="text-xs font-bold text-[#f0c020]">
+              Week Groupings
             </span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {isMultiDiv && (
+            <select
+              value=""
+              disabled={busy}
+              onChange={(e) => {
+                handleCopyFromDivision(e.target.value);
+                e.target.value = "";
+              }}
+              className="xp-inset px-2 py-1 text-[11px]"
+              title="Copy week groupings from another division in this season"
+            >
+              <option value="">Copy from Division...</option>
+              {divisions
+                .filter((d) => d.id !== activeDivId)
+                .map((d) => (
+                  <option key={d.id} value={d.id}>
+                    Copy from {d.name}
+                  </option>
+                ))}
+            </select>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -222,21 +366,23 @@ export function AdminWeekGroupsEditor({
       <p className="text-[11px] text-[#a6a89e]">
         {sourceMode === "auto" && rows.length > 0 ? (
           <>
-            Showing active schedule-derived week groupings (not yet saved as a
-            custom override). Controls how rounds group into Weeks on{" "}
+            Showing schedule-derived groupings
+            {isMultiDiv && activeDivName ? ` for ${activeDivName}` : ""} (not
+            yet saved). Groups multiple rounds or matches into a single Week /
+            Stat Edition for{" "}
             <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
             <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
             <code>/stats</code>. Edit any row and click{" "}
-            <strong className="text-[#f0ede0]">Save Weeks</strong> to lock in
-            custom groupings.
+            <strong className="text-[#f0ede0]">Save Weeks</strong> to lock in.
           </>
         ) : (
           <>
-            Optional override for rescheduled games or multi-round Bo1 weeks
-            (e.g. <code>Week 1 → 1, 2, 3</code>). Controls how rounds group into
-            Weeks on <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
+            Group rounds or matches into a single Week / Stat Edition (e.g.{" "}
+            <code>Week 1 → 1, 2, 3</code>) for{" "}
+            <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
             <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
-            <code>/stats</code>. Leave empty to auto-group by schedule dates.
+            <code>/stats</code>, regardless of when games were played. Leave
+            empty to auto-group from schedule dates.
           </>
         )}
       </p>

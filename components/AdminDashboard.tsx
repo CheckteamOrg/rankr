@@ -2160,10 +2160,10 @@ export function AdminDashboard({
               className={`xp-btn text-[11px] py-1 px-2.5 ${
                 tab === "recovery" ? "xp-btn-primary" : ""
               }`}
-              title="Structural season snapshots & undo recovery (scoped to selected season)"
+              title="Backup & restore Season Setup (scoped to selected season)"
             >
               <Archive className="w-3.5 h-3.5 text-[#f0c020]" />
-              <span>Season Recovery &amp; Backups</span>
+              <span>Backup &amp; Restore</span>
             </button>
           </div>
           {(() => {
@@ -2289,7 +2289,7 @@ export function AdminDashboard({
             <strong className="text-[#f0c020]">
               &ldquo;{lastDeletedSnapshot.entityName}&rdquo;
             </strong>
-            . Recovery snapshot saved.
+            . Backup saved.
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -2481,62 +2481,6 @@ export function AdminDashboard({
       {/* TAB: 1. FORMAT & SOURCES */}
       {tab === "config" && (
         <div className="space-y-4">
-          <div className="xp-panel p-3 sm:p-4 space-y-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#f0c020]">
-              Operator Guide — Season Setup vs. Match-Day Stats
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-              <div className="xp-inset p-2.5 border border-[#7cd438]/35 bg-[#22c55e]/5 space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-bold text-[#f0ede0]">
-                    Here: Season Setup (1. Format &amp; Sources)
-                  </span>
-                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#22c55e]/15 text-[#86efac] border border-[#22c55e]/30">
-                    Before Season / Occasional
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#a6a89e] leading-relaxed">
-                  One-time season setup: competition format, Google Sheet / Riot
-                  data source wiring, and Regular Season vs. Playoffs cutoff.
-                  Follow steps 1&ndash;6 above to build Divisions, Draft Pool,
-                  Teams, Schedule (including Week Groupings), and Content
-                  Editions.
-                </p>
-              </div>
-              <div className="xp-inset p-2.5 border border-[#c89b3c]/35 bg-[#f0c020]/5 space-y-1.5 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-[#f0ede0]">
-                      Match Days: Stats Management (/admin/stats)
-                    </span>
-                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#f0c020]/15 text-[#f0c020] border border-[#f0c020]/30">
-                      After Every Match Day
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#a6a89e] leading-relaxed">
-                    Routine match-day ops: sync live sheet stats, audit missing
-                    fields &amp; unrostered subs, upload temporary CSV/Riot
-                    match overrides, import missing drafts, publish the{" "}
-                    <code>/stats</code> broadcast notice, and manage{" "}
-                    <strong className="text-[#f0ede0]">
-                      Match Stats &amp; Draft Snapshots
-                    </strong>
-                    .
-                  </p>
-                </div>
-                <div>
-                  <Link
-                    href="/admin/stats"
-                    className="xp-btn text-[11px] px-2.5 py-1 border-[#c89b3c]/70 text-[#f0c020]"
-                  >
-                    <span>Open Stats Management</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <AdminSeasonConfigPanel
             season={selectedSeason}
             busy={busy}

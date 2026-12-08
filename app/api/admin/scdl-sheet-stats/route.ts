@@ -61,11 +61,12 @@ export async function GET(req: Request) {
       ctx.seasonId
         ? supabase
             .from("season_matches")
-            .select("stage, round_number, round_label, scheduled_at")
+            .select("division_id, stage, round_number, round_label, scheduled_at")
             .eq("season_id", ctx.seasonId)
         : Promise.resolve({ data: [] }),
     ]);
     const scheduleMatches = (scheduleRes?.data ?? []) as {
+      division_id?: string | null;
       stage: string;
       round_number: number;
       round_label?: string | null;

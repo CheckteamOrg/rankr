@@ -171,15 +171,28 @@ export function StatsAdminControls({
       ? Math.round(((matchCount - missingDrafts.length) / matchCount) * 100)
       : 100;
 
-  const severity: "error" | "warning" | "ok" =
+  const completenessSeverity: "error" | "warning" | "ok" =
+    incompleteGames.length >= 3
+      ? "error"
+      : incompleteGames.length > 0
+      ? "warning"
+      : "ok";
+
+  const draftsSeverity: "error" | "warning" | "ok" =
     draftConflicts.length > 0 ||
     missingDrafts.length >= 3 ||
-    incompleteGames.length >= 3 ||
     (matchCount > 0 && draftCoveragePct < 90)
       ? "error"
+      : missingDrafts.length > 0
+      ? "warning"
+      : "ok";
+
+  const severity: "error" | "warning" | "ok" =
+    completenessSeverity === "error" || draftsSeverity === "error"
+      ? "error"
       : matchCount === 0 ||
-        missingDrafts.length > 0 ||
-        incompleteGames.length > 0
+        completenessSeverity === "warning" ||
+        draftsSeverity === "warning"
       ? "warning"
       : "ok";
 
@@ -271,14 +284,18 @@ export function StatsAdminControls({
             }`
           : `${draftCoveragePct}% covered`,
       tone:
-        draftConflicts.length > 0 || missingDrafts.length > 0 ? "err" : "ok",
+        draftsSeverity === "error"
+          ? "err"
+          : draftsSeverity === "warning"
+          ? "warn"
+          : "ok",
       Icon: Swords,
     },
     {
       id: "publish",
       step: "4",
       title: "Publish & Safety",
-      subtitle: statsNotice ? "● Notice live" : "Notice · Backups",
+      subtitle: statsNotice ? "● Message live" : "Message · Backups",
       tone: statsNotice ? "ok" : "neutral",
       Icon: ShieldCheck,
     },
@@ -437,7 +454,7 @@ export function StatsAdminControls({
                       </div>
                       <p className="text-[11px] text-[#a6a89e]">
                         {statsProvider === "google_sheet"
-                          ? "Pulls the latest rows from your connected Google Sheet tabs, merges any temporary DB overrides for incomplete games, updates the backup snapshot, and refreshes public /stats."
+                          ? "Pulls the latest rows from your connected Google Sheet tabs, merges any temporary DB overrides for incomplete games, updates the backup, and refreshes public /stats."
                           : "Reloads all ingested matches and drafts from the database and refreshes public /stats."}
                       </p>
                     </div>
@@ -537,14 +554,18 @@ export function StatsAdminControls({
                       {/* 1. Match Completeness */}
                       <div
                         className={`p-2 rounded border text-[11px] space-y-1.5 ${
-                          incompleteGames.length > 0
+                          completenessSeverity === "error"
+                            ? "bg-[#451717]/75 border-[#9e3535] text-[#ff857a]"
+                            : completenessSeverity === "warning"
                             ? "bg-[#2a2210]/70 border-[#c89b3c]/50 text-[#f0c020]"
                             : "bg-black/25 border-white/10 text-[#c7c5b8]"
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            {incompleteGames.length > 0 ? (
+                            {completenessSeverity === "error" ? (
+                              <XCircle className="w-3.5 h-3.5 shrink-0 text-[#ff857a]" />
+                            ) : completenessSeverity === "warning" ? (
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#f0c020]" />
                             ) : (
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#7cd438]" />
@@ -591,7 +612,13 @@ export function StatsAdminControls({
                                 key={g.gameId}
                                 className="flex flex-wrap gap-x-2"
                               >
-                                <span className="font-bold text-[#f0c020]">
+                                <span
+                                  className={`font-bold ${
+                                    completenessSeverity === "error"
+                                      ? "text-[#ff857a]"
+                                      : "text-[#f0c020]"
+                                  }`}
+                                >
                                   {g.matchLabel}
                                 </span>
                                 <span className="text-[#a6a89e]">
@@ -607,16 +634,19 @@ export function StatsAdminControls({
                       {/* 2. Draft Coverage & Integrity */}
                       <div
                         className={`p-2 rounded border text-[11px] space-y-1 ${
-                          missingDrafts.length > 0 || draftConflicts.length > 0
+                          draftsSeverity === "error"
                             ? "bg-[#451717]/75 border-[#9e3535] text-[#ff857a]"
+                            : draftsSeverity === "warning"
+                            ? "bg-[#2a2210]/70 border-[#c89b3c]/50 text-[#f0c020]"
                             : "bg-black/25 border-white/10 text-[#c7c5b8]"
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            {missingDrafts.length > 0 ||
-                            draftConflicts.length > 0 ? (
+                            {draftsSeverity === "error" ? (
                               <XCircle className="w-3.5 h-3.5 shrink-0 text-[#ff857a]" />
+                            ) : draftsSeverity === "warning" ? (
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#f0c020]" />
                             ) : (
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#7cd438]" />
                             )}
@@ -912,22 +942,21 @@ export function StatsAdminControls({
                 <div className="p-3 bg-black/30 border border-white/10 rounded space-y-3">
                   <div className="space-y-0.5">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
-                      Step 4 — Publish Notice &amp; Safety Backups
+                      Step 4 — Publish Message &amp; Safety Backups
                     </div>
                     <p className="text-[11px] text-[#a6a89e]">
-                      Communicate in-progress updates to public{" "}
-                      <code>/stats</code> visitors or roll back any upload or
-                      draft override using automatic restore points.
+                      Post a message on the Stats Dashboard or restore stats and
+                      drafts from a previous backup.
                     </p>
                   </div>
 
-                  {/* 4A: Broadcast Notice */}
+                  {/* 4A: Stats Dashboard Message */}
                   {isSiteAdmin && (
                     <div className="p-2.5 rounded bg-black/35 border border-white/10 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[11px] font-bold text-[#f0ede0] flex items-center gap-1.5">
                           <Megaphone className="w-3.5 h-3.5 text-[#f0c020]" />
-                          <span>4A. Public /stats Broadcast Notice</span>
+                          <span>4A. Stats Dashboard Message</span>
                         </div>
                         <span
                           className={`text-[10px] font-bold ${
@@ -956,7 +985,7 @@ export function StatsAdminControls({
                             onClick={() => onSaveNotice(noticeDraft)}
                             className="xp-btn xp-btn-primary text-xs"
                           >
-                            {savingNotice ? "Publishing..." : "Publish Notice"}
+                            {savingNotice ? "Publishing..." : "Publish Message"}
                           </button>
                           {statsNotice && (
                             <button
@@ -1001,8 +1030,8 @@ export function StatsAdminControls({
                       <Archive className="w-3.5 h-3.5 text-[#f0c020]" />
                       <span>
                         {isSiteAdmin
-                          ? "4B. Stats Snapshots & 1-Click Rollback"
-                          : "Stats Snapshots & 1-Click Rollback"}
+                          ? "4B. Backup & Restore"
+                          : "Backup & Restore"}
                       </span>
                     </div>
                     <StatsDataHubPanel

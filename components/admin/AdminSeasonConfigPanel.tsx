@@ -91,25 +91,18 @@ export function AdminSeasonConfigPanel({
     <div className="space-y-4">
       {/* CARD 1: SEASON FORMAT */}
       <div className="xp-panel p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-[#f0c020]" />
-              <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-                Season Format
-              </h3>
-            </div>
-            <p className="text-[11px] text-[#a6a89e]">
-              Controls draft eligibility, standings structure, default series
-              length, and round terminology for{" "}
-              <strong className="text-[#f0ede0]">{s.name}</strong>.
-            </p>
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sliders className="w-4 h-4 text-[#f0c020] shrink-0" />
+            <h3 className="font-bold text-xs uppercase text-[#f0c020]">
+              Season Format
+            </h3>
           </div>
           <button
             type="button"
             disabled={busy || savingSection !== null}
             onClick={() => void handleSave("format")}
-            className="xp-btn xp-btn-primary text-xs"
+            className="xp-btn xp-btn-primary text-xs shrink-0"
           >
             <Save className="w-3.5 h-3.5" />
             <span>
@@ -252,25 +245,24 @@ export function AdminSeasonConfigPanel({
 
       {/* CARD 2: DATA SOURCES */}
       <div className="xp-panel p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-          <div className="space-y-0.5">
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-2.5">
+          <div className="space-y-0.5 min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-[#f0c020]" />
+              <Database className="w-4 h-4 text-[#f0c020] shrink-0" />
               <h3 className="font-bold text-xs uppercase text-[#f0c020]">
                 Data Sources
               </h3>
             </div>
             <p className="text-[11px] text-[#a6a89e]">
-              Controls where public <code className="text-[#f0ede0]">/stats</code>{" "}
-              reads match rows, how Regular Season vs. Playoffs are split during
-              parsing, and how data sources are credited.
+              Controls where Stats Dashboard sources its data, how to parse
+              Regular Season vs. Playoffs, and how data sources are credited.
             </p>
           </div>
           <button
             type="button"
             disabled={busy || savingSection !== null}
             onClick={() => void handleSave("sources")}
-            className="xp-btn xp-btn-primary text-xs"
+            className="xp-btn xp-btn-primary text-xs shrink-0"
           >
             <Save className="w-3.5 h-3.5" />
             <span>

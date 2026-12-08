@@ -199,11 +199,11 @@ export function StatsDataHubPanel({
         snapshots?: StatsSnapshotItem[];
         error?: string;
       } | null;
-      if (!res.ok) throw new Error(json?.error || "Failed to load restore points");
+      if (!res.ok) throw new Error(json?.error || "Failed to load backups");
       setStatsSnapshots(json?.snapshots ?? []);
     } catch (err) {
       setBackupError(
-        err instanceof Error ? err.message : "Failed to load restore points"
+        err instanceof Error ? err.message : "Failed to load backups"
       );
     } finally {
       setLoadingSnapshots(false);
@@ -239,7 +239,7 @@ export function StatsDataHubPanel({
           ? "0 native DB games (Google Sheet-backed)"
           : `${gamesCount} game(s)`;
       setBackupSuccess(
-        `Saved restore point (${gamesLabel}, ${json?.drafts ?? 0} draft(s)).`
+        `Created backup (${gamesLabel}, ${json?.drafts ?? 0} draft(s)).`
       );
       await loadStatsSnapshots();
     } catch (err) {
@@ -783,7 +783,7 @@ export function StatsDataHubPanel({
               <p>
                 Pulls full 10-player stats, @15 gold diff, and draft picks/bans
                 directly from Riot Match-V5 into <strong>{seasonName}</strong>{" "}
-                (auto-snapshots &amp; replaces any existing Game ID).
+                (auto-backs up &amp; replaces any existing Game ID).
               </p>
               <p className="text-[#c7c5b8]">
                 <strong>Note:</strong> Riot Match-V5 only indexes{" "}
@@ -842,7 +842,7 @@ export function StatsDataHubPanel({
               <p>
                 Upload or paste custom match stats into{" "}
                 <strong>{seasonName}</strong>. Existing DB rows with the same Game
-                ID are snapshotted and replaced automatically.
+                ID are backed up and replaced automatically.
               </p>
               {statsProvider === "google_sheet" && (
                 <p className="text-[#f0c020]/90">
@@ -920,7 +920,7 @@ export function StatsDataHubPanel({
                         ` · ${parsedManual.skippedRows.length} skipped`}
                     </div>
                     <div className="text-[10px] text-[#a6a89e]">
-                      Will snapshot existing DB rows, replace matching Game IDs,
+                      Will back up existing DB rows, replace matching Game IDs,
                       and refresh public /stats.
                     </div>
                   </>
@@ -945,7 +945,7 @@ export function StatsDataHubPanel({
                 <Upload className="w-3.5 h-3.5" />
                 <span>
                   {uploadingManual
-                    ? "Snapshotting & Importing..."
+                    ? "Backing up & Importing..."
                     : `Import ${parsedManual.gamesCount || ""} ${
                         parsedManual.gamesCount === 1 ? "Game" : "Games"
                       }`.trim()}
@@ -968,7 +968,7 @@ export function StatsDataHubPanel({
                       onClick={onGoToSafety}
                       className="text-[10px] underline text-[#f0c020] hover:text-white shrink-0"
                     >
-                      View Snapshot in Stage 4 →
+                      View Backup in Stage 4 →
                     </button>
                   )}
                 </div>
@@ -1001,10 +1001,10 @@ export function StatsDataHubPanel({
                     </li>
                   )}
                   <li>
-                    <strong>Recovery Snapshot:</strong>{" "}
+                    <strong>Safety Backup:</strong>{" "}
                     {manualReport.snapshotSaved
                       ? `Saved "${manualReport.snapshotLabel}" (reversible in Stage 4: Backup & Restore)`
-                      : "Skipped (no prior DB rows or snapshot unavailable)"}
+                      : "Skipped (no prior DB rows or backup unavailable)"}
                   </li>
                 </ul>
               </div>
@@ -1037,12 +1037,23 @@ export function StatsDataHubPanel({
         {/* TAB 4: BACKUP & RESTORE */}
         {effectiveTab === "backup_restore" && (
           <div className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="text-[11px] text-[#a6a89e]">
-                Automatic restore points are saved whenever existing match stats
-                are overwritten. You can also create a manual restore point for{" "}
-                <strong>{seasonName}</strong> anytime.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+              <div className="xp-inset px-2.5 py-2 text-[11px] text-[#c7c5b8] space-y-1 border border-white/10 flex-1">
+                <div>
+                  <strong className="text-[#86efac]">Backed up here:</strong>{" "}
+                  Season match stats rows and champion select drafts (also
+                  auto-saved before any manual overwrite).
+                </div>
+                <div>
+                  <strong className="text-[#f0c020]">Not touched here:</strong>{" "}
+                  Season Setup (divisions, teams, rosters, schedules, editions).
+                  To back up or restore Season Setup, use{" "}
+                  <strong className="text-[#f0ede0]">
+                    Admin Console &rarr; Backup &amp; Restore
+                  </strong>
+                  .
+                </div>
+              </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -1052,7 +1063,9 @@ export function StatsDataHubPanel({
                 >
                   <Archive className="w-3.5 h-3.5" />
                   <span>
-                    {creatingBackup ? "Saving..." : "Snapshot Season Stats Now"}
+                    {creatingBackup
+                      ? "Creating Backup..."
+                      : "Backup Season Stats Now"}
                   </span>
                 </button>
                 <button
@@ -1060,7 +1073,7 @@ export function StatsDataHubPanel({
                   disabled={loadingSnapshots || !seasonId}
                   onClick={() => void loadStatsSnapshots()}
                   className="xp-btn text-xs"
-                  title="Refresh restore points"
+                  title="Refresh backups"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 ${
@@ -1086,11 +1099,11 @@ export function StatsDataHubPanel({
 
             {loadingSnapshots ? (
               <div className="text-[11px] text-[#a6a89e] py-2">
-                Loading restore points...
+                Loading backups...
               </div>
             ) : statsSnapshots.length === 0 ? (
               <div className="xp-inset p-3 text-[11px] text-[#a6a89e]">
-                No stats restore points saved for this season yet.
+                No stats backups saved for this season yet.
               </div>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1">

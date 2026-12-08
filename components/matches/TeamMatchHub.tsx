@@ -15,7 +15,10 @@ import {
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { matchupStatsHref } from "@/utils/statsLinks";
-import { deriveWeekGroupsFromSchedule } from "@/utils/weeklySpotlight";
+import {
+  deriveWeekGroupsFromSchedule,
+  resolveWeekGroupsForDivision,
+} from "@/utils/weeklySpotlight";
 import { parsePlayoffRoundKey, playoffLabelsMatch } from "@/utils/playoffRounds";
 import {
   setPreferredDivisionCookie,
@@ -429,16 +432,25 @@ export function TeamMatchHub({
     if (!nextMatch) return ids;
     ids.add(nextMatch.id);
     const activeSeasonObj = seasons.find((s) => s.slug === selectedSeasonSlug);
-    const customGroups = activeSeasonObj?.stats_week_groups ?? [];
+    const customGroups = resolveWeekGroupsForDivision(
+      activeSeasonObj?.stats_week_groups,
+      nextMatch.division_id
+    );
+    const divScheduleMatches = matches.filter(
+      (m) => m.division_id === nextMatch.division_id
+    );
     const weekGroups =
       customGroups.length > 0
         ? customGroups
         : deriveWeekGroupsFromSchedule(
-            matches.map((m) => ({
-              stage: m.stage,
-              round_number: m.round_number,
-              scheduled_at: m.scheduled_at,
-            }))
+            (divScheduleMatches.length > 0 ? divScheduleMatches : matches).map(
+              (m) => ({
+                division_id: m.division_id,
+                stage: m.stage,
+                round_number: m.round_number,
+                scheduled_at: m.scheduled_at,
+              })
+            )
           );
     const nextStage = nextMatch.stage === "playoffs" ? "playoffs" : "regular";
     const matchingGroup = weekGroups.find(

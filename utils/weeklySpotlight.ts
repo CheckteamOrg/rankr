@@ -10,10 +10,50 @@ import {
 } from "@/utils/riotStatsAggregation";
 
 export interface ScheduleRoundHint {
+  division_id?: string | null;
   stage: string;
   round_number: number;
   round_label?: string | null;
   scheduled_at: string | null;
+}
+
+export function resolveWeekGroupsForDivision(
+  allGroups: StatsWeekGroup[] | null | undefined,
+  divisionId?: string | null
+): StatsWeekGroup[] {
+  const valid = (allGroups ?? []).filter(
+    (g) => g && g.label?.trim() && Array.isArray(g.rounds) && g.rounds.length > 0
+  );
+  if (valid.length === 0) return [];
+
+  if (divisionId && divisionId !== "all") {
+    const scoped = valid.filter((g) => g.divisionId === divisionId);
+    if (scoped.length > 0) return scoped;
+    return valid.filter((g) => !g.divisionId);
+  }
+
+  const unscoped = valid.filter((g) => !g.divisionId);
+  const hasScoped = valid.some((g) => Boolean(g.divisionId));
+  if (!hasScoped) return unscoped;
+
+  const merged = new Map<string, StatsWeekGroup>();
+  for (const g of valid) {
+    const key = `${g.stage}::${g.label.trim().toLowerCase()}`;
+    const existing = merged.get(key);
+    if (existing) {
+      const unionRounds = [...new Set([...existing.rounds, ...g.rounds])].sort(
+        (a, b) => a - b
+      );
+      existing.rounds = unionRounds;
+    } else {
+      merged.set(key, {
+        label: g.label.trim(),
+        stage: g.stage,
+        rounds: [...new Set(g.rounds)].sort((a, b) => a - b),
+      });
+    }
+  }
+  return [...merged.values()];
 }
 
 export interface WeeklySpotlightPlayer {
@@ -212,45 +252,6 @@ export function computeWeeklySpotlightsByDiv(
     scheduleMatches?: ScheduleRoundHint[] | null;
   }
 ): Record<string, WeeklySpotlightBucket[]> {
-  const manualGroups = (opts?.manualWeekGroups ?? []).filter(
-    (g) => g && g.label?.trim() && Array.isArray(g.rounds) && g.rounds.length > 0
-  );
-  const derivedGroups =
-    manualGroups.length > 0
-      ? manualGroups
-      : deriveWeekGroupsFromSchedule(opts?.scheduleMatches ?? []);
-
-  // Fallback if neither manual nor schedule groups exist: 1 bucket per observed round number
-  let effectiveGroups: StatsWeekGroup[] = derivedGroups;
-  if (effectiveGroups.length === 0) {
-    const regRounds = new Set<number>();
-    const poRounds = new Set<number>();
-    for (const p of allPlayers) {
-      for (const m of p.matches) {
-        const rn = extractMatchRoundNumber(m.matchLabel);
-        if (!rn) continue;
-        if (isMatchPlayoff(m)) poRounds.add(rn);
-        else regRounds.add(rn);
-      }
-    }
-    effectiveGroups = [
-      ...[...regRounds]
-        .sort((a, b) => a - b)
-        .map((rn) => ({
-          label: `Week ${rn}`,
-          stage: "regular" as const,
-          rounds: [rn],
-        })),
-      ...[...poRounds]
-        .sort((a, b) => a - b)
-        .map((rn) => ({
-          label: `Playoffs Round ${rn}`,
-          stage: "playoffs" as const,
-          rounds: [rn],
-        })),
-    ];
-  }
-
   const scopes = ["all", ...divisions.map((d) => d.id)];
   const result: Record<string, WeeklySpotlightBucket[]> = {};
 
@@ -259,6 +260,50 @@ export function computeWeeklySpotlightsByDiv(
       scope === "all"
         ? allPlayers
         : allPlayers.filter((p) => p.divisionId === scope);
+
+    const manualForScope = resolveWeekGroupsForDivision(
+      opts?.manualWeekGroups,
+      scope
+    );
+    const scopedSchedule =
+      scope === "all"
+        ? opts?.scheduleMatches ?? []
+        : (opts?.scheduleMatches ?? []).filter(
+            (m) => !m.division_id || m.division_id === scope
+          );
+    let effectiveGroups: StatsWeekGroup[] =
+      manualForScope.length > 0
+        ? manualForScope
+        : deriveWeekGroupsFromSchedule(scopedSchedule);
+
+    if (effectiveGroups.length === 0) {
+      const regRounds = new Set<number>();
+      const poRounds = new Set<number>();
+      for (const p of scopedPlayers) {
+        for (const m of p.matches) {
+          const rn = extractMatchRoundNumber(m.matchLabel);
+          if (!rn) continue;
+          if (isMatchPlayoff(m)) poRounds.add(rn);
+          else regRounds.add(rn);
+        }
+      }
+      effectiveGroups = [
+        ...[...regRounds]
+          .sort((a, b) => a - b)
+          .map((rn) => ({
+            label: `Week ${rn}`,
+            stage: "regular" as const,
+            rounds: [rn],
+          })),
+        ...[...poRounds]
+          .sort((a, b) => a - b)
+          .map((rn) => ({
+            label: `Playoffs Round ${rn}`,
+            stage: "playoffs" as const,
+            rounds: [rn],
+          })),
+      ];
+    }
 
     const buckets: WeeklySpotlightBucket[] = [];
 

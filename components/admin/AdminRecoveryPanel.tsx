@@ -149,7 +149,7 @@ export function AdminRecoveryPanel({
         onStatusMsg(msg);
         return;
       }
-      const msg = `Created structural recovery snapshot for ${selectedSeason?.name ?? "season"} (config, divisions, editions, teams, rosters, schedules & ranking links).`;
+      const msg = `Created backup for ${selectedSeason?.name ?? "season"}.`;
       setPanelReceipt({ ok: true, message: msg });
       onStatusMsg(msg);
       await loadSnapshots();
@@ -229,7 +229,7 @@ export function AdminRecoveryPanel({
   async function handlePurge(snap: SnapshotListItem) {
     if (
       !window.confirm(
-        `Permanently purge recovery snapshot for "${snap.entity_name}"?`
+        `Permanently delete backup for "${snap.entity_name}"?`
       )
     ) {
       return;
@@ -251,7 +251,7 @@ export function AdminRecoveryPanel({
         return;
       }
       setSnapshots((prev) => prev.filter((s) => s.id !== snap.id));
-      const msg = `Purged structural snapshot for "${snap.entity_name}".`;
+      const msg = `Deleted backup for "${snap.entity_name}".`;
       setPanelReceipt({ ok: true, message: msg });
       onStatusMsg(msg);
     } finally {
@@ -265,11 +265,8 @@ export function AdminRecoveryPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Archive className="w-4 h-4 text-[#f0c020]" />
           <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-            Structural Season Recovery &amp; Backups
+            Backup &amp; Restore
           </h3>
-          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/5 text-[#c7c5b8] border border-white/15">
-            Setup &amp; Roster Structure
-          </span>
           <span className="text-[11px] text-[#a6a89e]">
             ({snapshots.length})
           </span>
@@ -286,8 +283,8 @@ export function AdminRecoveryPanel({
               <Archive className="w-3.5 h-3.5" />
               <span>
                 {creatingBackup
-                  ? "Creating Snapshot..."
-                  : `Snapshot ${selectedSeason.name} Now`}
+                  ? "Creating Backup..."
+                  : `Backup ${selectedSeason.name} Now`}
               </span>
             </button>
           )}
@@ -296,7 +293,7 @@ export function AdminRecoveryPanel({
             disabled={loading}
             onClick={() => void loadSnapshots()}
             className="xp-btn text-xs shrink-0"
-            title="Refresh recovery snapshots"
+            title="Refresh backups"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -305,18 +302,17 @@ export function AdminRecoveryPanel({
 
       <div className="xp-inset px-3 py-2 text-[11px] text-[#c7c5b8] space-y-1 border border-white/10">
         <div>
-          <strong className="text-[#86efac]">Backed up here:</strong> Season
-          format/settings, Divisions, Content Editions, Teams, Rosters/Alts,
-          Schedules, and links to published Rankings (also auto-saved before any
-          structural deletion).
+          <strong className="text-[#86efac]">Backed up here:</strong> All
+          components of Season Setup and links to published content (also
+          auto-saved before any major deletion).
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong className="text-[#f0c020]">Not touched here:</strong> Raw
-            per-game match stats rows and champion select drafts. To back up or
-            restore match stats, use{" "}
+            <strong className="text-[#f0c020]">Not touched here:</strong> Any
+            stats-related data (match results, Riot API data, drafts). To back
+            up or restore stats data, use{" "}
             <strong className="text-[#f0ede0]">
-              Stats Management &rarr; Stage 4: Publish &amp; Safety
+              Stats Management &rarr; Stage 4
             </strong>
             .
           </span>
@@ -365,15 +361,14 @@ export function AdminRecoveryPanel({
             <code className="font-mono font-bold">
               supabase/migrations/043_admin_recovery_snapshots.sql
             </code>{" "}
-            in the Supabase SQL Editor to enable 1-click Undo &amp; Recovery
-            Backups.
+            in the Supabase SQL Editor to enable Undo &amp; Backup/Restore.
           </span>
         </div>
       ) : snapshots.length === 0 ? (
         <div className="xp-inset p-3 text-xs text-[#a6a89e]">
-          No recovery snapshots yet. Automatic snapshots are saved before any
-          League, Season, Division, Edition, or Team deletion, or you can
-          create a manual season checkpoint above.
+          No backups yet. Automatic backups are saved before any League, Season,
+          Division, Edition, or Team deletion, or you can create a manual backup
+          above.
         </div>
       ) : (
         <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
@@ -428,7 +423,7 @@ export function AdminRecoveryPanel({
                     disabled={isBusy}
                     onClick={() => void handleDownloadJson(snap)}
                     className="xp-btn text-[11px] px-2 py-1"
-                    title="Download JSON snapshot"
+                    title="Download JSON backup"
                   >
                     <Download className="w-3 h-3" />
                   </button>
@@ -438,7 +433,7 @@ export function AdminRecoveryPanel({
                       disabled={isBusy}
                       onClick={() => void handlePurge(snap)}
                       className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                      title="Permanently purge this snapshot"
+                      title="Permanently delete this backup"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

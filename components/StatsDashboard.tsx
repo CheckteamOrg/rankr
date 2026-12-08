@@ -790,8 +790,8 @@ export function StatsDashboard({
       setNoticeDraft(saved ?? "");
       setNoticeSuccess(
         saved
-          ? "Published live broadcast banner to /stats."
-          : "Cleared broadcast notice — banner is now hidden from /stats."
+          ? "Published live message to Stats Dashboard."
+          : "Cleared Stats Dashboard message."
       );
     } catch (err) {
       setNoticeError(

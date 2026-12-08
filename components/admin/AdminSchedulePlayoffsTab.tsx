@@ -1431,13 +1431,17 @@ export function AdminSchedulePlayoffsTab({
         )}
       </div>
 
-      {/* Season-Wide Week Groupings Section */}
+      {/* Per-Division Week Groupings Section */}
       <div className="xp-panel p-4">
         <AdminWeekGroupsEditor
-          key={season.id}
+          key={`${season.id}-${activeDiv.id}`}
           seasonId={season.id}
           initialGroups={season.stats_week_groups}
           onSaved={onWeekGroupsSaved}
+          divisions={divisions}
+          activeDivId={activeDiv.id}
+          activeDivName={divName}
+          scheduleMatches={matches}
           standalone
         />
       </div>

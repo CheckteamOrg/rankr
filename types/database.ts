@@ -159,6 +159,7 @@ export interface StatsWeekGroup {
   label: string;
   stage: "regular" | "playoffs";
   rounds: number[];
+  divisionId?: string | null;
 }
 
 export interface Season {
