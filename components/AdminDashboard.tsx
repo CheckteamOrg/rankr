@@ -2134,7 +2134,7 @@ export function AdminDashboard({
             href="/admin/stats"
             className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
           >
-            <span>Data Management</span>
+            <span>Stats Management</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
         </div>

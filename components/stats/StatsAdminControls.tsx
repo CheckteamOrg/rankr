@@ -112,7 +112,7 @@ export function StatsAdminControls({
   return (
     <>
       <RetroWindow
-        title={isSiteAdmin ? "Data Management — Admin" : "Data Management — Operations"}
+        title={isSiteAdmin ? "Stats Management — Admin" : "Stats Management — Operations"}
         theme="xp"
       >
         <div className="space-y-2.5">

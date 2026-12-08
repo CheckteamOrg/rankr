@@ -1804,7 +1804,7 @@ export function AdminSchedulePlayoffsTab({
                     href={`/admin/stats?season=${encodeURIComponent(season.slug)}`}
                     className="text-[11px] font-bold text-[#f0c020] hover:underline"
                   >
-                    Open Data Management for dataset health, drafts &amp; bulk uploads &rarr;
+                    Open Stats Management for dataset health, drafts &amp; bulk uploads &rarr;
                   </a>
                 </div>
               </div>

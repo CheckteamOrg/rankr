@@ -4,10 +4,11 @@ import { StatsDashboard } from "@/components/StatsDashboard";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
+import { createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 
 export const metadata: Metadata = {
-  title: "Data Management | Rankr",
+  title: "Stats Management | Rankr",
 };
 
 export const dynamic = "force-dynamic";
@@ -34,18 +35,29 @@ export default async function AdminStatsPage({
   if (!ctx.authorized) {
     return (
       <AdminAccessDenied
-        title="Data Management — Access Denied"
+        title="Stats Management — Access Denied"
         heading="Access Denied"
         message="You do not have permission to access this page."
       />
     );
   }
 
-  const sheetSummary = await fetchScdlSheetStats(
-    ctx.players,
-    ctx.teams,
-    ctx.sheetConfig
-  ).catch(() => null);
+  const [sheetSummary, scheduleRes] = await Promise.all([
+    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+      () => null
+    ),
+    ctx.seasonId
+      ? createPublicClient()
+          .from("season_matches")
+          .select("stage, round_number, scheduled_at")
+          .eq("season_id", ctx.seasonId)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const scheduleMatches = (scheduleRes?.data ?? []) as {
+    stage: string;
+    round_number: number;
+    scheduled_at: string | null;
+  }[];
 
   return (
     <StatsDashboard
@@ -74,7 +86,10 @@ export default async function AdminStatsPage({
       initialTab={initialTab}
       initialSheetData={
         sheetSummary
-          ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions)
+          ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
+              manualWeekGroups: ctx.statsWeekGroups,
+              scheduleMatches,
+            })
           : null
       }
     />

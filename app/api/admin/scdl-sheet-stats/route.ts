@@ -5,6 +5,7 @@ import { getServiceRoleClient } from "@/utils/moderationServer";
 import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
+import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
 import { createClient } from "@/utils/supabase/server";
 import {
   assertSeasonOperatorAccess,
@@ -52,13 +53,31 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Forbidden for this league." }, { status: 403 });
     }
 
-    const summary = await fetchScdlSheetStats(ctx.players, ctx.teams, {
-      ...ctx.sheetConfig,
-      bypassCache: true,
-    });
+    const [summary, scheduleRes] = await Promise.all([
+      fetchScdlSheetStats(ctx.players, ctx.teams, {
+        ...ctx.sheetConfig,
+        bypassCache: true,
+      }),
+      ctx.seasonId
+        ? supabase
+            .from("season_matches")
+            .select("stage, round_number, scheduled_at")
+            .eq("season_id", ctx.seasonId)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const scheduleMatches = (scheduleRes?.data ?? []) as {
+      stage: string;
+      round_number: number;
+      scheduled_at: string | null;
+    }[];
     revalidateTag("public-stats");
     revalidateTag("home-stats");
-    return NextResponse.json(summary);
+    return NextResponse.json(
+      compactSheetSummaryForDashboard(summary, ctx.divisions, {
+        manualWeekGroups: ctx.statsWeekGroups,
+        scheduleMatches,
+      })
+    );
   } catch (err) {
     return NextResponse.json(
       {

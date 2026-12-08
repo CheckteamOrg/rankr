@@ -375,37 +375,52 @@ export function TeamRankingShareView({
                 <button
                   type="button"
                   onClick={() => setHideComments((v) => !v)}
-                  className={`xp-btn text-xs ${hideComments ? "xp-btn-primary" : ""}`}
-                  title="Toggle comments in view and PNG export"
+                  aria-pressed={!hideComments}
+                  className={`xp-btn text-xs ${!hideComments ? "xp-btn-primary" : ""}`}
+                  title={
+                    hideComments
+                      ? "Show comments in view and PNG export"
+                      : "Hide comments in view and PNG export"
+                  }
                 >
                   {hideComments ? (
-                    <Eye className="w-3.5 h-3.5" />
-                  ) : (
                     <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
                   )}
-                  <span>{hideComments ? "Show Comments" : "Hide Comments"}</span>
+                  <span>Comments</span>
                 </button>
               )}
               {hasAnyRoster && (
                 <button
                   type="button"
                   onClick={() => setHideRosters((v) => !v)}
-                  className={`xp-btn text-xs ${hideRosters ? "xp-btn-primary" : ""}`}
-                  title="Toggle rosters in view and PNG export"
+                  aria-pressed={!hideRosters}
+                  className={`xp-btn text-xs ${!hideRosters ? "xp-btn-primary" : ""}`}
+                  title={
+                    hideRosters
+                      ? "Show rosters in view and PNG export"
+                      : "Hide rosters in view and PNG export"
+                  }
                 >
                   {hideRosters ? (
-                    <Eye className="w-3.5 h-3.5" />
-                  ) : (
                     <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
                   )}
-                  <span>{hideRosters ? "Show Rosters" : "Hide Rosters"}</span>
+                  <span>Rosters</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setHideChange((v) => !v)}
-                className={`xp-btn text-xs ${hideChange ? "xp-btn-primary" : ""}`}
-                title="Toggle change column in view and PNG export"
+                aria-pressed={!hideChange}
+                className={`xp-btn text-xs ${!hideChange ? "xp-btn-primary" : ""}`}
+                title={
+                  hideChange
+                    ? "Show rank change column in view and PNG export"
+                    : "Hide rank change column in view and PNG export"
+                }
               >
                 {hideChange ? (
                   <EyeOff className="w-3.5 h-3.5" />

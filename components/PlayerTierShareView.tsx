@@ -598,15 +598,20 @@ export function PlayerTierShareView({
                 <button
                   type="button"
                   onClick={() => setHideComments((v) => !v)}
-                  className={`xp-btn text-xs ${hideComments ? "xp-btn-primary" : ""}`}
-                  title="Toggle comments in view and PNG export"
+                  aria-pressed={!hideComments}
+                  className={`xp-btn text-xs ${!hideComments ? "xp-btn-primary" : ""}`}
+                  title={
+                    hideComments
+                      ? "Show comments in view and PNG export"
+                      : "Hide comments in view and PNG export"
+                  }
                 >
                   {hideComments ? (
-                    <Eye className="w-3.5 h-3.5" />
-                  ) : (
                     <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
                   )}
-                  <span>{hideComments ? "Show Comments" : "Hide Comments"}</span>
+                  <span>Comments</span>
                 </button>
               )}
               {hasAnyEmptyTier && (

@@ -495,6 +495,7 @@ export function StatsDashboard({
         fetchedAt?: string;
         rowCount?: number;
         matchCount?: number;
+        precomputed?: PrecomputedSheetDashboardMeta;
       };
       if (!res.ok || !json.players || !json.teams) {
         throw new Error(json.error || `Sheet load failed (${res.status})`);
@@ -511,6 +512,7 @@ export function StatsDashboard({
         fetchedAt: json.fetchedAt ?? new Date().toISOString(),
         rowCount: json.rowCount ?? 0,
         matchCount: json.matchCount ?? 0,
+        precomputed: json.precomputed,
       });
     } catch (err) {
       setSheetError(
