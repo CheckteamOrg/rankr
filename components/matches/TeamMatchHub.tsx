@@ -1288,18 +1288,19 @@ export function TeamMatchHub({
               <button
                 type="button"
                 onClick={handleCopyHubLink}
-                className="xp-btn text-[11px] px-2 py-0.5 shrink-0"
+                className="xp-btn text-[11px] px-2 py-0.5 shrink-0 min-w-[30px]"
                 title="Copy shareable link to this team's hub"
+                aria-label="Copy shareable link to this team's hub"
               >
                 {copiedHubLink ? (
                   <>
                     <Check className="w-3 h-3 text-[#7cd438]" />
-                    <span>Copied!</span>
+                    <span className="hidden sm:inline">Copied</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3 h-3" />
-                    <span>Copy Link</span>
+                    <span className="hidden sm:inline">Copy Link</span>
                   </>
                 )}
               </button>

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Crown, Download, Flame } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Download, Flame } from "lucide-react";
 import { exportElementToPng } from "@/utils/exportImage";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -156,9 +156,25 @@ export function AllProSpotlightPanel({
     }
   }
 
+  const isPlayoffsStage = statsStage === "playoffs";
+  const stageAllProLabel = isPlayoffsStage ? "Playoffs All-Pro" : "Season All-Pro";
+  const stageAllProShort = isPlayoffsStage ? "Playoffs" : "Season";
+
+  const activeBucketIndex = useMemo(() => {
+    if (weeklyBuckets.length === 0 || !activeBucket) return 0;
+    const idx = weeklyBuckets.findIndex((b) => b.key === activeBucket.key);
+    return idx >= 0 ? idx : 0;
+  }, [weeklyBuckets, activeBucket]);
+
+  // weeklyBuckets is sorted newest-first (index 0 = latest week)
+  const canPrevWeek = activeBucketIndex < weeklyBuckets.length - 1;
+  const canNextWeek = activeBucketIndex > 0;
+
   const titleText =
     effectiveMode === "season_all_pro"
-      ? "First Team All-Pro"
+      ? isPlayoffsStage
+        ? "Playoffs First Team All-Pro"
+        : "First Team All-Pro"
       : effectiveMode === "weekly_all_pro"
       ? `Weekly All-Pro — ${activeBucket?.label ?? ""}`
       : `Top 5 of the Week — ${activeBucket?.label ?? ""}`;
@@ -199,9 +215,9 @@ export function AllProSpotlightPanel({
               }
             : undefined
         }
-        className="bg-[#121615] border-b border-white/10 px-4 py-2.5 min-h-[52px] flex flex-wrap items-center justify-between gap-2"
+        className="bg-[#121615] border-b border-white/10 px-3 sm:px-4 py-2.5 min-h-[52px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
       >
-        <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2 min-w-0">
+        <h2 className="order-1 flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
           {effectiveMode === "weekly_top5" ? (
             <Flame className="w-4 h-4 shrink-0" />
           ) : (
@@ -211,85 +227,78 @@ export function AllProSpotlightPanel({
         </h2>
 
         {exporting ? (
-          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#d7d4c8]">
+          <div className="order-2 shrink-0 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#d7d4c8]">
             <span>
               {leagueName} {seasonName}
               {divisionName ? ` • ${divisionName}` : ""}
             </span>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <>
             {weeklyBuckets.length > 0 && (
-              <div className="inline-flex items-center rounded bg-black/40 border border-white/15 p-0.5">
+              <div
+                className="order-3 sm:order-2 w-full sm:w-auto xp-seg grid grid-cols-3 sm:inline-flex"
+                role="tablist"
+                aria-label="All-Pro spotlight mode"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={effectiveMode === "season_all_pro"}
                   onClick={() => setMode("season_all_pro")}
-                  className={`px-2 py-1 rounded text-[11px] font-bold transition ${
-                    effectiveMode === "season_all_pro"
-                      ? "bg-[#f0c020]/20 text-[#f0c020] border border-[#f0c020]/50"
-                      : "text-[#a6a89e] hover:text-white border border-transparent"
+                  className={`xp-seg-item ${
+                    effectiveMode === "season_all_pro" ? "xp-seg-active" : ""
                   }`}
                 >
-                  Season All-Pro
+                  <span className="sm:hidden">{stageAllProShort}</span>
+                  <span className="hidden sm:inline">{stageAllProLabel}</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={effectiveMode === "weekly_all_pro"}
                   onClick={() => setMode("weekly_all_pro")}
-                  className={`px-2 py-1 rounded text-[11px] font-bold transition ${
-                    effectiveMode === "weekly_all_pro"
-                      ? "bg-[#f0c020]/20 text-[#f0c020] border border-[#f0c020]/50"
-                      : "text-[#a6a89e] hover:text-white border border-transparent"
+                  className={`xp-seg-item ${
+                    effectiveMode === "weekly_all_pro" ? "xp-seg-active" : ""
                   }`}
                 >
-                  Weekly All-Pro
+                  <span className="sm:hidden">Weekly</span>
+                  <span className="hidden sm:inline">Weekly All-Pro</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={effectiveMode === "weekly_top5"}
                   onClick={() => setMode("weekly_top5")}
-                  className={`px-2 py-1 rounded text-[11px] font-bold transition ${
-                    effectiveMode === "weekly_top5"
-                      ? "bg-[#f0c020]/20 text-[#f0c020] border border-[#f0c020]/50"
-                      : "text-[#a6a89e] hover:text-white border border-transparent"
+                  className={`xp-seg-item ${
+                    effectiveMode === "weekly_top5" ? "xp-seg-active" : ""
                   }`}
                 >
-                  Top 5 Week
+                  <span className="sm:hidden">Top 5</span>
+                  <span className="hidden sm:inline">Top 5 Week</span>
                 </button>
               </div>
-            )}
-
-            {effectiveMode !== "season_all_pro" && weeklyBuckets.length > 0 && (
-              <select
-                aria-label="Select stat week"
-                value={activeBucket?.key ?? ""}
-                onChange={(e) => setSelectedWeekKey(e.target.value)}
-                className="xp-input text-[11px] py-1 px-2 max-w-[190px]"
-              >
-                {weeklyBuckets.map((b) => (
-                  <option key={b.key} value={b.key}>
-                    {b.label} ({b.sublabel})
-                  </option>
-                ))}
-              </select>
             )}
 
             <button
               type="button"
               onClick={handleExportPng}
               disabled={exporting}
-              title="Export graphic as PNG"
-              className="xp-btn xp-btn-gold text-[11px] py-1 px-2"
+              title="Export spotlight graphic as PNG"
+              aria-label="Export spotlight graphic as PNG"
+              className="order-2 sm:order-3 shrink-0 xp-btn xp-btn-gold text-[11px] py-1 px-2 min-w-[32px]"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export PNG</span>
+              <span className="hidden sm:inline">PNG</span>
             </button>
-          </div>
+          </>
         )}
       </div>
 
       {/* Preliminary / In-Progress Safeguard Banner (always visible on export when Season All-Pro is preliminary) */}
       {effectiveMode === "season_all_pro" && (isPreliminary || exporting) && (
         <div
-          className={`px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-wider border-b border-white/10 flex items-center justify-between gap-2 ${
+          className={`px-3 sm:px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-wider border-b border-white/10 flex items-center justify-between gap-2 ${
             isPreliminary
               ? "bg-[#2a2210] text-[#f0c020]"
               : "bg-[#132219] text-[#7ee288]"
@@ -298,6 +307,57 @@ export function AllProSpotlightPanel({
           <span>{preliminaryBadgeText}</span>
         </div>
       )}
+
+      {/* Week Selector Sub-bar (pinned below header so mode toggles never shift horizontally; hidden during PNG export) */}
+      {effectiveMode !== "season_all_pro" &&
+        weeklyBuckets.length > 0 &&
+        !exporting && (
+          <div className="px-3 sm:px-4 py-1.5 bg-[#101513] border-b border-white/10 flex items-center justify-between sm:justify-end gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#a6a89e] shrink-0">
+              Week
+            </span>
+            <div className="flex items-center gap-1 flex-1 sm:flex-initial justify-end min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const prev = weeklyBuckets[activeBucketIndex + 1];
+                  if (prev) setSelectedWeekKey(prev.key);
+                }}
+                disabled={!canPrevWeek}
+                title="Previous week"
+                aria-label="Previous week"
+                className="xp-btn !px-1.5 !py-1 min-w-[26px]"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <select
+                aria-label="Select stat week"
+                value={activeBucket?.key ?? ""}
+                onChange={(e) => setSelectedWeekKey(e.target.value)}
+                className="xp-input text-[11px] py-1 px-2 flex-1 sm:flex-initial sm:min-w-[175px] max-w-[240px]"
+              >
+                {weeklyBuckets.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.label} ({b.sublabel})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = weeklyBuckets[activeBucketIndex - 1];
+                  if (next) setSelectedWeekKey(next.key);
+                }}
+                disabled={!canNextWeek}
+                title="Next week"
+                aria-label="Next week"
+                className="xp-btn !px-1.5 !py-1 min-w-[26px]"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
       {/* Cards Grid */}
       <div className="p-3">

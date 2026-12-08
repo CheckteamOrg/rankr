@@ -155,30 +155,41 @@ export function ChampionStatsContent({
           })}
           prefetch={false}
           className="xp-btn text-xs inline-flex items-center gap-1.5"
+          title="Back to Stats Dashboard"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Stats Dashboard
+          <span className="sm:hidden">Stats</span>
+          <span className="hidden sm:inline">Back to Stats Dashboard</span>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className="xp-seg flex-wrap w-full sm:w-auto sm:inline-flex"
+          role="tablist"
+          aria-label="Filter champion stats by division"
+        >
           {ctx.divisions.length > 1 && (
             <button
               type="button"
+              role="tab"
+              aria-selected={divisionFilter === "all"}
               onClick={() => selectDivision("all")}
-              className={`xp-btn text-xs ${
-                divisionFilter === "all" ? "xp-btn-gold" : ""
+              className={`xp-seg-item flex-1 sm:flex-initial ${
+                divisionFilter === "all" ? "xp-seg-active" : ""
               }`}
             >
-              All Divisions
+              <span className="sm:hidden">All</span>
+              <span className="hidden sm:inline">All Divisions</span>
             </button>
           )}
           {ctx.divisions.map((div) => (
             <button
               key={div.id}
               type="button"
+              role="tab"
+              aria-selected={divisionFilter === div.slug}
               onClick={() => selectDivision(div.slug)}
-              className={`xp-btn text-xs inline-flex items-center gap-1.5 ${
-                divisionFilter === div.slug ? "xp-btn-gold" : ""
+              className={`xp-seg-item flex-1 sm:flex-initial ${
+                divisionFilter === div.slug ? "xp-seg-active" : ""
               }`}
             >
               {div.logo_url && (

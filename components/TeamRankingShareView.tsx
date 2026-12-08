@@ -408,11 +408,11 @@ export function TeamRankingShareView({
                 title="Toggle change column in view and PNG export"
               >
                 {hideChange ? (
-                  <Eye className="w-3.5 h-3.5" />
-                ) : (
                   <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5" />
                 )}
-                <span>{hideChange ? "Show Change" : "Hide Change"}</span>
+                <span>Changes</span>
               </button>
               {canEditOverlays && !editingOverlays && (
                 <OverlayTriggerButton
@@ -428,10 +428,12 @@ export function TeamRankingShareView({
                 <Link
                   href={`/create?season=${season?.slug}&division=${division?.slug}&edition=${edition?.slug}`}
                   prefetch={false}
-                  className="xp-btn text-xs"
+                  title="Edit Ranking"
+                  aria-label="Edit Ranking"
+                  className="xp-btn text-xs min-w-[32px]"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Ranking</span>
+                  <span className="hidden sm:inline">Edit</span>
                 </Link>
               )}
               {!isDraftPreview &&
@@ -446,34 +448,45 @@ export function TeamRankingShareView({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="xp-btn text-xs"
+                title="Copy shareable link"
+                aria-label="Copy shareable link"
+                className="xp-btn text-xs min-w-[32px]"
               >
                 {copied ? (
                   <Check className="w-3.5 h-3.5 text-[#7cd438]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                <span>{copied ? "Copied!" : "Copy Link"}</span>
+                <span className="hidden sm:inline">
+                  {copied ? "Copied" : "Copy Link"}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={handleExportPng}
                 disabled={exporting}
-                className="xp-btn xp-btn-gold text-xs"
+                title="Export ranking graphic as PNG"
+                aria-label="Export ranking graphic as PNG"
+                className="xp-btn xp-btn-gold text-xs min-w-[32px]"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{exporting ? "Exporting..." : "Export PNG"}</span>
+                <span className="hidden sm:inline">
+                  {exporting ? "Exporting..." : "PNG"}
+                </span>
               </button>
               {isAdmin && (
                 <button
                   type="button"
                   onClick={handleAdminDelete}
                   disabled={deleting}
-                  className="xp-btn xp-btn-danger text-xs"
+                  className="xp-btn xp-btn-danger text-xs min-w-[32px]"
                   title="Admin: Delete this published ranking"
+                  aria-label="Admin Delete"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>{deleting ? "Deleting..." : "Admin Delete"}</span>
+                  <span className="hidden sm:inline">
+                    {deleting ? "Deleting..." : "Delete"}
+                  </span>
                 </button>
               )}
             </div>

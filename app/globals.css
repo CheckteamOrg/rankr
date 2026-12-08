@@ -302,6 +302,63 @@ body.rankr-overlay-body::before {
   border-bottom-color: #300a05;
 }
 
+@layer components {
+  /* Unified Segmented Control (View / Stage / Filter Toggles) */
+  .xp-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: #0d110f;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+  }
+
+  .xp-seg-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #a6a89e;
+    background: transparent;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  .xp-seg-item:hover:not(.xp-seg-active):not(:disabled) {
+    color: #f0ede0;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .xp-seg-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .xp-seg-active {
+    color: #f6f4ea;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+    background: linear-gradient(180deg, #3a7551 0%, #285239 100%);
+    border-color: rgba(102, 176, 132, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+
+  .xp-seg-active:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+}
+
 /* WoW Classic Ornate Frame */
 .wow-frame {
   background: linear-gradient(180deg, #1b221e 0%, #121715 100%);

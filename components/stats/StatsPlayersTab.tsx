@@ -63,60 +63,78 @@ export function StatsPlayersTab({
               }
             : undefined
         }
-        className="bg-[#121615] border-b border-white/10 px-4 py-2 min-h-[60px] flex flex-wrap items-center justify-between gap-2"
+        className="bg-[#121615] border-b border-white/10 px-3 sm:px-4 py-2.5 min-h-[56px] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2"
       >
-        <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
-          <User className="w-4 h-4" />
-          <span>Top Players ({tablePlayers.length})</span>
+        <h2 className="order-1 flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
+          <User className="w-4 h-4 shrink-0" />
+          <span className="truncate">Top Players ({tablePlayers.length})</span>
         </h2>
-        <div className="flex flex-wrap items-center gap-1">
+        <div
+          className="order-3 lg:order-2 w-full lg:w-auto xp-seg grid grid-cols-6 lg:inline-flex"
+          role="tablist"
+          aria-label="Filter players by role"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={roleFilter === "all"}
+            aria-label="All Roles"
+            title="All Roles"
             onClick={() => onSelectRoleFilter("all")}
-            className={`xp-btn text-[10px] px-2 py-1 ${
-              roleFilter === "all" ? "xp-btn-primary" : ""
+            className={`xp-seg-item ${
+              roleFilter === "all" ? "xp-seg-active" : ""
             }`}
           >
-            All Roles
+            All
           </button>
           {LEAGUE_ROLES.map((r) => (
             <button
               key={r.key}
               type="button"
+              role="tab"
+              aria-selected={roleFilter === r.key}
+              aria-label={r.label}
+              title={r.label}
               onClick={() => onSelectRoleFilter(r.key)}
-              className={`xp-btn text-[10px] px-2 py-1 ${
-                roleFilter === r.key ? "xp-btn-primary" : ""
+              className={`xp-seg-item ${
+                roleFilter === r.key ? "xp-seg-active" : ""
               }`}
             >
               <img
                 src={r.icon}
-                alt={r.label}
-                className="w-3.5 h-3.5 object-contain"
+                alt=""
+                aria-hidden="true"
+                className="w-3.5 h-3.5 object-contain shrink-0"
               />
-              <span>{r.label}</span>
+              <span className="hidden sm:inline">{r.label}</span>
             </button>
           ))}
-          <button
-            type="button"
-            onClick={onExportRoleLeaderboardPng}
-            disabled={
-              roleFilter === "all" ||
-              roleLeaderboardPlayers.length === 0 ||
-              exportingRoleLeaderboard
-            }
-            title={
-              roleFilter === "all"
-                ? "Select a role to export its Role Leaderboard PNG"
-                : `Export ${getRoleMeta(roleFilter).label} Leaderboard PNG`
-            }
-            className="xp-btn xp-btn-gold text-[10px] px-2.5 py-1 flex items-center gap-1.5 ml-1"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>
-              {exportingRoleLeaderboard ? "Exporting..." : "Export PNG"}
-            </span>
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={onExportRoleLeaderboardPng}
+          disabled={
+            roleFilter === "all" ||
+            roleLeaderboardPlayers.length === 0 ||
+            exportingRoleLeaderboard
+          }
+          title={
+            roleFilter === "all"
+              ? "Select a role to export its Role Leaderboard PNG"
+              : `Export ${getRoleMeta(roleFilter).label} Leaderboard PNG`
+          }
+          aria-label={
+            roleFilter === "all"
+              ? "Select a role to export its Role Leaderboard PNG"
+              : `Export ${getRoleMeta(roleFilter).label} Leaderboard PNG`
+          }
+          className="order-2 lg:order-3 shrink-0 xp-btn xp-btn-gold text-[11px] py-1 px-2 min-w-[32px]"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">
+            {exportingRoleLeaderboard ? "..." : "PNG"}
+          </span>
+        </button>
       </div>
 
       <div className="overflow-x-auto">

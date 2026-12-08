@@ -2068,19 +2068,31 @@ export function ChampionPoolEditor({
           <button
             type="button"
             onClick={() => setHideNames((v) => !v)}
+            aria-pressed={!hideNames}
             title="Toggle champion names on tiles and exported PNG"
-            className="xp-btn text-xs w-[158px] whitespace-nowrap justify-center"
+            className={`xp-btn text-xs whitespace-nowrap justify-center ${
+              !hideNames ? "xp-btn-primary" : ""
+            }`}
           >
-            <span>{hideNames ? "Show Champion Names" : "Hide Champion Names"}</span>
+            {hideNames ? (
+              <EyeOff className="w-3.5 h-3.5" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+            <span>Names</span>
           </button>
           <button
             type="button"
             onClick={handleExportRolePng}
             disabled={exportingPng}
-            className="xp-btn xp-btn-gold text-xs"
+            title="Export role champion pool as PNG"
+            aria-label="Export role champion pool as PNG"
+            className="xp-btn xp-btn-gold text-xs min-w-[32px]"
           >
             <Download className="w-3.5 h-3.5" />
-            {exportingPng ? "Exporting..." : "Export PNG"}
+            <span className="hidden sm:inline">
+              {exportingPng ? "Exporting..." : "PNG"}
+            </span>
           </button>
           </div>
         </div>

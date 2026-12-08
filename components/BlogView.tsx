@@ -119,9 +119,14 @@ export function BlogView({
       <div className="space-y-5">
         {/* Top Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
-          <Link href="/browse" className="xp-btn text-xs">
+          <Link
+            href="/browse"
+            title="Browse Content"
+            className="xp-btn text-xs"
+          >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Browse Content</span>
+            <span className="sm:hidden">Browse</span>
+            <span className="hidden sm:inline">Browse Content</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -133,23 +138,29 @@ export function BlogView({
             <button
               type="button"
               onClick={handleCopyLink}
-              className="xp-btn xp-btn-primary text-xs"
+              title="Copy shareable link"
+              aria-label="Copy shareable link"
+              className="xp-btn xp-btn-primary text-xs min-w-[32px]"
             >
               {copied ? (
                 <Check className="w-3.5 h-3.5" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
-              <span>{copied ? "Copied!" : "Copy Link"}</span>
+              <span className="hidden sm:inline">
+                {copied ? "Copied" : "Copy Link"}
+              </span>
             </button>
 
             {isOwner && (
               <Link
                 href={`/create?type=blog&edit=${blog.id}`}
-                className="xp-btn text-xs"
+                title="Edit post"
+                aria-label="Edit post"
+                className="xp-btn text-xs min-w-[32px]"
               >
                 <Edit3 className="w-3.5 h-3.5 text-[#f0c020]" />
-                <span>Edit</span>
+                <span className="hidden sm:inline">Edit</span>
               </Link>
             )}
 
@@ -162,10 +173,14 @@ export function BlogView({
                 type="button"
                 onClick={() => setConfirmDeleteOpen(true)}
                 disabled={deleting}
-                className="xp-btn text-xs text-[#ff857a]"
+                title="Delete post"
+                aria-label="Delete post"
+                className="xp-btn text-xs text-[#ff857a] min-w-[32px]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>{deleting ? "Deleting..." : "Delete"}</span>
+                <span className="hidden sm:inline">
+                  {deleting ? "Deleting..." : "Delete"}
+                </span>
               </button>
             )}
           </div>

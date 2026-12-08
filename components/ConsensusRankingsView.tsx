@@ -637,39 +637,49 @@ export function ConsensusRankingsView({
             <button
               type="button"
               onClick={() => setShowChange((prev) => !prev)}
+              aria-pressed={showChange}
+              title={showChange ? "Hide rank change column" : "Show rank change column"}
               className={`xp-btn text-xs ${
-                !showChange ? "xp-btn-primary" : ""
+                showChange ? "xp-btn-primary" : ""
               }`}
             >
               {showChange ? (
-                <EyeOff className="w-3.5 h-3.5" />
-              ) : (
                 <Eye className="w-3.5 h-3.5" />
+              ) : (
+                <EyeOff className="w-3.5 h-3.5" />
               )}
-              <span>{showChange ? "Hide Change" : "Show Change"}</span>
+              <span>Changes</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleCopyLink}
-            className="xp-btn text-xs"
+            title="Copy shareable link"
+            aria-label="Copy shareable link"
+            className="xp-btn text-xs min-w-[32px]"
           >
             {copied ? (
               <Check className="w-3.5 h-3.5 text-[#7cd438]" />
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
-            <span>{copied ? "Copied!" : "Copy Link"}</span>
+            <span className="hidden sm:inline">
+              {copied ? "Copied" : "Copy Link"}
+            </span>
           </button>
           {rows.length > 0 && (
             <button
               type="button"
               onClick={handleExportPng}
               disabled={exporting}
-              className="xp-btn xp-btn-gold text-xs disabled:opacity-60"
+              title="Export consensus graphic as PNG"
+              aria-label="Export consensus graphic as PNG"
+              className="xp-btn xp-btn-gold text-xs disabled:opacity-60 min-w-[32px]"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{exporting ? "Exporting..." : "Export PNG"}</span>
+              <span className="hidden sm:inline">
+                {exporting ? "Exporting..." : "PNG"}
+              </span>
             </button>
           )}
         </div>

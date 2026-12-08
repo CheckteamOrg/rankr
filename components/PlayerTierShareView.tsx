@@ -613,17 +613,16 @@ export function PlayerTierShareView({
                 <button
                   type="button"
                   onClick={() => setHideEmptyTiers((v) => !v)}
+                  aria-pressed={!hideEmptyTiers}
                   className={`xp-btn text-xs ${!hideEmptyTiers ? "xp-btn-primary" : ""}`}
                   title="Toggle empty tier rows in view and PNG export"
                 >
                   {hideEmptyTiers ? (
-                    <Eye className="w-3.5 h-3.5" />
-                  ) : (
                     <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
                   )}
-                  <span>
-                    {hideEmptyTiers ? "Show Empty Tiers" : "Hide Empty Tiers"}
-                  </span>
+                  <span>Empty Tiers</span>
                 </button>
               )}
               {canEditOverlays && !editingOverlays && (
@@ -637,9 +636,15 @@ export function PlayerTierShareView({
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {isOwner && isEditionEditable && !isDraftPreview && (
-                <Link href={`/create?${editParams.toString()}`} prefetch={false} className="xp-btn text-xs">
+                <Link
+                  href={`/create?${editParams.toString()}`}
+                  prefetch={false}
+                  title="Edit Tier List"
+                  aria-label="Edit Tier List"
+                  className="xp-btn text-xs min-w-[32px]"
+                >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Tier List</span>
+                  <span className="hidden sm:inline">Edit</span>
                 </Link>
               )}
               {!isDraftPreview &&
@@ -654,34 +659,45 @@ export function PlayerTierShareView({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="xp-btn text-xs"
+                title="Copy shareable link"
+                aria-label="Copy shareable link"
+                className="xp-btn text-xs min-w-[32px]"
               >
                 {copied ? (
                   <Check className="w-3.5 h-3.5 text-[#7cd438]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                <span>{copied ? "Copied!" : "Copy Link"}</span>
+                <span className="hidden sm:inline">
+                  {copied ? "Copied" : "Copy Link"}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={handleExportPng}
                 disabled={exporting}
-                className="xp-btn xp-btn-gold text-xs"
+                title="Export tier list graphic as PNG"
+                aria-label="Export tier list graphic as PNG"
+                className="xp-btn xp-btn-gold text-xs min-w-[32px]"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{exporting ? "Exporting..." : "Export PNG"}</span>
+                <span className="hidden sm:inline">
+                  {exporting ? "Exporting..." : "PNG"}
+                </span>
               </button>
               {isAdmin && (
                 <button
                   type="button"
                   onClick={handleAdminDelete}
                   disabled={deleting}
-                  className="xp-btn xp-btn-danger text-xs"
+                  className="xp-btn xp-btn-danger text-xs min-w-[32px]"
                   title="Admin: Delete this published player tier list"
+                  aria-label="Admin Delete"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>{deleting ? "Deleting..." : "Admin Delete"}</span>
+                  <span className="hidden sm:inline">
+                    {deleting ? "Deleting..." : "Delete"}
+                  </span>
                 </button>
               )}
             </div>
@@ -690,38 +706,58 @@ export function PlayerTierShareView({
 
         {/* Role View Filter Tabs (when Split by 5 Roles) */}
         {tierData.splitByRole && activeSections.length > 1 && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 xp-panel p-2.5">
-            <div className="text-[11px] font-bold uppercase text-[#a6a89e]">
-              View Role Filter:
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 xp-panel px-3 py-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e] shrink-0">
+              View Role Filter
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div
+              className="xp-seg grid w-full sm:inline-flex sm:w-auto"
+              style={{
+                gridTemplateColumns: `repeat(${activeSections.filter((s) => s.role !== "all").length + 1}, minmax(0, 1fr))`,
+              }}
+              role="tablist"
+              aria-label="Filter tier list by role"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={roleFilter === "all"}
+                aria-label={`All Roles (${activeSections.length})`}
+                title={`All Roles (${activeSections.length})`}
                 onClick={() => setRoleFilter("all")}
-                className={`xp-btn text-[11px] px-2.5 py-1 ${
-                  roleFilter === "all" ? "xp-btn-primary" : ""
+                className={`xp-seg-item ${
+                  roleFilter === "all" ? "xp-seg-active" : ""
                 }`}
               >
-                All Roles ({activeSections.length})
+                <span className="sm:hidden">All</span>
+                <span className="hidden sm:inline">
+                  All ({activeSections.length})
+                </span>
               </button>
               {activeSections.map((sec) => {
                 if (sec.role === "all") return null;
                 const roleMeta = getRoleMeta(sec.role);
+                const roleTitle = getRoleSectionTitle(sec.role);
                 return (
                   <button
                     key={sec.role}
                     type="button"
+                    role="tab"
+                    aria-selected={roleFilter === sec.role}
+                    aria-label={roleTitle}
+                    title={roleTitle}
                     onClick={() => setRoleFilter(sec.role as LeagueRole)}
-                    className={`xp-btn text-[11px] px-2.5 py-1 ${
-                      roleFilter === sec.role ? "xp-btn-primary" : ""
+                    className={`xp-seg-item ${
+                      roleFilter === sec.role ? "xp-seg-active" : ""
                     }`}
                   >
                     <img
                       src={roleMeta.icon}
-                      alt={roleMeta.label}
-                      className="w-3.5 h-3.5 object-contain"
+                      alt=""
+                      aria-hidden="true"
+                      className="w-3.5 h-3.5 object-contain shrink-0"
                     />
-                    <span>{getRoleSectionTitle(sec.role)}</span>
+                    <span className="hidden sm:inline">{roleTitle}</span>
                   </button>
                 );
               })}
