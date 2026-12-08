@@ -335,7 +335,6 @@ async function loadStatsContextInternal(
     { data: divisionThemes },
     { data: teams },
     { data: editions },
-    settingsRes,
   ] = await Promise.all([
     supabase
       .from("seasons")
@@ -356,16 +355,7 @@ async function loadStatsContextInternal(
       .select("id, name, season_id, is_open, sort_order, created_at")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
-    supabase.from("app_settings").select("stats_notice").eq("id", 1).maybeSingle(),
   ]);
-
-  const rawNotice = (
-    settingsRes.data as { stats_notice?: string | null } | null
-  )?.stats_notice;
-  const statsNotice =
-    typeof rawNotice === "string" && rawNotice.trim()
-      ? rawNotice.trim()
-      : null;
 
   let missingTable = false;
 
@@ -704,7 +694,12 @@ async function loadStatsContextInternal(
           players: t.players.map((p) => ({ ...p, matches: [] })),
         }))
       : aggregatedTeams,
-    statsNotice,
+    statsNotice: (() => {
+      const raw = (
+        activeSeason as unknown as { stats_notice?: string | null } | null
+      )?.stats_notice;
+      return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+    })(),
     playoffBrackets:
       (
         activeSeason as unknown as {

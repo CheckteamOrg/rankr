@@ -219,13 +219,6 @@ export function StatsAdminControls({
         };
   const HealthIcon = healthBadge.Icon;
 
-  const sourceLabel =
-    statsProvider === "google_sheet"
-      ? "Google Sheet (+ Temporary DB Overrides)"
-      : statsProvider === "supabase_native"
-      ? "Riot Tournament-V5 / Native DB"
-      : "No Stats Provider";
-
   const syncedTimeLabel = sheetData?.fetchedAt
     ? new Date(sheetData.fetchedAt).toLocaleTimeString([], {
         hour: "numeric",
@@ -294,7 +287,7 @@ export function StatsAdminControls({
     {
       id: "publish",
       step: "4",
-      title: "Publish & Safety",
+      title: "Notices & Backups",
       subtitle: statsNotice ? "● Message live" : "Message · Backups",
       tone: statsNotice ? "ok" : "neutral",
       Icon: ShieldCheck,
@@ -329,9 +322,6 @@ export function StatsAdminControls({
               </Link>
               <span className="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[11px] text-[#f0ede0] font-semibold">
                 {seasonName}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-black/30 border border-white/10 text-[10px] text-[#a6a89e]">
-                Source: {sourceLabel}
               </span>
             </div>
 
@@ -942,7 +932,7 @@ export function StatsAdminControls({
                 <div className="p-3 bg-black/30 border border-white/10 rounded space-y-3">
                   <div className="space-y-0.5">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
-                      Step 4 — Publish Message &amp; Safety Backups
+                      Step 4 — Notices &amp; Backups
                     </div>
                     <p className="text-[11px] text-[#a6a89e]">
                       Post a message on the Stats Dashboard or restore stats and
@@ -951,88 +941,82 @@ export function StatsAdminControls({
                   </div>
 
                   {/* 4A: Stats Dashboard Message */}
-                  {isSiteAdmin && (
-                    <div className="p-2.5 rounded bg-black/35 border border-white/10 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-[11px] font-bold text-[#f0ede0] flex items-center gap-1.5">
-                          <Megaphone className="w-3.5 h-3.5 text-[#f0c020]" />
-                          <span>4A. Stats Dashboard Message</span>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold ${
-                            statsNotice ? "text-[#7cd438]" : "text-[#a6a89e]"
-                          }`}
-                        >
-                          {statsNotice ? "● Live on /stats" : "○ Hidden"}
-                        </span>
+                  <div className="p-2.5 rounded bg-black/35 border border-white/10 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] font-bold text-[#f0ede0] flex items-center gap-1.5">
+                        <Megaphone className="w-3.5 h-3.5 text-[#f0c020]" />
+                        <span>4A. Stats Dashboard Message</span>
                       </div>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="text"
-                          value={noticeDraft}
-                          onChange={(e) => setNoticeDraft(e.target.value)}
-                          maxLength={280}
-                          placeholder="e.g., Playoff stats are being updated — check back shortly."
-                          className="flex-1 xp-inset px-2.5 py-1.5 text-xs"
-                        />
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[10px] text-[#8e9286] tabular-nums">
-                            {noticeDraft.length}/280
-                          </span>
+                      <span
+                        className={`text-[10px] font-bold ${
+                          statsNotice ? "text-[#7cd438]" : "text-[#a6a89e]"
+                        }`}
+                      >
+                        {statsNotice ? "● Live on /stats" : "○ Hidden"}
+                      </span>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={noticeDraft}
+                        onChange={(e) => setNoticeDraft(e.target.value)}
+                        maxLength={280}
+                        placeholder="e.g., Playoff stats are being updated — check back shortly."
+                        className="flex-1 xp-inset px-2.5 py-1.5 text-xs"
+                      />
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] text-[#8e9286] tabular-nums">
+                          {noticeDraft.length}/280
+                        </span>
+                        <button
+                          type="button"
+                          disabled={savingNotice}
+                          onClick={() => onSaveNotice(noticeDraft)}
+                          className="xp-btn xp-btn-primary text-xs"
+                        >
+                          {savingNotice ? "Publishing..." : "Publish Message"}
+                        </button>
+                        {statsNotice && (
                           <button
                             type="button"
                             disabled={savingNotice}
-                            onClick={() => onSaveNotice(noticeDraft)}
-                            className="xp-btn xp-btn-primary text-xs"
+                            onClick={() => onSaveNotice(null)}
+                            className="xp-btn xp-btn-danger text-xs"
                           >
-                            {savingNotice ? "Publishing..." : "Publish Message"}
+                            Clear
                           </button>
-                          {statsNotice && (
-                            <button
-                              type="button"
-                              disabled={savingNotice}
-                              onClick={() => onSaveNotice(null)}
-                              className="xp-btn xp-btn-danger text-xs"
-                            >
-                              Clear
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
-                      {noticeSuccess && (
-                        <div className="p-2 bg-[#143320]/90 border border-[#3a804d] rounded text-[11px] text-[#7cd438] flex items-center justify-between gap-2 font-bold">
-                          <span className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            <span>{noticeSuccess}</span>
-                          </span>
-                          {onDismissNoticeSuccess && (
-                            <button
-                              type="button"
-                              onClick={onDismissNoticeSuccess}
-                              className="text-[10px] text-[#a6a89e] hover:text-white"
-                            >
-                              Dismiss
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {noticeError && (
-                        <div className="text-[11px] text-[#ff857a] font-bold">
-                          {noticeError}
-                        </div>
-                      )}
                     </div>
-                  )}
+                    {noticeSuccess && (
+                      <div className="p-2 bg-[#143320]/90 border border-[#3a804d] rounded text-[11px] text-[#7cd438] flex items-center justify-between gap-2 font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{noticeSuccess}</span>
+                        </span>
+                        {onDismissNoticeSuccess && (
+                          <button
+                            type="button"
+                            onClick={onDismissNoticeSuccess}
+                            className="text-[10px] text-[#a6a89e] hover:text-white"
+                          >
+                            Dismiss
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {noticeError && (
+                      <div className="text-[11px] text-[#ff857a] font-bold">
+                        {noticeError}
+                      </div>
+                    )}
+                  </div>
 
                   {/* 4B: Backup & Restore */}
                   <div className="p-2.5 rounded bg-black/35 border border-white/10 space-y-2">
                     <div className="text-[11px] font-bold text-[#f0ede0] flex items-center gap-1.5">
                       <Archive className="w-3.5 h-3.5 text-[#f0c020]" />
-                      <span>
-                        {isSiteAdmin
-                          ? "4B. Backup & Restore"
-                          : "Backup & Restore"}
-                      </span>
+                      <span>4B. Backup &amp; Restore</span>
                     </div>
                     <StatsDataHubPanel
                       seasonId={seasonId}

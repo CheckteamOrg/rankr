@@ -408,11 +408,14 @@ export function AdminLeagueAccessPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Operators */}
         <div className="xp-inset p-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#c89b3c] flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
               <span>Operators ({operatorsForLeague.length})</span>
             </div>
+            <span className="text-[10px] text-[#a6a89e]">
+              Manage league setup &amp; stats
+            </span>
           </div>
 
           <form onSubmit={handleAddOperator} className="space-y-1.5">
@@ -428,7 +431,7 @@ export function AdminLeagueAccessPanel({
                   type="text"
                   value={newOperatorLabel}
                   onChange={(e) => setNewOperatorLabel(e.target.value)}
-                  placeholder="Note / Name (optional)"
+                  placeholder="Name / Note (optional)"
                   className="flex-1 min-w-[120px] xp-inset px-2 py-1 text-xs"
                 />
                 <button
@@ -467,7 +470,7 @@ export function AdminLeagueAccessPanel({
           <div className="space-y-1 max-h-48 overflow-y-auto">
             {operatorsForLeague.length === 0 ? (
               <div className="text-[11px] text-[#a6a89e] py-1">
-                No operators assigned yet.
+                No operators assigned.
               </div>
             ) : (
               operatorsForLeague.map((op) => {
@@ -505,8 +508,8 @@ export function AdminLeagueAccessPanel({
 
         {/* Creators */}
         <div className="xp-inset p-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#7cd438] flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-1.5">
               <UserCheck className="w-3.5 h-3.5" />
               <span>Creators ({allowedForLeague.length})</span>
             </div>
@@ -555,7 +558,7 @@ export function AdminLeagueAccessPanel({
                 className="xp-btn xp-btn-primary text-xs px-2.5 py-1"
               >
                 <Plus className="w-3 h-3" />
-                <span>Approve</span>
+                <span>Add</span>
               </button>
             </div>
             {profilesWithDiscord.length > 0 && (
@@ -582,116 +585,100 @@ export function AdminLeagueAccessPanel({
             )}
           </form>
 
-          {!activeLeague.require_allowlist ? (
+          {!activeLeague.require_allowlist && (
             <div
-              className={`rounded border p-2.5 space-y-2 text-[11px] ${
+              className={`rounded border px-2.5 py-2 space-y-2 text-[11px] ${
                 globalRequireAllowlist
                   ? "bg-[#2a2210]/70 border-[#c89b3c]/50 text-[#e8e5d8]"
                   : "bg-black/30 border-white/10 text-[#a6a89e]"
               }`}
             >
-              <div className="space-y-0.5">
-                <div className="font-bold text-[#f0ede0]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-[#f0ede0]">
                   {globalRequireAllowlist
-                    ? `Inheriting Site-Wide Policy: Invite-Only (${globalAllowedUsers.length} approved)`
-                    : "Inheriting Site-Wide Policy: Open to All"}
-                </div>
-                <p className="text-[#c7c5b8]">
-                  {globalRequireAllowlist
-                    ? `Only Site Admins, ${activeLeague.name} Operators, and users on Rankr's Site-Wide Allowlist can create content for ${activeLeague.name}. Click "Inheriting Site-Wide" above to lock to a league-specific list.`
-                    : `Any signed-in Discord user can create content for ${activeLeague.name} while Rankr's site-wide policy is open. Click "Inheriting Site-Wide" above to require league-specific approval.`}
-                </p>
-              </div>
-              {globalRequireAllowlist && (
-                <div className="space-y-1.5 pt-1 border-t border-white/10">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    ? `Inheriting Site-Wide (Invite-Only · ${globalAllowedUsers.length} approved)`
+                    : "Inheriting Site-Wide (Open to All)"}
+                </span>
+                {globalRequireAllowlist && (
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setShowGlobalCreators((v) => !v)}
-                      className="xp-btn text-[11px] px-2 py-0.5"
+                      className="xp-btn text-[10px] px-2 py-0.5"
                     >
                       {showGlobalCreators
-                        ? "Hide Site-Wide Creators"
-                        : `Inspect Site-Wide Creators (${globalAllowedUsers.length})`}
+                        ? "Hide"
+                        : `Inspect (${globalAllowedUsers.length})`}
                     </button>
                     <span className="text-[10px] text-[#a6a89e]">
-                      Read-only — managed by Site Admin
+                      Read-only
                     </span>
                   </div>
-                  {showGlobalCreators && (
-                    <div className="space-y-1.5">
-                      {globalAllowedUsers.length > 6 && (
-                        <input
-                          type="text"
-                          value={globalCreatorSearch}
-                          onChange={(e) =>
-                            setGlobalCreatorSearch(e.target.value)
-                          }
-                          placeholder="Filter site-wide creators..."
-                          className="w-full xp-inset px-2 py-1 text-[11px]"
-                        />
-                      )}
-                      {globalAllowedUsers.length === 0 ? (
-                        <div className="text-[11px] text-[#a6a89e]">
-                          No site-wide creators approved yet.
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                          {globalAllowedUsers
-                            .filter((entry) => {
-                              const q = globalCreatorSearch
-                                .trim()
-                                .toLowerCase();
-                              if (!q) return true;
-                              const matched = profiles.find(
-                                (p) => p.discord_id === entry.discord_id
-                              );
-                              const label = (
-                                entry.label ||
-                                matched?.username ||
-                                ""
-                              ).toLowerCase();
-                              return (
-                                label.includes(q) ||
-                                entry.discord_id.toLowerCase().includes(q)
-                              );
-                            })
-                            .map((entry) => {
-                              const matched = profiles.find(
-                                (p) => p.discord_id === entry.discord_id
-                              );
-                              const displayName =
-                                entry.label || matched?.username || "Approved";
-                              const shortId =
-                                entry.discord_id.length > 4
-                                  ? `#${entry.discord_id.slice(-4)}`
-                                  : entry.discord_id;
-                              return (
-                                <span
-                                  key={entry.discord_id}
-                                  title={`Discord ID: ${entry.discord_id}`}
-                                  className="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[11px] text-[#f0ede0] inline-flex items-center gap-1"
-                                >
-                                  <span className="font-semibold">
-                                    {displayName}
-                                  </span>
-                                  <code className="text-[10px] text-[#a6a89e] font-mono">
-                                    {shortId}
-                                  </code>
-                                </span>
-                              );
-                            })}
-                        </div>
-                      )}
+                )}
+              </div>
+              {globalRequireAllowlist && showGlobalCreators && (
+                <div className="space-y-1.5 pt-1.5 border-t border-white/10">
+                  {globalAllowedUsers.length > 6 && (
+                    <input
+                      type="text"
+                      value={globalCreatorSearch}
+                      onChange={(e) => setGlobalCreatorSearch(e.target.value)}
+                      placeholder="Filter site-wide creators..."
+                      className="w-full xp-inset px-2 py-1 text-[11px]"
+                    />
+                  )}
+                  {globalAllowedUsers.length === 0 ? (
+                    <div className="text-[11px] text-[#a6a89e]">
+                      No site-wide creators approved.
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                      {globalAllowedUsers
+                        .filter((entry) => {
+                          const q = globalCreatorSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          const matched = profiles.find(
+                            (p) => p.discord_id === entry.discord_id
+                          );
+                          const label = (
+                            entry.label ||
+                            matched?.username ||
+                            ""
+                          ).toLowerCase();
+                          return (
+                            label.includes(q) ||
+                            entry.discord_id.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((entry) => {
+                          const matched = profiles.find(
+                            (p) => p.discord_id === entry.discord_id
+                          );
+                          const displayName =
+                            entry.label || matched?.username || "Approved";
+                          const shortId =
+                            entry.discord_id.length > 4
+                              ? `#${entry.discord_id.slice(-4)}`
+                              : entry.discord_id;
+                          return (
+                            <span
+                              key={entry.discord_id}
+                              title={`Discord ID: ${entry.discord_id}`}
+                              className="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[11px] text-[#f0ede0] inline-flex items-center gap-1"
+                            >
+                              <span className="font-semibold">
+                                {displayName}
+                              </span>
+                              <code className="text-[10px] text-[#a6a89e] font-mono">
+                                {shortId}
+                              </code>
+                            </span>
+                          );
+                        })}
                     </div>
                   )}
                 </div>
               )}
-            </div>
-          ) : (
-            <div className="text-[11px] text-[#a6a89e]">
-              Only Site Admins, Operators, and the approved creators below can
-              create content for {activeLeague.name}.
             </div>
           )}
 
@@ -699,7 +686,7 @@ export function AdminLeagueAccessPanel({
             {allowedForLeague.length === 0 ? (
               activeLeague.require_allowlist ? (
                 <div className="text-[11px] text-[#a6a89e] py-1">
-                  No approved creators added yet.
+                  No creators assigned.
                 </div>
               ) : null
             ) : (
@@ -740,12 +727,12 @@ export function AdminLeagueAccessPanel({
       {/* Broadcast */}
       <div className="xp-inset p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5" />
             <span>Broadcast ({castersForLeague.length})</span>
           </h3>
           <span className="text-[10px] text-[#a6a89e]">
-            Can create &amp; control independent OBS channels on /broadcast
+            OBS studio access on /broadcast
           </span>
         </div>
 
@@ -762,8 +749,8 @@ export function AdminLeagueAccessPanel({
               type="text"
               value={newCasterLabel}
               onChange={(e) => setNewCasterLabel(e.target.value)}
-              placeholder="Label (optional)"
-              className="w-36 xp-inset px-2 py-1 text-xs"
+              placeholder="Name / Note (optional)"
+              className="flex-1 min-w-[120px] xp-inset px-2 py-1 text-xs"
             />
             <button
               type="submit"
@@ -801,7 +788,7 @@ export function AdminLeagueAccessPanel({
         <div className="space-y-1 max-h-40 overflow-y-auto">
           {castersForLeague.length === 0 ? (
             <div className="text-[11px] text-[#a6a89e] py-1">
-              No broadcast users assigned yet (Admins &amp; Operators always have access).
+              No broadcast users assigned (Admins &amp; Operators included).
             </div>
           ) : (
             castersForLeague.map((c) => {
@@ -838,12 +825,12 @@ export function AdminLeagueAccessPanel({
       {/* Temporary Broadcast Links (24h — No Discord Sign-In) */}
       <div className="xp-inset p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase text-[#f0c020] flex items-center gap-1.5">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-1.5">
             <KeyRound className="w-3.5 h-3.5" />
             <span>Temporary Broadcast Links ({guestPasses.length})</span>
           </h3>
           <span className="text-[10px] text-[#a6a89e]">
-            24-hour reusable links — full shared channel &amp; personal channel access without Discord sign-in
+            24h guest access (no sign-in)
           </span>
         </div>
 
@@ -920,7 +907,7 @@ export function AdminLeagueAccessPanel({
             </div>
           ) : guestPasses.length === 0 ? (
             <div className="text-[11px] text-[#a6a89e] py-1">
-              No active temporary broadcast links for {activeLeague.name}.
+              No active links.
             </div>
           ) : (
             guestPasses.map((p) => (

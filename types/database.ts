@@ -181,6 +181,7 @@ export interface Season {
   regular_season_rounds?: number | null;
   stats_round_label?: string | null;
   stats_week_groups?: StatsWeekGroup[] | null;
+  stats_notice?: string | null;
   stats_credits_label?: string | null;
   stats_credits_url?: string | null;
   stats_credits_attribution?: string | null;

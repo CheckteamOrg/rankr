@@ -769,6 +769,7 @@ export function StatsDashboard({
   }
 
   async function saveStatsNotice(nextNotice: string | null) {
+    if (!seasonId) return;
     setSavingNotice(true);
     setNoticeError(null);
     setNoticeSuccess(null);
@@ -776,7 +777,7 @@ export function StatsDashboard({
       const res = await fetch("/api/admin/stats-notice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notice: nextNotice }),
+        body: JSON.stringify({ seasonId, notice: nextNotice }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         error?: string;

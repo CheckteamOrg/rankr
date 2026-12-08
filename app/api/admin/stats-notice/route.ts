@@ -1,33 +1,57 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
+import { getServiceRoleClient } from "@/utils/moderationServer";
 import { createClient } from "@/utils/supabase/server";
-import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import {
+  assertSeasonOperatorAccess,
+  getServerAuthContext,
+} from "@/utils/supabase/serverAuth";
 
 export async function POST(req: Request) {
-  const auth = await getServerAuthContext();
+  const [auth, supabase] = await Promise.all([
+    getServerAuthContext(),
+    createClient(),
+  ]);
   if (!auth.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (auth.isBanned) {
     return NextResponse.json({ error: "Account suspended." }, { status: 403 });
   }
-  if (!auth.isAdmin) {
+  if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {
-    const body = (await req.json()) as { notice?: string | null };
+    const body = (await req.json()) as {
+      seasonId?: string | null;
+      notice?: string | null;
+    };
+    const seasonId =
+      typeof body.seasonId === "string" ? body.seasonId.trim() : "";
+    if (!seasonId) {
+      return NextResponse.json(
+        { error: "seasonId is required." },
+        { status: 400 }
+      );
+    }
+
+    const scope = await assertSeasonOperatorAccess(auth, supabase, seasonId);
+    if (!scope.ok) {
+      return NextResponse.json(
+        { error: scope.error },
+        { status: scope.status }
+      );
+    }
+
     const trimmed = typeof body.notice === "string" ? body.notice.trim() : "";
     const notice = trimmed ? trimmed.slice(0, 280) : null;
 
-    const supabase = await createClient();
-    const { error } = await supabase
-      .from("app_settings")
-      .update({
-        stats_notice: notice,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", 1);
+    const db = getServiceRoleClient() ?? supabase;
+    const { error } = await db
+      .from("seasons")
+      .update({ stats_notice: notice })
+      .eq("id", seasonId);
 
     if (error) {
       const missingCol =
@@ -36,7 +60,7 @@ export async function POST(req: Request) {
       return NextResponse.json(
         {
           error: missingCol
-            ? "Run migration supabase/migrations/031_stats_notice.sql in your Supabase SQL Editor first."
+            ? "Run migration supabase/migrations/059_season_stats_notice.sql in your Supabase SQL Editor first."
             : error.message,
         },
         { status: 500 }
@@ -44,8 +68,7 @@ export async function POST(req: Request) {
     }
 
     revalidateTag("public-stats");
-    revalidateTag("app-settings");
-    return NextResponse.json({ ok: true, statsNotice: notice });
+    return NextResponse.json({ ok: true, seasonId, statsNotice: notice });
   } catch (err) {
     return NextResponse.json(
       {
