@@ -1752,41 +1752,41 @@ export function TeamMatchHub({
                           return (
                             <div
                               key={g.gameId}
-                              className="flex items-center justify-between gap-2 lg:gap-4 px-2.5 py-1 rounded bg-black/30 border border-white/[0.06]"
+                              className="flex items-center justify-between sm:grid sm:grid-cols-[1fr_auto_1fr] gap-2 lg:gap-4 px-2.5 py-1 rounded bg-black/30 border border-white/[0.06]"
                             >
-                              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="w-[22px] text-[10px] font-extrabold uppercase text-[#a6a89e] tabular-nums">
-                                    G{g.gameNumber}
-                                  </span>
-                                  <span
-                                    className={`w-[22px] text-center py-0.5 rounded border text-[10px] font-extrabold uppercase ${
-                                      gWon
-                                        ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
-                                        : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
-                                    }`}
-                                  >
-                                    {gWon ? "W" : "L"}
-                                  </span>
-                                  <span
-                                    className={`w-[44px] lg:w-[50px] text-center px-1 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${
-                                      gMySide === "Blue"
-                                        ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
-                                        : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
-                                    }`}
-                                  >
-                                    {gMySide}
-                                  </span>
-                                </div>
+                              <div className="flex items-center gap-1.5 justify-start shrink-0">
+                                <span className="w-[22px] text-[10px] font-extrabold uppercase text-[#a6a89e] tabular-nums">
+                                  G{g.gameNumber}
+                                </span>
+                                <span
+                                  className={`w-[22px] text-center py-0.5 rounded border text-[10px] font-extrabold uppercase ${
+                                    gWon
+                                      ? "bg-[#7cd438]/15 border-[#7cd438]/40 text-[#7cd438]"
+                                      : "bg-[#ff6b5e]/15 border-[#ff6b5e]/40 text-[#ff857a]"
+                                  }`}
+                                >
+                                  {gWon ? "W" : "L"}
+                                </span>
+                                <span
+                                  className={`w-[44px] lg:w-[50px] text-center px-1 py-0.5 rounded border text-[10px] font-extrabold uppercase shrink-0 ${
+                                    gMySide === "Blue"
+                                      ? "bg-[#3b82f6]/15 border-[#3b82f6]/40 text-[#93c5fd]"
+                                      : "bg-[#ef4444]/15 border-[#ef4444]/40 text-[#fca5a5]"
+                                  }`}
+                                >
+                                  {gMySide}
+                                </span>
+                              </div>
 
-                                <div className="hidden sm:flex items-center gap-1 shrink-0">
+                              <div className="hidden sm:flex items-center justify-center gap-2">
+                                <div className="flex items-center gap-1 shrink-0">
                                   {gMyChamps.map((champ, cIdx) => (
                                     <img
                                       key={`${g.gameId}-my-${champ}-${cIdx}`}
                                       src={getChampionIconUrl(champ, ddVersion)}
                                       alt={champ}
                                       title={champ}
-                                      className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 rounded border border-white/20 bg-black/60 object-cover"
+                                      className="w-6 h-6 lg:w-7 lg:h-7 rounded border border-white/20 bg-black/60 object-cover"
                                     />
                                   ))}
                                 </div>
@@ -1811,7 +1811,7 @@ export function TeamMatchHub({
                                 )}
                               </div>
 
-                              <div className="flex items-center gap-2.5 lg:gap-5 shrink-0">
+                              <div className="flex items-center justify-end gap-2.5 lg:gap-5 shrink-0">
                                 <span
                                   className="w-[54px] lg:w-[80px] text-center text-[11px] lg:text-xs font-extrabold text-[#e8e6dc] tabular-nums shrink-0"
                                   title="Game Kills vs Opponent Kills"
