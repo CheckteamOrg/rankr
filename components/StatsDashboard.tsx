@@ -1353,9 +1353,9 @@ export function StatsDashboard({
           return (
             <div
               data-testid="competition-stage-bar"
-              className="xp-panel w-full sm:w-[565px] px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3"
+              className="xp-panel w-full sm:w-[565px] sm:min-h-[48px] px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3"
             >
-              <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+              <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0 min-h-[26px] sm:min-h-0">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
                   {seasonStructure === "regular_playoffs"
                     ? "Competition Stage"
