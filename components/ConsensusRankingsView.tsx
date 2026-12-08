@@ -741,14 +741,17 @@ export function ConsensusRankingsView({
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="text-sm uppercase tracking-wider font-bold text-[#f0c020]">
-                        {leagueName} ({seasonName})
+                      <div className="text-sm uppercase tracking-wider font-bold text-[#e8e6b8]/85">
+                        {leagueName} &middot; {seasonName}
                       </div>
                       <h2 className="wow-heading text-3xl font-extrabold text-white leading-tight">
-                        {editionName} Consensus
+                        Consensus Power Rankings
                       </h2>
-                      <div className="text-base font-bold text-white/90 leading-snug">
-                        {divisionName} &middot; Team Power Rankings
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-base font-bold text-white/90 leading-snug">
+                        {divisionName && <span>{divisionName}</span>}
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                          {editionName}
+                        </span>
                       </div>
                     </div>
                   </div>

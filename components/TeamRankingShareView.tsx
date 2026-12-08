@@ -571,15 +571,23 @@ export function TeamRankingShareView({
                   <div
                     className={`${
                       isNarrowCard ? "text-xs" : "text-sm"
-                    } uppercase tracking-wider font-bold text-[#f0c020]`}
+                    } uppercase tracking-wider font-bold text-[#e8e6b8]/85`}
                   >
-                    {leagueName} ({seasonName})
+                    {leagueName} &middot; {seasonName}
                   </div>
                   <h1
                     className={`wow-heading ${
                       isNarrowCard ? "text-2xl" : "text-3xl"
                     } font-extrabold text-white leading-tight`}
                   >
+                    Team Power Rankings
+                  </h1>
+                  <div
+                    className={`mt-1 flex flex-wrap items-center gap-2 ${
+                      isNarrowCard ? "text-sm" : "text-base"
+                    } font-bold text-white/90 leading-snug`}
+                  >
+                    {divisionName && <span>{divisionName}</span>}
                     {season?.slug && division?.slug && edition?.slug ? (
                       <Link
                         href={`/consensus?season=${encodeURIComponent(
@@ -588,21 +596,16 @@ export function TeamRankingShareView({
                           division.slug
                         )}&edition=${encodeURIComponent(edition.slug)}`}
                         prefetch={false}
-                        className="hover:text-[#f0c020] transition-colors"
+                        className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight hover:bg-[#f0c020]/25 hover:border-[#f0c020] transition-colors"
                         title="View consensus rankings for this edition"
                       >
                         {editionName}
                       </Link>
                     ) : (
-                      editionName
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                        {editionName}
+                      </span>
                     )}
-                  </h1>
-                  <div
-                    className={`${
-                      isNarrowCard ? "text-sm" : "text-base"
-                    } font-bold text-white/90 leading-snug`}
-                  >
-                    {divisionName} &middot; Team Power Rankings
                   </div>
                   {ballot.author_notes && (
                     <p className="mt-1 text-sm text-[#e8e6b8]/95 leading-snug max-w-2xl line-clamp-1">

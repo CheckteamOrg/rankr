@@ -628,14 +628,14 @@ export function StatsDashboard({
   }, [sheetData, divisionFilter, allDivisionPlayers]);
 
   const exportSubtitle = useMemo(() => {
-    if (seasonStructure === "bracket_only") return "Tournament Stats";
-    if (stageBucket === "playoffs") return "Playoffs Only";
-    if (hasPlayoffStats) return "End of Regular Season";
+    if (seasonStructure === "bracket_only") return "Tournament";
+    if (stageBucket === "playoffs") return "Playoffs";
+    if (hasPlayoffStats) return "Regular Season";
     if (latestRegularRound != null) {
       const term = statsRoundLabel?.trim() || "Round";
-      return `Regular Season After ${term} ${latestRegularRound}`;
+      return `Through ${term} ${latestRegularRound}`;
     }
-    return `As of ${currentEditionName}`;
+    return currentEditionName;
   }, [
     seasonStructure,
     stageBucket,
@@ -2283,18 +2283,21 @@ export function StatsDashboard({
                                 />
                               )}
                               <div>
-                                <div className="text-xs uppercase tracking-wider font-bold text-[#f0c020]">
-                                  {leagueName} ({seasonName})
+                                <div className="text-xs uppercase tracking-wider font-bold text-[#e8e6b8]/85">
+                                  {leagueName} &middot; {seasonName}
                                 </div>
                                 <h2 className="wow-heading text-2xl font-extrabold text-white leading-tight">
                                   Stat Leaderboards
                                 </h2>
-                                <div className="text-xs font-bold text-[#c7c5b8] mt-0.5">
-                                  {selectedDivision
-                                    ? selectedDivision.name
-                                    : "League"}{" "}
-                                  &middot;{" "}
-                                  {exportSubtitle}
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold text-white/90">
+                                  <span>
+                                    {selectedDivision
+                                      ? selectedDivision.name
+                                      : "League"}
+                                  </span>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                                    {exportSubtitle}
+                                  </span>
                                 </div>
                               </div>
                             </div>

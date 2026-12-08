@@ -130,14 +130,17 @@ export function RoleLeaderboardExportCard({
             />
           )}
           <div className="min-w-0">
-            <div className="text-xs uppercase tracking-wider font-bold text-[#f0c020]">
-              {leagueName} ({seasonName})
+            <div className="text-xs uppercase tracking-wider font-bold text-[#e8e6b8]/85">
+              {leagueName} &middot; {seasonName}
             </div>
             <h2 className="wow-heading text-2xl font-extrabold text-white leading-tight truncate">
               {roleMeta.label} Leaderboard
             </h2>
-            <div className="text-xs font-bold text-[#c7c5b8] mt-0.5">
-              {divisionName} &middot; {subtitleSuffix ?? `As of ${currentEditionName}`}
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold text-white/90">
+              <span>{divisionName}</span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                {subtitleSuffix ?? currentEditionName}
+              </span>
             </div>
           </div>
         </div>

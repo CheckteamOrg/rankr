@@ -825,10 +825,14 @@ export function PlayerTierShareView({
                   />
                 )}
                 <div className="min-w-0">
-                  <div className="text-xs uppercase tracking-wider font-bold text-[#f0c020]">
-                    {leagueName} ({seasonName})
+                  <div className="text-xs uppercase tracking-wider font-bold text-[#e8e6b8]/85">
+                    {leagueName} &middot; {seasonName}
                   </div>
                   <h1 className="wow-heading text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+                    Player Tier List
+                  </h1>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-white/90 leading-snug">
+                    {divisionName && <span>{divisionName}</span>}
                     {season?.slug && division?.slug && edition?.slug ? (
                       <Link
                         href={`/consensus?season=${encodeURIComponent(
@@ -837,7 +841,7 @@ export function PlayerTierShareView({
                           division.slug
                         )}&edition=${encodeURIComponent(edition.slug)}`}
                         prefetch={false}
-                        className="hover:text-[#f0c020] transition-colors"
+                        className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight hover:bg-[#f0c020]/25 hover:border-[#f0c020] transition-colors"
                         title="View consensus rankings for this edition"
                       >
                         {editionName}
@@ -848,19 +852,16 @@ export function PlayerTierShareView({
                           season.slug
                         )}&type=player`}
                         prefetch={false}
-                        className="hover:text-[#f0c020] transition-colors"
+                        className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight hover:bg-[#f0c020]/25 hover:border-[#f0c020] transition-colors"
                         title="Browse player tier lists for this season"
                       >
                         {editionName}
                       </Link>
                     ) : (
-                      editionName
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                        {editionName}
+                      </span>
                     )}
-                  </h1>
-                  <div className="text-sm font-bold text-white/90 leading-snug">
-                    {divisionName
-                      ? `${divisionName} · Player Tier List`
-                      : "Player Tier List"}
                   </div>
                   {ballot.author_notes && (
                     <p className="mt-1 text-sm text-[#e8e6b8]/95 leading-snug max-w-2xl line-clamp-1">
