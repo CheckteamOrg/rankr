@@ -447,8 +447,8 @@ export function AllProSpotlightPanel({
             {weeklyPlayers.map((p, idx) => {
               const roleMeta = getRoleMeta(p.role as LeagueRole);
               const signatureChamp =
-                p.topChampion ??
-                resolveSignatureChamp(p.playerKey, p.topChampions);
+                resolveSignatureChamp(p.playerKey, p.topChampions) ??
+                p.topChampion;
               return (
                 <Link
                   key={`${p.playerKey}-${idx}`}

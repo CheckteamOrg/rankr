@@ -76,6 +76,13 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       scheduled_at: string | null;
     }[];
 
+    const compactSheet = sheetSummary
+      ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
+          manualWeekGroups: ctx.statsWeekGroups,
+          scheduleMatches,
+        })
+      : null;
+
     const allProCandidatesMap = new Map<
       string,
       { playerKey: string; role: string }
@@ -99,6 +106,21 @@ const loadCachedPublicStatsDashboard = unstable_cache(
                 playerKey: top.playerKey,
                 role: top.role,
               });
+            }
+          }
+        }
+      }
+      const weeklyByDiv = compactSheet?.precomputed?.weeklySpotlightsByDiv;
+      if (weeklyByDiv) {
+        for (const buckets of Object.values(weeklyByDiv)) {
+          for (const bucket of buckets) {
+            for (const wp of [...bucket.allProByRole, ...bucket.top5]) {
+              if (!allProCandidatesMap.has(wp.playerKey)) {
+                allProCandidatesMap.set(wp.playerKey, {
+                  playerKey: wp.playerKey,
+                  role: wp.role,
+                });
+              }
             }
           }
         }
@@ -131,12 +153,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       seasonStructure: ctx.seasonStructure,
       playoffBrackets: ctx.playoffBrackets,
       statsRoundLabel: ctx.statsRoundLabel,
-      initialSheetData: sheetSummary
-        ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
-            manualWeekGroups: ctx.statsWeekGroups,
-            scheduleMatches,
-          })
-        : null,
+      initialSheetData: compactSheet,
     };
   },
   ["public-stats-dashboard-v2"],
