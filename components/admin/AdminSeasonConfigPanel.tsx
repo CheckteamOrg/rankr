@@ -1,7 +1,18 @@
 "use client";
 
-import React from "react";
-import { Check, Save, Settings } from "lucide-react";
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  CheckCircle2,
+  Database,
+  ExternalLink,
+  Save,
+  Settings,
+  Sliders,
+  X,
+  XCircle,
+} from "lucide-react";
 import { AdminWeekGroupsEditor } from "@/components/admin/AdminWeekGroupsEditor";
 import type {
   Season,
@@ -13,7 +24,9 @@ interface AdminSeasonConfigPanelProps {
   season: Season | null;
   busy: boolean;
   setSeasons: React.Dispatch<React.SetStateAction<Season[]>>;
-  onSaveSeason: (season: Season) => void;
+  onSaveSeason: (
+    season: Season
+  ) => Promise<{ ok: boolean; message: string }> | void;
 }
 
 export function AdminSeasonConfigPanel({
@@ -22,10 +35,17 @@ export function AdminSeasonConfigPanel({
   setSeasons,
   onSaveSeason,
 }: AdminSeasonConfigPanelProps) {
+  const [saving, setSaving] = useState(false);
+  const [saveReceipt, setSaveReceipt] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
   if (!season) {
     return (
       <div className="xp-panel p-4 text-xs text-[#a6a89e]">
-        Select a season above to configure its roster, series, and stats settings.
+        Select a season above to configure its competition format, data sources,
+        and week groupings.
       </div>
     );
   }
@@ -44,27 +64,99 @@ export function AdminSeasonConfigPanel({
   const hasCreditsUrl = Boolean(s.stats_credits_url?.trim());
   const hasCreditsAttr = Boolean(s.stats_credits_attribution?.trim());
 
+  async function handleSaveClick() {
+    setSaving(true);
+    setSaveReceipt(null);
+    try {
+      const res = await onSaveSeason(s);
+      if (res && typeof res === "object" && "ok" in res) {
+        setSaveReceipt(res);
+      } else {
+        setSaveReceipt({
+          ok: true,
+          message: `Saved Format & Data Sources for ${s.name}.`,
+        });
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="xp-panel p-3 sm:p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-        <div className="flex items-center gap-2">
-          <Settings className="w-4 h-4 text-[#f0c020]" />
-          <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-            Season Configuration
-          </h3>
+    <div className="xp-panel p-3 sm:p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <Settings className="w-4 h-4 text-[#f0c020]" />
+            <h3 className="font-bold text-xs uppercase text-[#f0c020]">
+              Format &amp; Data Sources
+            </h3>
+          </div>
+          <p className="text-[11px] text-[#a6a89e]">
+            Configure how <strong className="text-[#f0ede0]">{s.name}</strong>{" "}
+            is structured and where public <code className="text-[#f0ede0]">/stats</code>{" "}
+            pulls match data from.
+          </p>
         </div>
         <button
           type="button"
-          disabled={busy}
-          onClick={() => onSaveSeason(s)}
+          disabled={busy || saving}
+          onClick={() => void handleSaveClick()}
           className="xp-btn xp-btn-primary text-xs"
         >
           <Save className="w-3.5 h-3.5" />
-          <span>Save Config</span>
+          <span>{saving ? "Saving..." : "Save Format & Data Sources"}</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+      {saveReceipt && (
+        <div
+          className={`xp-inset px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 border ${
+            saveReceipt.ok
+              ? "bg-[#22c55e]/10 border-[#22c55e]/40 text-[#86efac]"
+              : "bg-[#ff4d3d]/10 border-[#ff4d3d]/40 text-[#ffb3ad]"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {saveReceipt.ok ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <XCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{saveReceipt.message}</span>
+          </span>
+          <div className="flex items-center gap-2">
+            {saveReceipt.ok && (
+              <Link
+                href="/admin/stats"
+                className="xp-btn text-[11px] px-2 py-0.5 border-[#c89b3c]/70 text-[#f0c020]"
+              >
+                <span>Verify in Stats Management</span>
+                <ExternalLink className="w-3 h-3" />
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setSaveReceipt(null)}
+              className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+              aria-label="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-section 1: Competition Format */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#c7c5b8]">
+          <Sliders className="w-3.5 h-3.5 text-[#f0c020]" />
+          <span>1. Competition Format</span>
+          <span className="text-[10px] font-normal normal-case text-[#a6a89e]">
+            — Controls standings, Team Hub series, and Playoff split
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
         <div>
           <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
             Roster Type
@@ -139,6 +231,82 @@ export function AdminSeasonConfigPanel({
           </select>
         </div>
 
+        <div>
+          <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+            Regular Season Rounds Cutoff
+            {provider !== "none" && hasRegRounds && (
+              <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
+            )}
+          </label>
+          <input
+            type="number"
+            min={1}
+            disabled={provider === "none"}
+            value={s.regular_season_rounds ?? ""}
+            onChange={(e) => {
+              const val = e.target.value.trim();
+              const num = val ? Number(val) : null;
+              setSeasons((prev) =>
+                prev.map((item) =>
+                  item.id === s.id
+                    ? {
+                        ...item,
+                        regular_season_rounds:
+                          num && Number.isFinite(num) ? num : null,
+                      }
+                    : item
+                )
+              );
+            }}
+            placeholder="e.g., 7 (Round 8+ = Playoffs)"
+            className={`w-full xp-inset px-2 py-1 text-xs ${
+              provider === "none"
+                ? "opacity-45 cursor-not-allowed"
+                : hasRegRounds
+                ? "!border-[#7cd438]/60"
+                : ""
+            }`}
+          />
+        </div>
+
+        <div>
+          <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+            Series / Round Term
+            {hasRoundLabel && (
+              <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
+            )}
+          </label>
+          <input
+            type="text"
+            value={s.stats_round_label ?? ""}
+            onChange={(e) =>
+              setSeasons((prev) =>
+                prev.map((item) =>
+                  item.id === s.id
+                    ? { ...item, stats_round_label: e.target.value }
+                    : item
+                )
+              )
+            }
+            placeholder="e.g., Round, Week, Match"
+            className={`w-full xp-inset px-2 py-1 text-xs ${
+              hasRoundLabel ? "!border-[#7cd438]/60" : ""
+            }`}
+          />
+        </div>
+        </div>
+      </div>
+
+      {/* Sub-section 2: Stats Data Source & Attribution */}
+      <div className="pt-3 border-t border-white/10 space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#c7c5b8]">
+          <Database className="w-3.5 h-3.5 text-[#f0c020]" />
+          <span>2. Stats Data Source &amp; Credits</span>
+          <span className="text-[10px] font-normal normal-case text-[#a6a89e]">
+            — Controls where /stats pulls match rows and how sources are credited
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
         <div>
           <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
             Stats Provider
@@ -329,70 +497,6 @@ export function AdminSeasonConfigPanel({
 
         <div>
           <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-            Regular Season Rounds Cutoff
-            {provider !== "none" && hasRegRounds && (
-              <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
-            )}
-          </label>
-          <input
-            type="number"
-            min={1}
-            disabled={provider === "none"}
-            value={s.regular_season_rounds ?? ""}
-            onChange={(e) => {
-              const val = e.target.value.trim();
-              const num = val ? Number(val) : null;
-              setSeasons((prev) =>
-                prev.map((item) =>
-                  item.id === s.id
-                    ? {
-                        ...item,
-                        regular_season_rounds:
-                          num && Number.isFinite(num) ? num : null,
-                      }
-                    : item
-                )
-              );
-            }}
-            placeholder="e.g., 7 (Round 8+ = Playoffs)"
-            className={`w-full xp-inset px-2 py-1 text-xs ${
-              provider === "none"
-                ? "opacity-45 cursor-not-allowed"
-                : hasRegRounds
-                ? "!border-[#7cd438]/60"
-                : ""
-            }`}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-            Series / Round Term
-            {hasRoundLabel && (
-              <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
-            )}
-          </label>
-          <input
-            type="text"
-            value={s.stats_round_label ?? ""}
-            onChange={(e) =>
-              setSeasons((prev) =>
-                prev.map((item) =>
-                  item.id === s.id
-                    ? { ...item, stats_round_label: e.target.value }
-                    : item
-                )
-              )
-            }
-            placeholder="e.g., Round, Week, Match"
-            className={`w-full xp-inset px-2 py-1 text-xs ${
-              hasRoundLabel ? "!border-[#7cd438]/60" : ""
-            }`}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
             Credits Link Label
             {hasCreditsLabel && (
               <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
@@ -467,6 +571,7 @@ export function AdminSeasonConfigPanel({
               hasCreditsAttr ? "!border-[#7cd438]/60" : ""
             }`}
           />
+        </div>
         </div>
       </div>
 

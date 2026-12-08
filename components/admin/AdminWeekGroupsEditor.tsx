@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Calendar, Plus, Save, Sparkles, Trash2 } from "lucide-react";
+import { Calendar, CheckCircle2, Plus, Save, Sparkles, Trash2, X, XCircle } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import type { StatsWeekGroup } from "@/types/database";
 import { deriveWeekGroupsFromSchedule } from "@/utils/weeklySpotlight";
@@ -39,6 +39,7 @@ export function AdminWeekGroupsEditor({
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgTone, setMsgTone] = useState<"success" | "error" | "info">("success");
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +83,7 @@ export function AdminWeekGroupsEditor({
         .select("stage, round_number, scheduled_at")
         .eq("season_id", seasonId);
       if (error) {
+        setMsgTone("error");
         setMsg(`Schedule lookup failed: ${error.message}`);
         return;
       }
@@ -93,11 +95,13 @@ export function AdminWeekGroupsEditor({
         }[]
       );
       if (derived.length === 0) {
+        setMsgTone("info");
         setMsg("No scheduled matches found to auto-fill.");
         return;
       }
       setRows(toEditable(derived));
-      setMsg(`Loaded ${derived.length} week group(s) from schedule. Click Save to apply.`);
+      setMsgTone("info");
+      setMsg(`Loaded ${derived.length} week group(s) from schedule. Click Save Weeks to lock in.`);
     } finally {
       setBusy(false);
     }
@@ -128,6 +132,7 @@ export function AdminWeekGroupsEditor({
         .update({ stats_week_groups: payload })
         .eq("id", seasonId);
       if (error) {
+        setMsgTone("error");
         setMsg(`Save failed: ${error.message}`);
         return;
       }
@@ -138,10 +143,11 @@ export function AdminWeekGroupsEditor({
       }).catch(() => {});
       onSaved?.(payload);
       setSourceMode(payload ? "custom" : "auto");
+      setMsgTone("success");
       setMsg(
         payload
-          ? `Saved ${payload.length} custom week group(s) for Players of the Week.`
-          : "Cleared custom week groups (using automatic schedule grouping)."
+          ? `Saved ${payload.length} custom week group(s) and refreshed /stats Players of the Week cache.`
+          : "Cleared custom week groups — /stats is now using automatic schedule grouping."
       );
     } finally {
       setBusy(false);
@@ -191,7 +197,7 @@ export function AdminWeekGroupsEditor({
             className="xp-btn xp-btn-primary text-[11px] py-1 px-2"
           >
             <Save className="w-3 h-3" />
-            <span>{busy ? "Saving..." : "Save Weeks"}</span>
+            <span>{busy ? "Saving & updating /stats..." : "Save Weeks"}</span>
           </button>
         </div>
       </div>
@@ -215,10 +221,16 @@ export function AdminWeekGroupsEditor({
 
       {rows.length > 0 && (
         <div className="space-y-1.5">
+          <div className="hidden sm:grid sm:grid-cols-[1fr_130px_1fr_34px] gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[#a6a89e] px-0.5">
+            <span>Week / Award Label</span>
+            <span>Stage</span>
+            <span>Round Numbers (comma-separated)</span>
+            <span />
+          </div>
           {rows.map((row, idx) => (
             <div
               key={idx}
-              className="grid grid-cols-1 sm:grid-cols-[1fr_120px_1fr_auto] gap-1.5 items-center"
+              className="grid grid-cols-1 sm:grid-cols-[1fr_130px_1fr_auto] gap-1.5 items-center"
             >
               <input
                 type="text"
@@ -231,7 +243,7 @@ export function AdminWeekGroupsEditor({
                   )
                 }
                 placeholder="Week 1"
-                className="xp-input text-xs py-1 px-2"
+                className="w-full xp-inset text-xs py-1 px-2"
               />
               <select
                 value={row.stage}
@@ -250,7 +262,7 @@ export function AdminWeekGroupsEditor({
                     )
                   )
                 }
-                className="xp-input text-xs py-1 px-2"
+                className="w-full xp-inset text-xs py-1 px-2"
               >
                 <option value="regular">Regular</option>
                 <option value="playoffs">Playoffs</option>
@@ -266,7 +278,7 @@ export function AdminWeekGroupsEditor({
                   )
                 }
                 placeholder="Rounds (e.g. 1, 2, 3)"
-                className="xp-input text-xs py-1 px-2"
+                className="w-full xp-inset text-xs py-1 px-2"
               />
               <button
                 type="button"
@@ -284,7 +296,32 @@ export function AdminWeekGroupsEditor({
       )}
 
       {msg && (
-        <div className="text-[11px] text-[#7ee288] font-medium">{msg}</div>
+        <div
+          className={`xp-inset px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 border ${
+            msgTone === "error"
+              ? "bg-[#ff4d3d]/10 border-[#ff4d3d]/40 text-[#ffb3ad]"
+              : msgTone === "info"
+              ? "bg-[#f0c020]/10 border-[#f0c020]/40 text-[#f0c020]"
+              : "bg-[#22c55e]/10 border-[#22c55e]/40 text-[#86efac]"
+          }`}
+        >
+          <span className="flex items-center gap-1.5">
+            {msgTone === "error" ? (
+              <XCircle className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{msg}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setMsg(null)}
+            className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+            aria-label="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
     </div>
   );

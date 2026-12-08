@@ -36,7 +36,9 @@ const SCDL_SHEET_GIDS = [
 export interface UnrosteredSheetPlayer {
   riotId: string;
   teamName: string;
+  teams?: { teamName: string; games: number }[];
   role: string;
+  roles?: string[];
   games: number;
 }
 
@@ -292,13 +294,14 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
     const csRaw = get(cols, "CS");
     const visionRaw = get(cols, "Vision Score");
 
+    const gameLengthSec = parseNum(lengthRaw);
     const missingFields: string[] = [];
     if (!matchRaw) missingFields.push("Match");
     if (!teamRaw) missingFields.push("Team Name");
     if (!roleRaw) missingFields.push("Role");
     if (!/^(blue|red)$/i.test(sideRaw)) missingFields.push("Blue/Red");
     if (!/^(true|false)$/i.test(winRaw)) missingFields.push("Win");
-    if (!lengthRaw || parseNum(lengthRaw) <= 0) missingFields.push("Game Length");
+    if (!lengthRaw || gameLengthSec <= 0) missingFields.push("Game Length");
     if (!goldRaw || parseNum(goldRaw) <= 0) missingFields.push("Gold");
     if (!dmgRaw || parseNum(dmgRaw) <= 0) missingFields.push("Damage Dealt");
     if (!killsRaw) missingFields.push("Kills");
@@ -307,26 +310,52 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
     if (!csRaw) missingFields.push("CS");
     if (!visionRaw) missingFields.push("Vision Score");
 
-    if (colIndex.has("GDiff@15") && !get(cols, "GDiff@15")) {
-      missingFields.push("GDiff@15");
+    // Timeline fields (only required if game reached that timestamp)
+    if (gameLengthSec >= 600 || gameLengthSec === 0) {
+      for (const f of ["Gold@10", "CS@10", "GDiff@10", "CSDiff@10"]) {
+        if (colIndex.has(f) && !get(cols, f)) missingFields.push(f);
+      }
     }
-    if (colIndex.has("Solo Kills") && !get(cols, "Solo Kills")) {
-      missingFields.push("Solo Kills");
+    if (gameLengthSec >= 900 || gameLengthSec === 0) {
+      for (const f of ["Gold@15", "CS@15", "GDiff@15", "CSDiff@15"]) {
+        if (colIndex.has(f) && !get(cols, f)) missingFields.push(f);
+      }
     }
-    if (
-      colIndex.has("Control Wards Bought") &&
-      !get(cols, "Control Wards Bought")
-    ) {
-      missingFields.push("Control Wards Bought");
+    if (gameLengthSec >= 1200 || gameLengthSec === 0) {
+      for (const f of ["Gold@20", "CS@20", "GDiff@20", "CSDiff@20"]) {
+        if (colIndex.has(f) && !get(cols, f)) missingFields.push(f);
+      }
     }
-    if (colIndex.has("? Pings") && !get(cols, "? Pings")) {
-      missingFields.push("? Pings");
+
+    // Combat, vision, objective, and ping fields (blank string only; "0" is valid)
+    for (const f of [
+      "Solo Kills",
+      "Damage Taken",
+      "Damage Mitigated",
+      "CC Score",
+      "Wards Placed",
+      "Wards Destroyed",
+      "Control Wards Bought",
+      "Damage to Objectives",
+      "Damage to Turrets",
+      "Total Pings",
+      "? Pings",
+    ]) {
+      if (colIndex.has(f) && !get(cols, f)) {
+        missingFields.push(f);
+      }
     }
     if (
       colIndex.has("First Blood Participation") &&
       !/^(true|false)$/i.test(get(cols, "First Blood Participation"))
     ) {
       missingFields.push("First Blood Participation");
+    }
+    if (
+      colIndex.has("First Blood Victim") &&
+      !/^(true|false)$/i.test(get(cols, "First Blood Victim"))
+    ) {
+      missingFields.push("First Blood Victim");
     }
     if (
       (colIndex.has("Summoner D") || colIndex.has("Summoner F")) &&
@@ -737,7 +766,7 @@ const fetchUniqueSheetRowsStable = unstable_cache(
     if (snap && snap.rows.length > 0) return snap.rows;
     throw new Error(`Failed to load sheet ${sheetId} and no backup snapshot exists`);
   },
-  ["unique-sheet-rows-v1"],
+  ["unique-sheet-rows-v2"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -1024,7 +1053,15 @@ export async function fetchScdlSheetStats(
   }
 
   const uniqueGames = new Set<string>();
-  const unrosteredMap = new Map<string, UnrosteredSheetPlayer>();
+  const unrosteredMap = new Map<
+    string,
+    {
+      riotId: string;
+      teamCounts: Map<string, number>;
+      roles: Set<string>;
+      games: number;
+    }
+  >();
   const missingDraftMap = new Map<string, { gameId: string; matchLabel: string }>();
   const subMatchesByBucket = new Map<
     string,
@@ -1053,14 +1090,20 @@ export async function fetchScdlSheetStats(
     let targetBucket: { matches: CompactRiotMatch[] } | undefined;
 
     if (!matchedRoster) {
+      const teamLabel = r.teamName.trim() || "Unknown Team";
       const existing = unrosteredMap.get(normKey);
       if (existing) {
         existing.games += 1;
+        existing.teamCounts.set(
+          teamLabel,
+          (existing.teamCounts.get(teamLabel) ?? 0) + 1
+        );
+        existing.roles.add(r.role);
       } else {
         unrosteredMap.set(normKey, {
           riotId: r.playerName,
-          teamName: r.teamName,
-          role: r.role,
+          teamCounts: new Map([[teamLabel, 1]]),
+          roles: new Set([r.role]),
           games: 1,
         });
       }
@@ -1562,18 +1605,71 @@ export async function fetchScdlSheetStats(
     teamsByDiv.set(divId, sortedDiv);
   }
 
-  const unrosteredPlayers = [...unrosteredMap.values()].sort(
-    (a, b) =>
-      a.teamName.localeCompare(b.teamName) ||
-      b.games - a.games ||
-      a.riotId.localeCompare(b.riotId)
-  );
+  const unrosteredPlayers: UnrosteredSheetPlayer[] = [
+    ...unrosteredMap.values(),
+  ]
+    .map((acc) => {
+      const teams = [...acc.teamCounts.entries()]
+        .map(([teamName, games]) => ({ teamName, games }))
+        .sort(
+          (a, b) => b.games - a.games || a.teamName.localeCompare(b.teamName)
+        );
+      const roles = [...acc.roles];
+      return {
+        riotId: acc.riotId,
+        teamName:
+          teams.length > 1 ? "Multiple Teams" : (teams[0]?.teamName ?? ""),
+        teams,
+        role: roles.join(" / "),
+        roles,
+        games: acc.games,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.teamName.localeCompare(b.teamName) ||
+        b.games - a.games ||
+        a.riotId.localeCompare(b.riotId)
+    );
 
   const missingDraftGames = [...missingDraftMap.values()].sort((a, b) =>
     a.matchLabel.localeCompare(b.matchLabel)
   );
 
   // Build incomplete data audit across unique games (ignoring Ban)
+  const formatMissingFieldIssues = (
+    fieldCounts: Map<string, number>
+  ): string[] => {
+    const remaining = new Map(fieldCounts);
+    const out: string[] = [];
+    for (const prefix of ["GDiff", "Gold", "CS", "CSDiff"]) {
+      const byCount = new Map<number, string[]>();
+      for (const ts of ["10", "15", "20"]) {
+        const key = `${prefix}@${ts}`;
+        const cnt = remaining.get(key);
+        if (cnt != null) {
+          const list = byCount.get(cnt) ?? [];
+          list.push(ts);
+          byCount.set(cnt, list);
+        }
+      }
+      for (const [cnt, times] of byCount.entries()) {
+        if (times.length >= 2) {
+          out.push(
+            `Missing ${prefix}@${times.join("/")} (${cnt} ${
+              cnt === 1 ? "row" : "rows"
+            })`
+          );
+          for (const ts of times) remaining.delete(`${prefix}@${ts}`);
+        }
+      }
+    }
+    for (const [field, cnt] of remaining.entries()) {
+      out.push(`Missing ${field} (${cnt} ${cnt === 1 ? "row" : "rows"})`);
+    }
+    return out;
+  };
+
   const incompleteDataGames: IncompleteDataGame[] = [];
   for (const [gameId, gRows] of rowsByGame.entries()) {
     const issues: string[] = [];
@@ -1586,11 +1682,7 @@ export async function fetchScdlSheetStats(
         fieldCounts.set(f, (fieldCounts.get(f) ?? 0) + 1);
       }
     }
-    for (const [field, cnt] of fieldCounts.entries()) {
-      issues.push(
-        `Missing ${field} (${cnt} ${cnt === 1 ? "row" : "rows"})`
-      );
-    }
+    issues.push(...formatMissingFieldIssues(fieldCounts));
     if (issues.length > 0) {
       incompleteDataGames.push({
         gameId,

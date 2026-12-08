@@ -1,13 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Archive,
+  CheckCircle2,
   Download,
+  ExternalLink,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   Trash2,
+  X,
+  XCircle,
 } from "lucide-react";
 import type { Season } from "@/types/database";
 import type {
@@ -93,6 +98,10 @@ export function AdminRecoveryPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creatingBackup, setCreatingBackup] = useState(false);
   const [migrationRequired, setMigrationRequired] = useState(false);
+  const [panelReceipt, setPanelReceipt] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const backupSeasonId = selectedSeason?.id ?? "";
 
   const loadSnapshots = useCallback(async () => {
@@ -120,6 +129,7 @@ export function AdminRecoveryPanel({
   async function handleManualBackup() {
     if (!backupSeasonId) return;
     setCreatingBackup(true);
+    setPanelReceipt(null);
     try {
       const res = await fetch("/api/admin/snapshots", {
         method: "POST",
@@ -134,10 +144,14 @@ export function AdminRecoveryPanel({
         error?: string;
       } | null;
       if (!res.ok) {
-        onStatusMsg(`Backup failed: ${json?.error ?? "Request failed"}`);
+        const msg = `Backup failed: ${json?.error ?? "Request failed"}`;
+        setPanelReceipt({ ok: false, message: msg });
+        onStatusMsg(msg);
         return;
       }
-      onStatusMsg("Created manual season recovery snapshot.");
+      const msg = `Created structural recovery snapshot for ${selectedSeason?.name ?? "season"} (config, divisions, editions, teams, rosters, schedules & ranking links).`;
+      setPanelReceipt({ ok: true, message: msg });
+      onStatusMsg(msg);
       await loadSnapshots();
     } finally {
       setCreatingBackup(false);
@@ -153,6 +167,7 @@ export function AdminRecoveryPanel({
       return;
     }
     setBusyId(snap.id);
+    setPanelReceipt(null);
     try {
       const res = await fetch("/api/admin/snapshots", {
         method: "POST",
@@ -164,10 +179,14 @@ export function AdminRecoveryPanel({
         error?: string;
       } | null;
       if (!res.ok) {
-        onStatusMsg(`Restore failed: ${json?.error ?? "Request failed"}`);
+        const msg = `Restore failed: ${json?.error ?? "Request failed"}`;
+        setPanelReceipt({ ok: false, message: msg });
+        onStatusMsg(msg);
         return;
       }
-      onStatusMsg(`Restored "${snap.entity_name}" and re-linked content.`);
+      const msg = `Restored "${snap.entity_name}" with original IDs and re-linked published content.`;
+      setPanelReceipt({ ok: true, message: msg });
+      onStatusMsg(msg);
       await onRestored();
       await loadSnapshots();
     } finally {
@@ -226,11 +245,15 @@ export function AdminRecoveryPanel({
         const json = (await res.json().catch(() => null)) as {
           error?: string;
         } | null;
-        onStatusMsg(`Purge failed: ${json?.error ?? "Request failed"}`);
+        const msg = `Purge failed: ${json?.error ?? "Request failed"}`;
+        setPanelReceipt({ ok: false, message: msg });
+        onStatusMsg(msg);
         return;
       }
       setSnapshots((prev) => prev.filter((s) => s.id !== snap.id));
-      onStatusMsg(`Purged snapshot for "${snap.entity_name}".`);
+      const msg = `Purged structural snapshot for "${snap.entity_name}".`;
+      setPanelReceipt({ ok: true, message: msg });
+      onStatusMsg(msg);
     } finally {
       setBusyId(null);
     }
@@ -238,12 +261,15 @@ export function AdminRecoveryPanel({
 
   return (
     <div className="xp-panel p-3 sm:p-4 space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-white/10 pb-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Archive className="w-4 h-4 text-[#f0c020]" />
           <h3 className="font-bold text-xs uppercase text-[#f0c020]">
-            Recovery &amp; Backups
+            Structural Season Recovery &amp; Backups
           </h3>
+          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/5 text-[#c7c5b8] border border-white/15">
+            Setup &amp; Roster Structure
+          </span>
           <span className="text-[11px] text-[#a6a89e]">
             ({snapshots.length})
           </span>
@@ -260,7 +286,7 @@ export function AdminRecoveryPanel({
               <Archive className="w-3.5 h-3.5" />
               <span>
                 {creatingBackup
-                  ? "Saving..."
+                  ? "Creating Snapshot..."
                   : `Snapshot ${selectedSeason.name} Now`}
               </span>
             </button>
@@ -276,6 +302,60 @@ export function AdminRecoveryPanel({
           </button>
         </div>
       </div>
+
+      <div className="xp-inset px-3 py-2 text-[11px] text-[#c7c5b8] space-y-1 border border-white/10">
+        <div>
+          <strong className="text-[#86efac]">Backed up here:</strong> Season
+          format/settings, Divisions, Content Editions, Teams, Rosters/Alts,
+          Schedules, and links to published Rankings (also auto-saved before any
+          structural deletion).
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong className="text-[#f0c020]">Not touched here:</strong> Raw
+            per-game match stats rows and champion select drafts. To back up or
+            restore match stats, use{" "}
+            <strong className="text-[#f0ede0]">
+              Stats Management &rarr; Stage 4: Publish &amp; Safety
+            </strong>
+            .
+          </span>
+          <Link
+            href="/admin/stats"
+            className="xp-btn text-[10px] px-2 py-0.5 border-[#c89b3c]/70 text-[#f0c020] shrink-0"
+          >
+            <span>Open Stats Management</span>
+            <ExternalLink className="w-3 h-3" />
+          </Link>
+        </div>
+      </div>
+
+      {panelReceipt && (
+        <div
+          className={`xp-inset px-3 py-2 text-xs flex items-center justify-between gap-2 border ${
+            panelReceipt.ok
+              ? "bg-[#22c55e]/10 border-[#22c55e]/40 text-[#86efac]"
+              : "bg-[#ff4d3d]/10 border-[#ff4d3d]/40 text-[#ffb3ad]"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {panelReceipt.ok ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <XCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{panelReceipt.message}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPanelReceipt(null)}
+            className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+            aria-label="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {migrationRequired ? (
         <div className="xp-inset border border-[#f0c020]/40 bg-[#f0c020]/10 px-3 py-2 flex items-center gap-2 text-xs text-[#f0c020]">
@@ -341,7 +421,7 @@ export function AdminRecoveryPanel({
                     title="Restore with exact original UUIDs and re-link content"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>Restore</span>
+                    <span>{isBusy ? "Restoring..." : "Restore"}</span>
                   </button>
                   <button
                     type="button"

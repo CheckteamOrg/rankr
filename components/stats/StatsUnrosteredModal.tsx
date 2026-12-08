@@ -40,35 +40,53 @@ export function StatsUnrosteredModal({
             add it via <strong>Setup Teams &rarr; +Alt</strong>.
           </p>
           <div className="max-h-80 overflow-y-auto border border-white/10 rounded divide-y divide-white/10 bg-black/30">
-            {unrosteredPlayers.map((u) => (
-              <div
-                key={`${u.riotId}-${u.teamName}`}
-                className="px-3 py-2 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <div className="tabular-nums font-bold text-[#f0ede0] truncate">
-                    {u.riotId}
-                  </div>
-                  <div className="text-[10px] text-[#a6a89e]">
-                    {u.teamName} • {u.role.toUpperCase()} • {u.games}{" "}
-                    {u.games === 1 ? "game" : "games"}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(u.riotId).then(() => {
-                      setCopiedId(u.riotId);
-                      setTimeout(() => setCopiedId(null), 1500);
-                    });
-                  }}
-                  className="xp-btn text-[10px] px-2 py-1 shrink-0"
+            {unrosteredPlayers.map((u) => {
+              const hasMultipleTeams = Boolean(u.teams && u.teams.length > 1);
+              const roleDisplay = (
+                u.roles && u.roles.length > 1 ? u.roles : [u.role]
+              )
+                .map((r) => r.toUpperCase())
+                .join(" / ");
+              const teamDisplay = hasMultipleTeams
+                ? u.teams!.map((t) => `${t.teamName} (${t.games})`).join(", ")
+                : u.teamName;
+              return (
+                <div
+                  key={u.riotId}
+                  className="px-3 py-2 flex items-center justify-between gap-2"
                 >
-                  <Copy className="w-3 h-3" />
-                  <span>{copiedId === u.riotId ? "Copied!" : "Copy"}</span>
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="tabular-nums font-bold text-[#f0ede0] truncate">
+                        {u.riotId}
+                      </span>
+                      {hasMultipleTeams && (
+                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#f0c020]/15 text-[#f0c020] border border-[#f0c020]/35 shrink-0">
+                          Multi-Team Sub
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-[#a6a89e]">
+                      {teamDisplay} • {roleDisplay} • {u.games}{" "}
+                      {u.games === 1 ? "game" : "games"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(u.riotId).then(() => {
+                        setCopiedId(u.riotId);
+                        setTimeout(() => setCopiedId(null), 1500);
+                      });
+                    }}
+                    className="xp-btn text-[10px] px-2 py-1 shrink-0"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>{copiedId === u.riotId ? "Copied!" : "Copy"}</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={onClose} className="xp-btn text-xs">

@@ -1014,8 +1014,12 @@ export function AdminDashboard({
     setBusy(false);
   }
 
-  async function handleSaveSeason(season: Season) {
-    if (!season.name.trim()) return;
+  async function handleSaveSeason(
+    season: Season
+  ): Promise<{ ok: boolean; message: string }> {
+    if (!season.name.trim()) {
+      return { ok: false, message: "Season name is required." };
+    }
     setBusy(true);
     const basePayload: Record<string, unknown> = {
       name: season.name.trim(),
@@ -1077,10 +1081,14 @@ export function AdminDashboard({
         error = fallback.error;
       }
     }
-    setStatusMsg(error ? `Error: ${error.message}` : `Saved ${season.name}.`);
+    const msg = error
+      ? `Error: ${error.message}`
+      : `Saved Format & Data Sources for ${season.name} and queued /stats cache refresh.`;
+    setStatusMsg(msg);
     if (!error) revalidateStatsCache();
     await refreshAll();
     setBusy(false);
+    return { ok: !error, message: msg };
   }
 
   async function handleSavePlayoffBracket(
@@ -2146,7 +2154,7 @@ export function AdminDashboard({
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                ["config", "Config & Recovery"],
+                ["config", "Format, Data Sources & Recovery"],
                 ["divisions", "Divisions"],
                 ["editions", "Content Editions"],
                 ["players", "Draft Player Pool"],
@@ -2353,9 +2361,67 @@ export function AdminDashboard({
         />
       )}
 
-      {/* TAB: CONFIG & RECOVERY */}
+      {/* TAB: FORMAT, DATA SOURCES & RECOVERY */}
       {tab === "config" && (
         <div className="space-y-4">
+          <div className="xp-panel p-3 sm:p-4 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#f0c020]">
+              Operator Guide — Season Setup vs. Match-Day Stats
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+              <div className="xp-inset p-2.5 border border-[#7cd438]/35 bg-[#22c55e]/5 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-bold text-[#f0ede0]">
+                    Here: Format, Data Sources &amp; Recovery
+                  </span>
+                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#22c55e]/15 text-[#86efac] border border-[#22c55e]/30">
+                    Before Season / Occasional
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#a6a89e] leading-relaxed">
+                  One-time season setup: competition format, Google Sheet / Riot
+                  data source wiring, Players of the Week round groupings, and{" "}
+                  <strong className="text-[#f0ede0]">
+                    Structural Season Snapshots
+                  </strong>{" "}
+                  (config, divisions, editions, teams, rosters, schedules &amp;
+                  linked rankings).
+                </p>
+              </div>
+              <div className="xp-inset p-2.5 border border-[#c89b3c]/35 bg-[#f0c020]/5 space-y-1.5 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-[#f0ede0]">
+                      Match Days: Stats Management (/admin/stats)
+                    </span>
+                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#f0c020]/15 text-[#f0c020] border border-[#f0c020]/30">
+                      After Every Match Day
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#a6a89e] leading-relaxed">
+                    Routine match-day ops: sync live sheet stats, audit missing
+                    fields &amp; unrostered subs, upload temporary CSV/Riot
+                    match overrides, import missing drafts, publish the{" "}
+                    <code>/stats</code> broadcast notice, and manage{" "}
+                    <strong className="text-[#f0ede0]">
+                      Match Stats &amp; Draft Snapshots
+                    </strong>
+                    .
+                  </p>
+                </div>
+                <div>
+                  <Link
+                    href="/admin/stats"
+                    className="xp-btn text-[11px] px-2.5 py-1 border-[#c89b3c]/70 text-[#f0c020]"
+                  >
+                    <span>Open Stats Management</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <AdminSeasonConfigPanel
             season={selectedSeason}
             busy={busy}
