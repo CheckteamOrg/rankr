@@ -161,6 +161,8 @@ export async function PlayerStatsContent({
   ]);
 
   const allSheetPlayers = sheetSummary?.players ?? [];
+  const fullSeasonPlayer =
+    allSheetPlayers.find((p) => p.playerKey === soloPlayer.playerKey) ?? null;
   const allRegularPlayers = filterPlayersByStage(allSheetPlayers, "regular");
   const allPlayoffPlayers = filterPlayersByStage(allSheetPlayers, "playoffs");
   const playerRegGames =
@@ -293,7 +295,8 @@ export async function PlayerStatsContent({
       ? "baron"
       : "scdl";
 
-  const leagueChamps = lp?.topChampions ?? [];
+  const leagueChamps =
+    fullSeasonPlayer?.topChampions ?? lp?.topChampions ?? [];
   const leaguePrioRanks = getPriorityPickRanks(
     leagueChamps,
     soloPlayer.masteryTop4,
@@ -388,31 +391,11 @@ export async function PlayerStatsContent({
                     <span>{soloPlayer.teamName}</span>
                   </div>
                 )}
-                <div className="flex flex-wrap items-center gap-2 font-bold text-[#f0c020]">
-                  <span>
-                    {leaguePrefix} {ctx.seasonName} •{" "}
-                    <span style={{ color: divTheme.accent_text_color }}>
-                      {soloPlayer.divisionName}
-                    </span>
+                <div className="font-bold text-[#f0c020]">
+                  {leaguePrefix} {ctx.seasonName} •{" "}
+                  <span style={{ color: divTheme.accent_text_color }}>
+                    {soloPlayer.divisionName}
                   </span>
-                  {lp && lp.games > 0 && (
-                    <span
-                      title={`Stats and Rankr Rating shown for ${
-                        statsStageBucket === "playoffs"
-                          ? "Playoffs"
-                          : "Regular Season"
-                      }`}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${
-                        statsStageBucket === "playoffs"
-                          ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
-                          : "bg-white/5 text-[#c7c5b8] border-white/15"
-                      }`}
-                    >
-                      {statsStageBucket === "playoffs"
-                        ? "Playoffs"
-                        : "Regular Season"}
-                    </span>
-                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
                   <span>
@@ -427,43 +410,65 @@ export async function PlayerStatsContent({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-center w-full sm:w-auto shrink-0">
-            <div className="xp-inset px-4 py-2.5 min-w-[110px]">
-              <div className="text-[11px] uppercase text-[#a6a89e]">
-                Role Rank
+          <div className="flex flex-col items-stretch sm:items-end gap-1.5 w-full sm:w-auto shrink-0">
+            {lp && lp.games > 0 && (
+              <div className="flex items-center justify-end">
+                <span
+                  title={`Stats, Role Rank, and Rankr Rating shown for ${
+                    statsStageBucket === "playoffs"
+                      ? "Playoffs"
+                      : "Regular Season"
+                  }`}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${
+                    statsStageBucket === "playoffs"
+                      ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
+                      : "bg-white/5 text-[#c7c5b8] border-white/15"
+                  }`}
+                >
+                  {statsStageBucket === "playoffs"
+                    ? "Playoffs Stats"
+                    : "Regular Season Stats"}
+                </span>
               </div>
-              <div
-                style={
-                  roleRank !== null
-                    ? { color: getRoleRankColor(roleRank, sameRoleDiv.length) }
-                    : undefined
-                }
-                className="text-xl sm:text-2xl font-black text-white"
-              >
-                {roleRank !== null
-                  ? `#${roleRank} ${
-                      soloPlayer.role === "jungle"
-                        ? "Jgl"
-                        : soloPlayer.role === "support"
-                        ? "Sup"
-                        : roleMeta.label
-                    }`
-                  : "—"}
+            )}
+            <div className="grid grid-cols-2 gap-2.5 text-center w-full sm:w-auto">
+              <div className="xp-inset px-4 py-2.5 min-w-[110px]">
+                <div className="text-[11px] uppercase text-[#a6a89e]">
+                  Role Rank
+                </div>
+                <div
+                  style={
+                    roleRank !== null
+                      ? { color: getRoleRankColor(roleRank, sameRoleDiv.length) }
+                      : undefined
+                  }
+                  className="text-xl sm:text-2xl font-black text-white"
+                >
+                  {roleRank !== null
+                    ? `#${roleRank} ${
+                        soloPlayer.role === "jungle"
+                          ? "Jgl"
+                          : soloPlayer.role === "support"
+                          ? "Sup"
+                          : roleMeta.label
+                      }`
+                    : "—"}
+                </div>
               </div>
-            </div>
-            <div className="xp-inset px-4 py-2.5 min-w-[110px]">
-              <div className="text-[11px] uppercase text-[#a6a89e]">
-                Rankr Rating
-              </div>
-              <div
-                style={
-                  roleRank !== null
-                    ? { color: getRoleRankColor(roleRank, sameRoleDiv.length) }
-                    : undefined
-                }
-                className="text-xl sm:text-2xl font-black text-white"
-              >
-                {lp && lp.games > 0 ? lp.leagueRating.toFixed(1) : "—"}
+              <div className="xp-inset px-4 py-2.5 min-w-[110px]">
+                <div className="text-[11px] uppercase text-[#a6a89e]">
+                  Rankr Rating
+                </div>
+                <div
+                  style={
+                    roleRank !== null
+                      ? { color: getRoleRankColor(roleRank, sameRoleDiv.length) }
+                      : undefined
+                  }
+                  className="text-xl sm:text-2xl font-black text-white"
+                >
+                  {lp && lp.games > 0 ? lp.leagueRating.toFixed(1) : "—"}
+                </div>
               </div>
             </div>
           </div>

@@ -838,44 +838,9 @@ export async function loadTeamScoutingData(
           anchorSdWeight: 0.35,
         }));
 
-  const stagePlayerByKey = new Map(divPlayers.map((p) => [p.playerKey, p]));
-  const stageSeries = seriesHistory.filter(
-    (s) => isPlayoffMatchLabel(s.roundLabel) === (statsStageBucket === "playoffs")
-  );
-  let stageGameWins = 0;
-  let stageGameTotal = 0;
-  let stageSeriesWins = 0;
-  let stageSeriesLosses = 0;
-  for (const s of stageSeries) {
-    const isA = s.teamA.toLowerCase() === teamNameLower;
-    const myW = isA ? s.teamAWins : s.teamBWins;
-    const oppW = isA ? s.teamBWins : s.teamAWins;
-    stageGameWins += myW;
-    stageGameTotal += myW + oppW;
-    if (myW > oppW) stageSeriesWins += 1;
-    else if (oppW > myW) stageSeriesLosses += 1;
-  }
-
-  const leagueTeam: AggregatedTeamStats | null = baseLeagueTeam
-    ? {
-        ...baseLeagueTeam,
-        games: stageGameTotal > 0 ? stageGameTotal : baseLeagueTeam.games,
-        wins: stageGameTotal > 0 ? stageGameWins : baseLeagueTeam.wins,
-        winRate:
-          stageGameTotal > 0
-            ? (stageGameWins / stageGameTotal) * 100
-            : baseLeagueTeam.winRate,
-        seriesWins:
-          stageSeries.length > 0 ? stageSeriesWins : baseLeagueTeam.seriesWins,
-        seriesLosses:
-          stageSeries.length > 0
-            ? stageSeriesLosses
-            : baseLeagueTeam.seriesLosses,
-        players: baseLeagueTeam.players.map(
-          (p) => stagePlayerByKey.get(p.playerKey) ?? { ...p, games: 0, wins: 0, losses: 0, leagueRating: 0 }
-        ),
-      }
-    : null;
+  // Keep full-season team scouting data (champions played, flex picks, and full Series/Games record),
+  // while roleRankByPlayerKey stays stage-bucketed to match each player's Role Rank.
+  const leagueTeam: AggregatedTeamStats | null = baseLeagueTeam;
 
   const roleRankByPlayerKey: Record<string, { rank: number; total: number }> =
     {};

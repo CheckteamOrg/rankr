@@ -330,31 +330,11 @@ export function TeamScoutingView({
               <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
                 {team.teamName}
               </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-[#f0c020]">
-                <span>
-                  {leaguePrefix} {seasonName} •{" "}
-                  <span style={{ color: divTheme.accent_text_color }}>
-                    {team.divisionName}
-                  </span>
+              <div className="mt-1 text-sm font-bold text-[#f0c020]">
+                {leaguePrefix} {seasonName} •{" "}
+                <span style={{ color: divTheme.accent_text_color }}>
+                  {team.divisionName}
                 </span>
-                {displayTeam.games > 0 && (
-                  <span
-                    title={`Team stats and role ranks shown for ${
-                      statsStageBucket === "playoffs"
-                        ? "Playoffs"
-                        : "Regular Season"
-                    }`}
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${
-                      statsStageBucket === "playoffs"
-                        ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
-                        : "bg-white/5 text-[#c7c5b8] border-white/15"
-                    }`}
-                  >
-                    {statsStageBucket === "playoffs"
-                      ? "Playoffs"
-                      : "Regular Season"}
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -477,6 +457,11 @@ export function TeamScoutingView({
                       </div>
                       {roleRank !== null && (
                         <span
+                          title={`#${roleRank.rank} of ${roleRank.total} (${
+                            statsStageBucket === "playoffs"
+                              ? "Playoffs"
+                              : "Regular Season"
+                          } Rankr Rating)`}
                           style={getRoleRankBadgeStyle(
                             roleRank.rank,
                             roleRank.total
