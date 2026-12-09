@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  Trophy,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
@@ -660,6 +661,10 @@ export function BroadcastStudioClient({
   const currentLaneFocus = activeChannel?.scene_config?.laneFocus ?? "all";
   const currentStandingsView =
     activeChannel?.scene_config?.standingsView ?? "table";
+  const currentStatsStage: "regular" | "playoffs" =
+    activeChannel?.scene_config?.statsStage ??
+    payload?.matchup?.statsStage ??
+    "regular";
   const isRankrBackdrop = activeChannel?.scene_config?.backdrop === "rankr";
   const canManageSharingAndLock = Boolean(
     !demoMode &&
@@ -1550,59 +1555,110 @@ export function BroadcastStudioClient({
                       ))}
                     </div>
 
-                    {/* Positional Spotlight Pills */}
-                    <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-bold text-[#a6a89e] mr-1">
-                        Spotlights:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void patchChannel({
-                            activeScene: "lanes",
-                            sceneConfig: { laneFocus: "all" },
-                          })
-                        }
-                        className={`xp-btn text-[11px] px-2 py-1 ${
-                          activeChannel.active_scene === "lanes" &&
-                          currentLaneFocus === "all"
-                            ? "xp-btn-primary"
-                            : ""
-                        }`}
-                      >
-                        All 5
-                      </button>
-                      {LEAGUE_ROLES.map((r, idx) => {
-                        const hotkeys = ["Q", "W", "E", "R", "T"];
-                        const active =
-                          activeChannel.active_scene === "lanes" &&
-                          currentLaneFocus === r.key;
-                        return (
-                          <button
-                            key={r.key}
-                            type="button"
-                            onClick={() =>
-                              void patchChannel({
-                                activeScene: "lanes",
-                                sceneConfig: { laneFocus: r.key as LeagueRole },
-                              })
-                            }
-                            className={`xp-btn text-[11px] px-2 py-1 ${
-                              active ? "xp-btn-primary" : ""
-                            }`}
+                    {/* Positional Spotlight Pills + Stats Bucket Toggle */}
+                    <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-bold text-[#a6a89e] mr-1">
+                          Spotlights:
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void patchChannel({
+                              activeScene: "lanes",
+                              sceneConfig: { laneFocus: "all" },
+                            })
+                          }
+                          className={`xp-btn text-[11px] px-2 py-1 ${
+                            activeChannel.active_scene === "lanes" &&
+                            currentLaneFocus === "all"
+                              ? "xp-btn-primary"
+                              : ""
+                          }`}
+                        >
+                          All 5
+                        </button>
+                        {LEAGUE_ROLES.map((r, idx) => {
+                          const hotkeys = ["Q", "W", "E", "R", "T"];
+                          const active =
+                            activeChannel.active_scene === "lanes" &&
+                            currentLaneFocus === r.key;
+                          return (
+                            <button
+                              key={r.key}
+                              type="button"
+                              onClick={() =>
+                                void patchChannel({
+                                  activeScene: "lanes",
+                                  sceneConfig: { laneFocus: r.key as LeagueRole },
+                                })
+                              }
+                              className={`xp-btn text-[11px] px-2 py-1 ${
+                                active ? "xp-btn-primary" : ""
+                              }`}
+                            >
+                              <img
+                                src={r.icon}
+                                alt={r.label}
+                                className="w-3.5 h-3.5 object-contain"
+                              />
+                              <span>{r.label}</span>
+                              <span className="text-[10px] text-[#a6a89e] font-mono">
+                                [{hotkeys[idx]}]
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {payload?.matchupPlayoffs && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-bold text-[#a6a89e]">
+                            Stats:
+                          </span>
+                          <div
+                            className="xp-seg inline-flex"
+                            role="tablist"
+                            aria-label="Broadcast stats bucket"
                           >
-                            <img
-                              src={r.icon}
-                              alt={r.label}
-                              className="w-3.5 h-3.5 object-contain"
-                            />
-                            <span>{r.label}</span>
-                            <span className="text-[10px] text-[#a6a89e] font-mono">
-                              [{hotkeys[idx]}]
-                            </span>
-                          </button>
-                        );
-                      })}
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={currentStatsStage === "regular"}
+                              onClick={() =>
+                                void patchChannel({
+                                  sceneConfig: { statsStage: "regular" },
+                                })
+                              }
+                              className={`xp-seg-item ${
+                                currentStatsStage === "regular"
+                                  ? "xp-seg-active"
+                                  : ""
+                              }`}
+                            >
+                              Season
+                            </button>
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={currentStatsStage === "playoffs"}
+                              onClick={() =>
+                                void patchChannel({
+                                  sceneConfig: { statsStage: "playoffs" },
+                                })
+                              }
+                              className={`xp-seg-item ${
+                                currentStatsStage === "playoffs"
+                                  ? "xp-seg-active"
+                                  : ""
+                              }`}
+                            >
+                              <Trophy className="w-3 h-3 shrink-0" />
+                              Playoffs
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

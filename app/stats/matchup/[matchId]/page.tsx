@@ -58,6 +58,8 @@ export default async function ScheduledMatchupPage({
       selectedDivisionId={data.selectedDivisionId}
       teamOptions={data.teamOptions}
       breakdown={data.breakdown}
+      breakdownRegular={data.breakdownRegular}
+      breakdownPlayoffs={data.breakdownPlayoffs}
       selectedTeamAId={data.selectedTeamAId}
       selectedTeamBId={data.selectedTeamBId}
       scheduledMatchId={data.scheduledMatchId}

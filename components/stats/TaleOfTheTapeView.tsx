@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -75,6 +75,8 @@ interface TaleOfTheTapeViewProps {
   selectedDivisionId: string;
   teamOptions: MatchupTeamOption[];
   breakdown: MatchupBreakdown | null;
+  breakdownRegular?: MatchupBreakdown | null;
+  breakdownPlayoffs?: MatchupBreakdown | null;
   selectedTeamAId: string;
   selectedTeamBId: string;
   scheduledMatchId?: string | null;
@@ -286,7 +288,9 @@ export function TaleOfTheTapeView({
   divisionOptions,
   selectedDivisionId,
   teamOptions,
-  breakdown,
+  breakdown: initialBreakdown,
+  breakdownRegular = null,
+  breakdownPlayoffs = null,
   selectedTeamAId,
   selectedTeamBId,
   scheduledMatchId = null,
@@ -294,6 +298,21 @@ export function TaleOfTheTapeView({
   upcomingScheduledMatch = null,
 }: TaleOfTheTapeViewProps) {
   const router = useRouter();
+  const [stageBucket, setStageBucket] = useState<"regular" | "playoffs">(
+    initialBreakdown?.statsStage ?? "regular"
+  );
+
+  useEffect(() => {
+    setStageBucket(initialBreakdown?.statsStage ?? "regular");
+  }, [selectedTeamAId, selectedTeamBId, initialBreakdown?.statsStage]);
+
+  const hasBothStages = Boolean(breakdownRegular && breakdownPlayoffs);
+  const breakdown =
+    stageBucket === "playoffs" && breakdownPlayoffs
+      ? breakdownPlayoffs
+      : stageBucket === "regular" && breakdownRegular
+      ? breakdownRegular
+      : initialBreakdown;
 
   const divTheme = resolveDivisionTheme(divisionThemeKey, divisionThemes);
   const leaguePrefix = deriveLeaguePrefix(leagueName);
@@ -381,6 +400,37 @@ export function TaleOfTheTapeView({
         </Link>
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-w-full">
+          {hasBothStages && (
+            <div
+              className="xp-seg inline-flex shrink-0"
+              role="tablist"
+              aria-label="Matchup stats stage"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stageBucket === "regular"}
+                onClick={() => setStageBucket("regular")}
+                className={`xp-seg-item ${
+                  stageBucket === "regular" ? "xp-seg-active" : ""
+                }`}
+              >
+                Season
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={stageBucket === "playoffs"}
+                onClick={() => setStageBucket("playoffs")}
+                className={`xp-seg-item ${
+                  stageBucket === "playoffs" ? "xp-seg-active" : ""
+                }`}
+              >
+                <Trophy className="w-3 h-3 shrink-0" />
+                Playoffs
+              </button>
+            </div>
+          )}
           {divisionOptions.length > 1 && (
             <select
               aria-label="Division"

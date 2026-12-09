@@ -40,6 +40,8 @@ export interface BroadcastOverlayPayload {
   divisionLogoUrl: string | null;
   theme: DivisionTheme;
   matchup: MatchupBreakdown | null;
+  matchupRegular?: MatchupBreakdown | null;
+  matchupPlayoffs?: MatchupBreakdown | null;
   standings: BroadcastStandingRow[];
   playoffBracket: DivisionPlayoffBracket | null;
   playoffSeries: PlayoffSeriesMatchup[];
@@ -101,7 +103,7 @@ export async function loadBroadcastPayload(params: {
   const leagueTeams = sheetSummary?.teams ?? [];
   const leaguePlayers = sheetSummary?.players ?? [];
 
-  const matchup =
+  const matchupRegular =
     teamA && teamB && teamA.teamId !== teamB.teamId
       ? buildMatchupBreakdown({
           teamA,
@@ -112,8 +114,37 @@ export async function loadBroadcastPayload(params: {
           allSeries,
           roundLabel: params.roundLabel ?? null,
           bestOf: params.bestOf ?? null,
+          statsStage: "regular",
+          frozenRatings: sheetSummary?.frozenRatings,
         })
       : null;
+
+  const matchupPlayoffs =
+    teamA &&
+    teamB &&
+    teamA.teamId !== teamB.teamId &&
+    matchupRegular?.hasPlayoffStats
+      ? buildMatchupBreakdown({
+          teamA,
+          teamB,
+          leagueTeams,
+          leaguePlayers,
+          allSoloPlayers: ctx.players,
+          allSeries,
+          roundLabel: params.roundLabel ?? null,
+          bestOf: params.bestOf ?? null,
+          statsStage: "playoffs",
+          frozenRatings: sheetSummary?.frozenRatings,
+        })
+      : null;
+
+  const matchup =
+    matchupPlayoffs &&
+    matchupRegular &&
+    matchupRegular.teamA.playoffGames > 0 &&
+    matchupRegular.teamB.playoffGames > 0
+      ? matchupPlayoffs
+      : matchupRegular;
 
   // Division standings
   const divLeagueTeams = leagueTeams.filter(
@@ -162,6 +193,8 @@ export async function loadBroadcastPayload(params: {
     divisionLogoUrl: divObj?.logo_url ?? null,
     theme,
     matchup,
+    matchupRegular,
+    matchupPlayoffs,
     standings,
     playoffBracket,
     playoffSeries,

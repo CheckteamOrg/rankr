@@ -196,6 +196,7 @@ export async function PATCH(request: Request) {
     sceneConfig?: {
       laneFocus?: string;
       standingsView?: string;
+      statsStage?: string;
       backdrop?: string;
       subbedOut?: string[];
     };
@@ -313,6 +314,12 @@ export async function PATCH(request: Request) {
       body.sceneConfig.standingsView === "bracket"
     ) {
       nextConfig.standingsView = body.sceneConfig.standingsView;
+    }
+    if (
+      body.sceneConfig.statsStage === "regular" ||
+      body.sceneConfig.statsStage === "playoffs"
+    ) {
+      nextConfig.statsStage = body.sceneConfig.statsStage;
     }
     if (
       body.sceneConfig.backdrop === "transparent" ||

@@ -437,6 +437,7 @@ export type BroadcastScene =
 export interface BroadcastSceneConfig {
   laneFocus?: "all" | "top" | "jungle" | "mid" | "bot" | "support";
   standingsView?: "table" | "bracket";
+  statsStage?: "regular" | "playoffs";
   backdrop?: "transparent" | "rankr";
   subbedOut?: string[];
 }

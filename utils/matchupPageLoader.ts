@@ -249,6 +249,8 @@ export interface LoadedMatchupPageData {
   selectedDivisionId: string;
   teamOptions: MatchupTeamOption[];
   breakdown: MatchupBreakdown | null;
+  breakdownRegular: MatchupBreakdown | null;
+  breakdownPlayoffs: MatchupBreakdown | null;
   selectedTeamAId: string;
   selectedTeamBId: string;
   scheduledMatchId: string | null;
@@ -296,6 +298,8 @@ export async function loadMatchupPageData(
       selectedDivisionId: "",
       teamOptions: [],
       breakdown: null,
+      breakdownRegular: null,
+      breakdownPlayoffs: null,
       selectedTeamAId: "",
       selectedTeamBId: "",
       scheduledMatchId: null,
@@ -426,7 +430,7 @@ export async function loadMatchupPageData(
       targetSeries && targetSeries.games.length > 1 ? "game1" : "bo1";
   }
 
-  const breakdown =
+  const breakdownRegular =
     teamA && teamB && teamA.teamId !== teamB.teamId
       ? buildMatchupBreakdown({
           teamA,
@@ -439,8 +443,39 @@ export async function loadMatchupPageData(
           roundLabel,
           bestOf,
           sideMode,
+          statsStage: "regular",
+          frozenRatings: sheetSummary?.frozenRatings,
         })
       : null;
+
+  const breakdownPlayoffs =
+    teamA &&
+    teamB &&
+    teamA.teamId !== teamB.teamId &&
+    breakdownRegular?.hasPlayoffStats
+      ? buildMatchupBreakdown({
+          teamA,
+          teamB,
+          leagueTeams: sheetSummary?.teams ?? [],
+          leaguePlayers: sheetSummary?.players ?? [],
+          allSoloPlayers: ctx.players,
+          allSeries,
+          beforeSeriesKey: cleanBeforeSeries || null,
+          roundLabel,
+          bestOf,
+          sideMode,
+          statsStage: "playoffs",
+          frozenRatings: sheetSummary?.frozenRatings,
+        })
+      : null;
+
+  const breakdown =
+    breakdownPlayoffs &&
+    breakdownRegular &&
+    breakdownRegular.teamA.playoffGames > 0 &&
+    breakdownRegular.teamB.playoffGames > 0
+      ? breakdownPlayoffs
+      : breakdownRegular;
 
   const divisionOptions: MatchupDivisionOption[] = ctx.divisions.map((d) => ({
     id: d.id,
@@ -469,6 +504,8 @@ export async function loadMatchupPageData(
     selectedDivisionId: activeDiv?.id ?? "",
     teamOptions,
     breakdown,
+    breakdownRegular,
+    breakdownPlayoffs,
     selectedTeamAId: teamAId,
     selectedTeamBId: teamBId,
     scheduledMatchId: matchRow ? matchRow.id : null,

@@ -530,6 +530,7 @@ export function LiveOverlayCanvas({
   const incomingLaneFocus = channel.scene_config?.laneFocus ?? "all";
   const incomingStandingsView =
     channel.scene_config?.standingsView ?? "table";
+  const incomingStatsStage = channel.scene_config?.statsStage;
   const isRankrBackdrop =
     !disableInnerBackdrop && channel.scene_config?.backdrop === "rankr";
   const subbedOutSet = new Set(channel.scene_config?.subbedOut ?? []);
@@ -544,6 +545,9 @@ export function LiveOverlayCanvas({
   const [renderedStandingsView, setRenderedStandingsView] = useState<string>(
     incomingStandingsView
   );
+  const [renderedStatsStage, setRenderedStatsStage] = useState<
+    "regular" | "playoffs" | undefined
+  >(incomingStatsStage);
   const [isExiting, setIsExiting] = useState(false);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -558,6 +562,7 @@ export function LiveOverlayCanvas({
       setRenderedScene(incomingScene);
       setRenderedLaneFocus(incomingLaneFocus);
       setRenderedStandingsView(incomingStandingsView);
+      setRenderedStatsStage(incomingStatsStage);
       return;
     }
 
@@ -580,6 +585,7 @@ export function LiveOverlayCanvas({
     incomingScene,
     incomingLaneFocus,
     incomingStandingsView,
+    incomingStatsStage,
     payload,
     renderedScene,
   ]);
@@ -599,9 +605,21 @@ export function LiveOverlayCanvas({
     seasonName,
     divisionName,
     divisionLogoUrl,
-    matchup,
+    matchup: defaultMatchup,
+    matchupRegular,
+    matchupPlayoffs,
     standings,
   } = payload;
+  const activeStatsStage: "regular" | "playoffs" =
+    renderedStatsStage ?? (defaultMatchup?.statsStage ?? "regular");
+  const matchup =
+    activeStatsStage === "playoffs" && matchupPlayoffs
+      ? matchupPlayoffs
+      : activeStatsStage === "regular" && matchupRegular
+      ? matchupRegular
+      : defaultMatchup;
+  const showStatsStageIndicator =
+    Boolean(matchupPlayoffs) && (scene === "overview" || scene === "lanes");
   const gradients = getThemeGradients(theme);
   const leaguePrefix = deriveLeaguePrefix(leagueName);
   const roundLabel = channel.round_label || matchup?.roundLabel || null;
@@ -613,7 +631,15 @@ export function LiveOverlayCanvas({
   ]
     .filter(Boolean)
     .join(" • ");
-  const roundBoLine = [roundLabel, bestOf ? `Bo${bestOf}` : null]
+  const roundBoLine = [
+    roundLabel,
+    bestOf ? `Bo${bestOf}` : null,
+    showStatsStageIndicator
+      ? matchup?.statsStage === "playoffs"
+        ? "PLAYOFF STATS"
+        : "SEASON STATS"
+      : null,
+  ]
     .filter(Boolean)
     .join(" • ");
 

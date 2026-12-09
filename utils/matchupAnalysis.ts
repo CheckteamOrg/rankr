@@ -1,11 +1,15 @@
 import { LEAGUE_ROLES, getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { ROLE_EXPORT_COLUMNS } from "@/utils/roleStatColumns";
 import {
+  applyFrozenRatings,
   computeRoleNormalizedRatings,
+  filterPlayersByStage,
   formatMinutesSeconds,
   getRoleFilteredSoloChampions,
+  isPlayoffMatchLabel,
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
+  type FrozenRatingsMatrix,
   type OffroleStatus,
 } from "@/utils/riotStatsAggregation";
 import type { ScdlGameDetail, ScdlSeriesDetail } from "@/utils/leagueStats";
@@ -44,6 +48,14 @@ export interface MatchupTeamSummary {
   conversionGames: number;
   avgKillsPerWin: number | null;
   avgDragonsPerWin: number | null;
+  lateGames: number;
+  lateWins: number;
+  combinedKillsPerMin: number | null;
+  uniqueChamps: number;
+  playoffGames: number;
+  playoffWins: number;
+  playoffSeriesWins: number;
+  playoffSeriesLosses: number;
 }
 
 export interface MatchupRoleStat {
@@ -157,6 +169,8 @@ export interface MatchupBreakdown {
   roundLabel: string | null;
   bestOf: number | null;
   sideMode: MatchupSideMode;
+  statsStage: "regular" | "playoffs";
+  hasPlayoffStats: boolean;
 }
 
 function normalizeTeamName(name: string): string {
@@ -164,11 +178,17 @@ function normalizeTeamName(name: string): string {
 }
 
 function roundOrderRank(label: string): number {
+  if (isPlayoffMatchLabel(label)) {
+    if (/quarter/i.test(label)) return 1001;
+    if (/semi/i.test(label)) return 1002;
+    if (/third|3rd/i.test(label)) return 1003;
+    if (/final/i.test(label)) return 1004;
+    const pm = label.match(/round\s*(\d+)/i);
+    if (pm) return 1000 + Number(pm[1]);
+    return 1005;
+  }
   const m = label.match(/round\s*(\d+)/i);
   if (m) return Number(m[1]);
-  if (/quarter/i.test(label)) return 1001;
-  if (/semi/i.test(label)) return 1002;
-  if (/final/i.test(label)) return 1003;
   return 999;
 }
 
@@ -337,16 +357,79 @@ function computeTeamMacroSummary(
   baseTeam: AggregatedTeamStats,
   leagueTeam: AggregatedTeamStats | null,
   seriesList: ScdlSeriesDetail[],
-  isSnapshot: boolean
+  isSnapshot: boolean,
+  stageFilter?: "regular" | "playoffs"
 ): MatchupTeamSummary {
   const norm = normalizeTeamName(baseTeam.teamName);
-  const teamSeries = seriesList.filter(
-    (s) =>
-      normalizeTeamName(s.teamA) === norm || normalizeTeamName(s.teamB) === norm
-  );
+  const teamSeries = seriesList
+    .filter(
+      (s) =>
+        normalizeTeamName(s.teamA) === norm ||
+        normalizeTeamName(s.teamB) === norm
+    )
+    .sort((a, b) => roundOrderRank(a.roundLabel) - roundOrderRank(b.roundLabel));
+
+  // Overall chronological record, streak, champion breadth, late-game & playoff form across ALL series
+  let overallGames = 0;
+  let overallWins = 0;
+  let seriesWins = 0;
+  let seriesLosses = 0;
+  let streak = 0;
+  let lateGames = 0;
+  let lateWins = 0;
+  let playoffGames = 0;
+  let playoffWins = 0;
+  let playoffSeriesWins = 0;
+  let playoffSeriesLosses = 0;
+  const uniqueChampSet = new Set<string>();
+
+  for (const s of teamSeries) {
+    const isTeamA = normalizeTeamName(s.teamA) === norm;
+    const isPo = isPlayoffMatchLabel(s.roundLabel);
+    const mySeriesWins = isTeamA ? s.teamAWins : s.teamBWins;
+    const oppSeriesWins = isTeamA ? s.teamBWins : s.teamAWins;
+    if (mySeriesWins > oppSeriesWins) {
+      seriesWins += 1;
+      streak = streak >= 0 ? streak + 1 : 1;
+      if (isPo) playoffSeriesWins += 1;
+    } else if (oppSeriesWins > mySeriesWins) {
+      seriesLosses += 1;
+      streak = streak <= 0 ? streak - 1 : -1;
+      if (isPo) playoffSeriesLosses += 1;
+    }
+
+    for (const g of s.games) {
+      const isBlue = normalizeTeamName(g.blueTeam) === norm;
+      const isRed = normalizeTeamName(g.redTeam) === norm;
+      if (!isBlue && !isRed) continue;
+      const won = normalizeTeamName(g.winnerTeam) === norm;
+      overallGames += 1;
+      if (won) overallWins += 1;
+      if (isPo) {
+        playoffGames += 1;
+        if (won) playoffWins += 1;
+      }
+      if (g.gameDuration >= 35 * 60) {
+        lateGames += 1;
+        if (won) lateWins += 1;
+      }
+      for (const r of g.players) {
+        if (normalizeTeamName(r.teamName) === norm && r.champion) {
+          uniqueChampSet.add(r.champion.trim().toLowerCase());
+        }
+      }
+    }
+  }
+
+  // Stage-scoped series for Team Profile comparison bars (zero dual-bucket mixing)
+  const stageSeries = stageFilter
+    ? teamSeries.filter(
+        (s) => isPlayoffMatchLabel(s.roundLabel) === (stageFilter === "playoffs")
+      )
+    : teamSeries;
+  const macroSeries = stageSeries.length > 0 ? stageSeries : teamSeries;
 
   let games = 0;
-  let wins = 0;
   let blueGames = 0;
   let blueWins = 0;
   let redGames = 0;
@@ -361,6 +444,7 @@ function computeTeamMacroSummary(
   let dragonsSum = 0;
   let baronsSum = 0;
   let killDiffSum = 0;
+  let combinedKillsSum = 0;
   let visionSum = 0;
   let visionSec = 0;
   let comebackGames = 0;
@@ -370,22 +454,8 @@ function computeTeamMacroSummary(
   let winGames = 0;
   let winKillsSum = 0;
   let winDragonsSum = 0;
-  let seriesWins = 0;
-  let seriesLosses = 0;
-  let streak = 0;
 
-  for (const s of teamSeries) {
-    const isTeamA = normalizeTeamName(s.teamA) === norm;
-    const mySeriesWins = isTeamA ? s.teamAWins : s.teamBWins;
-    const oppSeriesWins = isTeamA ? s.teamBWins : s.teamAWins;
-    if (mySeriesWins > oppSeriesWins) {
-      seriesWins += 1;
-      streak = streak >= 0 ? streak + 1 : 1;
-    } else if (oppSeriesWins > mySeriesWins) {
-      seriesLosses += 1;
-      streak = streak <= 0 ? streak - 1 : -1;
-    }
-
+  for (const s of macroSeries) {
     for (const g of s.games) {
       const isBlue = normalizeTeamName(g.blueTeam) === norm;
       const isRed = normalizeTeamName(g.redTeam) === norm;
@@ -393,7 +463,6 @@ function computeTeamMacroSummary(
       const won = normalizeTeamName(g.winnerTeam) === norm;
       games += 1;
       if (won) {
-        wins += 1;
         winGames += 1;
         winKillsSum += isBlue ? g.blueKills : g.redKills;
         winDragonsSum += isBlue ? g.blueDragons : g.redDragons;
@@ -409,6 +478,7 @@ function computeTeamMacroSummary(
       dragonsSum += isBlue ? g.blueDragons : g.redDragons;
       baronsSum += isBlue ? g.blueBarons : g.redBarons;
       killDiffSum += isBlue ? g.blueKills - g.redKills : g.redKills - g.blueKills;
+      combinedKillsSum += g.blueKills + g.redKills;
 
       const sideRows = g.players.filter(
         (r) => normalizeTeamName(r.teamName) === norm
@@ -449,16 +519,16 @@ function computeTeamMacroSummary(
     }
   }
 
-  const useLeague = !isSnapshot && leagueTeam;
-  const resolvedGames = useLeague ? leagueTeam.games : games;
-  const resolvedWins = useLeague ? leagueTeam.wins : wins;
-  const resolvedSeriesWins = useLeague
+  const fallbackLeague = !isSnapshot && teamSeries.length === 0 && leagueTeam;
+  const resolvedGames = fallbackLeague ? leagueTeam.games : overallGames;
+  const resolvedWins = fallbackLeague ? leagueTeam.wins : overallWins;
+  const resolvedSeriesWins = fallbackLeague
     ? leagueTeam.seriesWins ?? seriesWins
     : seriesWins;
-  const resolvedSeriesLosses = useLeague
+  const resolvedSeriesLosses = fallbackLeague
     ? leagueTeam.seriesLosses ?? seriesLosses
     : seriesLosses;
-  const resolvedStreak = useLeague
+  const resolvedStreak = fallbackLeague
     ? leagueTeam.seriesStreak ?? streak
     : streak;
 
@@ -476,10 +546,10 @@ function computeTeamMacroSummary(
     games: resolvedGames,
     winRate: resolvedGames > 0 ? (resolvedWins / resolvedGames) * 100 : 0,
     seriesStreak: resolvedStreak,
-    blueGames: useLeague ? leagueTeam.blueGames : blueGames,
-    blueWins: useLeague ? leagueTeam.blueWins : blueWins,
-    redGames: useLeague ? leagueTeam.redGames : redGames,
-    redWins: useLeague ? leagueTeam.redWins : redWins,
+    blueGames: fallbackLeague ? leagueTeam.blueGames : blueGames,
+    blueWins: fallbackLeague ? leagueTeam.blueWins : blueWins,
+    redGames: fallbackLeague ? leagueTeam.redGames : redGames,
+    redWins: fallbackLeague ? leagueTeam.redWins : redWins,
     avgGameMinutes: games > 0 ? totalSec / 60 / games : 0,
     avgTeamGd15: gd15Games > 0 ? gd15Sum / gd15Games : null,
     firstBloodPct: fbGames > 0 ? (fbCount / fbGames) * 100 : null,
@@ -498,6 +568,14 @@ function computeTeamMacroSummary(
     conversionGames,
     avgKillsPerWin: winGames > 0 ? winKillsSum / winGames : null,
     avgDragonsPerWin: winGames > 0 ? winDragonsSum / winGames : null,
+    lateGames,
+    lateWins,
+    combinedKillsPerMin: totalSec > 0 ? combinedKillsSum / (totalSec / 60) : null,
+    uniqueChamps: uniqueChampSet.size,
+    playoffGames,
+    playoffWins,
+    playoffSeriesWins,
+    playoffSeriesLosses,
   };
 }
 
@@ -602,6 +680,8 @@ export function buildMatchupBreakdown(params: {
   roundLabel?: string | null;
   bestOf?: number | null;
   sideMode?: MatchupSideMode;
+  statsStage?: "regular" | "playoffs";
+  frozenRatings?: FrozenRatingsMatrix;
 }): MatchupBreakdown {
   const {
     teamA: soloTeamA,
@@ -614,6 +694,8 @@ export function buildMatchupBreakdown(params: {
     roundLabel = null,
     bestOf = null,
     sideMode = "bo1",
+    statsStage,
+    frozenRatings,
   } = params;
 
   let activeSeries = allSeries;
@@ -648,20 +730,69 @@ export function buildMatchupBreakdown(params: {
       )
     : leaguePlayers;
 
-  // Role-normalized ratings scoped to the division
+  // Stage-scoped role-normalized ratings (eliminates dual-bucket mixing while preserving full-season scouting pools)
   const divisionId = soloTeamA.divisionId || soloTeamB.divisionId;
-  const ratedDivPlayers = computeRoleNormalizedRatings(
-    effectiveLeaguePlayers.filter(
-      (p) => (!divisionId || p.divisionId === divisionId) && p.games > 0
-    ),
-    {
-      anchorPool: effectiveLeaguePlayers.filter((p) => p.games > 0),
-      anchorMeanWeight: 0.25,
-      anchorSdWeight: 0.35,
-    }
+  const allRegularPlayers = filterPlayersByStage(effectiveLeaguePlayers, "regular");
+  const allPlayoffPlayers = filterPlayersByStage(effectiveLeaguePlayers, "playoffs");
+  const divRegularPlayers = allRegularPlayers.filter(
+    (p) => (!divisionId || p.divisionId === divisionId) && p.games > 0
   );
+  const divPlayoffPlayers = allPlayoffPlayers.filter(
+    (p) => (!divisionId || p.divisionId === divisionId) && p.games > 0
+  );
+
+  const teamAHasPo = divPlayoffPlayers.some(
+    (p) => p.teamId === soloTeamA.teamId && p.games > 0
+  );
+  const teamBHasPo = divPlayoffPlayers.some(
+    (p) => p.teamId === soloTeamB.teamId && p.games > 0
+  );
+  const hasPlayoffStats =
+    divPlayoffPlayers.length > 0 && (teamAHasPo || teamBHasPo);
+
+  const resolvedStage: "regular" | "playoffs" =
+    statsStage === "playoffs"
+      ? hasPlayoffStats
+        ? "playoffs"
+        : "regular"
+      : statsStage === "regular"
+      ? "regular"
+      : teamAHasPo && teamBHasPo && divPlayoffPlayers.length > 0
+      ? "playoffs"
+      : "regular";
+
+  const targetDivPool =
+    resolvedStage === "playoffs" ? divPlayoffPlayers : divRegularPlayers;
+  const frozenDivRated =
+    !isPreMatchSnapshot && frozenRatings
+      ? applyFrozenRatings(
+          targetDivPool,
+          frozenRatings,
+          divisionId || "all",
+          resolvedStage,
+          false
+        )
+      : null;
+
+  const ratedDivPlayers =
+    frozenDivRated ??
+    (resolvedStage === "playoffs"
+      ? computeRoleNormalizedRatings(divPlayoffPlayers, {
+          anchorPool: divRegularPlayers,
+          anchorMeanWeight: 0.6,
+          anchorSdWeight: 0.6,
+        })
+      : computeRoleNormalizedRatings(divRegularPlayers, {
+          anchorPool: allRegularPlayers.filter((p) => p.games > 0),
+          anchorMeanWeight: 0.25,
+          anchorSdWeight: 0.35,
+        }));
+
   const leaguePlayerByKey = new Map(
     ratedDivPlayers.map((p) => [p.playerKey, p])
+  );
+  const fullSeasonPlayerByKey = new Map(
+    effectiveLeaguePlayers.map((p) => [p.playerKey, p])
   );
 
   // Role ranks within division (tie-aware) + per-stat role ranks
@@ -714,13 +845,15 @@ export function buildMatchupBreakdown(params: {
     soloTeamA,
     leagueTeamA,
     activeSeries,
-    isPreMatchSnapshot
+    isPreMatchSnapshot,
+    resolvedStage
   );
   const summaryB = computeTeamMacroSummary(
     soloTeamB,
     leagueTeamB,
     activeSeries,
-    isPreMatchSnapshot
+    isPreMatchSnapshot,
+    resolvedStage
   );
 
   // Head-to-Head
@@ -787,7 +920,8 @@ export function buildMatchupBreakdown(params: {
 
     const topChampions: MatchupLanePlayer["topChampions"] = [];
     const seen = new Set<string>();
-    for (const c of (lp?.topChampions ?? []).slice(0, 3)) {
+    const fullLp = fullSeasonPlayerByKey.get(soloP.playerKey) ?? lp;
+    for (const c of (fullLp?.topChampions ?? []).slice(0, 3)) {
       seen.add(c.name.toLowerCase());
       topChampions.push({
         name: c.name,
@@ -870,8 +1004,8 @@ export function buildMatchupBreakdown(params: {
     soloTeamB.teamName,
     activeSeries
   ).r12Picks;
-  const poolA = collectTeamChampPool(soloTeamA, leaguePlayerByKey);
-  const poolB = collectTeamChampPool(soloTeamB, leaguePlayerByKey);
+  const poolA = collectTeamChampPool(soloTeamA, fullSeasonPlayerByKey);
+  const poolB = collectTeamChampPool(soloTeamB, fullSeasonPlayerByKey);
 
   const contestedChampions: MatchupContestedPick[] = [];
   for (const [champ, playersA] of poolA.entries()) {
@@ -904,8 +1038,13 @@ export function buildMatchupBreakdown(params: {
     .sort((a, b) => b.players.length - a.players.length || a.name.localeCompare(b.name))
     .slice(0, 6);
 
-  // Major Key Alerts (max 4 concise, celebratory/tactical bullets)
-  const majorKeyAlerts: MajorKeyAlert[] = [];
+  // Major Key Alerts (priority-scored Runback-inspired callouts, max 4 distinct categories)
+  interface ScoredAlert {
+    category: string;
+    score: number;
+    alert: MajorKeyAlert;
+  }
+  const candidates: ScoredAlert[] = [];
 
   // 1. Headliner Lane Clash (closest top-half clash)
   const isTopHalf = (p: MatchupLanePlayer | null): p is MatchupLanePlayer =>
@@ -941,16 +1080,85 @@ export function buildMatchupBreakdown(params: {
     const pB = hl.playerB!;
     const rankStrA = pA.roleRank ? `#${pA.roleRank} ` : "";
     const rankStrB = pB.roleRank ? `#${pB.roleRank} ` : "";
-    majorKeyAlerts.push({
-      tag: "Headliner",
-      text: `${hl.roleLabel} Lane Clash: ${rankStrA}${pA.displayName} (${pA.leagueRating.toFixed(
-        1
-      )}) vs ${rankStrB}${pB.displayName} (${pB.leagueRating.toFixed(1)}).`,
+    candidates.push({
+      category: "headliner",
+      score: 100,
+      alert: {
+        tag: "Headliner",
+        text: `${hl.roleLabel} Lane Clash: ${rankStrA}${pA.displayName} (${pA.leagueRating.toFixed(
+          1
+        )}) vs ${rankStrB}${pB.displayName} (${pB.leagueRating.toFixed(1)}).`,
+      },
     });
   }
 
-  // 2. Early Tempo vs. Scaling
+  // 2. Rematch (prior H2H)
+  if (h2hSeries.length > 0) {
+    const last = h2hSeries[h2hSeries.length - 1];
+    candidates.push({
+      category: "rematch",
+      score: 92,
+      alert: {
+        tag: "Rematch",
+        text: `${last.winnerTeamName ?? "Teams"} took ${last.roundLabel} (${last.scoreLabel}).`,
+      },
+    });
+  }
+
+  // 3. Momentum (chronological win streak across Regular + Playoffs)
+  const hotTeam =
+    summaryA.seriesStreak >= 2 && summaryA.seriesStreak >= summaryB.seriesStreak
+      ? summaryA
+      : summaryB.seriesStreak >= 2
+      ? summaryB
+      : null;
+  if (hotTeam) {
+    candidates.push({
+      category: "momentum",
+      score: 80 + Math.min(12, hotTeam.seriesStreak * 2),
+      alert: {
+        tag: "Momentum",
+        text: `${hotTeam.teamName} enters on a ${hotTeam.seriesStreak}-match win streak.`,
+      },
+    });
+  }
+
+  // 4. Playoff Form (unbeaten in Playoffs)
+  const unbeatenPo = [summaryA, summaryB]
+    .filter((s) => s.playoffGames >= 2 && s.playoffWins === s.playoffGames)
+    .sort((a, b) => b.playoffGames - a.playoffGames);
+  if (unbeatenPo[0]) {
+    const t = unbeatenPo[0];
+    candidates.push({
+      category: "playoff_form",
+      score: 84,
+      alert: {
+        tag: "Playoff Form",
+        text: `${t.teamName} enters unbeaten in Playoffs (${t.playoffWins}–0).`,
+      },
+    });
+  }
+
+  // 5. Early Collision (both teams dominant @15) / Early Tempo / Pace Clash
   if (
+    summaryA.avgTeamGd15 !== null &&
+    summaryB.avgTeamGd15 !== null &&
+    summaryA.avgTeamGd15 >= 600 &&
+    summaryB.avgTeamGd15 >= 600 &&
+    Math.abs(summaryA.avgTeamGd15 - summaryB.avgTeamGd15) < 600
+  ) {
+    const gdA = Math.round(summaryA.avgTeamGd15);
+    const gdB = Math.round(summaryB.avgTeamGd15);
+    const floorVal = Math.floor(Math.min(gdA, gdB) / 100) * 100;
+    candidates.push({
+      category: "tempo",
+      score: 82,
+      alert: {
+        tag: "Early Collision",
+        text: `Both squads average +${floorVal.toLocaleString()}+ GD@15 (+${gdA.toLocaleString()} vs +${gdB.toLocaleString()}) — expect early fireworks.`,
+      },
+    });
+  } else if (
     summaryA.avgTeamGd15 !== null &&
     summaryB.avgTeamGd15 !== null &&
     Math.abs(summaryA.avgTeamGd15 - summaryB.avgTeamGd15) >= 600
@@ -958,9 +1166,13 @@ export function buildMatchupBreakdown(params: {
     const faster =
       summaryA.avgTeamGd15 > summaryB.avgTeamGd15 ? summaryA : summaryB;
     const gd = Math.round(faster.avgTeamGd15!);
-    majorKeyAlerts.push({
-      tag: "Early Tempo",
-      text: `${faster.teamName} averages ${gd >= 0 ? "+" : ""}${gd.toLocaleString()} team gold diff at 15 minutes.`,
+    candidates.push({
+      category: "tempo",
+      score: 78,
+      alert: {
+        tag: "Early Tempo",
+        text: `${faster.teamName} averages ${gd >= 0 ? "+" : ""}${gd.toLocaleString()} team gold diff at 15 minutes.`,
+      },
     });
   } else if (
     summaryA.avgGameMinutes > 0 &&
@@ -970,30 +1182,167 @@ export function buildMatchupBreakdown(params: {
     const faster =
       summaryA.avgGameMinutes < summaryB.avgGameMinutes ? summaryA : summaryB;
     const slower = faster === summaryA ? summaryB : summaryA;
-    majorKeyAlerts.push({
-      tag: "Pace Clash",
-      text: `${faster.teamName} closes in ${formatMinutesSeconds(
-        faster.avgGameMinutes
-      )} vs ${slower.teamName}'s ${formatMinutesSeconds(
-        slower.avgGameMinutes
-      )} average.`,
+    candidates.push({
+      category: "tempo",
+      score: 72,
+      alert: {
+        tag: "Pace Clash",
+        text: `${faster.teamName} closes in ${formatMinutesSeconds(
+          faster.avgGameMinutes
+        )} vs ${slower.teamName}'s ${formatMinutesSeconds(
+          slower.avgGameMinutes
+        )} average.`,
+      },
     });
   }
 
-  // 3. Side Strength or Hot Streak
-  const hotTeam =
-    summaryA.seriesStreak >= 2 && summaryA.seriesStreak >= summaryB.seriesStreak
-      ? summaryA
-      : summaryB.seriesStreak >= 2
-      ? summaryB
-      : null;
-  if (hotTeam) {
-    majorKeyAlerts.push({
-      tag: "Momentum",
-      text: `${hotTeam.teamName} enters on a ${hotTeam.seriesStreak}-match win streak.`,
+  // 6. Closer (conversion rate >= 85% across 3+ leading games) or Late Scaling (35+ min)
+  const closerCandidates = [summaryA, summaryB]
+    .filter(
+      (s) =>
+        s.conversionGames >= 3 &&
+        s.conversionRatePct !== null &&
+        s.conversionRatePct >= 85
+    )
+    .sort(
+      (a, b) =>
+        (b.conversionRatePct ?? 0) - (a.conversionRatePct ?? 0) ||
+        b.conversionGames - a.conversionGames
+    );
+  if (closerCandidates[0]) {
+    const c = closerCandidates[0];
+    const pct = Math.round(c.conversionRatePct!);
+    candidates.push({
+      category: "closing",
+      score: pct === 100 ? 79 : 71,
+      alert: {
+        tag: "Closer",
+        text:
+          pct === 100
+            ? `${c.teamName} is undefeated with a 1k+ lead @15 (100% conversion across ${c.conversionGames} games).`
+            : `${c.teamName} converts ${pct}% of 1k+ leads @15 (${c.conversionWins}–${c.conversionGames - c.conversionWins}).`,
+      },
     });
-  } else if (sideMode !== "neutral") {
-    // Evaluate only each team's assigned side (Team A = Blue Side, Team B = Red Side)
+  } else {
+    const lateCandidates = [summaryA, summaryB]
+      .filter((s) => s.lateGames >= 2 && s.lateWins / s.lateGames >= 0.65)
+      .sort(
+        (a, b) =>
+          b.lateWins / b.lateGames - a.lateWins / a.lateGames ||
+          b.lateGames - a.lateGames
+      );
+    if (lateCandidates[0]) {
+      const l = lateCandidates[0];
+      candidates.push({
+        category: "closing",
+        score: 70,
+        alert: {
+          tag: "Late Scaling",
+          text: `${l.teamName} is ${l.lateWins}–${l.lateGames - l.lateWins} in 35+ minute games.`,
+        },
+      });
+    }
+  }
+
+  // 7. Fearless Depth (champion pool breadth in Bo3/Bo5 series)
+  if ((bestOf ?? 1) >= 3) {
+    const deeper =
+      summaryA.uniqueChamps >= summaryB.uniqueChamps ? summaryA : summaryB;
+    const other = deeper === summaryA ? summaryB : summaryA;
+    const diff = deeper.uniqueChamps - other.uniqueChamps;
+    if (deeper.uniqueChamps >= 25 || diff >= 5) {
+      candidates.push({
+        category: "depth",
+        score: diff >= 5 ? 74 : 68,
+        alert: {
+          tag: "Fearless Depth",
+          text:
+            diff >= 4
+              ? `${deeper.teamName} has fielded ${deeper.uniqueChamps} unique champions this season (+${diff} vs ${other.teamName}).`
+              : `${deeper.teamName} has already fielded ${deeper.uniqueChamps} unique champions this season.`,
+        },
+      });
+    }
+  }
+
+  // 8. Skirmish Heavy (Runback Clown Fiesta / high kills per win)
+  if (
+    summaryA.avgKillsPerWin !== null &&
+    summaryB.avgKillsPerWin !== null &&
+    Math.max(summaryA.avgKillsPerWin, summaryB.avgKillsPerWin) >= 28 &&
+    Math.abs(summaryA.avgKillsPerWin - summaryB.avgKillsPerWin) >= 4
+  ) {
+    const bloodier =
+      summaryA.avgKillsPerWin > summaryB.avgKillsPerWin ? summaryA : summaryB;
+    candidates.push({
+      category: "action",
+      score: 69,
+      alert: {
+        tag: "Skirmish Heavy",
+        text: `${bloodier.teamName} averages ${bloodier.avgKillsPerWin!.toFixed(
+          1
+        )} kills per win — expect constant fighting.`,
+      },
+    });
+  } else if (
+    summaryA.combinedKillsPerMin !== null &&
+    summaryB.combinedKillsPerMin !== null &&
+    Math.min(summaryA.combinedKillsPerMin, summaryB.combinedKillsPerMin) >= 1.45
+  ) {
+    candidates.push({
+      category: "action",
+      score: 67,
+      alert: {
+        tag: "Skirmish Heavy",
+        text: `Both squads average 1.45+ combined kills/min — expect a bloody series.`,
+      },
+    });
+  }
+
+  // 9. Objective Edge (Dragons + Barons per game)
+  const objA = summaryA.avgDragonsPerGame + summaryA.avgBaronsPerGame;
+  const objB = summaryB.avgDragonsPerGame + summaryB.avgBaronsPerGame;
+  if (objA > 0 && objB > 0 && Math.abs(objA - objB) >= 1.0) {
+    const dom = objA > objB ? summaryA : summaryB;
+    candidates.push({
+      category: "objectives",
+      score: 66,
+      alert: {
+        tag: "Objective Edge",
+        text: `${dom.teamName} secures ${dom.avgDragonsPerGame.toFixed(
+          1
+        )} dragons & ${dom.avgBaronsPerGame.toFixed(1)} barons per game.`,
+      },
+    });
+  }
+
+  // 10. Vision Edge
+  if (
+    summaryA.teamVisionPerMin !== null &&
+    summaryB.teamVisionPerMin !== null &&
+    Math.abs(summaryA.teamVisionPerMin - summaryB.teamVisionPerMin) >= 0.6
+  ) {
+    const dom =
+      summaryA.teamVisionPerMin > summaryB.teamVisionPerMin
+        ? summaryA
+        : summaryB;
+    const diff = Math.abs(
+      summaryA.teamVisionPerMin - summaryB.teamVisionPerMin
+    );
+    candidates.push({
+      category: "vision",
+      score: 64,
+      alert: {
+        tag: "Vision Edge",
+        text: `${dom.teamName} holds a +${diff.toFixed(
+          1
+        )}/min team vision advantage (${dom.teamVisionPerMin!.toFixed(1)}/min).`,
+      },
+    });
+  }
+
+  // 11. Side Edge (when sides are assigned)
+  if (sideMode !== "neutral") {
     const sideCandidates = [
       {
         team: summaryA.teamName,
@@ -1013,28 +1362,30 @@ export function buildMatchupBreakdown(params: {
     );
     if (sideCandidates[0]) {
       const s = sideCandidates[0];
-      majorKeyAlerts.push({
-        tag: "Side Edge",
-        text: `${s.team} is ${s.wins}–${s.games - s.wins} on ${s.side} Side (${s.games} games).`,
+      candidates.push({
+        category: "side",
+        score: 63,
+        alert: {
+          tag: "Side Edge",
+          text: `${s.team} is ${s.wins}–${s.games - s.wins} on ${s.side} Side (${s.games} games).`,
+        },
       });
     }
   }
 
-  // 4. Draft Battleground / Rematch
-  if (h2hSeries.length > 0) {
-    const last = h2hSeries[h2hSeries.length - 1];
-    majorKeyAlerts.push({
-      tag: "Rematch",
-      text: `${last.winnerTeamName ?? "Teams"} took ${last.roundLabel} (${last.scoreLabel}).`,
-    });
-  } else if (contestedChampions.length >= 2) {
+  // 12. Contested Pool / Target Ban fallbacks
+  if (contestedChampions.length >= 2) {
     const topNames = contestedChampions
       .slice(0, 3)
       .map((c) => c.name)
       .join(", ");
-    majorKeyAlerts.push({
-      tag: "Contested Pool",
-      text: `Shared priority across both rosters: ${topNames}.`,
+    candidates.push({
+      category: "draft",
+      score: 60,
+      alert: {
+        tag: "Contested Pool",
+        text: `Shared priority across both rosters: ${topNames}.`,
+      },
     });
   } else if (teamABannedAgainst[0] || teamBBannedAgainst[0]) {
     const topA = teamABannedAgainst[0];
@@ -1047,10 +1398,23 @@ export function buildMatchupBreakdown(params: {
       sideMode !== "neutral" && pick.sideBans >= 2
         ? ` (${pick.sideBans} on ${pick.side} Side)`
         : "";
-    majorKeyAlerts.push({
-      tag: "Target Ban",
-      text: `${pick.ban.name} has been banned ${pick.ban.total} times against ${pick.team}${sideNote}.`,
+    candidates.push({
+      category: "draft",
+      score: 58,
+      alert: {
+        tag: "Target Ban",
+        text: `${pick.ban.name} has been banned ${pick.ban.total} times against ${pick.team}${sideNote}.`,
+      },
     });
+  }
+
+  const majorKeyAlerts: MajorKeyAlert[] = [];
+  const usedCats = new Set<string>();
+  for (const cand of candidates.sort((a, b) => b.score - a.score)) {
+    if (usedCats.has(cand.category)) continue;
+    usedCats.add(cand.category);
+    majorKeyAlerts.push(cand.alert);
+    if (majorKeyAlerts.length >= 4) break;
   }
 
   return {
@@ -1071,12 +1435,14 @@ export function buildMatchupBreakdown(params: {
       teamAFlexPicks,
       teamBFlexPicks,
     },
-    majorKeyAlerts: majorKeyAlerts.slice(0, 4),
+    majorKeyAlerts,
     isPreMatchSnapshot,
     snapshotLabel,
     beforeSeriesKey,
     roundLabel,
     bestOf,
     sideMode,
+    statsStage: resolvedStage,
+    hasPlayoffStats,
   };
 }
