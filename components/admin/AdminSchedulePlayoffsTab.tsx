@@ -1397,96 +1397,120 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                                 </span>
                               )}
                             </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {m.stage === "playoffs" || isSeries ? (
+                            <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-1.5">
+                              <div className="flex items-center gap-1.5">
+                                {m.stage === "playoffs" || isSeries ? (
+                                  <select
+                                    value={g1Blue ?? ""}
+                                    disabled={isDisabled || !m.team_a_id || !m.team_b_id}
+                                    onChange={(e) =>
+                                      void handleUpdateMatch(m.id, {
+                                        game1_blue_team_id: e.target.value || null,
+                                      })
+                                    }
+                                    className="xp-inset px-1.5 py-0.5 text-[11px] min-w-0 flex-1 sm:flex-none"
+                                    title="Assign Game 1 Blue Side"
+                                  >
+                                    <option value="">Side TBD</option>
+                                    {m.team_a_id && (
+                                      <option value={m.team_a_id}>
+                                        G1 Blue: {tA?.name ?? "Team A"}
+                                      </option>
+                                    )}
+                                    {m.team_b_id && (
+                                      <option value={m.team_b_id}>
+                                        G1 Blue: {tB?.name ?? "Team B"}
+                                      </option>
+                                    )}
+                                  </select>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={isDisabled || !m.team_a_id || !m.team_b_id}
+                                    onClick={() =>
+                                      void handleUpdateMatch(m.id, {
+                                        team_a_id: m.team_b_id,
+                                        team_b_id: m.team_a_id,
+                                        game1_blue_team_id: m.team_b_id,
+                                      })
+                                    }
+                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#93c5fd] shrink-0"
+                                    title="Swap Blue / Red sides"
+                                  >
+                                    <ArrowLeftRight className="w-3 h-3" />
+                                  </button>
+                                )}
                                 <select
-                                  value={g1Blue ?? ""}
-                                  disabled={isDisabled || !m.team_a_id || !m.team_b_id}
+                                  value={m.best_of}
+                                  disabled={isDisabled}
                                   onChange={(e) =>
-                                    void handleUpdateMatch(m.id, {
-                                      game1_blue_team_id: e.target.value || null,
+                                    handleUpdateMatch(m.id, {
+                                      best_of: Number(e.target.value),
                                     })
                                   }
-                                  className="xp-inset px-1.5 py-0.5 text-[11px]"
-                                  title="Assign Game 1 Blue Side"
+                                  className="xp-inset px-1.5 py-0.5 text-[11px] shrink-0"
                                 >
-                                  <option value="">Side TBD</option>
-                                  {m.team_a_id && (
-                                    <option value={m.team_a_id}>
-                                      G1 Blue: {tA?.name ?? "Team A"}
-                                    </option>
-                                  )}
-                                  {m.team_b_id && (
-                                    <option value={m.team_b_id}>
-                                      G1 Blue: {tB?.name ?? "Team B"}
-                                    </option>
-                                  )}
+                                  <option value={1}>Bo1</option>
+                                  <option value={3}>Bo3</option>
+                                  <option value={5}>Bo5</option>
                                 </select>
-                              ) : (
+                                <div className="flex items-center gap-1.5 ml-auto sm:hidden">
+                                  <button
+                                    type="button"
+                                    disabled={isDisabled}
+                                    onClick={() => void openCodeModal(m)}
+                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
+                                    title="View / generate / re-issue tournament codes"
+                                  >
+                                    <KeyRound className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDisabled}
+                                    onClick={() => handleDeleteMatch(m.id)}
+                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
+                                    title="Delete match"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="datetime-local"
+                                  value={toDateTimeLocalValue(m.scheduled_at)}
+                                  disabled={isDisabled}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val) setNewScheduledAt(val);
+                                    void handleUpdateMatch(m.id, {
+                                      scheduled_at: val
+                                        ? new Date(val).toISOString()
+                                        : null,
+                                    });
+                                  }}
+                                  className="w-full sm:w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
+                                  title="Scheduled date & time"
+                                />
                                 <button
                                   type="button"
-                                  disabled={isDisabled || !m.team_a_id || !m.team_b_id}
-                                  onClick={() =>
-                                    void handleUpdateMatch(m.id, {
-                                      team_a_id: m.team_b_id,
-                                      team_b_id: m.team_a_id,
-                                      game1_blue_team_id: m.team_b_id,
-                                    })
-                                  }
-                                  className="xp-btn px-1.5 py-0.5 text-[11px] text-[#93c5fd]"
-                                  title="Swap Blue / Red sides"
+                                  disabled={isDisabled}
+                                  onClick={() => void openCodeModal(m)}
+                                  className="hidden sm:inline-flex xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
+                                  title="View / generate / re-issue tournament codes"
                                 >
-                                  <ArrowLeftRight className="w-3 h-3" />
+                                  <KeyRound className="w-3 h-3" />
                                 </button>
-                              )}
-                              <select
-                                value={m.best_of}
-                                disabled={isDisabled}
-                                onChange={(e) =>
-                                  handleUpdateMatch(m.id, {
-                                    best_of: Number(e.target.value),
-                                  })
-                                }
-                                className="xp-inset px-1.5 py-0.5 text-[11px]"
-                              >
-                                <option value={1}>Bo1</option>
-                                <option value={3}>Bo3</option>
-                                <option value={5}>Bo5</option>
-                              </select>
-                              <input
-                                type="datetime-local"
-                                value={toDateTimeLocalValue(m.scheduled_at)}
-                                disabled={isDisabled}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  if (val) setNewScheduledAt(val);
-                                  void handleUpdateMatch(m.id, {
-                                    scheduled_at: val
-                                      ? new Date(val).toISOString()
-                                      : null,
-                                  });
-                                }}
-                                className="w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
-                                title="Scheduled date & time"
-                              />
-                              <button
-                                type="button"
-                                disabled={isDisabled}
-                                onClick={() => void openCodeModal(m)}
-                                className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
-                                title="View / generate / re-issue tournament codes"
-                              >
-                                <KeyRound className="w-3 h-3" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isDisabled}
-                                onClick={() => handleDeleteMatch(m.id)}
-                                className="xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
-                                title="Delete match"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  disabled={isDisabled}
+                                  onClick={() => handleDeleteMatch(m.id)}
+                                  className="hidden sm:inline-flex xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
+                                  title="Delete match"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                         );

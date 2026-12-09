@@ -1433,7 +1433,7 @@ export function StatsDashboard({
                       activeStageForUi === "regular" ? "xp-seg-active" : ""
                     }`}
                   >
-                    <span className="sm:hidden">Regular</span>
+                    <span className="sm:hidden">Season</span>
                     <span className="hidden sm:inline">Regular Season</span>
                     <span className="text-[10px] opacity-80 tabular-nums">
                       ({stageMatchCounts.regular})

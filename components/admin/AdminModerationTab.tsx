@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ExternalLink, Trash2, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import type { AdminRankingItem } from "@/utils/adminRankingActions";
 import { BUILTIN_SAFE_WORDS } from "@/utils/contentModeration";
 import type { League, Profile } from "@/types/database";
@@ -463,10 +463,11 @@ export function AdminModerationTab({
                             ev.title_snapshot || ev.content_type
                           )
                         }
-                        className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                        title="Remove alert from log"
+                        className="xp-btn text-[11px] px-2 py-1 text-[#a6a89e] hover:text-white"
+                        title="Dismiss and remove alert from log (does not delete post)"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <X className="w-3 h-3" />
+                        <span>Clear Alert</span>
                       </button>
                     )}
                   </div>

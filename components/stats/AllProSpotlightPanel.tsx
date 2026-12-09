@@ -217,12 +217,16 @@ export function AllProSpotlightPanel({
 
   const titleText =
     effectiveMode === "season_all_pro"
-      ? isPlayoffsStage
+      ? exporting && isPlayoffsStage
         ? "Playoffs First Team All-Pro"
         : "First Team All-Pro"
       : effectiveMode === "weekly_all_pro"
-      ? `Weekly All-Pro — ${activeBucket?.label ?? ""}`
-      : `Top 5 of the Week — ${activeBucket?.label ?? ""}`;
+      ? exporting && activeBucket?.label
+        ? `Weekly All-Pro — ${activeBucket.label}`
+        : "Weekly All-Pro"
+      : exporting && activeBucket?.label
+      ? `Top 5 of the Week — ${activeBucket.label}`
+      : "Top 5 of the Week";
 
   const weeklyPlayers: WeeklySpotlightPlayer[] =
     effectiveMode === "weekly_all_pro"

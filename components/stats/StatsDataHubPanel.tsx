@@ -1041,8 +1041,8 @@ export function StatsDataHubPanel({
               <div className="xp-inset px-2.5 py-2 text-[11px] text-[#c7c5b8] space-y-1 border border-white/10 flex-1">
                 <div>
                   <strong className="text-[#86efac]">Backed up here:</strong>{" "}
-                  Season match stats rows and champion select drafts (also
-                  auto-saved before any manual overwrite).
+                  All stats-related data (match results, Riot API data, drafts).
+                  This also auto-saves before any manual overwrite.
                 </div>
                 <div>
                   <strong className="text-[#f0c020]">Not touched here:</strong>{" "}

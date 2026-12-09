@@ -2434,12 +2434,17 @@ export function AdminDashboard({
       statusText={statusMsg ?? undefined}
     >
       {isSiteAdmin && (
-        <div className="mb-3 px-2.5 py-2 rounded bg-black/30 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5 text-[#f0c020] font-bold">
-            <Eye className="w-3.5 h-3.5 shrink-0" />
-            <span>Preview As Role</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+        <details className="mb-3 rounded bg-black/30 border border-white/10 text-xs group">
+          <summary className="px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-1.5 text-[#f0c020] font-bold">
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              <span>Preview As Role</span>
+            </span>
+            <span className="text-[10px] text-[#a6a89e] group-open:rotate-180 transition-transform">
+              &#9662;
+            </span>
+          </summary>
+          <div className="px-2.5 pb-2.5 pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-2">
             <select
               value={previewRole}
               onChange={(e) =>
@@ -2457,7 +2462,7 @@ export function AdminDashboard({
               <select
                 value={previewLeagueId}
                 onChange={(e) => setPreviewLeagueId(e.target.value)}
-                className="xp-inset px-2 py-1 text-xs"
+                className="xp-inset px-2 py-1 text-xs max-w-full"
               >
                 {leagues.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -2492,7 +2497,7 @@ export function AdminDashboard({
               {previewBusy ? "Starting..." : "Start Preview"}
             </button>
           </div>
-        </div>
+        </details>
       )}
 
       <div className="space-y-2.5 mb-4 pb-3 border-b border-white/10">
@@ -2524,7 +2529,7 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => handleSelectTab("site-admin")}
-              className={`xp-btn text-xs sm:ml-auto ${
+              className={`xp-btn text-xs ml-auto ${
                 tab === "site-admin"
                   ? "xp-btn-primary"
                   : "border-[#c89b3c]/50 text-[#f0ede0]"
