@@ -1104,6 +1104,42 @@ export async function fetchScdlSheetStats(
     }
   >();
 
+  const post15ByGame = new Map<
+    string,
+    {
+      playerPost15: Map<string, number>;
+      teamAccum: Map<string, { sum: number; count: number }>;
+    }
+  >();
+  for (const [gameId, gRows] of rowsByGame.entries()) {
+    const playerPost15 = new Map<string, number>();
+    const teamAccum = new Map<string, { sum: number; count: number }>();
+    for (const row of gRows) {
+      const oppRow = gRows.find(
+        (o) =>
+          o.teamName.toLowerCase() !== row.teamName.toLowerCase() &&
+          o.role === row.role
+      );
+      if (
+        oppRow &&
+        typeof row.goldDiff15 === "number" &&
+        Number.isFinite(row.goldDiff15) &&
+        row.gameLength / 60 > 16
+      ) {
+        const val =
+          (row.gold - oppRow.gold - row.goldDiff15) / (row.gameLength / 60 - 15);
+        const pKey = `${row.teamName.toLowerCase()}::${row.playerName.toLowerCase()}::${row.role}`;
+        playerPost15.set(pKey, val);
+        const tKey = row.teamName.toLowerCase();
+        const cur = teamAccum.get(tKey) ?? { sum: 0, count: 0 };
+        cur.sum += val;
+        cur.count += 1;
+        teamAccum.set(tKey, cur);
+      }
+    }
+    post15ByGame.set(gameId, { playerPost15, teamAccum });
+  }
+
   for (const r of uniqueRows) {
     uniqueGames.add(r.gameId);
     const normKey = normalizeRiotKey(r.playerName);
@@ -1181,6 +1217,16 @@ export async function fetchScdlSheetStats(
       });
     }
 
+    const gameP15 = post15ByGame.get(r.gameId);
+    const myP15 = gameP15?.playerPost15.get(
+      `${r.teamName.toLowerCase()}::${r.playerName.toLowerCase()}::${r.role}`
+    );
+    const teamP15 = gameP15?.teamAccum.get(r.teamName.toLowerCase());
+    const teammatesPostLaneGdPerMin =
+      myP15 !== undefined && teamP15 && teamP15.count >= 2
+        ? (teamP15.sum - myP15) / (teamP15.count - 1)
+        : undefined;
+
     const compact: CompactRiotMatch = {
       matchId: `SCDL_${r.gameId}`,
       gameCreation: r.rowOrder,
@@ -1224,6 +1270,7 @@ export async function fetchScdlSheetStats(
       bans: (draftsByGameId[r.gameId] ?? buildSheetFallbackDraft(gameRows))?.bans,
       flashKey: r.flashKey,
       goldDiff15: r.goldDiff15,
+      teammatesPostLaneGdPerMin,
       questionPings: r.questionPings,
       turretPlates: r.turretPlates,
       objectivesStolen: r.objectivesStolen,

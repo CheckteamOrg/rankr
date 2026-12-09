@@ -55,6 +55,7 @@ export interface CompactRiotMatch {
   bans?: string[];
   flashKey?: "D" | "F";
   goldDiff15?: number;
+  teammatesPostLaneGdPerMin?: number;
   questionPings?: number;
   turretPlates?: number;
   objectivesStolen?: number;

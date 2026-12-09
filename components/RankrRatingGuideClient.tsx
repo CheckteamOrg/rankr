@@ -12,16 +12,18 @@ interface WeightRow {
   note?: string;
 }
 
+interface FlexPathSpec {
+  name: string;
+  stats: string;
+}
+
 interface RoleBreakdown {
   role: LeagueRole;
   title: string;
   weights: WeightRow[];
-  flexNote?: {
-    pathAName: string;
-    pathAStats: string;
-    pathBName: string;
-    pathBStats: string;
-  };
+  flexPaths?: FlexPathSpec[];
+  flexFooterNote?: string;
+  noFlexNote?: string;
 }
 
 const ROLE_BREAKDOWNS: RoleBreakdown[] = [
@@ -29,54 +31,51 @@ const ROLE_BREAKDOWNS: RoleBreakdown[] = [
     role: "top",
     title: "Top",
     weights: [
-      { label: "Playstyle Flex", pct: 32, note: "Carry/Split or Frontline/Weakside" },
-      { label: "KDA", pct: 24, note: "Dampened so 0-death games don't skew peers" },
+      { label: "KDA", pct: 28, note: "Dampened so 0-death games don't skew peers" },
+      { label: "Playstyle Flex", pct: 23, note: "Split, Carry, or Frontline" },
+      { label: "Post-15 Gold Diff/min", pct: 18, note: "Team-adjusted mid/late scaling & side-laning" },
       { label: "Kill Participation (KP%)", pct: 16 },
-      { label: "Post-15 Gold Diff/min", pct: 16, note: "Mid/late scaling, side-laning & teamfights" },
-      { label: "Gold Diff @15", pct: 12, note: "Lighter on Top due to R5 counter-picks & weakside" },
+      { label: "Gold Diff @15", pct: 15, note: "Lighter on Top due to R5 counter-picks & weakside" },
     ],
-    flexNote: {
-      pathAName: "Carry / Split",
-      pathAStats: "Damage/Gold, Turret Dmg/min, CS/min, Solo Kills/game",
-      pathBName: "Frontline / Weakside",
-      pathBStats: "Damage Mitigated per Death, Vision/min",
-    },
+    flexPaths: [
+      { name: "Split Push", stats: "Turret Dmg/min, CS/min" },
+      { name: "Carry / Skirmish", stats: "Damage/Gold, Solo Kills/game" },
+      { name: "Frontline / Tank", stats: "Damage Mitigated per Death" },
+    ],
   },
   {
     role: "jungle",
     title: "Jungle",
     weights: [
-      { label: "KDA", pct: 20 },
-      { label: "Playstyle Flex", pct: 20, note: "Carry/Farm or Engage/Facilitator" },
+      { label: "KDA", pct: 21 },
       { label: "Kill Participation (KP%)", pct: 17 },
+      { label: "Playstyle Flex", pct: 17, note: "Carry/Farm, Tank/Frontline, or Playmaker" },
       { label: "Objective Damage/min", pct: 15, note: "Dragons, Heralds, Grubs & Barons" },
-      { label: "Post-15 Gold Diff/min", pct: 10 },
-      { label: "Vision/min", pct: 10 },
+      { label: "Post-15 Gold Diff/min", pct: 11, note: "Team-adjusted" },
+      { label: "Vision/min", pct: 11 },
       { label: "Gold Diff @15", pct: 8 },
     ],
-    flexNote: {
-      pathAName: "Carry / Farm",
-      pathAStats: "CS/min, Damage/min",
-      pathBName: "Engage / Facilitator",
-      pathBStats: "Assists/min, Damage Mitigated per Death, First Blood %",
-    },
+    flexPaths: [
+      { name: "Carry / Farm", stats: "CS/min, Damage/min" },
+      { name: "Tank / Frontline", stats: "Damage Mitigated per Death, CC Score/min" },
+      { name: "Playmaker", stats: "Assists/min, First Blood %" },
+    ],
   },
   {
     role: "mid",
     title: "Mid",
     weights: [
-      { label: "Playstyle Flex", pct: 32, note: "Scaling Carry or Roam/Playmaker" },
-      { label: "KDA", pct: 24 },
-      { label: "Kill Participation (KP%)", pct: 16 },
-      { label: "Gold Diff @15", pct: 14 },
-      { label: "Post-15 Gold Diff/min", pct: 14 },
+      { label: "KDA", pct: 27 },
+      { label: "Playstyle Flex", pct: 23, note: "Control/Scaling, Assassin/Skirmish, or Roam/Utility" },
+      { label: "Kill Participation (KP%)", pct: 18 },
+      { label: "Gold Diff @15", pct: 16 },
+      { label: "Post-15 Gold Diff/min", pct: 16, note: "Team-adjusted" },
     ],
-    flexNote: {
-      pathAName: "Scaling Carry",
-      pathAStats: "Damage/Gold, CS/min",
-      pathBName: "Roam / Playmaker",
-      pathBStats: "Assists/min, Solo Kills/game, Vision/min",
-    },
+    flexPaths: [
+      { name: "Control / Scaling", stats: "Damage/Gold, CS/min" },
+      { name: "Assassin / Skirmish", stats: "Solo Kills/game, Kills/min" },
+      { name: "Roam / Utility", stats: "Assists/min, CC Score/min" },
+    ],
   },
   {
     role: "bot",
@@ -86,9 +85,11 @@ const ROLE_BREAKDOWNS: RoleBreakdown[] = [
       { label: "Damage (DPM + Damage/Gold)", pct: 23, note: "50/50 split between raw output and gold efficiency" },
       { label: "Kill Participation (KP%)", pct: 16 },
       { label: "Gold Diff @15", pct: 13 },
-      { label: "Post-15 Gold Diff/min", pct: 13 },
+      { label: "Post-15 Gold Diff/min", pct: 13, note: "Team-adjusted" },
       { label: "CS/min", pct: 12 },
     ],
+    noFlexNote:
+      "Why no Playstyle Flex? Unlike Top, Jungle, Mid, or Support, Bot (ADC) has a narrower core job — farm efficiently, stay alive, and convert gold into consistent champion damage. Lane-bully vs. hyper-scaler styles are already balanced directly in the core weights via GD@15 vs. Post-15 GD/min and the 50/50 split of raw DPM and Damage/Gold.",
   },
   {
     role: "support",
@@ -97,16 +98,51 @@ const ROLE_BREAKDOWNS: RoleBreakdown[] = [
       { label: "KDA", pct: 23 },
       { label: "Kill Participation (KP%)", pct: 23 },
       { label: "Vision/min", pct: 20 },
-      { label: "Playstyle Flex", pct: 16, note: "Peel/Enchanter or Engage/Poke" },
+      { label: "Playstyle Flex", pct: 16, note: "Tank, Playmaker, Peel, or Damage" },
       { label: "Assists/min", pct: 14 },
       { label: "First Blood %", pct: 4, note: "Light tiebreaker only" },
     ],
-    flexNote: {
-      pathAName: "Peel / Enchanter",
-      pathAStats: "Low Deaths/min",
-      pathBName: "Engage / Poke",
-      pathBStats: "Damage Mitigated per Death, Damage/Gold",
-    },
+    flexPaths: [
+      { name: "Tank / Frontline", stats: "Damage Mitigated per Death" },
+      { name: "Playmaker / CC", stats: "CC Score/min" },
+      { name: "Peel / Enchanter", stats: "Low Deaths/min" },
+      { name: "Damage / Pick", stats: "Damage/Gold, Kills/min" },
+    ],
+    flexFooterNote:
+      "Support blends your top 3 paths (60% / 25% / 15%) and drops the 4th so an enchanter isn't penalized for low tank mitigation and a tank isn't penalized for low kills.",
+  },
+];
+
+const RAW_WEIGHT_ROWS = [
+  {
+    role: "Top",
+    total: "5.45",
+    core: "logKDA (1.50), Post15GD/m (1.00), KP% (0.90), GD@15 (0.80)",
+    flex: "1.25 (3-way)",
+  },
+  {
+    role: "Jungle",
+    total: "7.15",
+    core: "logKDA (1.50), KP% (1.25), ObjDPM (1.10), Post15GD/m (0.75), Vis/m (0.75), GD@15 (0.60)",
+    flex: "1.20 (3-way)",
+  },
+  {
+    role: "Mid",
+    total: "5.45",
+    core: "logKDA (1.50), KP% (1.00), GD@15 (0.85), Post15GD/m (0.85)",
+    flex: "1.25 (3-way)",
+  },
+  {
+    role: "Bot (ADC)",
+    total: "6.45",
+    core: "logKDA (1.50), KP% (1.00), DPM (0.75), DMG/G (0.75), GD@15 (0.85), Post15GD/m (0.85), CS/m (0.75)",
+    flex: "— (Unified)",
+  },
+  {
+    role: "Support",
+    total: "6.40",
+    core: "logKDA (1.50), KP% (1.50), Vis/m (1.25), Ast/m (0.90), FB% (0.25)",
+    flex: "1.00 (4-way, top 3)",
   },
 ];
 
@@ -168,8 +204,9 @@ export function RankrRatingGuideClient() {
                 <p className="text-xs text-[#c7c5b8]">
                   Players earn separate credit for winning lane (
                   <strong>GD@15</strong>) and for scaling, side-laning, and
-                  teamfighting after 15 minutes (<strong>Post-15 GD/min</strong>
-                  ).
+                  teamfighting after 15 minutes (team-adjusted{" "}
+                  <strong>Post-15 GD/min</strong> so passive global tower and
+                  Baron gold alone doesn&apos;t inflate passengers).
                 </p>
               </div>
               <div className="xp-inset p-2.5 space-y-0.5">
@@ -177,9 +214,9 @@ export function RankrRatingGuideClient() {
                   Playstyle Fairness
                 </div>
                 <p className="text-xs text-[#c7c5b8]">
-                  Top, Jungle, Mid, and Support have flexible scoring paths so
-                  tanks, bruisers, roamers, enchanters, and carries are judged
-                  fairly on their actual job.
+                  Top, Jungle, Mid, and Support use multi-path flex scoring so
+                  tanks, split-pushers, assassins, roamers, enchanters, and
+                  playmakers are judged fairly on their actual job.
                 </p>
               </div>
               <div className="xp-inset p-2.5 space-y-0.5">
@@ -188,8 +225,9 @@ export function RankrRatingGuideClient() {
                 </div>
                 <p className="text-xs text-[#c7c5b8]">
                   Players under 3 games are smoothed toward 50, Playoffs &amp;
-                  Weekly awards anchor to the full season, and archived seasons
-                  stay frozen permanently.
+                  Weekly awards anchor to the full season, and each role&apos;s
+                  natural stat spread is softly calibrated so no role gets an
+                  artificial ceiling boost.
                 </p>
               </div>
             </div>
@@ -203,10 +241,12 @@ export function RankrRatingGuideClient() {
               </h2>
               <p className="text-xs text-[#a6a89e]">
                 Every stat is scored relative to peers in the same role. For{" "}
-                <strong className="text-[#f0ede0]">Playstyle Flex</strong>, your
-                stronger path counts for 70% and your secondary path counts for
-                30% — so excelling at your style pays off, and players who do
-                both get rewarded even more.
+                <strong className="text-[#f0ede0]">Playstyle Flex</strong>,
+                every player is evaluated by the exact same formula — your paths
+                are automatically ranked from strongest to weakest and blended (
+                <strong className="text-[#f0ede0]">60% / 25% / 15%</strong>)
+                so excelling at your style pays off without letting a single
+                stat spike carry your rating.
               </p>
             </div>
 
@@ -255,20 +295,27 @@ export function RankrRatingGuideClient() {
                       ))}
                     </div>
 
-                    {rb.flexNote && (
+                    {rb.flexPaths && rb.flexPaths.length > 0 && (
                       <div className="xp-inset px-2.5 py-1.5 text-[11px] text-[#c7c5b8] space-y-0.5">
-                        <div>
-                          <strong className="text-[#f0ede0]">
-                            {rb.flexNote.pathAName}:
-                          </strong>{" "}
-                          {rb.flexNote.pathAStats}
-                        </div>
-                        <div>
-                          <strong className="text-[#f0ede0]">
-                            {rb.flexNote.pathBName}:
-                          </strong>{" "}
-                          {rb.flexNote.pathBStats}
-                        </div>
+                        {rb.flexPaths.map((fp) => (
+                          <div key={fp.name}>
+                            <strong className="text-[#f0ede0]">
+                              {fp.name}:
+                            </strong>{" "}
+                            {fp.stats}
+                          </div>
+                        ))}
+                        {rb.flexFooterNote && (
+                          <div className="pt-1 text-[10.5px] text-[#a6a89e]">
+                            {rb.flexFooterNote}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {rb.noFlexNote && (
+                      <div className="xp-inset px-2.5 py-1.5 text-[11px] text-[#c7c5b8]">
+                        {rb.noFlexNote}
                       </div>
                     )}
                   </div>
@@ -276,17 +323,268 @@ export function RankrRatingGuideClient() {
               })}
             </div>
           </section>
+
+          {/* Detailed Math / Mini Whitepaper */}
+          <section className="space-y-3 pt-2 border-t border-white/10">
+            <div className="space-y-1">
+              <h2 className="font-bold text-[#f0c020] text-sm uppercase tracking-wide">
+                Algorithm Specification — Detailed Math
+              </h2>
+              <p className="text-xs text-[#a6a89e]">
+                Full mathematical reference for{" "}
+                <strong className="text-[#f0ede0]">
+                  Rankr Rating {RANKR_RATING_VERSION}
+                </strong>
+                . Every player in a given role is scored through the exact same
+                7-stage pipeline below.
+              </p>
+            </div>
+
+            <div className="xp-panel p-3.5 space-y-4 border border-white/10 text-xs text-[#c7c5b8]">
+              {/* 1. Per-Game Metric Definitions */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  1. Per-Game &amp; Aggregated Metric Definitions
+                </h3>
+                <p>
+                  Raw game stats are aggregated across a player&apos;s stage
+                  bucket (Regular Season, Playoffs, or Weekly). Key derived
+                  metrics:
+                </p>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
+                  <div>logKDA = ln(1 + max(0, KDA))</div>
+                  <div>DMG/G = DPM / GPM</div>
+                  <div>Mit/D = TotalDamageMitigated / max(1, Deaths + Games)</div>
+                  <div>
+                    RawPost15 = (GoldDiff − GD@15) / (Minutes − 15) &nbsp;
+                    <span className="text-[#a6a89e]">(for games &gt; 16 min)</span>
+                  </div>
+                  <div>
+                    TeamAdjPost15 = RawPost15 − 0.5 × mean(other 4 teammates&apos; RawPost15)
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#a6a89e]">
+                  Subtracting 50% (<code className="text-[#f0ede0]">α = 0.5</code>)
+                  of teammates&apos; post-15 gold swing strips out passive
+                  global tower and Baron gold without penalizing selfless
+                  weakside players whose plays create leads for their team.
+                </p>
+              </div>
+
+              {/* 2. Sample-Weighted Role Baselines */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  2. Sample-Weighted Role Baselines
+                </h3>
+                <p>
+                  Within each role, every player&apos;s contribution to the
+                  role&apos;s baseline mean (μ) and standard deviation (σ) is
+                  weighted by sample size so 1-game subs never skew starters:
+                </p>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
+                  <div>w_i = min(games_i, 3) / 3</div>
+                  <div>μ = (Σ w_i · x_i) / (Σ w_i)</div>
+                  <div>σ = sqrt( (Σ w_i · (x_i − μ)²) / (Σ w_i) )</div>
+                </div>
+              </div>
+
+              {/* 3. Anchor Blending & Clamped Z-Scores */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  3. Anchor Blending &amp; Clamped Z-Scores
+                </h3>
+                <p>
+                  Local role baselines (μ_loc, σ_loc) are blended with a broader
+                  anchor pool (μ_anc, σ_anc):{" "}
+                  <strong className="text-[#f0ede0]">Regular Season</strong>{" "}
+                  uses 25% mean / 35% variance anchored to all-division Regular
+                  Season;{" "}
+                  <strong className="text-[#f0ede0]">
+                    Playoffs &amp; Weekly
+                  </strong>{" "}
+                  use 60% mean / 60% variance anchored to that division&apos;s
+                  Regular Season.
+                </p>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
+                  <div>μ_eff = (1 − w_m) · μ_loc + w_m · μ_anc</div>
+                  <div>σ_eff = sqrt( (1 − w_s) · σ_loc² + w_s · σ_anc² )</div>
+                  <div>z(x) = clamp(−2.5, 2.5, (x − μ_eff) / σ_eff)</div>
+                </div>
+                <p className="text-[11px] text-[#a6a89e]">
+                  Any metric that is missing for a player or has zero variance
+                  in the pool is omitted cleanly and its weight is redistributed
+                  across the player&apos;s available metrics.
+                </p>
+              </div>
+
+              {/* 4. Multi-Path Playstyle Flex */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  4. Multi-Path Playstyle Flex
+                </h3>
+                <p>
+                  For each flex path, the raw path score is the mean of its
+                  available metric Z-scores (no per-path re-standardization).
+                  Paths are sorted descending (p_1 ≥ p_2 ≥ p_3 ≥ …) and
+                  soft-max blended, then centered against the reference pool
+                  with an SD floor of 0.85 to prevent single-stat spikes:
+                </p>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
+                  <div>
+                    rawFlex = 0.60·p_1 + 0.25·p_2 + 0.15·p_3 &nbsp;
+                    <span className="text-[#a6a89e]">(3+ paths; 4th dropped)</span>
+                  </div>
+                  <div>
+                    rawFlex = 0.65·p_1 + 0.35·p_2 &nbsp;
+                    <span className="text-[#a6a89e]">(if only 2 paths have data)</span>
+                  </div>
+                  <div>
+                    z_flex = clamp(−2.5, 2.5, (rawFlex − μ_flex) / max(0.85, σ_flex))
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Weighted Composite & Raw Weights */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  5. Weighted Composite &amp; Raw Role Weights
+                </h3>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] overflow-x-auto">
+                  avgZ = (Σ weight_k · z_k) / (Σ weight_k)
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px] border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10 text-left text-[#f0c020]">
+                        <th className="py-1 pr-2">Role</th>
+                        <th className="py-1 pr-2">Total</th>
+                        <th className="py-1 pr-2">Core Weights</th>
+                        <th className="py-1">Flex</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {RAW_WEIGHT_ROWS.map((row) => (
+                        <tr key={row.role}>
+                          <td className="py-1.5 pr-2 font-semibold text-[#f0ede0] whitespace-nowrap">
+                            {row.role}
+                          </td>
+                          <td className="py-1.5 pr-2 font-mono text-[#7cd438] whitespace-nowrap">
+                            {row.total}
+                          </td>
+                          <td className="py-1.5 pr-2 text-[#c7c5b8]">
+                            {row.core}
+                          </td>
+                          <td className="py-1.5 text-[#c7c5b8] whitespace-nowrap">
+                            {row.flex}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* 6. Square-Root Damped Composite-SD Calibration */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  6. Square-Root Damped Role Spread Calibration
+                </h3>
+                <p>
+                  Because stats in some roles move tightly together (e.g., Bot
+                  stats average r ≈ 0.51 while Support stats average r ≈ 0.05),
+                  raw <code className="text-[#f0ede0]">avgZ</code> naturally has
+                  a wider spread on Bot than Support. We measure each
+                  role&apos;s structural composite SD (σ_comp) on the reference
+                  pool using unit-variance metrics with Bayesian shrinkage
+                  toward 0.66 (prior weight 4), then apply half-strength
+                  square-root damping:
+                </p>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
+                  <div>
+                    σ_comp = max(0.45, sqrt( (W · Var_ref(avgZ) + 4 · 0.66²) / (W + 4) ))
+                  </div>
+                  <div>effDiv = 0.66 × sqrt(σ_comp / 0.66)</div>
+                  <div>scaledZ = avgZ / effDiv</div>
+                </div>
+              </div>
+
+              {/* 7. Final Rating & Sample Confidence */}
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
+                  7. Final Rating &amp; Sample Confidence
+                </h3>
+                <p>
+                  Players with fewer than 3 games in the active bucket are
+                  smoothed toward 50 by a square-root confidence curve, then
+                  mapped onto the 10–99 scale:
+                </p>
+                <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
+                  <div>conf = min(1, sqrt(games / 3))</div>
+                  <div>
+                    Rating = round_1dp( clamp(10, 99, 50 + 12.5 × scaledZ × conf) )
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       ) : (
         /* Changelog Tab */
         <div className="space-y-4">
+          {/* v2.1 */}
           <div className="xp-panel p-3.5 space-y-3 border border-[#c89b3c]/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-sm uppercase text-[#f0c020]">
-                Rankr Rating v2
+                Rankr Rating v2.1
               </h2>
               <span className="px-2 py-0.5 rounded bg-[#173b24] border border-[#3a804d] text-[10px] font-bold uppercase text-[#7cd438]">
                 Current · Dec 2026
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs text-[#e3e0d3]">
+              <p>
+                <strong className="text-[#f0c020]">
+                  Cleaner 3- &amp; 4-Way Playstyle Paths:
+                </strong>{" "}
+                Split overlapping v2 flex paths into distinct, accurate
+                archetypes — Top (Split / Carry / Frontline), Jungle (Carry /
+                Tank / Playmaker), Mid (Control / Assassin / Roam), and Support
+                (Tank / Playmaker / Peel / Damage) — adding CC Score/min and
+                Kills/min where appropriate. Paths now blend 60% / 25% / 15%
+                with tighter flex weights (16–23%) so single-stat spikes
+                can&apos;t overpower core fundamentals.
+              </p>
+              <p>
+                <strong className="text-[#f0c020]">
+                  Team-Adjusted Post-15 Gold:
+                </strong>{" "}
+                Post-15 Gold Diff/min now subtracts 50% of your teammates&apos;
+                average post-15 gold swing, stripping out passive global tower
+                and Baron gold so winning-team passengers aren&apos;t inflated
+                and standout players on losing teams get proper late-game
+                credit.
+              </p>
+              <p>
+                <strong className="text-[#f0c020]">
+                  Role Spread Calibration:
+                </strong>{" "}
+                Added square-root damped composite-SD calibration against each
+                role&apos;s baseline so roles whose stats move in lockstep (like
+                Bot) don&apos;t get an artificial ceiling advantage over roles
+                with more independent stats (like Support, Mid, and Jungle).
+              </p>
+            </div>
+          </div>
+
+          {/* v2 */}
+          <div className="xp-panel p-3.5 space-y-3 border border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-sm uppercase text-[#c7c5b8]">
+                Rankr Rating v2
+              </h2>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-[#a6a89e]">
+                Dec 2026
               </span>
             </div>
 
@@ -337,17 +635,10 @@ export function RankrRatingGuideClient() {
                 Stronger, deeper role pools can now earn 3+ Top 10 spots instead
                 of forcing an artificial 2-per-role split.
               </p>
-              <p>
-                <strong className="text-[#f0ede0]">
-                  Frozen archived seasons:
-                </strong>{" "}
-                Archived seasons now lock their stats and Rankr Ratings at
-                archival time so future rating updates never rewrite past
-                seasons.
-              </p>
             </div>
           </div>
 
+          {/* v1 */}
           <div className="xp-panel p-3.5 space-y-2 border border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-sm uppercase text-[#c7c5b8]">
