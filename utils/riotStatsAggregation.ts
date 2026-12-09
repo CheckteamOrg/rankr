@@ -3,6 +3,7 @@ import type {
   CompactRiotMatch,
 } from "@/utils/riotApi";
 import { LEAGUE_ROLES } from "@/utils/roles";
+import { getRoleArchetypePathWeights } from "@/utils/championArchetypes";
 
 export interface RiotPlayerStatRow {
   player_key: string;
@@ -439,7 +440,7 @@ export function getRoleFilteredSoloChampions(
     .slice(0, limit);
 }
 
-export const RANKR_RATING_VERSION = "v2.1";
+export const RANKR_RATING_VERSION = "v2.2";
 
 export interface FrozenStageRatings {
   /** Map of playerKey -> frozen leagueRating (starters only) */
@@ -492,24 +493,36 @@ export interface RoleRatingOptions {
 }
 
 /**
- * Computes a role-normalized 0–100 composite rating (Rankr Rating v2.1).
+ * Computes a role-normalized 0–100 composite rating (Rankr Rating v2.2).
  * Balances early laning (GD@15) and team-adjusted post-lane macro/scaling
- * (Post-15 GD/min, alpha = 0.5), supports 3/4-way playstyle flex paths per role,
- * weights role baselines by sample size, omits missing/zero-variance metrics
- * gracefully, blends with a broader season/division anchor pool, and applies
- * square-root damped composite-SD calibration (damp = 0.5) for cross-role parity.
+ * (Post-15 GD/min, alpha = 0.5), evaluates 3/4-way playstyle flex paths per-game
+ * using a 50/50 hybrid of champion class archetype weights and observed game flex
+ * (with log-smoothed Mit/D and clean Jungle Playmaker), weights role baselines by
+ * sample size, omits missing/zero-variance metrics gracefully, blends with a
+ * broader season/division anchor pool, and applies square-root damped composite-SD
+ * calibration (damp = 0.5) for cross-role parity.
  */
 export function computeRoleNormalizedRatings(
   players: AggregatedPlayerStats[],
   options?: RoleRatingOptions
 ): AggregatedPlayerStats[] {
+  type MatchRow = AggregatedPlayerStats["matches"][number];
   type MetricDef = {
     key: string;
     fn: (p: AggregatedPlayerStats) => number | null;
   };
+  type GameMetricDef = {
+    key: string;
+    fn: (m: MatchRow) => number | null;
+    aggFn: (p: AggregatedPlayerStats) => number | null;
+  };
   type RoleTerm =
     | { kind: "single"; weight: number; metric: MetricDef }
-    | { kind: "flex"; weight: number; paths: { name: string; metrics: MetricDef[] }[] };
+    | {
+        kind: "flex";
+        weight: number;
+        paths: { name: string; metrics: GameMetricDef[] }[];
+      };
 
   const M: Record<string, MetricDef> = {
     logKDA: {
@@ -529,44 +542,108 @@ export function computeRoleNormalizedRatings(
           ? p.avgGoldDiff / p.avgGameMinutes
           : null),
     },
-    turDpm: {
-      key: "TurDPM",
-      fn: (p) => (p.turretDpm > 0 ? p.turretDpm : null),
-    },
-    mitPerDeath: {
-      key: "Mit/D",
-      fn: (p) => (p.mitigatedPerDeath > 0 ? p.mitigatedPerDeath : null),
-    },
-    soloK: {
-      key: "SoloK/g",
-      fn: (p) =>
-        p.hasSoloKillsData && p.games > 0 ? p.soloKills / p.games : null,
-    },
     objDpm: {
       key: "ObjDPM",
       fn: (p) => (p.objectiveDpm > 0 ? p.objectiveDpm : null),
     },
     vis: { key: "Vis/m", fn: (p) => p.visionPerMin },
-    kpm: {
-      key: "K/m",
-      fn: (p) =>
-        p.avgGameMinutes > 0 ? p.killsPerGame / p.avgGameMinutes : 0,
-    },
     astMin: {
       key: "Ast/m",
       fn: (p) =>
         p.avgGameMinutes > 0 ? p.assistsPerGame / p.avgGameMinutes : 0,
     },
-    negDeaths: {
-      key: "-D/m",
-      fn: (p) =>
-        p.avgGameMinutes > 0 ? -(p.deathsPerGame / p.avgGameMinutes) : 0,
+    fb: { key: "FB%", fn: (p) => p.firstBloodPct },
+  };
+
+  const GM: Record<string, GameMetricDef> = {
+    turDpm: {
+      key: "TurDPM",
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return m.damageDealtToTurrets != null &&
+          m.damageDealtToTurrets > 0 &&
+          mins > 0
+          ? m.damageDealtToTurrets / mins
+          : null;
+      },
+      aggFn: (p) => (p.turretDpm > 0 ? p.turretDpm : null),
+    },
+    csm: {
+      key: "CS/m",
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return mins > 0 ? m.cs / mins : null;
+      },
+      aggFn: (p) => p.csPerMin,
+    },
+    dpg: {
+      key: "DMG/G",
+      fn: (m) =>
+        m.goldEarned > 0 ? m.totalDamageDealtToChampions / m.goldEarned : null,
+      aggFn: (p) => (p.gpm > 0 ? p.dpm / p.gpm : 0),
+    },
+    soloK: {
+      key: "SoloK/g",
+      fn: (m) =>
+        typeof m.soloKills === "number" && Number.isFinite(m.soloKills)
+          ? m.soloKills
+          : null,
+      aggFn: (p) =>
+        p.hasSoloKillsData && p.games > 0 ? p.soloKills / p.games : null,
+    },
+    logMitPerDeath: {
+      key: "logMit/D",
+      fn: (m) =>
+        m.damageSelfMitigated != null && m.damageSelfMitigated > 0
+          ? Math.log1p(m.damageSelfMitigated / (m.deaths + 1.5))
+          : null,
+      aggFn: (p) => (p.mitigatedPerDeath > 0 ? p.mitigatedPerDeath : null),
+    },
+    dpm: {
+      key: "DPM",
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return mins > 0 ? m.totalDamageDealtToChampions / mins : null;
+      },
+      aggFn: (p) => p.dpm,
     },
     cc: {
       key: "CC/m",
-      fn: (p) => (p.ccPerMin > 0 ? p.ccPerMin : null),
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return m.timeCCingOthers != null && m.timeCCingOthers > 0 && mins > 0
+          ? m.timeCCingOthers / mins
+          : null;
+      },
+      aggFn: (p) => (p.ccPerMin > 0 ? p.ccPerMin : null),
     },
-    fb: { key: "FB%", fn: (p) => p.firstBloodPct },
+    astMin: {
+      key: "Ast/m",
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return mins > 0 ? m.assists / mins : null;
+      },
+      aggFn: (p) =>
+        p.avgGameMinutes > 0 ? p.assistsPerGame / p.avgGameMinutes : 0,
+    },
+    kpm: {
+      key: "K/m",
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return mins > 0 ? m.kills / mins : null;
+      },
+      aggFn: (p) =>
+        p.avgGameMinutes > 0 ? p.killsPerGame / p.avgGameMinutes : 0,
+    },
+    negDeaths: {
+      key: "-D/m",
+      fn: (m) => {
+        const mins = m.gameDuration / 60;
+        return mins > 0 ? -(m.deaths / mins) : null;
+      },
+      aggFn: (p) =>
+        p.avgGameMinutes > 0 ? -(p.deathsPerGame / p.avgGameMinutes) : 0,
+    },
   };
 
   const ROLE_SCHEMA: Record<string, RoleTerm[]> = {
@@ -579,9 +656,9 @@ export function computeRoleNormalizedRatings(
         kind: "flex",
         weight: 1.25,
         paths: [
-          { name: "Split", metrics: [M.turDpm, M.csm] },
-          { name: "Carry", metrics: [M.dpg, M.soloK] },
-          { name: "Frontline", metrics: [M.mitPerDeath] },
+          { name: "Split", metrics: [GM.turDpm, GM.csm] },
+          { name: "Carry", metrics: [GM.dpg, GM.soloK] },
+          { name: "Frontline", metrics: [GM.logMitPerDeath] },
         ],
       },
     ],
@@ -596,9 +673,9 @@ export function computeRoleNormalizedRatings(
         kind: "flex",
         weight: 1.2,
         paths: [
-          { name: "Carry", metrics: [M.csm, M.dpm] },
-          { name: "Tank", metrics: [M.mitPerDeath, M.cc] },
-          { name: "Playmaker", metrics: [M.astMin, M.fb] },
+          { name: "Carry", metrics: [GM.csm, GM.dpm] },
+          { name: "Tank", metrics: [GM.logMitPerDeath, GM.cc] },
+          { name: "Playmaker", metrics: [GM.astMin] },
         ],
       },
     ],
@@ -611,9 +688,9 @@ export function computeRoleNormalizedRatings(
         kind: "flex",
         weight: 1.25,
         paths: [
-          { name: "Control", metrics: [M.dpg, M.csm] },
-          { name: "Assassin", metrics: [M.soloK, M.kpm] },
-          { name: "Roam", metrics: [M.astMin, M.cc] },
+          { name: "Control", metrics: [GM.dpg, GM.csm] },
+          { name: "Assassin", metrics: [GM.soloK, GM.kpm] },
+          { name: "Roam", metrics: [GM.astMin, GM.cc] },
         ],
       },
     ],
@@ -636,10 +713,10 @@ export function computeRoleNormalizedRatings(
         kind: "flex",
         weight: 1.0,
         paths: [
-          { name: "Tank", metrics: [M.mitPerDeath] },
-          { name: "Playmaker", metrics: [M.cc] },
-          { name: "Peel", metrics: [M.negDeaths] },
-          { name: "Damage", metrics: [M.dpg, M.kpm] },
+          { name: "Tank", metrics: [GM.logMitPerDeath] },
+          { name: "Playmaker", metrics: [GM.cc] },
+          { name: "Peel", metrics: [GM.negDeaths] },
+          { name: "Damage", metrics: [GM.dpg, GM.kpm] },
         ],
       },
     ],
@@ -661,6 +738,24 @@ export function computeRoleNormalizedRatings(
     const mean = entries.reduce((a, e) => a + e.val * e.w, 0) / sumW;
     const variance =
       entries.reduce((a, e) => a + e.w * (e.val - mean) ** 2, 0) / sumW;
+    return { mean, sd: Math.sqrt(variance) };
+  };
+
+  const calcGameStats = (
+    group: AggregatedPlayerStats[],
+    fn: (m: MatchRow) => number | null
+  ): { mean: number; sd: number } => {
+    const vals: number[] = [];
+    for (const p of group) {
+      for (const m of p.matches) {
+        const val = fn(m);
+        if (val != null && Number.isFinite(val)) vals.push(val);
+      }
+    }
+    if (vals.length < 2) return { mean: 0, sd: 0 };
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const variance =
+      vals.reduce((a, v) => a + (v - mean) ** 2, 0) / vals.length;
     return { mean, sd: Math.sqrt(variance) };
   };
 
@@ -697,52 +792,161 @@ export function computeRoleNormalizedRatings(
     const terms = ROLE_SCHEMA[roleKey] ?? ROLE_SCHEMA.mid;
     const anchorGroup = anchorByRole.get(roleKey) ?? group;
     const ref = anchorGroup.length >= 4 ? anchorGroup : group;
+    const hasMatchRows = group.some((p) => p.matches.length > 0);
 
     const metricMap = new Map<string, { mean: number; sd: number }>();
     const refMetricMap = new Map<string, { mean: number; sd: number }>();
+    const gameMetricMap = new Map<string, { mean: number; sd: number }>();
+    const refGameMetricMap = new Map<string, { mean: number; sd: number }>();
+
     for (const t of terms) {
-      const ms =
-        t.kind === "single"
-          ? [t.metric]
-          : t.paths.flatMap((path) => path.metrics);
-      for (const m of ms) {
-        if (metricMap.has(m.key)) continue;
-        const loc = calcWeightedStats(group, m.fn);
-        const anc = calcWeightedStats(anchorGroup, m.fn);
-        refMetricMap.set(m.key, calcWeightedStats(ref, m.fn));
+      if (t.kind === "single") {
+        if (metricMap.has(t.metric.key)) continue;
+        const loc = calcWeightedStats(group, t.metric.fn);
+        const anc = calcWeightedStats(anchorGroup, t.metric.fn);
+        refMetricMap.set(t.metric.key, calcWeightedStats(ref, t.metric.fn));
         if (loc.sd > 0 && anc.sd > 0) {
-          metricMap.set(m.key, {
+          metricMap.set(t.metric.key, {
             mean: (1 - ancMeanW) * loc.mean + ancMeanW * anc.mean,
             sd: Math.sqrt((1 - ancSdW) * loc.sd ** 2 + ancSdW * anc.sd ** 2),
           });
         } else {
-          metricMap.set(m.key, loc.sd > 0 ? loc : anc);
+          metricMap.set(t.metric.key, loc.sd > 0 ? loc : anc);
+        }
+      } else {
+        for (const pathDef of t.paths) {
+          for (const gm of pathDef.metrics) {
+            if (hasMatchRows) {
+              if (gameMetricMap.has(gm.key)) continue;
+              const loc = calcGameStats(group, gm.fn);
+              const anc = calcGameStats(anchorGroup, gm.fn);
+              refGameMetricMap.set(gm.key, calcGameStats(ref, gm.fn));
+              if (loc.sd > 0 && anc.sd > 0) {
+                gameMetricMap.set(gm.key, {
+                  mean: (1 - ancMeanW) * loc.mean + ancMeanW * anc.mean,
+                  sd: Math.sqrt(
+                    (1 - ancSdW) * loc.sd ** 2 + ancSdW * anc.sd ** 2
+                  ),
+                });
+              } else {
+                gameMetricMap.set(gm.key, loc.sd > 0 ? loc : anc);
+              }
+            } else {
+              if (metricMap.has(gm.key)) continue;
+              const loc = calcWeightedStats(group, gm.aggFn);
+              const anc = calcWeightedStats(anchorGroup, gm.aggFn);
+              refMetricMap.set(gm.key, calcWeightedStats(ref, gm.aggFn));
+              if (loc.sd > 0 && anc.sd > 0) {
+                metricMap.set(gm.key, {
+                  mean: (1 - ancMeanW) * loc.mean + ancMeanW * anc.mean,
+                  sd: Math.sqrt(
+                    (1 - ancSdW) * loc.sd ** 2 + ancSdW * anc.sd ** 2
+                  ),
+                });
+              } else {
+                metricMap.set(gm.key, loc.sd > 0 ? loc : anc);
+              }
+            }
+          }
         }
       }
     }
 
     const makeZ =
       (map: Map<string, { mean: number; sd: number }>) =>
-      (p: AggregatedPlayerStats, m: MetricDef): number | null => {
-        const st = map.get(m.key);
+      (
+        p: AggregatedPlayerStats,
+        key: string,
+        fn: (p: AggregatedPlayerStats) => number | null
+      ): number | null => {
+        const st = map.get(key);
         if (!st || st.sd <= 0) return null;
-        const val = m.fn(p);
+        const val = fn(p);
+        if (val == null || !Number.isFinite(val)) return null;
+        return Math.max(-2.5, Math.min(2.5, (val - st.mean) / st.sd));
+      };
+
+    const makeGameZ =
+      (map: Map<string, { mean: number; sd: number }>) =>
+      (m: MatchRow, gm: GameMetricDef): number | null => {
+        const st = map.get(gm.key);
+        if (!st || st.sd <= 0) return null;
+        const val = gm.fn(m);
         if (val == null || !Number.isFinite(val)) return null;
         return Math.max(-2.5, Math.min(2.5, (val - st.mean) / st.sd));
       };
 
     const zOf = makeZ(metricMap);
     const refZOf = makeZ(refMetricMap);
+    const gameZOf = makeGameZ(gameMetricMap);
+    const refGameZOf = makeGameZ(refGameMetricMap);
 
-    const evalFlexWith = (
-      zFn: (p: AggregatedPlayerStats, m: MetricDef) => number | null,
+    const evalFlexPerGame = (
+      gzFn: (m: MatchRow, gm: GameMetricDef) => number | null,
+      p: AggregatedPlayerStats,
+      term: Extract<RoleTerm, { kind: "flex" }>
+    ): number | null => {
+      const gameScores: number[] = [];
+      for (const m of p.matches) {
+        const byPath = new Map<string, number>();
+        for (const pathDef of term.paths) {
+          const zs = pathDef.metrics
+            .map((gm) => gzFn(m, gm))
+            .filter((v): v is number => v !== null);
+          if (zs.length > 0) {
+            byPath.set(
+              pathDef.name,
+              zs.reduce((a, b) => a + b, 0) / zs.length
+            );
+          }
+        }
+        if (byPath.size === 0) continue;
+
+        const sortedVals = [...byPath.values()].sort((a, b) => b - a);
+        const statScore =
+          sortedVals.length === 1
+            ? sortedVals[0]
+            : sortedVals.length === 2
+            ? 0.65 * sortedVals[0] + 0.35 * sortedVals[1]
+            : 0.6 * sortedVals[0] + 0.25 * sortedVals[1] + 0.15 * sortedVals[2];
+
+        const archWeights = getRoleArchetypePathWeights(
+          roleKey,
+          m.championName
+        );
+        let archScore = statScore;
+        if (archWeights) {
+          let archNum = 0;
+          let archDen = 0;
+          for (const [pName, pVal] of byPath.entries()) {
+            const w = archWeights[pName] ?? 0;
+            if (w > 0) {
+              archNum += w * pVal;
+              archDen += w;
+            }
+          }
+          if (archDen > 0) archScore = archNum / archDen;
+        }
+
+        gameScores.push(0.5 * archScore + 0.5 * statScore);
+      }
+      if (gameScores.length === 0) return null;
+      return gameScores.reduce((a, b) => a + b, 0) / gameScores.length;
+    };
+
+    const evalFlexAggregateFallback = (
+      zFn: (
+        p: AggregatedPlayerStats,
+        key: string,
+        fn: (p: AggregatedPlayerStats) => number | null
+      ) => number | null,
       p: AggregatedPlayerStats,
       term: Extract<RoleTerm, { kind: "flex" }>
     ): number | null => {
       const scores: number[] = [];
-      for (const path of term.paths) {
-        const zs = path.metrics
-          .map((m) => zFn(p, m))
+      for (const pathDef of term.paths) {
+        const zs = pathDef.metrics
+          .map((gm) => zFn(p, gm.key, gm.aggFn))
           .filter((v): v is number => v !== null);
         if (zs.length > 0) {
           scores.push(zs.reduce((a, b) => a + b, 0) / zs.length);
@@ -755,15 +959,24 @@ export function computeRoleNormalizedRatings(
       return 0.6 * scores[0] + 0.25 * scores[1] + 0.15 * scores[2];
     };
 
+    const sdFloor = hasMatchRows ? 0.5 : 0.85;
+
     const buildFlexMeta = (
-      zFn: (p: AggregatedPlayerStats, m: MetricDef) => number | null
+      zFn: (
+        p: AggregatedPlayerStats,
+        key: string,
+        fn: (p: AggregatedPlayerStats) => number | null
+      ) => number | null,
+      gzFn: (m: MatchRow, gm: GameMetricDef) => number | null
     ) => {
       const fm = new Map<number, { mean: number; sd: number }>();
       terms.forEach((t, idx) => {
         if (t.kind !== "flex") return;
         const vals: { v: number; w: number }[] = [];
         for (const p of ref) {
-          const v = evalFlexWith(zFn, p, t);
+          const v = hasMatchRows
+            ? evalFlexPerGame(gzFn, p, t)
+            : evalFlexAggregateFallback(zFn, p, t);
           if (v != null) {
             vals.push({ v, w: Math.min(p.games, 3) / 3 });
           }
@@ -774,17 +987,22 @@ export function computeRoleNormalizedRatings(
           const sd = Math.sqrt(
             vals.reduce((s, x) => s + x.w * (x.v - mean) ** 2, 0) / sw
           );
-          fm.set(idx, { mean, sd: Math.max(0.85, sd) });
+          fm.set(idx, { mean, sd: Math.max(sdFloor, sd) });
         }
       });
       return fm;
     };
 
-    const flexMeta = buildFlexMeta(zOf);
-    const refFlexMeta = buildFlexMeta(refZOf);
+    const flexMeta = buildFlexMeta(zOf, gameZOf);
+    const refFlexMeta = buildFlexMeta(refZOf, refGameZOf);
 
     const computeAvgZ = (
-      zFn: (p: AggregatedPlayerStats, m: MetricDef) => number | null,
+      zFn: (
+        p: AggregatedPlayerStats,
+        key: string,
+        fn: (p: AggregatedPlayerStats) => number | null
+      ) => number | null,
+      gzFn: (m: MatchRow, gm: GameMetricDef) => number | null,
       fmMap: Map<number, { mean: number; sd: number }>,
       p: AggregatedPlayerStats
     ): number => {
@@ -792,13 +1010,15 @@ export function computeRoleNormalizedRatings(
       let totalW = 0;
       terms.forEach((t, idx) => {
         if (t.kind === "single") {
-          const z = zFn(p, t.metric);
+          const z = zFn(p, t.metric.key, t.metric.fn);
           if (z != null) {
             sumWZ += z * t.weight;
             totalW += t.weight;
           }
         } else {
-          const raw = evalFlexWith(zFn, p, t);
+          const raw = hasMatchRows
+            ? evalFlexPerGame(gzFn, p, t)
+            : evalFlexAggregateFallback(zFn, p, t);
           if (raw != null) {
             const fm = fmMap.get(idx);
             const zFlex = fm
@@ -813,7 +1033,7 @@ export function computeRoleNormalizedRatings(
     };
 
     const refComp = ref.map((p) => ({
-      v: computeAvgZ(refZOf, refFlexMeta, p),
+      v: computeAvgZ(refZOf, refGameZOf, refFlexMeta, p),
       w: Math.min(p.games, 3) / 3,
     }));
     const swComp = refComp.reduce((s, x) => s + x.w, 0);
@@ -830,7 +1050,7 @@ export function computeRoleNormalizedRatings(
     const effDiv = 0.66 * Math.sqrt(compSd / 0.66);
 
     for (const p of group) {
-      const avgZ = computeAvgZ(zOf, flexMeta, p);
+      const avgZ = computeAvgZ(zOf, gameZOf, flexMeta, p);
       const scaledZ = avgZ / effDiv;
       const confidence = Math.min(1, Math.sqrt(p.games / 3));
       const rating =
@@ -845,6 +1065,112 @@ export function computeRoleNormalizedRatings(
     ...p,
     leagueRating: p.games > 0 ? ratingByKey.get(p.playerKey) ?? 50 : 0,
   }));
+}
+
+/**
+ * Pre-computes exact Rankr Ratings for every scope ("all" + each division) and
+ * stage ("regular" + "playoffs", plus unified bracket-only ratings) while full
+ * per-game `matches[]` are still present on each player.
+ */
+export function computeStageRatingsMatrix(
+  sheetPlayers: AggregatedPlayerStats[],
+  sheetSubPlayers: AggregatedPlayerStats[],
+  divisions: { id: string }[]
+): {
+  ratingsMatrix: FrozenRatingsMatrix;
+  bracketRatingsByScope: Record<string, FrozenStageRatings>;
+} {
+  const allRegularRoster = filterPlayersByStage(sheetPlayers, "regular");
+  const allRegularSubs = filterPlayersByStage(
+    sheetSubPlayers,
+    "regular"
+  ).filter((p) => p.games > 0);
+  const allPlayoffRoster = filterPlayersByStage(sheetPlayers, "playoffs");
+  const allPlayoffSubs = filterPlayersByStage(
+    sheetSubPlayers,
+    "playoffs"
+  ).filter((p) => p.games > 0);
+  const allSubsActive = sheetSubPlayers.filter((p) => p.games > 0);
+
+  const toMap = (list: AggregatedPlayerStats[]) => {
+    const m: Record<string, number> = {};
+    for (const p of list) {
+      if (p.games > 0) m[p.playerKey] = p.leagueRating;
+    }
+    return m;
+  };
+
+  const scopes = ["all", ...divisions.map((d) => d.id)];
+  const ratingsMatrix: FrozenRatingsMatrix = {};
+  const bracketRatingsByScope: Record<string, FrozenStageRatings> = {};
+
+  for (const scope of scopes) {
+    const scopeFilter = (p: AggregatedPlayerStats) =>
+      scope === "all" ? true : p.divisionId === scope;
+
+    const regRoster = allRegularRoster.filter(scopeFilter);
+    const regWithSubs = [...allRegularRoster, ...allRegularSubs].filter(
+      scopeFilter
+    );
+    const poRoster = allPlayoffRoster.filter(scopeFilter);
+    const poWithSubs = [...allPlayoffRoster, ...allPlayoffSubs].filter(
+      scopeFilter
+    );
+
+    const ratedReg = computeRoleNormalizedRatings(regRoster, {
+      anchorPool: allRegularRoster,
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    });
+    const ratedRegSubs = computeRoleNormalizedRatings(regWithSubs, {
+      anchorPool: [...allRegularRoster, ...allRegularSubs],
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    });
+
+    const ratedPo = computeRoleNormalizedRatings(poRoster, {
+      anchorPool: regRoster,
+      anchorMeanWeight: 0.6,
+      anchorSdWeight: 0.6,
+    });
+    const ratedPoSubs = computeRoleNormalizedRatings(poWithSubs, {
+      anchorPool: regWithSubs,
+      anchorMeanWeight: 0.6,
+      anchorSdWeight: 0.6,
+    });
+
+    ratingsMatrix[scope] = {
+      regular: {
+        ratingsByPlayerKey: toMap(ratedReg),
+        subRatingsByPlayerKey: toMap(ratedRegSubs),
+      },
+      playoffs: {
+        ratingsByPlayerKey: toMap(ratedPo),
+        subRatingsByPlayerKey: toMap(ratedPoSubs),
+      },
+    };
+
+    const allScopeRoster = sheetPlayers.filter(scopeFilter);
+    const allScopeWithSubs = [...sheetPlayers, ...allSubsActive].filter(
+      scopeFilter
+    );
+    const ratedAll = computeRoleNormalizedRatings(allScopeRoster, {
+      anchorPool: sheetPlayers,
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    });
+    const ratedAllSubs = computeRoleNormalizedRatings(allScopeWithSubs, {
+      anchorPool: [...sheetPlayers, ...allSubsActive],
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    });
+    bracketRatingsByScope[scope] = {
+      ratingsByPlayerKey: toMap(ratedAll),
+      subRatingsByPlayerKey: toMap(ratedAllSubs),
+    };
+  }
+
+  return { ratingsMatrix, bracketRatingsByScope };
 }
 
 export function formatMinutesSeconds(minutesDecimal: number): string {

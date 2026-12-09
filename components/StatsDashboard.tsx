@@ -735,6 +735,15 @@ export function StatsDashboard({
       );
       if (frozen) return frozen;
 
+      const precomputedRated = applyFrozenRatings(
+        scopedStage,
+        pre.precomputedRatings,
+        divisionFilter,
+        stageBucket,
+        includeSubs
+      );
+      if (precomputedRated) return precomputedRated;
+
       if (stageBucket === "playoffs") {
         const divRegularAnchor = allRegularStage.filter(
           (p) => divisionFilter === "all" || p.divisionId === divisionFilter
@@ -764,6 +773,25 @@ export function StatsDashboard({
         ? base
         : filterPlayersByStage(base, stageBucket)
     ).filter((p) => !p.isSub || p.games > 0);
+
+    if (seasonStructure === "bracket_only" && pre?.precomputedBracketRatings) {
+      const bracketEntry = pre.precomputedBracketRatings[divisionFilter];
+      if (bracketEntry) {
+        const lookup = includeSubs
+          ? bracketEntry.subRatingsByPlayerKey
+          : bracketEntry.ratingsByPlayerKey;
+        const allPresent = staged.every(
+          (p) => p.games <= 0 || lookup[p.playerKey] !== undefined
+        );
+        if (allPresent) {
+          return staged.map((p) => ({
+            ...p,
+            leagueRating:
+              p.games > 0 ? lookup[p.playerKey] ?? p.leagueRating : 0,
+          }));
+        }
+      }
+    }
 
     if (seasonStructure !== "bracket_only" && stageBucket === "playoffs") {
       const divRegularAnchor = filterPlayersByStage(base, "regular").filter(

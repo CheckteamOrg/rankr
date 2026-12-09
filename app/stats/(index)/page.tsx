@@ -184,7 +184,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       initialSheetData: compactSheet,
     };
   },
-  ["public-stats-dashboard-v4"],
+  ["public-stats-dashboard-v5"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

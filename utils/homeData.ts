@@ -324,7 +324,7 @@ const loadCachedHomeStatsBlock = unstable_cache(
       recentMatches,
     };
   },
-  ["home-stats-block-v3"],
+  ["home-stats-block-v4"],
   { revalidate: 3600, tags: ["public-stats", "home-stats"] }
 );
 

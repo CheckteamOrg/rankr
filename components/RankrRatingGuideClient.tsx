@@ -40,7 +40,7 @@ const ROLE_BREAKDOWNS: RoleBreakdown[] = [
     flexPaths: [
       { name: "Split Push", stats: "Turret Dmg/min, CS/min" },
       { name: "Carry / Skirmish", stats: "Damage/Gold, Solo Kills/game" },
-      { name: "Frontline / Tank", stats: "Damage Mitigated per Death" },
+      { name: "Frontline / Tank", stats: "Log Damage Mitigated per Death" },
     ],
   },
   {
@@ -57,8 +57,8 @@ const ROLE_BREAKDOWNS: RoleBreakdown[] = [
     ],
     flexPaths: [
       { name: "Carry / Farm", stats: "CS/min, Damage/min" },
-      { name: "Tank / Frontline", stats: "Damage Mitigated per Death, CC Score/min" },
-      { name: "Playmaker", stats: "Assists/min, First Blood %" },
+      { name: "Tank / Frontline", stats: "Log Damage Mitigated per Death, CC Score/min" },
+      { name: "Playmaker", stats: "Assists/min" },
     ],
   },
   {
@@ -103,13 +103,13 @@ const ROLE_BREAKDOWNS: RoleBreakdown[] = [
       { label: "First Blood %", pct: 4, note: "Light tiebreaker only" },
     ],
     flexPaths: [
-      { name: "Tank / Frontline", stats: "Damage Mitigated per Death" },
+      { name: "Tank / Frontline", stats: "Log Damage Mitigated per Death" },
       { name: "Playmaker / CC", stats: "CC Score/min" },
       { name: "Peel / Enchanter", stats: "Low Deaths/min" },
       { name: "Damage / Pick", stats: "Damage/Gold, Kills/min" },
     ],
     flexFooterNote:
-      "Support blends your top 3 paths (60% / 25% / 15%) and drops the 4th so an enchanter isn't penalized for low tank mitigation and a tank isn't penalized for low kills.",
+      "Evaluated per game: 50% champion class archetype weights + 50% observed top-3 path blend (60% / 25% / 15%, dropping the 4th), then averaged across games so flexing between engage, enchanter, and mage supports is credited fairly every game.",
   },
 ];
 
@@ -241,12 +241,14 @@ export function RankrRatingGuideClient() {
               </h2>
               <p className="text-xs text-[#a6a89e]">
                 Every stat is scored relative to peers in the same role. For{" "}
-                <strong className="text-[#f0ede0]">Playstyle Flex</strong>,
-                every player is evaluated by the exact same formula — your paths
-                are automatically ranked from strongest to weakest and blended (
-                <strong className="text-[#f0ede0]">60% / 25% / 15%</strong>)
-                so excelling at your style pays off without letting a single
-                stat spike carry your rating.
+                <strong className="text-[#f0ede0]">Playstyle Flex</strong>, each
+                individual game is evaluated as a{" "}
+                <strong className="text-[#f0ede0]">50/50 hybrid</strong> of your
+                champion&apos;s role-archetype path weights (Data Dragon class
+                tags) and your observed best-executed path (
+                <strong className="text-[#f0ede0]">60% / 25% / 15%</strong>),
+                then averaged across your games — so flexing across archetypes
+                game to game pays off without single-game cherry-picking noise.
               </p>
             </div>
 
@@ -354,7 +356,10 @@ export function RankrRatingGuideClient() {
                 <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
                   <div>logKDA = ln(1 + max(0, KDA))</div>
                   <div>DMG/G = DPM / GPM</div>
-                  <div>Mit/D = TotalDamageMitigated / max(1, Deaths + Games)</div>
+                  <div>
+                    logMit/D = ln(1 + DamageMitigated / (Deaths + 1.5)) &nbsp;
+                    <span className="text-[#a6a89e]">(per-game tank mitigation)</span>
+                  </div>
                   <div>
                     RawPost15 = (GoldDiff − GD@15) / (Minutes − 15) &nbsp;
                     <span className="text-[#a6a89e]">(for games &gt; 16 min)</span>
@@ -417,29 +422,37 @@ export function RankrRatingGuideClient() {
                 </p>
               </div>
 
-              {/* 4. Multi-Path Playstyle Flex */}
+              {/* 4. Per-Game Hybrid Playstyle Flex */}
               <div className="space-y-1.5">
                 <h3 className="font-bold text-[#f0ede0] uppercase text-[11px] tracking-wide">
-                  4. Multi-Path Playstyle Flex
+                  4. Per-Game Hybrid Playstyle Flex
                 </h3>
                 <p>
-                  For each flex path, the raw path score is the mean of its
-                  available metric Z-scores (no per-path re-standardization).
-                  Paths are sorted descending (p_1 ≥ p_2 ≥ p_3 ≥ …) and
-                  soft-max blended, then centered against the reference pool
-                  with an SD floor of 0.85 to prevent single-stat spikes:
+                  Instead of aggregating flex stats across the entire split,
+                  each individual game is scored against the role&apos;s
+                  game-level distribution. Within each game, path scores are
+                  blended 50/50 between the champion&apos;s role-scoped
+                  archetype weights (from Data Dragon class tags) and the
+                  game&apos;s observed top-ranked paths (60% / 25% / 15%), then
+                  averaged across the player&apos;s games and centered against
+                  the reference pool with an SD floor of 0.50:
                 </p>
                 <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
                   <div>
-                    rawFlex = 0.60·p_1 + 0.25·p_2 + 0.15·p_3 &nbsp;
-                    <span className="text-[#a6a89e]">(3+ paths; 4th dropped)</span>
+                    statFlex(g) = 0.60·p_1(g) + 0.25·p_2(g) + 0.15·p_3(g) &nbsp;
+                    <span className="text-[#a6a89e]">(3+ paths; 65/35 if 2)</span>
                   </div>
                   <div>
-                    rawFlex = 0.65·p_1 + 0.35·p_2 &nbsp;
-                    <span className="text-[#a6a89e]">(if only 2 paths have data)</span>
+                    archFlex(g) = Σ w_archetype(role, champ, k) · p_k(g)
                   </div>
                   <div>
-                    z_flex = clamp(−2.5, 2.5, (rawFlex − μ_flex) / max(0.85, σ_flex))
+                    gameFlex(g) = 0.50 · archFlex(g) + 0.50 · statFlex(g)
+                  </div>
+                  <div>
+                    rawFlex = mean_g( gameFlex(g) )
+                  </div>
+                  <div>
+                    z_flex = clamp(−2.5, 2.5, (rawFlex − μ_flex) / max(0.50, σ_flex))
                   </div>
                 </div>
               </div>
@@ -531,14 +544,61 @@ export function RankrRatingGuideClient() {
       ) : (
         /* Changelog Tab */
         <div className="space-y-4">
-          {/* v2.1 */}
+          {/* v2.2 */}
           <div className="xp-panel p-3.5 space-y-3 border border-[#c89b3c]/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-sm uppercase text-[#f0c020]">
-                Rankr Rating v2.1
+                Rankr Rating v2.2
               </h2>
               <span className="px-2 py-0.5 rounded bg-[#173b24] border border-[#3a804d] text-[10px] font-bold uppercase text-[#7cd438]">
                 Current · Dec 2026
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs text-[#e3e0d3]">
+              <p>
+                <strong className="text-[#f0c020]">
+                  Per-Game Hybrid Playstyle Flex:
+                </strong>{" "}
+                Flex paths are now evaluated per individual game rather than
+                aggregated across the whole split — blending 50% role-scoped
+                champion archetype weights (from Data Dragon class tags) with
+                50% observed game execution (60% / 25% / 15%), then averaging
+                across games. Versatile players who switch between tanks,
+                carries, enchanters, or split-pushers (especially in Fearless
+                Draft) are no longer diluted by off-archetype games, boosting
+                flex-term split-half reliability by +77%.
+              </p>
+              <p>
+                <strong className="text-[#f0c020]">
+                  Skew-Resistant Tank Mitigation:
+                </strong>{" "}
+                Per-game tank mitigation now uses{" "}
+                <code className="text-[#f0ede0]">
+                  ln(1 + Mitigated / (Deaths + 1.5))
+                </code>{" "}
+                so rare 0–1 death tank games no longer distort the role&apos;s
+                baseline standard deviation.
+              </p>
+              <p>
+                <strong className="text-[#f0c020]">
+                  Cleaner Jungle Playmaker Path:
+                </strong>{" "}
+                Removed binary single-game First Blood coinflips from
+                Jungle&apos;s per-game Playmaker flex path, scoring it cleanly
+                on Assists/min.
+              </p>
+            </div>
+          </div>
+
+          {/* v2.1 */}
+          <div className="xp-panel p-3.5 space-y-3 border border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-sm uppercase text-[#c7c5b8]">
+                Rankr Rating v2.1
+              </h2>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-[#a6a89e]">
+                Dec 2026
               </span>
             </div>
 

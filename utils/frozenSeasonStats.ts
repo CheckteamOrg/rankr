@@ -1,12 +1,9 @@
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/utils/supabase/server";
 import {
-  computeRoleNormalizedRatings,
-  filterPlayersByStage,
+  computeStageRatingsMatrix,
   RANKR_RATING_VERSION,
-  type AggregatedPlayerStats,
   type FrozenRatingsMatrix,
-  type FrozenStageRatings,
 } from "@/utils/riotStatsAggregation";
 export {
   applyFrozenRatings,
@@ -80,77 +77,11 @@ export function buildFrozenSeasonPayload(params: {
   const { sheetSummary, allSeries, divisions, weekOpts } = params;
   const frozenAt = params.frozenAt ?? new Date().toISOString();
 
-  const allRegularRoster = filterPlayersByStage(sheetSummary.players, "regular");
-  const allRegularSubs = filterPlayersByStage(
-    sheetSummary.subPlayers,
-    "regular"
-  ).filter((p) => p.games > 0);
-  const allPlayoffRoster = filterPlayersByStage(
+  const { ratingsMatrix: frozenRatings } = computeStageRatingsMatrix(
     sheetSummary.players,
-    "playoffs"
-  );
-  const allPlayoffSubs = filterPlayersByStage(
     sheetSummary.subPlayers,
-    "playoffs"
-  ).filter((p) => p.games > 0);
-
-  const scopes = ["all", ...divisions.map((d) => d.id)];
-  const frozenRatings: FrozenRatingsMatrix = {};
-
-  for (const scope of scopes) {
-    const scopeFilter = (p: AggregatedPlayerStats) =>
-      scope === "all" ? true : p.divisionId === scope;
-
-    const regRoster = allRegularRoster.filter(scopeFilter);
-    const regWithSubs = [...allRegularRoster, ...allRegularSubs].filter(
-      scopeFilter
-    );
-    const poRoster = allPlayoffRoster.filter(scopeFilter);
-    const poWithSubs = [...allPlayoffRoster, ...allPlayoffSubs].filter(
-      scopeFilter
-    );
-
-    const ratedReg = computeRoleNormalizedRatings(regRoster, {
-      anchorPool: allRegularRoster,
-      anchorMeanWeight: 0.25,
-      anchorSdWeight: 0.35,
-    });
-    const ratedRegSubs = computeRoleNormalizedRatings(regWithSubs, {
-      anchorPool: [...allRegularRoster, ...allRegularSubs],
-      anchorMeanWeight: 0.25,
-      anchorSdWeight: 0.35,
-    });
-
-    const ratedPo = computeRoleNormalizedRatings(poRoster, {
-      anchorPool: regRoster,
-      anchorMeanWeight: 0.6,
-      anchorSdWeight: 0.6,
-    });
-    const ratedPoSubs = computeRoleNormalizedRatings(poWithSubs, {
-      anchorPool: regWithSubs,
-      anchorMeanWeight: 0.6,
-      anchorSdWeight: 0.6,
-    });
-
-    const toMap = (list: AggregatedPlayerStats[]) => {
-      const m: Record<string, number> = {};
-      for (const p of list) {
-        if (p.games > 0) m[p.playerKey] = p.leagueRating;
-      }
-      return m;
-    };
-
-    frozenRatings[scope] = {
-      regular: {
-        ratingsByPlayerKey: toMap(ratedReg),
-        subRatingsByPlayerKey: toMap(ratedRegSubs),
-      },
-      playoffs: {
-        ratingsByPlayerKey: toMap(ratedPo),
-        subRatingsByPlayerKey: toMap(ratedPoSubs),
-      },
-    };
-  }
+    divisions
+  );
 
   const weeklySpotlightsByDiv = computeWeeklySpotlightsByDiv(
     sheetSummary.players,

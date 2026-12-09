@@ -1,7 +1,7 @@
 import type { DivisionOverviewStats } from "@/components/stats/StatsDivisionTab";
 import type { StatsWeekGroup } from "@/types/database";
 import type { PlayoffSeriesMatchup, SheetSyncSummary } from "@/utils/leagueStats";
-import type { FrozenRatingsMatrix } from "@/utils/frozenSeasonStats";
+import type { FrozenRatingsMatrix, FrozenStageRatings } from "@/utils/frozenSeasonStats";
 import { LEAGUE_ROLES } from "@/utils/roles";
 import {
   computeWeeklySpotlightsByDiv,
@@ -9,6 +9,7 @@ import {
   type WeeklySpotlightBucket,
 } from "@/utils/weeklySpotlight";
 import {
+  computeStageRatingsMatrix,
   filterPlayersByStage,
   isMatchPlayoff,
   type AggregatedPlayerStats,
@@ -30,6 +31,8 @@ export interface PrecomputedSheetDashboardMeta {
   frozenAt?: string | null;
   frozenRatingVersion?: string | null;
   frozenRatings?: FrozenRatingsMatrix;
+  precomputedRatings?: FrozenRatingsMatrix;
+  precomputedBracketRatings?: Record<string, FrozenStageRatings>;
 }
 
 export interface CompactSheetDashboardData {
@@ -526,6 +529,13 @@ export function compactSheetSummaryForDashboard(
   const weeklySpotlightsByDiv =
     sheetSummary.frozenWeeklySpotlightsByDiv ??
     computeWeeklySpotlightsByDiv(sheetSummary.players, divisions, weekOpts);
+  const precomputedMatrix = sheetSummary.frozenRatings
+    ? null
+    : computeStageRatingsMatrix(
+        sheetSummary.players,
+        sheetSummary.subPlayers,
+        divisions
+      );
   const precomputed: PrecomputedSheetDashboardMeta = {
     hasPlayoffStats,
     stageMatchCountsByDiv,
@@ -535,6 +545,8 @@ export function compactSheetSummaryForDashboard(
     frozenAt: sheetSummary.frozenAt ?? null,
     frozenRatingVersion: sheetSummary.frozenRatingVersion ?? null,
     frozenRatings: sheetSummary.frozenRatings,
+    precomputedRatings: precomputedMatrix?.ratingsMatrix,
+    precomputedBracketRatings: precomputedMatrix?.bracketRatingsByScope,
   };
 
   if (hasPlayoffStats) {
