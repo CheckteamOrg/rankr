@@ -653,7 +653,12 @@ export function buildMatchupBreakdown(params: {
   const ratedDivPlayers = computeRoleNormalizedRatings(
     effectiveLeaguePlayers.filter(
       (p) => (!divisionId || p.divisionId === divisionId) && p.games > 0
-    )
+    ),
+    {
+      anchorPool: effectiveLeaguePlayers.filter((p) => p.games > 0),
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    }
   );
   const leaguePlayerByKey = new Map(
     ratedDivPlayers.map((p) => [p.playerKey, p])

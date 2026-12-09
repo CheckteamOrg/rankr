@@ -69,11 +69,13 @@ export interface AggregatedPlayerStats {
   avgGameMinutes: number;
   avgGoldDiff: number | null;
   avgGoldDiff15: number | null;
+  avgPostLaneGdPerMin: number | null;
   soloKills: number;
   hasSoloKillsData: boolean;
   firstBloodPct: number | null;
   turretDpm: number;
   mitigatedPerMin: number;
+  mitigatedPerDeath: number;
   objectiveDpm: number;
   leagueRating: number;
   topChampions: { name: string; games: number; wins: number }[];
@@ -177,6 +179,8 @@ export function aggregatePlayerStats(
   let goldDiffCount = 0;
   let goldDiff15Sum = 0;
   let goldDiff15Count = 0;
+  let postLaneGdPerMinSum = 0;
+  let postLaneGdPerMinCount = 0;
   let soloKills = 0;
   let soloKillsCount = 0;
   let firstBloodCount = 0;
@@ -208,6 +212,15 @@ export function aggregatePlayerStats(
     if (typeof m.goldDiff15 === "number" && Number.isFinite(m.goldDiff15)) {
       goldDiff15Sum += m.goldDiff15;
       goldDiff15Count += 1;
+      const mins = m.gameDuration / 60;
+      if (
+        typeof m.goldDiff === "number" &&
+        Number.isFinite(m.goldDiff) &&
+        mins > 16
+      ) {
+        postLaneGdPerMinSum += (m.goldDiff - m.goldDiff15) / (mins - 15);
+        postLaneGdPerMinCount += 1;
+      }
     }
     if (typeof m.soloKills === "number" && Number.isFinite(m.soloKills)) {
       soloKills += m.soloKills;
@@ -281,12 +294,18 @@ export function aggregatePlayerStats(
     avgGameMinutes: games > 0 ? totalMinutes / games : 0,
     avgGoldDiff: goldDiffCount > 0 ? goldDiffSum / goldDiffCount : null,
     avgGoldDiff15: goldDiff15Count > 0 ? goldDiff15Sum / goldDiff15Count : null,
+    avgPostLaneGdPerMin:
+      postLaneGdPerMinCount > 0
+        ? postLaneGdPerMinSum / postLaneGdPerMinCount
+        : null,
     soloKills,
     hasSoloKillsData: soloKillsCount > 0,
     firstBloodPct:
       firstBloodGames > 0 ? (firstBloodCount / firstBloodGames) * 100 : null,
     turretDpm: totalMinutes > 0 ? turretDmg / totalMinutes : 0,
     mitigatedPerMin: totalMinutes > 0 ? mitigatedDmg / totalMinutes : 0,
+    mitigatedPerDeath:
+      mitigatedDmg > 0 ? mitigatedDmg / Math.max(1, deaths + games) : 0,
     objectiveDpm: totalMinutes > 0 ? objectiveDmg / totalMinutes : 0,
     leagueRating: 0,
     topChampions,
@@ -408,61 +427,163 @@ export function getRoleFilteredSoloChampions(
     .slice(0, limit);
 }
 
+export interface RoleRatingOptions {
+  /** Optional broader reference pool (e.g., all divisions' Regular Season, or division Regular Season for Playoffs/Weekly). */
+  anchorPool?: AggregatedPlayerStats[];
+  /** Blend weight [0..1] for the anchor pool's mean (default 0). */
+  anchorMeanWeight?: number;
+  /** Blend weight [0..1] for the anchor pool's variance/SD (default 0). */
+  anchorSdWeight?: number;
+}
+
 /**
- * Computes a role-normalized 0–100 composite rating ("Strand"-style Z-score)
- * where each player is compared strictly against peers in the same role.
- * This prevents Support/Vision score inflation and rewards role-appropriate impact.
+ * Computes a role-normalized 0–100 composite rating (Rankr Rating V2 / V3.2).
+ * Balances early laning (GD@15) and post-lane macro/scaling (Post-15 GD/min),
+ * supports playstyle flex paths per role, weights role baselines by sample size,
+ * omits missing/zero-variance metrics gracefully, and optionally blends with a
+ * broader season/division anchor pool.
  */
 export function computeRoleNormalizedRatings(
-  players: AggregatedPlayerStats[]
+  players: AggregatedPlayerStats[],
+  options?: RoleRatingOptions
 ): AggregatedPlayerStats[] {
-  type MetricExtractor = (p: AggregatedPlayerStats) => number;
+  type MetricDef = {
+    key: string;
+    fn: (p: AggregatedPlayerStats) => number | null;
+  };
+  type RoleTerm =
+    | { kind: "single"; weight: number; metric: MetricDef }
+    | { kind: "flex"; weight: number; pathA: MetricDef[]; pathB: MetricDef[] };
 
-  const ROLE_METRICS: Record<string, MetricExtractor[]> = {
+  const M: Record<string, MetricDef> = {
+    logKDA: {
+      key: "logKDA",
+      fn: (p) => Math.log1p(Math.max(0, p.kda)),
+    },
+    kp: { key: "KP%", fn: (p) => p.kpPct },
+    dpm: { key: "DPM", fn: (p) => p.dpm },
+    dpg: { key: "DMG/G", fn: (p) => (p.gpm > 0 ? p.dpm / p.gpm : 0) },
+    csm: { key: "CS/m", fn: (p) => p.csPerMin },
+    gd15: { key: "GD@15", fn: (p) => p.avgGoldDiff15 },
+    postGd: {
+      key: "Post15GD/m",
+      fn: (p) =>
+        p.avgPostLaneGdPerMin ??
+        (p.avgGoldDiff != null && p.avgGameMinutes > 0
+          ? p.avgGoldDiff / p.avgGameMinutes
+          : null),
+    },
+    turDpm: {
+      key: "TurDPM",
+      fn: (p) => (p.turretDpm > 0 ? p.turretDpm : null),
+    },
+    mitPerDeath: {
+      key: "Mit/D",
+      fn: (p) => (p.mitigatedPerDeath > 0 ? p.mitigatedPerDeath : null),
+    },
+    soloK: {
+      key: "SoloK/g",
+      fn: (p) =>
+        p.hasSoloKillsData && p.games > 0 ? p.soloKills / p.games : null,
+    },
+    objDpm: {
+      key: "ObjDPM",
+      fn: (p) => (p.objectiveDpm > 0 ? p.objectiveDpm : null),
+    },
+    vis: { key: "Vis/m", fn: (p) => p.visionPerMin },
+    astMin: {
+      key: "Ast/m",
+      fn: (p) =>
+        p.avgGameMinutes > 0 ? p.assistsPerGame / p.avgGameMinutes : 0,
+    },
+    negDeaths: {
+      key: "-D/m",
+      fn: (p) =>
+        p.avgGameMinutes > 0 ? -(p.deathsPerGame / p.avgGameMinutes) : 0,
+    },
+    fb: { key: "FB%", fn: (p) => p.firstBloodPct },
+  };
+
+  const ROLE_SCHEMA: Record<string, RoleTerm[]> = {
     top: [
-      (p) => p.kda,
-      (p) => p.kpPct,
-      (p) => p.dpm,
-      (p) => p.csPerMin,
-      (p) => p.avgGoldDiff ?? 0,
-      (p) => (p.games > 0 ? p.soloKills / p.games : 0),
-      (p) => p.turretDpm,
-      (p) => p.mitigatedPerMin,
-    ],
-    mid: [
-      (p) => p.kda,
-      (p) => p.kpPct,
-      (p) => p.dpm,
-      (p) => p.csPerMin,
-      (p) => p.gpm,
-      (p) => p.damageSharePct,
-      (p) => (p.games > 0 ? p.soloKills / p.games : 0),
-    ],
-    bot: [
-      (p) => p.kda,
-      (p) => p.kpPct,
-      (p) => p.avgGoldDiff ?? 0,
-      (p) => p.csPerMin,
-      (p) => p.gpm,
-      (p) => p.damageSharePct,
-      (p) => (p.gpm > 0 ? p.dpm / p.gpm : 0),
+      { kind: "single", weight: 1.5, metric: M.logKDA },
+      { kind: "single", weight: 1.0, metric: M.kp },
+      { kind: "single", weight: 1.0, metric: M.postGd },
+      { kind: "single", weight: 0.75, metric: M.gd15 },
+      {
+        kind: "flex",
+        weight: 2.0,
+        pathA: [M.dpg, M.turDpm, M.csm, M.soloK],
+        pathB: [M.mitPerDeath, M.vis],
+      },
     ],
     jungle: [
-      (p) => p.kda,
-      (p) => p.kpPct,
-      (p) => p.csPerMin,
-      (p) => p.visionPerMin,
-      (p) => p.assistsPerGame,
-      (p) => p.objectiveDpm,
-      (p) => p.firstBloodPct ?? 0,
+      { kind: "single", weight: 1.5, metric: M.logKDA },
+      { kind: "single", weight: 1.25, metric: M.kp },
+      { kind: "single", weight: 1.1, metric: M.objDpm },
+      { kind: "single", weight: 0.75, metric: M.postGd },
+      { kind: "single", weight: 0.6, metric: M.gd15 },
+      { kind: "single", weight: 0.75, metric: M.vis },
+      {
+        kind: "flex",
+        weight: 1.5,
+        pathA: [M.csm, M.dpm],
+        pathB: [M.astMin, M.mitPerDeath, M.fb],
+      },
+    ],
+    mid: [
+      { kind: "single", weight: 1.5, metric: M.logKDA },
+      { kind: "single", weight: 1.0, metric: M.kp },
+      { kind: "single", weight: 0.85, metric: M.gd15 },
+      { kind: "single", weight: 0.85, metric: M.postGd },
+      {
+        kind: "flex",
+        weight: 2.0,
+        pathA: [M.dpg, M.csm],
+        pathB: [M.astMin, M.soloK, M.vis],
+      },
+    ],
+    bot: [
+      { kind: "single", weight: 1.5, metric: M.logKDA },
+      { kind: "single", weight: 1.0, metric: M.kp },
+      { kind: "single", weight: 0.75, metric: M.dpm },
+      { kind: "single", weight: 0.75, metric: M.dpg },
+      { kind: "single", weight: 0.85, metric: M.gd15 },
+      { kind: "single", weight: 0.85, metric: M.postGd },
+      { kind: "single", weight: 0.75, metric: M.csm },
     ],
     support: [
-      (p) => p.kda,
-      (p) => p.kpPct,
-      (p) => p.assistsPerGame,
-      (p) => p.visionPerMin,
-      (p) => p.firstBloodPct ?? 0,
+      { kind: "single", weight: 1.5, metric: M.logKDA },
+      { kind: "single", weight: 1.5, metric: M.kp },
+      { kind: "single", weight: 1.25, metric: M.vis },
+      { kind: "single", weight: 0.9, metric: M.astMin },
+      { kind: "single", weight: 0.25, metric: M.fb },
+      {
+        kind: "flex",
+        weight: 1.0,
+        pathA: [M.negDeaths],
+        pathB: [M.mitPerDeath, M.dpg],
+      },
     ],
+  };
+
+  const calcWeightedStats = (
+    group: AggregatedPlayerStats[],
+    fn: (p: AggregatedPlayerStats) => number | null
+  ): { mean: number; sd: number } => {
+    const entries: { val: number; w: number }[] = [];
+    for (const p of group) {
+      const val = fn(p);
+      if (val != null && Number.isFinite(val)) {
+        entries.push({ val, w: Math.min(p.games, 3) / 3 });
+      }
+    }
+    const sumW = entries.reduce((a, e) => a + e.w, 0);
+    if (sumW <= 0 || entries.length < 2) return { mean: 0, sd: 0 };
+    const mean = entries.reduce((a, e) => a + e.val * e.w, 0) / sumW;
+    const variance =
+      entries.reduce((a, e) => a + e.w * (e.val - mean) ** 2, 0) / sumW;
+    return { mean, sd: Math.sqrt(variance) };
   };
 
   const activeByRole = new Map<string, AggregatedPlayerStats[]>();
@@ -474,31 +595,128 @@ export function computeRoleNormalizedRatings(
     activeByRole.set(roleKey, list);
   }
 
+  const anchorByRole = new Map<string, AggregatedPlayerStats[]>();
+  if (options?.anchorPool && options.anchorPool.length > 0) {
+    for (const p of options.anchorPool) {
+      if (p.games <= 0) continue;
+      const roleKey = (p.role || "").trim().toLowerCase();
+      const list = anchorByRole.get(roleKey) ?? [];
+      list.push(p);
+      anchorByRole.set(roleKey, list);
+    }
+  }
+
+  const ancMeanW = options?.anchorPool?.length
+    ? Math.max(0, Math.min(1, options.anchorMeanWeight ?? 0))
+    : 0;
+  const ancSdW = options?.anchorPool?.length
+    ? Math.max(0, Math.min(1, options.anchorSdWeight ?? 0))
+    : 0;
+
   const ratingByKey = new Map<string, number>();
 
   for (const [roleKey, group] of activeByRole.entries()) {
-    const metrics = ROLE_METRICS[roleKey] ?? ROLE_METRICS.mid;
-    const stats = metrics.map((fn) => {
-      const vals = group.map(fn);
-      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-      const variance =
-        vals.reduce((acc, v) => acc + (v - mean) ** 2, 0) / vals.length;
-      const stdDev = Math.sqrt(variance);
-      return { fn, mean, stdDev };
+    const terms = ROLE_SCHEMA[roleKey] ?? ROLE_SCHEMA.mid;
+    const anchorGroup = anchorByRole.get(roleKey) ?? group;
+
+    const metricMap = new Map<string, { mean: number; sd: number }>();
+    for (const t of terms) {
+      const ms = t.kind === "single" ? [t.metric] : [...t.pathA, ...t.pathB];
+      for (const m of ms) {
+        if (metricMap.has(m.key)) continue;
+        const loc = calcWeightedStats(group, m.fn);
+        const anc = calcWeightedStats(anchorGroup, m.fn);
+        if (loc.sd > 0 && anc.sd > 0) {
+          metricMap.set(m.key, {
+            mean: (1 - ancMeanW) * loc.mean + ancMeanW * anc.mean,
+            sd: Math.sqrt((1 - ancSdW) * loc.sd ** 2 + ancSdW * anc.sd ** 2),
+          });
+        } else {
+          metricMap.set(m.key, loc.sd > 0 ? loc : anc);
+        }
+      }
+    }
+
+    const zOf = (p: AggregatedPlayerStats, m: MetricDef): number | null => {
+      const st = metricMap.get(m.key);
+      if (!st || st.sd <= 0) return null;
+      const val = m.fn(p);
+      if (val == null || !Number.isFinite(val)) return null;
+      return Math.max(-2.5, Math.min(2.5, (val - st.mean) / st.sd));
+    };
+
+    const avgPathZ = (
+      p: AggregatedPlayerStats,
+      ms: MetricDef[]
+    ): number | null => {
+      const zs = ms
+        .map((m) => zOf(p, m))
+        .filter((v): v is number => v !== null);
+      return zs.length > 0 ? zs.reduce((a, b) => a + b, 0) / zs.length : null;
+    };
+
+    const flexNorm = new Map<number, { mean: number; sd: number }>();
+    terms.forEach((t, idx) => {
+      if (t.kind !== "flex") return;
+      const ref = anchorGroup.length >= 4 ? anchorGroup : group;
+      const vals: { v: number; w: number }[] = [];
+      for (const p of ref) {
+        const a = avgPathZ(p, t.pathA);
+        const b = avgPathZ(p, t.pathB);
+        if (a != null && b != null) {
+          vals.push({
+            v: 0.7 * Math.max(a, b) + 0.3 * Math.min(a, b),
+            w: Math.min(p.games, 3) / 3,
+          });
+        } else if (a != null || b != null) {
+          vals.push({
+            v: (a ?? b)!,
+            w: Math.min(p.games, 3) / 3,
+          });
+        }
+      }
+      const sw = vals.reduce((s, x) => s + x.w, 0);
+      if (sw > 0 && vals.length >= 2) {
+        const mean = vals.reduce((s, x) => s + x.v * x.w, 0) / sw;
+        const sd = Math.sqrt(
+          vals.reduce((s, x) => s + x.w * (x.v - mean) ** 2, 0) / sw
+        );
+        flexNorm.set(idx, { mean, sd: Math.max(0.5, sd) });
+      }
     });
 
     for (const p of group) {
-      let sumZ = 0;
-      for (const { fn, mean, stdDev } of stats) {
-        const z =
-          stdDev > 0 ? Math.max(-2.5, Math.min(2.5, (fn(p) - mean) / stdDev)) : 0;
-        sumZ += z;
-      }
-      const avgZ = sumZ / stats.length;
+      let sumWZ = 0;
+      let totalW = 0;
+      terms.forEach((t, idx) => {
+        if (t.kind === "single") {
+          const z = zOf(p, t.metric);
+          if (z != null) {
+            sumWZ += z * t.weight;
+            totalW += t.weight;
+          }
+        } else {
+          const a = avgPathZ(p, t.pathA);
+          const b = avgPathZ(p, t.pathB);
+          if (a != null || b != null) {
+            const raw =
+              a != null && b != null
+                ? 0.7 * Math.max(a, b) + 0.3 * Math.min(a, b)
+                : (a ?? b)!;
+            const fn = flexNorm.get(idx);
+            const zFlex = fn
+              ? Math.max(-2.5, Math.min(2.5, (raw - fn.mean) / fn.sd))
+              : raw;
+            sumWZ += zFlex * t.weight;
+            totalW += t.weight;
+          }
+        }
+      });
+      const avgZ = totalW > 0 ? sumWZ / totalW : 0;
       const confidence = Math.min(1, Math.sqrt(p.games / 3));
       const rating =
         Math.round(
-          Math.max(10, Math.min(99, 50 + 15 * avgZ * confidence)) * 10
+          Math.max(10, Math.min(99, 50 + 18 * avgZ * confidence)) * 10
         ) / 10;
       ratingByKey.set(p.playerKey, rating);
     }

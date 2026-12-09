@@ -52,6 +52,7 @@ interface RiotMatchParticipant {
   quadraKills?: number;
   pentaKills?: number;
   firstBloodKill?: boolean;
+  firstBloodAssist?: boolean;
   totalDamageTaken?: number;
   damageSelfMitigated?: number;
   timeCCingOthers?: number;
@@ -419,7 +420,7 @@ export async function ingestRiotMatchById(
       quadra_kills: p.quadraKills ?? 0,
       penta_kills: p.pentaKills ?? 0,
       solo_kills: p.challenges?.soloKills ?? 0,
-      first_blood: Boolean(p.firstBloodKill),
+      first_blood: Boolean(p.firstBloodKill || p.firstBloodAssist),
       team_kills: isBlue ? blueKills : redKills,
       damage_taken: p.totalDamageTaken ?? 0,
       damage_mitigated: p.damageSelfMitigated ?? 0,

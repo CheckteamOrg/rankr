@@ -368,7 +368,11 @@ export function computeWeeklySpotlightsByDiv(
 
       if (weekAggPlayers.length === 0) continue;
 
-      const rated = computeRoleNormalizedRatings(weekAggPlayers);
+      const rated = computeRoleNormalizedRatings(weekAggPlayers, {
+        anchorPool: scopedPlayers,
+        anchorMeanWeight: 0.6,
+        anchorSdWeight: 0.6,
+      });
 
       const allProByRole: WeeklySpotlightPlayer[] = [];
       for (const roleDef of LEAGUE_ROLES) {

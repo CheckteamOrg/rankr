@@ -16,7 +16,9 @@ import {
   aggregatePlayerStats,
   computeOffroleStatus,
   computeRoleNormalizedRatings,
+  filterPlayersByStage,
   getRoleFilteredSoloChampions,
+  isPlayoffMatchLabel,
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
   type RiotPlayerStatRow,
@@ -755,6 +757,7 @@ export interface TeamScoutingPayload {
     string,
     { name: string; games: number; wins: number; winRate: number }[]
   >;
+  statsStageBucket: "regular" | "playoffs";
 }
 
 export async function loadTeamScoutingData(
@@ -771,7 +774,7 @@ export async function loadTeamScoutingData(
     fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
-  const leagueTeam =
+  const baseLeagueTeam =
     sheetSummary?.teams.find((t) => t.teamId === team.teamId) ?? null;
 
   const teamNameLower = team.teamName.toLowerCase();
@@ -780,6 +783,17 @@ export async function loadTeamScoutingData(
       s.teamA.toLowerCase() === teamNameLower ||
       s.teamB.toLowerCase() === teamNameLower
   );
+
+  // Determine active stage bucket: Regular Season unless team has strictly more Playoff games
+  let teamRegGames = 0;
+  let teamPoGames = 0;
+  for (const s of seriesHistory) {
+    const isPo = isPlayoffMatchLabel(s.roundLabel);
+    if (isPo) teamPoGames += s.games.length;
+    else teamRegGames += s.games.length;
+  }
+  const statsStageBucket: "regular" | "playoffs" =
+    teamPoGames > teamRegGames ? "playoffs" : "regular";
 
   const teamLogoMap: Record<string, string | null> = {};
   for (const t of ctx.teams) {
@@ -790,12 +804,70 @@ export async function loadTeamScoutingData(
   const divisionThemeKey = divisionObj?.theme_key ?? "scdl";
   const divisionSlug = divisionObj?.slug ?? null;
 
-  const roleRankByPlayerKey: Record<string, { rank: number; total: number }> =
-    {};
-  const rawDivPlayers = (sheetSummary?.players ?? []).filter(
+  const allSheetPlayers = sheetSummary?.players ?? [];
+  const allRegularPlayers = filterPlayersByStage(allSheetPlayers, "regular");
+  const allPlayoffPlayers = filterPlayersByStage(allSheetPlayers, "playoffs");
+  const divRegularPlayers = allRegularPlayers.filter(
     (p) => p.divisionId === team.divisionId && p.games > 0
   );
-  const divPlayers = computeRoleNormalizedRatings(rawDivPlayers);
+  const divPlayoffPlayers = allPlayoffPlayers.filter(
+    (p) => p.divisionId === team.divisionId && p.games > 0
+  );
+
+  const divPlayers =
+    statsStageBucket === "playoffs"
+      ? computeRoleNormalizedRatings(divPlayoffPlayers, {
+          anchorPool: divRegularPlayers,
+          anchorMeanWeight: 0.6,
+          anchorSdWeight: 0.6,
+        })
+      : computeRoleNormalizedRatings(divRegularPlayers, {
+          anchorPool: allRegularPlayers.filter((p) => p.games > 0),
+          anchorMeanWeight: 0.25,
+          anchorSdWeight: 0.35,
+        });
+
+  const stagePlayerByKey = new Map(divPlayers.map((p) => [p.playerKey, p]));
+  const stageSeries = seriesHistory.filter(
+    (s) => isPlayoffMatchLabel(s.roundLabel) === (statsStageBucket === "playoffs")
+  );
+  let stageGameWins = 0;
+  let stageGameTotal = 0;
+  let stageSeriesWins = 0;
+  let stageSeriesLosses = 0;
+  for (const s of stageSeries) {
+    const isA = s.teamA.toLowerCase() === teamNameLower;
+    const myW = isA ? s.teamAWins : s.teamBWins;
+    const oppW = isA ? s.teamBWins : s.teamAWins;
+    stageGameWins += myW;
+    stageGameTotal += myW + oppW;
+    if (myW > oppW) stageSeriesWins += 1;
+    else if (oppW > myW) stageSeriesLosses += 1;
+  }
+
+  const leagueTeam: AggregatedTeamStats | null = baseLeagueTeam
+    ? {
+        ...baseLeagueTeam,
+        games: stageGameTotal > 0 ? stageGameTotal : baseLeagueTeam.games,
+        wins: stageGameTotal > 0 ? stageGameWins : baseLeagueTeam.wins,
+        winRate:
+          stageGameTotal > 0
+            ? (stageGameWins / stageGameTotal) * 100
+            : baseLeagueTeam.winRate,
+        seriesWins:
+          stageSeries.length > 0 ? stageSeriesWins : baseLeagueTeam.seriesWins,
+        seriesLosses:
+          stageSeries.length > 0
+            ? stageSeriesLosses
+            : baseLeagueTeam.seriesLosses,
+        players: baseLeagueTeam.players.map(
+          (p) => stagePlayerByKey.get(p.playerKey) ?? { ...p, games: 0, wins: 0, losses: 0, leagueRating: 0 }
+        ),
+      }
+    : null;
+
+  const roleRankByPlayerKey: Record<string, { rank: number; total: number }> =
+    {};
   const byRole = new Map<string, typeof divPlayers>();
   for (const p of divPlayers) {
     const list = byRole.get(p.role) ?? [];
@@ -835,5 +907,6 @@ export async function loadTeamScoutingData(
     divisionSlug,
     roleRankByPlayerKey,
     soloChampsByPlayerKey,
+    statsStageBucket,
   };
 }

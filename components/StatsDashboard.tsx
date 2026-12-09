@@ -694,22 +694,28 @@ export function StatsDashboard({
   const filteredPlayers = useMemo(() => {
     const pre = sheetData?.precomputed;
     if (pre && seasonStructure !== "bracket_only") {
+      const allRegularRoster = pre.hasPlayoffStats
+        ? pre.regularPlayers ?? []
+        : sheetData.players;
+      const allRegularSubs = pre.hasPlayoffStats
+        ? pre.regularSubPlayers ?? []
+        : sheetData.subPlayers;
+      const allRegularStage = (
+        includeSubs ? [...allRegularRoster, ...allRegularSubs] : allRegularRoster
+      ).filter((p) => !p.isSub || p.games > 0);
+
       const stageRoster =
         stageBucket === "playoffs"
           ? pre.hasPlayoffStats
             ? pre.playoffPlayers ?? []
             : []
-          : pre.hasPlayoffStats
-          ? pre.regularPlayers ?? []
-          : sheetData.players;
+          : allRegularRoster;
       const stageSubs =
         stageBucket === "playoffs"
           ? pre.hasPlayoffStats
             ? pre.playoffSubPlayers ?? []
             : []
-          : pre.hasPlayoffStats
-          ? pre.regularSubPlayers ?? []
-          : sheetData.subPlayers;
+          : allRegularSubs;
       const rawStage = includeSubs
         ? [...stageRoster, ...stageSubs]
         : stageRoster;
@@ -718,18 +724,58 @@ export function StatsDashboard({
           (divisionFilter === "all" || p.divisionId === divisionFilter) &&
           (!p.isSub || p.games > 0)
       );
-      return computeRoleNormalizedRatings(scopedStage);
+
+      if (stageBucket === "playoffs") {
+        const divRegularAnchor = allRegularStage.filter(
+          (p) => divisionFilter === "all" || p.divisionId === divisionFilter
+        );
+        return computeRoleNormalizedRatings(scopedStage, {
+          anchorPool: divRegularAnchor,
+          anchorMeanWeight: 0.6,
+          anchorSdWeight: 0.6,
+        });
+      }
+
+      return computeRoleNormalizedRatings(scopedStage, {
+        anchorPool: allRegularStage,
+        anchorMeanWeight: 0.25,
+        anchorSdWeight: 0.35,
+      });
     }
 
     const base = includeSubs
       ? [...allDivisionPlayers, ...divisionSubPlayers]
       : allDivisionPlayers;
+    const allSeasonBase = includeSubs
+      ? [...(sheetData?.players ?? []), ...(sheetData?.subPlayers ?? [])]
+      : sheetData?.players ?? [];
     const staged = (
       seasonStructure === "bracket_only"
         ? base
         : filterPlayersByStage(base, stageBucket)
     ).filter((p) => !p.isSub || p.games > 0);
-    return computeRoleNormalizedRatings(staged);
+
+    if (seasonStructure !== "bracket_only" && stageBucket === "playoffs") {
+      const divRegularAnchor = filterPlayersByStage(base, "regular").filter(
+        (p) => !p.isSub || p.games > 0
+      );
+      return computeRoleNormalizedRatings(staged, {
+        anchorPool: divRegularAnchor,
+        anchorMeanWeight: 0.6,
+        anchorSdWeight: 0.6,
+      });
+    }
+
+    const allRegularAnchor = (
+      seasonStructure === "bracket_only"
+        ? allSeasonBase
+        : filterPlayersByStage(allSeasonBase, "regular")
+    ).filter((p) => !p.isSub || p.games > 0);
+    return computeRoleNormalizedRatings(staged, {
+      anchorPool: allRegularAnchor,
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    });
   }, [
     sheetData,
     divisionFilter,
@@ -1529,14 +1575,10 @@ export function StatsDashboard({
         {/* Stat Leaderboards (Standard 4x3 or Shareable 2x3 with Export Frame) */}
         {activeSection === "players" && showLeaderboards && leaderboardPlayers.length > 0 && (() => {
           const RANKR_RATING_BLURB = [
-            "Rankr Rating (0–100) is a role-normalized composite score.",
-            "Each player is compared strictly against peers in the same role within the current division using Z-scores across role-specific stats:",
-            "• Top: KDA, KP%, Damage/min, CS/min, Gold Diff/game, Solo Kills/game, Turret Dmg/min, Mitigated/min",
-            "• Jungle: KDA, KP%, CS/min, Vision/min, Assists/game, Objective Dmg/min, First Blood %",
-            "• Mid: KDA, KP%, Damage/min, CS/min, Gold/min, Team Damage %, Solo Kills/game",
-            "• Bot (ADC): KDA, KP%, Gold Diff/game, CS/min, Gold/min, Team Damage %, Damage/Gold",
-            "• Support: KDA, KP%, Assists/game, Vision/min, First Blood %",
-            "Each metric Z-score is clamped to [-2.5, 2.5], averaged, smoothed for <3-game sample sizes, and scaled around 50 (50 + 15 × avgZ × confidence, bounded 10–99) so every role and playstyle is judged on equal footing.",
+            "Rankr Rating (0–100) measures how well a player performs compared to peers in the same role (50 = role average).",
+            "• Balanced Across Game Phases: Credits both early laning (GD@15) and mid/late-game scaling & macro (Post-15 GD/min).",
+            "• Fair Across Playstyles: Rewards each role's core fundamentals plus flexible playstyle paths (Carry/Split vs. Frontline Top, Carry vs. Engage Jungle, Scaling vs. Roam Mid, Peel vs. Engage Support) without rewarding empty stats.",
+            "• Role-Specific Metrics: Weighted Z-scores across KDA, KP%, damage efficiency, farming, vision, objectives, and survivability — with <3-game smoothing and season baselines for Playoffs & Weekly awards.",
           ].join("\n");
 
           type LeaderboardCard = {

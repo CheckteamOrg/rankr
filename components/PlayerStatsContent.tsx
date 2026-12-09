@@ -10,6 +10,7 @@ import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
   computeRoleNormalizedRatings,
+  filterPlayersByStage,
   formatMinutesSeconds,
   getPriorityPickClass,
   getPriorityPickRanks,
@@ -158,10 +159,37 @@ export async function PlayerStatsContent({
     fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
-  const rawDivPlayers = (sheetSummary?.players ?? []).filter(
+  const allSheetPlayers = sheetSummary?.players ?? [];
+  const allRegularPlayers = filterPlayersByStage(allSheetPlayers, "regular");
+  const allPlayoffPlayers = filterPlayersByStage(allSheetPlayers, "playoffs");
+  const playerRegGames =
+    allRegularPlayers.find((p) => p.playerKey === soloPlayer.playerKey)?.games ??
+    0;
+  const playerPoGames =
+    allPlayoffPlayers.find((p) => p.playerKey === soloPlayer.playerKey)?.games ??
+    0;
+  const statsStageBucket: "regular" | "playoffs" =
+    playerPoGames > playerRegGames ? "playoffs" : "regular";
+
+  const divRegularPlayers = allRegularPlayers.filter(
     (p) => p.divisionId === soloPlayer.divisionId && p.games > 0
   );
-  const ratedDivPlayers = computeRoleNormalizedRatings(rawDivPlayers);
+  const divPlayoffPlayers = allPlayoffPlayers.filter(
+    (p) => p.divisionId === soloPlayer.divisionId && p.games > 0
+  );
+
+  const ratedDivPlayers =
+    statsStageBucket === "playoffs"
+      ? computeRoleNormalizedRatings(divPlayoffPlayers, {
+          anchorPool: divRegularPlayers,
+          anchorMeanWeight: 0.6,
+          anchorSdWeight: 0.6,
+        })
+      : computeRoleNormalizedRatings(divRegularPlayers, {
+          anchorPool: allRegularPlayers.filter((p) => p.games > 0),
+          anchorMeanWeight: 0.25,
+          anchorSdWeight: 0.35,
+        });
   const lp =
     ratedDivPlayers.find((p) => p.playerKey === soloPlayer.playerKey) ?? null;
 
@@ -349,11 +377,31 @@ export async function PlayerStatsContent({
                     <span>{soloPlayer.teamName}</span>
                   </div>
                 )}
-                <div className="font-bold text-[#f0c020]">
-                  {leaguePrefix} {ctx.seasonName} •{" "}
-                  <span style={{ color: divTheme.accent_text_color }}>
-                    {soloPlayer.divisionName}
+                <div className="flex flex-wrap items-center gap-2 font-bold text-[#f0c020]">
+                  <span>
+                    {leaguePrefix} {ctx.seasonName} •{" "}
+                    <span style={{ color: divTheme.accent_text_color }}>
+                      {soloPlayer.divisionName}
+                    </span>
                   </span>
+                  {lp && lp.games > 0 && (
+                    <span
+                      title={`Stats and Rankr Rating shown for ${
+                        statsStageBucket === "playoffs"
+                          ? "Playoffs"
+                          : "Regular Season"
+                      }`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${
+                        statsStageBucket === "playoffs"
+                          ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
+                          : "bg-white/5 text-[#c7c5b8] border-white/15"
+                      }`}
+                    >
+                      {statsStageBucket === "playoffs"
+                        ? "Playoffs"
+                        : "Regular Season"}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
                   <span>

@@ -59,6 +59,7 @@ export default async function AdminTeamStatsPage({
       teamLogoMap={scouting.teamLogoMap}
       roleRankByPlayerKey={scouting.roleRankByPlayerKey}
       soloChampsByPlayerKey={scouting.soloChampsByPlayerKey}
+      statsStageBucket={scouting.statsStageBucket}
       basePath="/admin/stats"
     />
   );

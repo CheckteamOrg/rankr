@@ -16,7 +16,10 @@ import {
 } from "@/utils/averageRankings";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
-import { computeRoleNormalizedRatings } from "@/utils/riotStatsAggregation";
+import {
+  computeRoleNormalizedRatings,
+  filterPlayersByStage,
+} from "@/utils/riotStatsAggregation";
 import {
   fetchAllScdlSeries,
   fetchScdlSheetStats,
@@ -163,7 +166,15 @@ const loadCachedHomeStatsBlock = unstable_cache(
 
       const activeTeams = sheetSummary?.teams ?? statsCtx.teams;
       const rawPlayers = sheetSummary?.players ?? statsCtx.players;
-      const ratedPlayers = computeRoleNormalizedRatings(rawPlayers);
+      const regularOnly = filterPlayersByStage(rawPlayers, "regular");
+      const stagePlayers = regularOnly.some((p) => p.games > 0)
+        ? regularOnly
+        : rawPlayers;
+      const ratedPlayers = computeRoleNormalizedRatings(stagePlayers, {
+        anchorPool: stagePlayers,
+        anchorMeanWeight: 0.25,
+        anchorSdWeight: 0.35,
+      });
 
       const teamLogoByName = new Map(
         activeTeams.map((t) => [t.teamName.toLowerCase(), t.logoUrl])
@@ -216,7 +227,12 @@ const loadCachedHomeStatsBlock = unstable_cache(
       divisionTopPerformers = statsCtx.divisions.map((d) => {
         const divTheme = resolveDivisionTheme(d.theme_key);
         const divRated = computeRoleNormalizedRatings(
-          rawPlayers.filter((p) => p.divisionId === d.id)
+          stagePlayers.filter((p) => p.divisionId === d.id),
+          {
+            anchorPool: stagePlayers,
+            anchorMeanWeight: 0.25,
+            anchorSdWeight: 0.35,
+          }
         );
         const topDivPlayers = divRated
           .filter((p) => p.games > 0)
