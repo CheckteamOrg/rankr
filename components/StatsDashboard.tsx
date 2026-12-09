@@ -324,7 +324,6 @@ export function StatsDashboard({
   const [exportingLeaderboard, setExportingLeaderboard] = useState(false);
   const [exportingRoleLeaderboard, setExportingRoleLeaderboard] =
     useState(false);
-  const [copiedRatingBlurb, setCopiedRatingBlurb] = useState(false);
   const leaderboardCardRef = useRef<HTMLDivElement>(null);
   const roleExportCardRef = useRef<HTMLDivElement>(null);
 
@@ -1585,22 +1584,14 @@ export function StatsDashboard({
 
         {/* Stat Leaderboards (Standard 4x3 or Shareable 2x3 with Export Frame) */}
         {activeSection === "players" && showLeaderboards && leaderboardPlayers.length > 0 && (() => {
-          const RANKR_RATING_BLURB = [
-            "Rankr Rating (0–100) measures how well a player performs compared to peers in the same role (50 = role average).",
-            "• Balanced Across Game Phases: Credits both early laning (GD@15) and mid/late-game scaling & macro (Post-15 GD/min).",
-            "• Fair Across Playstyles: Rewards each role's core fundamentals plus flexible playstyle paths (Carry/Split vs. Frontline Top, Carry vs. Engage Jungle, Scaling vs. Roam Mid, Peel vs. Engage Support) without rewarding empty stats.",
-            "• Role-Specific Metrics: Weighted Z-scores across KDA, KP%, damage efficiency, farming, vision, objectives, and survivability — with <3-game smoothing and season baselines for Playoffs & Weekly awards.",
-          ].join("\n");
-
           type LeaderboardCard = {
             title: string;
             versionBadge?: string;
             icons?: React.ReactNode;
             rows: AggregatedPlayerStats[];
             fmt: (p: AggregatedPlayerStats) => string;
-            onHeaderClick?: () => void;
+            headerHref?: string;
             headerTooltip?: string;
-            copiedBadge?: boolean;
           };
 
           const ratingCard: LeaderboardCard = {
@@ -1611,14 +1602,8 @@ export function StatsDashboard({
             icons: <RankrLogoIcon className="w-6 h-5 text-[#f0c020]" />,
             rows: topRating,
             fmt: (p) => p.leagueRating.toFixed(1),
-            headerTooltip: "Click to copy Rankr Rating algorithm summary",
-            copiedBadge: copiedRatingBlurb,
-            onHeaderClick: () => {
-              void navigator.clipboard.writeText(RANKR_RATING_BLURB).then(() => {
-                setCopiedRatingBlurb(true);
-                setTimeout(() => setCopiedRatingBlurb(false), 2000);
-              });
-            },
+            headerHref: "/rankr-rating",
+            headerTooltip: "How Rankr Rating works (weights & changelog)",
           };
 
           const kdaCard: LeaderboardCard = {
@@ -1829,48 +1814,71 @@ export function StatsDashboard({
                     : "border-white/20"
                 } ${fullWidth ? "w-full" : "w-[calc(50%-8px)]"}`}
               >
-                <div
-                  onClick={isPending ? undefined : card.onHeaderClick}
-                  title={isPending ? "Stats pending for this metric" : card.headerTooltip}
-                  style={
-                    !isPending && selectedDivisionTheme
-                      ? {
-                          background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, rgba(22, 24, 21, 0.9) 100%)`,
-                          borderBottomColor: `${selectedDivisionTheme.primary_color}70`,
-                        }
-                      : undefined
-                  }
-                  className={`border-b-2 px-3 py-1.5 text-[11px] font-bold uppercase flex items-center justify-between gap-2 ${
-                    isPending
-                      ? "bg-[#1b201e] border-white/10 text-[#8e9286]"
-                      : `bg-[#2a2210] border-[#c89b3c]/70 text-[#f0c020] ${
-                          card.onHeaderClick ? "cursor-pointer hover:bg-[#362c16]" : ""
-                        }`
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>{card.title}</span>
-                    {card.versionBadge && (
-                      <span className="text-[9px] font-semibold lowercase tracking-normal text-[#c7c5b8]/70">
-                        {card.versionBadge}
-                      </span>
-                    )}
-                    {card.copiedBadge && !exportingLeaderboard && (
-                      <span className="text-[9px] text-[#7cd438] normal-case font-semibold">
-                        Copied!
-                      </span>
-                    )}
-                  </span>
-                  {card.icons && (
-                    <span
-                      className={`inline-flex items-center gap-1 shrink-0 ${
-                        isPending ? "opacity-45 grayscale" : ""
-                      }`}
-                    >
-                      {card.icons}
+                {card.headerHref && !isPending ? (
+                  <Link
+                    href={card.headerHref}
+                    prefetch={false}
+                    title={card.headerTooltip}
+                    style={
+                      selectedDivisionTheme
+                        ? {
+                            background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, rgba(22, 24, 21, 0.9) 100%)`,
+                            borderBottomColor: `${selectedDivisionTheme.primary_color}70`,
+                          }
+                        : undefined
+                    }
+                    className="border-b-2 px-3 py-1.5 text-[11px] font-bold uppercase flex items-center justify-between gap-2 bg-[#2a2210] border-[#c89b3c]/70 text-[#f0c020] cursor-pointer hover:bg-[#362c16]"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{card.title}</span>
+                      {card.versionBadge && (
+                        <span className="text-[9px] font-semibold lowercase tracking-normal text-[#c7c5b8]/70">
+                          {card.versionBadge}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </div>
+                    {card.icons && (
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        {card.icons}
+                      </span>
+                    )}
+                  </Link>
+                ) : (
+                  <div
+                    title={isPending ? "Stats pending for this metric" : card.headerTooltip}
+                    style={
+                      !isPending && selectedDivisionTheme
+                        ? {
+                            background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, rgba(22, 24, 21, 0.9) 100%)`,
+                            borderBottomColor: `${selectedDivisionTheme.primary_color}70`,
+                          }
+                        : undefined
+                    }
+                    className={`border-b-2 px-3 py-1.5 text-[11px] font-bold uppercase flex items-center justify-between gap-2 ${
+                      isPending
+                        ? "bg-[#1b201e] border-white/10 text-[#8e9286]"
+                        : "bg-[#2a2210] border-[#c89b3c]/70 text-[#f0c020]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{card.title}</span>
+                      {card.versionBadge && (
+                        <span className="text-[9px] font-semibold lowercase tracking-normal text-[#c7c5b8]/70">
+                          {card.versionBadge}
+                        </span>
+                      )}
+                    </span>
+                    {card.icons && (
+                      <span
+                        className={`inline-flex items-center gap-1 shrink-0 ${
+                          isPending ? "opacity-45 grayscale" : ""
+                        }`}
+                      >
+                        {card.icons}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="relative divide-y divide-white/10">
                   {isPending ? (
                     <>
@@ -1976,8 +1984,9 @@ export function StatsDashboard({
                   : {}),
               }}
             >
-              <div
-                onClick={ratingCard.onHeaderClick}
+              <Link
+                href={ratingCard.headerHref ?? "/rankr-rating"}
+                prefetch={false}
                 title={ratingCard.headerTooltip}
                 style={
                   selectedDivisionTheme
@@ -1995,16 +2004,11 @@ export function StatsDashboard({
                       {ratingCard.versionBadge}
                     </span>
                   )}
-                  {ratingCard.copiedBadge && !exportingLeaderboard && (
-                    <span className="text-[10px] text-[#7cd438] normal-case font-semibold">
-                      Copied!
-                    </span>
-                  )}
                 </span>
                 <span className="inline-flex items-center gap-1.5 shrink-0">
                   {ratingCard.icons}
                 </span>
-              </div>
+              </Link>
               <div className="divide-y divide-[#f0c020]/15">
                 {(() => {
                   const topRatingDisplay = ratingCard.rows[0]
