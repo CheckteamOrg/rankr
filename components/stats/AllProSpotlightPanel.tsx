@@ -410,151 +410,130 @@ export function AllProSpotlightPanel({
 
       {/* Cards Grid */}
       <div className="p-3">
-        {effectiveMode === "season_all_pro" ? (
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
-            {firstTeamAllPro.map(({ roleMeta, player }) => {
-              const signatureChamp = resolveSignatureChamp(
-                player.playerKey,
-                player.topChampions
-              );
-              const cardContent = (
-                <>
-                  {signatureChamp && (
-                    <img
-                      src={getChampionCenteredSplashUrl(signatureChamp)}
-                      alt={signatureChamp}
-                      crossOrigin="anonymous"
-                      fetchPriority="high"
-                      className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
+        {(() => {
+          const cards =
+            effectiveMode === "season_all_pro"
+              ? firstTeamAllPro.map(({ roleMeta, player }) => ({
+                  key: roleMeta.key,
+                  roleMeta,
+                  playerKey: player.playerKey,
+                  displayName: player.displayName,
+                  teamName: player.teamName,
+                  teamLogoUrl: player.teamLogoUrl,
+                  rating: player.leagueRating,
+                  isSub: Boolean(player.isSub),
+                  rankNumber: null as number | null,
+                  fetchPriorityHigh: true,
+                  signatureChamp: resolveSignatureChamp(
+                    player.playerKey,
+                    player.topChampions
+                  ),
+                }))
+              : weeklyPlayers.map((p, idx) => ({
+                  key: `${p.playerKey}-${idx}`,
+                  roleMeta: getRoleMeta(p.role as LeagueRole),
+                  playerKey: p.playerKey,
+                  displayName: p.displayName,
+                  teamName: p.teamName,
+                  teamLogoUrl: p.teamLogoUrl,
+                  rating: p.leagueRating,
+                  isSub: false,
+                  rankNumber: effectiveMode === "weekly_top5" ? idx + 1 : null,
+                  fetchPriorityHigh: false,
+                  signatureChamp:
+                    resolveSignatureChamp(p.playerKey, p.topChampions) ??
+                    p.topChampion,
+                }));
 
-                  <div className="relative z-10 flex items-center justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-[#e8e5d8]">
+          return (
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-2 md:gap-2.5 pb-1.5 [scrollbar-width:thin] md:grid md:grid-cols-5 md:overflow-visible md:pb-0">
+              {cards.map((card) => {
+                const baseCardClass =
+                  "relative w-[168px] md:w-auto min-w-0 h-[165px] md:h-[180px] shrink-0 md:shrink snap-start rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2 lg:p-2.5";
+
+                const cardContent = (
+                  <>
+                    {card.signatureChamp && (
                       <img
-                        src={roleMeta.icon}
-                        alt={roleMeta.label}
-                        className="w-3.5 h-3.5 object-contain shrink-0"
+                        src={getChampionCenteredSplashUrl(card.signatureChamp)}
+                        alt={card.signatureChamp}
+                        crossOrigin="anonymous"
+                        fetchPriority={card.fetchPriorityHigh ? "high" : undefined}
+                        className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
                       />
-                      <span>{roleMeta.label}</span>
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020]">
-                      {player.leagueRating.toFixed(1)} rating
-                    </span>
-                  </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
 
-                  <div className="relative z-10 min-w-0">
-                    <div className="font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow flex items-center gap-1.5">
-                      <span className="truncate">{player.displayName}</span>
-                      {player.isSub && (
-                        <span className="px-1 py-0.5 rounded bg-black/75 border border-white/25 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
-                          SUB
+                    <div className="relative z-10 flex items-start justify-between gap-1">
+                      <div className="flex flex-col items-start gap-1 min-w-0">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[9.5px] lg:text-[10px] font-extrabold uppercase tracking-normal lg:tracking-wider text-[#e8e5d8] whitespace-nowrap">
+                          <img
+                            src={card.roleMeta.icon}
+                            alt={card.roleMeta.label}
+                            className="w-3 h-3 lg:w-3.5 lg:h-3.5 object-contain shrink-0"
+                          />
+                          <span>{card.roleMeta.label}</span>
                         </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                      {player.teamLogoUrl && (
-                        <img
-                          src={player.teamLogoUrl}
-                          alt={player.teamName}
-                          crossOrigin="anonymous"
-                          className="w-3.5 h-3.5 object-contain shrink-0"
-                        />
-                      )}
-                      <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
-                        {player.teamName}
+                        {card.rankNumber != null && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-black/75 border border-[#f0c020]/50 text-[10px] font-black tabular-nums text-[#f0c020] leading-none">
+                            #{card.rankNumber}
+                          </span>
+                        )}
+                      </div>
+                      <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[10px] lg:text-[11px] font-black tabular-nums text-[#f0c020] shrink-0 whitespace-nowrap">
+                        {card.rating.toFixed(1)}
+                        <span className="hidden xl:inline"> rating</span>
                       </span>
                     </div>
-                  </div>
-                </>
-              );
-              if (player.isSub) {
+
+                    <div className="relative z-10 min-w-0">
+                      <div className="font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow flex items-center gap-1.5">
+                        <span className="truncate">{card.displayName}</span>
+                        {card.isSub && (
+                          <span className="px-1 py-0.5 rounded bg-black/75 border border-white/25 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
+                            SUB
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                        {card.teamLogoUrl && (
+                          <img
+                            src={card.teamLogoUrl}
+                            alt={card.teamName}
+                            crossOrigin="anonymous"
+                            className="w-3.5 h-3.5 object-contain shrink-0"
+                          />
+                        )}
+                        <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
+                          {card.teamName}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                );
+
+                if (card.isSub) {
+                  return (
+                    <div key={card.key} className={baseCardClass}>
+                      {cardContent}
+                    </div>
+                  );
+                }
+
                 return (
-                  <div
-                    key={roleMeta.key}
-                    className="relative min-w-[155px] h-[160px] shrink-0 snap-start md:min-w-0 md:h-[180px] rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5"
+                  <Link
+                    key={card.key}
+                    prefetch={false}
+                    href={playerHref(card.playerKey)}
+                    className={`group ${baseCardClass} hover:border-[#f0c020]/80 transition`}
                   >
                     {cardContent}
-                  </div>
+                  </Link>
                 );
-              }
-              return (
-                <Link
-                  key={roleMeta.key}
-                  prefetch={false}
-                  href={playerHref(player.playerKey)}
-                  className="group relative min-w-[155px] h-[160px] shrink-0 snap-start md:min-w-0 md:h-[180px] rounded-lg border border-white/15 hover:border-[#f0c020]/80 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5 transition"
-                >
-                  {cardContent}
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
-            {weeklyPlayers.map((p, idx) => {
-              const roleMeta = getRoleMeta(p.role as LeagueRole);
-              const signatureChamp =
-                resolveSignatureChamp(p.playerKey, p.topChampions) ??
-                p.topChampion;
-              return (
-                <Link
-                  key={`${p.playerKey}-${idx}`}
-                  prefetch={false}
-                  href={playerHref(p.playerKey)}
-                  className="group relative min-w-[155px] h-[160px] shrink-0 snap-start md:min-w-0 md:h-[180px] rounded-lg border border-white/15 hover:border-[#f0c020]/80 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5 transition"
-                >
-                  {signatureChamp && (
-                    <img
-                      src={getChampionCenteredSplashUrl(signatureChamp)}
-                      alt={signatureChamp}
-                      crossOrigin="anonymous"
-                      className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
-
-                  <div className="relative z-10 flex items-center justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-[#e8e5d8]">
-                      {effectiveMode === "weekly_top5" && (
-                        <span className="text-[#f0c020] mr-0.5">#{idx + 1}</span>
-                      )}
-                      <img
-                        src={roleMeta.icon}
-                        alt={roleMeta.label}
-                        className="w-3.5 h-3.5 object-contain shrink-0"
-                      />
-                      <span>{roleMeta.label}</span>
-                    </span>
-                    <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020]">
-                      {p.leagueRating.toFixed(1)} rating
-                    </span>
-                  </div>
-
-                  <div className="relative z-10 min-w-0">
-                    <div className="font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow">
-                      {p.displayName}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                      {p.teamLogoUrl && (
-                        <img
-                          src={p.teamLogoUrl}
-                          alt={p.teamName}
-                          crossOrigin="anonymous"
-                          className="w-3.5 h-3.5 object-contain shrink-0"
-                        />
-                      )}
-                      <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
-                        {p.teamName}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
+              })}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
