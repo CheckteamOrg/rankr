@@ -1492,24 +1492,26 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                                   className="w-full sm:w-[195px] xp-inset px-1.5 py-0.5 text-[11px]"
                                   title="Scheduled date & time"
                                 />
-                                <button
-                                  type="button"
-                                  disabled={isDisabled}
-                                  onClick={() => void openCodeModal(m)}
-                                  className="hidden sm:inline-flex xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
-                                  title="View / generate / re-issue tournament codes"
-                                >
-                                  <KeyRound className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isDisabled}
-                                  onClick={() => handleDeleteMatch(m.id)}
-                                  className="hidden sm:inline-flex xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
-                                  title="Delete match"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
+                                <div className="hidden sm:flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isDisabled}
+                                    onClick={() => void openCodeModal(m)}
+                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
+                                    title="View / generate / re-issue tournament codes"
+                                  >
+                                    <KeyRound className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDisabled}
+                                    onClick={() => handleDeleteMatch(m.id)}
+                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#ff857a]"
+                                    title="Delete match"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
