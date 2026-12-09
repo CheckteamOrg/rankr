@@ -57,10 +57,10 @@ export function PlayerStageStatsSection({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-white/10">
         {identityHeader}
 
-        <div className="flex flex-col items-stretch sm:items-end gap-1.5 w-full sm:w-auto shrink-0">
+        <div className="flex flex-col items-stretch gap-1.5 w-full sm:w-[248px] shrink-0">
           {hasBoth && regularStats && playoffStats ? (
             <div
-              className="xp-seg grid grid-cols-2 sm:inline-flex"
+              className="w-full xp-seg grid grid-cols-2"
               role="tablist"
               aria-label="Player stats competition stage"
             >
@@ -73,7 +73,7 @@ export function PlayerStageStatsSection({
                   stage === "regular" ? "xp-seg-active" : ""
                 }`}
               >
-                <span>Regular</span>
+                <span>Season</span>
                 <span className="opacity-75 text-[10px] tabular-nums">
                   ({regularStats.games})
                 </span>
@@ -110,14 +110,14 @@ export function PlayerStageStatsSection({
                 >
                   {active.stage === "playoffs"
                     ? "Playoffs Stats"
-                    : "Regular Season Stats"}
+                    : "Season Stats"}
                 </span>
               </div>
             )
           )}
 
-          <div className="grid grid-cols-2 gap-2.5 text-center w-full sm:w-auto">
-            <div className="xp-inset px-4 py-2.5 min-w-[110px]">
+          <div className="w-full grid grid-cols-2 gap-2.5 text-center">
+            <div className="xp-inset px-3 py-2.5 min-w-0">
               <div className="text-[11px] uppercase text-[#a6a89e]">
                 Role Rank
               </div>
@@ -127,14 +127,14 @@ export function PlayerStageStatsSection({
                     ? { color: active.roleRankColor }
                     : undefined
                 }
-                className="text-xl sm:text-2xl font-black text-white"
+                className="text-xl sm:text-2xl font-black text-white tabular-nums whitespace-nowrap"
               >
                 {active && active.roleRank !== null
                   ? `#${active.roleRank} ${active.roleShortLabel}`
                   : "—"}
               </div>
             </div>
-            <div className="xp-inset px-4 py-2.5 min-w-[110px]">
+            <div className="xp-inset px-3 py-2.5 min-w-0">
               <div className="text-[11px] uppercase text-[#a6a89e]">
                 Rankr Rating
               </div>
@@ -144,7 +144,7 @@ export function PlayerStageStatsSection({
                     ? { color: active.roleRankColor }
                     : undefined
                 }
-                className="text-xl sm:text-2xl font-black text-white"
+                className="text-xl sm:text-2xl font-black text-white tabular-nums whitespace-nowrap"
               >
                 {active && active.leagueRating !== null
                   ? active.leagueRating.toFixed(1)
