@@ -1264,10 +1264,10 @@ export function LiveOverlayCanvas({
                         const p =
                           side === "blue" ? lane.playerA : lane.playerB;
                         const meta = getRoleMeta(lane.role);
-                        const splash = p?.topChampions[0]?.name
-                          ? getChampionCenteredSplashUrl(
-                              p.topChampions[0].name
-                            )
+                        const splashChamp =
+                          p?.signatureChampion ?? p?.topChampions[0]?.name;
+                        const splash = splashChamp
+                          ? getChampionCenteredSplashUrl(splashChamp)
                           : null;
                         const rkCol =
                           p?.roleRank != null
@@ -1611,11 +1611,15 @@ export function LiveOverlayCanvas({
             const meta = getRoleMeta(lane.role);
             const pA = lane.playerA;
             const pB = lane.playerB;
-            const splashA = pA?.topChampions[0]?.name
-              ? getChampionCenteredSplashUrl(pA.topChampions[0].name)
+            const splashChampA =
+              pA?.signatureChampion ?? pA?.topChampions[0]?.name;
+            const splashChampB =
+              pB?.signatureChampion ?? pB?.topChampions[0]?.name;
+            const splashA = splashChampA
+              ? getChampionCenteredSplashUrl(splashChampA)
               : null;
-            const splashB = pB?.topChampions[0]?.name
-              ? getChampionCenteredSplashUrl(pB.topChampions[0].name)
+            const splashB = splashChampB
+              ? getChampionCenteredSplashUrl(splashChampB)
               : null;
             const soloA = formatSoloRank(
               pA?.soloTier ?? null,

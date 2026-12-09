@@ -478,7 +478,10 @@ export function HomeView({ data }: { data: HomeData }) {
               {data.divisionTopPerformers.length > 0 && (
                 <div className="space-y-2.5">
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
-                    Top Performers
+                    Top Performers{" "}
+                    <span className="text-[#a6a89e] font-bold">
+                      — Regular Season
+                    </span>
                   </h2>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {data.divisionTopPerformers.map((div) => (
@@ -605,7 +608,10 @@ export function HomeView({ data }: { data: HomeData }) {
               {data.divisionStandings.length > 0 && (
                 <div className="space-y-2.5">
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
-                    Standings (Top 4)
+                    Standings (Top 4){" "}
+                    <span className="text-[#a6a89e] font-bold">
+                      — Regular Season
+                    </span>
                   </h2>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {data.divisionStandings.map((div) => (

@@ -440,6 +440,100 @@ export function getRoleFilteredSoloChampions(
     .slice(0, limit);
 }
 
+export function sortLeagueChampionsBySignature<
+  T extends { name: string; games: number; wins: number }
+>(
+  champs: T[],
+  opts?: {
+    soloTopPrioChamp?: string | null;
+    soloMatches?: CompactRiotMatch[];
+    role?: string | null;
+    masteryTop4?: { championName: string; championPoints: number }[];
+  }
+): T[] {
+  if (champs.length <= 1) return [...champs];
+
+  let soloTopLower = opts?.soloTopPrioChamp?.toLowerCase() ?? "";
+  if (!soloTopLower && opts?.soloMatches && opts.soloMatches.length > 0 && opts.role) {
+    const soloChamps = getRoleFilteredSoloChampions(
+      opts.soloMatches,
+      opts.role,
+      7
+    );
+    const soloPrio = getPriorityPickRanks(soloChamps, opts.masteryTop4, "solo");
+    for (const [champ, rank] of soloPrio.entries()) {
+      if (rank === 1) {
+        soloTopLower = champ.toLowerCase();
+        break;
+      }
+    }
+  }
+
+  const masteryPoints = new Map<string, number>();
+  for (const m of opts?.masteryTop4 ?? []) {
+    masteryPoints.set(m.championName.toLowerCase(), m.championPoints);
+  }
+
+  return [...champs].sort((a, b) => {
+    if (b.games !== a.games) return b.games - a.games;
+    const wrDiff =
+      (b.games > 0 ? b.wins / b.games : 0) -
+      (a.games > 0 ? a.wins / a.games : 0);
+    if (Math.abs(wrDiff) > 1e-6) return wrDiff;
+    const aSolo = soloTopLower && a.name.toLowerCase() === soloTopLower ? 1 : 0;
+    const bSolo = soloTopLower && b.name.toLowerCase() === soloTopLower ? 1 : 0;
+    if (bSolo !== aSolo) return bSolo - aSolo;
+    return (
+      (masteryPoints.get(b.name.toLowerCase()) ?? 0) -
+      (masteryPoints.get(a.name.toLowerCase()) ?? 0)
+    );
+  });
+}
+
+/**
+ * Unified signature champion resolver used across Dashboard All-Pro cards,
+ * Weekly Spotlights, and Broadcast Overlays:
+ *  - Tier 1: #1 League Priority Pick from this season
+ *  - Tier 2: Most-played / highest-WR champion actually played this season
+ *            (tie-broken by Solo-Q priority pick, then Account Mastery points)
+ *  - Tier 3: Solo-Q priority fallback only when 0 league games exist
+ */
+export function resolveSignatureChampion(params: {
+  leagueChamps: { name: string; games: number; wins: number }[];
+  masteryTop4?: { championName: string; championPoints: number }[];
+  soloTopPrioChamp?: string | null;
+  soloMatches?: CompactRiotMatch[];
+  role?: string | null;
+}): string | undefined {
+  const { leagueChamps, masteryTop4, soloTopPrioChamp, soloMatches, role } =
+    params;
+
+  if (leagueChamps.length > 0) {
+    const leaguePrio = getPriorityPickRanks(leagueChamps, masteryTop4, "league");
+    for (const [champ, rank] of leaguePrio.entries()) {
+      if (rank === 1) return champ;
+    }
+    const sorted = sortLeagueChampionsBySignature(leagueChamps, {
+      soloTopPrioChamp,
+      soloMatches,
+      role,
+      masteryTop4,
+    });
+    return sorted[0]?.name;
+  }
+
+  if (soloTopPrioChamp) return soloTopPrioChamp;
+  if (soloMatches && soloMatches.length > 0 && role) {
+    const soloChamps = getRoleFilteredSoloChampions(soloMatches, role, 7);
+    const soloPrio = getPriorityPickRanks(soloChamps, masteryTop4, "solo");
+    for (const [champ, rank] of soloPrio.entries()) {
+      if (rank === 1) return champ;
+    }
+    return soloChamps[0]?.name;
+  }
+  return undefined;
+}
+
 export const RANKR_RATING_VERSION = "v2.2";
 
 export interface FrozenStageRatings {

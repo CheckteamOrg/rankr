@@ -7,6 +7,8 @@ import {
   formatMinutesSeconds,
   getRoleFilteredSoloChampions,
   isPlayoffMatchLabel,
+  resolveSignatureChampion,
+  sortLeagueChampionsBySignature,
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
   type FrozenRatingsMatrix,
@@ -85,6 +87,7 @@ export interface MatchupLanePlayer {
   offroleStatus: OffroleStatus | null;
   roleStats: MatchupRoleStat[];
   topChampions: { name: string; games: number; wins: number; source: "league" | "solo" }[];
+  signatureChampion?: string | null;
 }
 
 export interface MatchupLanePairing {
@@ -921,7 +924,15 @@ export function buildMatchupBreakdown(params: {
     const topChampions: MatchupLanePlayer["topChampions"] = [];
     const seen = new Set<string>();
     const fullLp = fullSeasonPlayerByKey.get(soloP.playerKey) ?? lp;
-    for (const c of (fullLp?.topChampions ?? []).slice(0, 3)) {
+    const sortedLeagueChamps = sortLeagueChampionsBySignature(
+      fullLp?.topChampions ?? [],
+      {
+        soloMatches: soloP.matches,
+        role,
+        masteryTop4: soloP.masteryTop4,
+      }
+    );
+    for (const c of sortedLeagueChamps.slice(0, 3)) {
       seen.add(c.name.toLowerCase());
       topChampions.push({
         name: c.name,
@@ -945,6 +956,16 @@ export function buildMatchupBreakdown(params: {
       }
     }
 
+    const signatureChampion =
+      resolveSignatureChampion({
+        leagueChamps: fullLp?.topChampions ?? [],
+        masteryTop4: soloP.masteryTop4,
+        soloMatches: soloP.matches,
+        role,
+      }) ??
+      topChampions[0]?.name ??
+      null;
+
     return {
       playerKey: soloP.playerKey,
       displayName: soloP.displayName,
@@ -962,6 +983,7 @@ export function buildMatchupBreakdown(params: {
       offroleStatus: soloP.offroleStatus ?? null,
       roleStats,
       topChampions,
+      signatureChampion,
     };
   }
 

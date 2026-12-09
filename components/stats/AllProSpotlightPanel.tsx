@@ -7,8 +7,7 @@ import { exportElementToPng } from "@/utils/exportImage";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
-  getPriorityPickRanks,
-  getRoleFilteredSoloChampions,
+  resolveSignatureChampion,
   type AggregatedPlayerStats,
 } from "@/utils/riotStatsAggregation";
 import type { SoloPrioEntry } from "@/utils/riotStatsServer";
@@ -111,9 +110,6 @@ export function AllProSpotlightPanel({
     const masteryTop4 =
       soloEntry?.masteryTop4 ?? soloPlayerFallback?.masteryTop4;
 
-    // Always resolve against the player's full-season league champion pool first
-    // so Playoffs / Weekly / Top 5 never fall through to an unplayed Solo-Q champ
-    // on a 1-game-per-champ Fearless series.
     const fullSeasonPlayer = seasonPlayers?.find(
       (p) => p.playerKey === playerKey
     );
@@ -122,55 +118,13 @@ export function AllProSpotlightPanel({
         ? fullSeasonPlayer.topChampions
         : topChampions;
 
-    // Tier 1: #1 League Priority Pick from this season
-    const leaguePrio = getPriorityPickRanks(
-      seasonTopChamps,
+    return resolveSignatureChampion({
+      leagueChamps: seasonTopChamps,
       masteryTop4,
-      "league"
-    );
-    for (const [champ, rank] of leaguePrio.entries()) {
-      if (rank === 1) return champ;
-    }
-
-    // Tier 2: Most-played / highest-WR champion actually played this season
-    // (tie-broken by Solo-Q priority pick, then Account Mastery points)
-    if (seasonTopChamps.length > 0) {
-      const soloTopLower = soloEntry?.soloTopPrioChamp?.toLowerCase() ?? "";
-      const masteryPoints = new Map<string, number>();
-      for (const m of masteryTop4 ?? []) {
-        masteryPoints.set(m.championName.toLowerCase(), m.championPoints);
-      }
-      const sorted = [...seasonTopChamps].sort((a, b) => {
-        if (b.games !== a.games) return b.games - a.games;
-        const wrDiff =
-          (b.games > 0 ? b.wins / b.games : 0) -
-          (a.games > 0 ? a.wins / a.games : 0);
-        if (Math.abs(wrDiff) > 1e-6) return wrDiff;
-        const aSolo = a.name.toLowerCase() === soloTopLower ? 1 : 0;
-        const bSolo = b.name.toLowerCase() === soloTopLower ? 1 : 0;
-        if (bSolo !== aSolo) return bSolo - aSolo;
-        return (
-          (masteryPoints.get(b.name.toLowerCase()) ?? 0) -
-          (masteryPoints.get(a.name.toLowerCase()) ?? 0)
-        );
-      });
-      return sorted[0]?.name;
-    }
-
-    // Tier 3: Solo-Q priority fallback only when 0 league games exist
-    if (soloEntry?.soloTopPrioChamp) return soloEntry.soloTopPrioChamp;
-    if (soloPlayerFallback) {
-      const soloChamps = getRoleFilteredSoloChampions(
-        soloPlayerFallback.matches,
-        soloPlayerFallback.role,
-        7
-      );
-      const soloPrio = getPriorityPickRanks(soloChamps, masteryTop4, "solo");
-      for (const [champ, rank] of soloPrio.entries()) {
-        if (rank === 1) return champ;
-      }
-    }
-    return undefined;
+      soloTopPrioChamp: soloEntry?.soloTopPrioChamp,
+      soloMatches: soloPlayerFallback?.matches,
+      role: soloPlayerFallback?.role,
+    });
   }
 
   async function handleExportPng() {
