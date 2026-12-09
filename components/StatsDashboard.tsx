@@ -1990,6 +1990,11 @@ export function StatsDashboard({
               >
                 <span className="inline-flex items-center gap-2">
                   <span>{ratingCard.title}</span>
+                  {ratingCard.versionBadge && (
+                    <span className="text-[10px] font-semibold lowercase tracking-normal text-[#c7c5b8]/70">
+                      {ratingCard.versionBadge}
+                    </span>
+                  )}
                   {ratingCard.copiedBadge && !exportingLeaderboard && (
                     <span className="text-[10px] text-[#7cd438] normal-case font-semibold">
                       Copied!
