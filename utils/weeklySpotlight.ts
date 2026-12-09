@@ -4,6 +4,7 @@ import { LEAGUE_ROLES } from "@/utils/roles";
 import {
   aggregatePlayerStats,
   computeRoleNormalizedRatings,
+  filterPlayersByStage,
   isMatchPlayoff,
   type AggregatedPlayerStats,
   type RiotPlayerStatRow,
@@ -260,6 +261,10 @@ export function computeWeeklySpotlightsByDiv(
       scope === "all"
         ? allPlayers
         : allPlayers.filter((p) => p.divisionId === scope);
+    const scopedRegular = filterPlayersByStage(scopedPlayers, "regular");
+    const weeklyAnchorPool = scopedRegular.some((p) => p.games > 0)
+      ? scopedRegular
+      : scopedPlayers;
 
     const manualForScope = resolveWeekGroupsForDivision(
       opts?.manualWeekGroups,
@@ -369,7 +374,7 @@ export function computeWeeklySpotlightsByDiv(
       if (weekAggPlayers.length === 0) continue;
 
       const rated = computeRoleNormalizedRatings(weekAggPlayers, {
-        anchorPool: scopedPlayers,
+        anchorPool: weeklyAnchorPool,
         anchorMeanWeight: 0.6,
         anchorSdWeight: 0.6,
       });
