@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Plus, Save, Trash2, Upload } from "lucide-react";
+import { Flame, Plus, Save, Snowflake, Trash2, Upload } from "lucide-react";
 import type { League, Season } from "@/types/database";
 
 export type SeasonLifecycleStatus = "inactive" | "active" | "archived";
@@ -28,6 +28,10 @@ interface AdminSeasonsTabProps {
   onAddSeason: (e: React.FormEvent) => void;
   onSaveSeason: (season: Season) => void;
   onSetSeasonStatus: (season: Season, nextStatus: SeasonLifecycleStatus) => void;
+  onToggleSeasonStatsFreeze: (
+    season: Season,
+    action: "freeze" | "unfreeze"
+  ) => void;
   onDeleteSeason: (season: Season) => void;
 }
 
@@ -53,6 +57,7 @@ export function AdminSeasonsTab({
   onAddSeason,
   onSaveSeason,
   onSetSeasonStatus,
+  onToggleSeasonStatsFreeze,
   onDeleteSeason,
 }: AdminSeasonsTabProps) {
   const leagueSeasons = newSeasonLeagueId
@@ -230,17 +235,35 @@ export function AdminSeasonsTab({
                     <span className="text-[10px] uppercase text-[#a6a89e]">
                       {league?.name ?? "League"}
                     </span>
-                    <span
-                      className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-xs border ${
-                        status === "active"
-                          ? "bg-[#173b24] text-[#7cd438] border-[#3a804d]"
-                          : status === "archived"
-                          ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
-                          : "bg-[#451717] text-[#ff857a] border-[#9e3535]"
-                      }`}
-                    >
-                      {status}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {s.stats_frozen_at && (
+                        <span
+                          title={`Stats & Rankr Ratings frozen on ${new Date(
+                            s.stats_frozen_at
+                          ).toLocaleDateString()}`}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-xs border bg-[#102736] text-[#7dd3fc] border-[#38bdf8]/50"
+                        >
+                          <Snowflake className="w-2.5 h-2.5" />
+                          <span>
+                            Frozen
+                            {s.stats_rating_version
+                              ? ` · ${s.stats_rating_version}`
+                              : ""}
+                          </span>
+                        </span>
+                      )}
+                      <span
+                        className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-xs border ${
+                          status === "active"
+                            ? "bg-[#173b24] text-[#7cd438] border-[#3a804d]"
+                            : status === "archived"
+                            ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
+                            : "bg-[#451717] text-[#ff857a] border-[#9e3535]"
+                        }`}
+                      >
+                        {status}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
@@ -283,6 +306,31 @@ export function AdminSeasonsTab({
                         <option value="active">Active</option>
                         <option value="archived">Archived</option>
                       </select>
+                      {s.stats_frozen_at ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            onToggleSeasonStatsFreeze(s, "unfreeze")
+                          }
+                          className="xp-btn text-[11px] px-2 py-1 text-[#7dd3fc]"
+                          title="Explicitly unfreeze stats to resume live recalculation"
+                        >
+                          <Flame className="w-3 h-3" />
+                          <span>Unfreeze</span>
+                        </button>
+                      ) : status === "archived" ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onToggleSeasonStatsFreeze(s, "freeze")}
+                          className="xp-btn text-[11px] px-2 py-1 text-[#7dd3fc]"
+                          title="Freeze current stats & Rankr Ratings snapshot"
+                        >
+                          <Snowflake className="w-3 h-3" />
+                          <span>Freeze</span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         disabled={busy}

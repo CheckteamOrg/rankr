@@ -29,6 +29,7 @@ import {
   type ScdlSeriesDetail,
   type SheetSourceConfig,
 } from "@/utils/leagueStats";
+import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
 
 export interface StatsContextQueryOptions {
   includeRiotStats?: boolean;
@@ -814,8 +815,18 @@ export async function loadTeamScoutingData(
     (p) => p.divisionId === team.divisionId && p.games > 0
   );
 
+  const targetDivPool =
+    statsStageBucket === "playoffs" ? divPlayoffPlayers : divRegularPlayers;
+  const frozenDivPlayers = applyFrozenRatings(
+    targetDivPool,
+    sheetSummary?.frozenRatings,
+    team.divisionId || "all",
+    statsStageBucket,
+    false
+  );
   const divPlayers =
-    statsStageBucket === "playoffs"
+    frozenDivPlayers ??
+    (statsStageBucket === "playoffs"
       ? computeRoleNormalizedRatings(divPlayoffPlayers, {
           anchorPool: divRegularPlayers,
           anchorMeanWeight: 0.6,
@@ -825,7 +836,7 @@ export async function loadTeamScoutingData(
           anchorPool: allRegularPlayers.filter((p) => p.games > 0),
           anchorMeanWeight: 0.25,
           anchorSdWeight: 0.35,
-        });
+        }));
 
   const stagePlayerByKey = new Map(divPlayers.map((p) => [p.playerKey, p]));
   const stageSeries = seriesHistory.filter(

@@ -169,6 +169,8 @@ export interface Season {
   slug: string;
   is_active: boolean;
   is_archived?: boolean;
+  stats_frozen_at?: string | null;
+  stats_rating_version?: string | null;
   roster_type?: SeasonRosterType | null;
   season_structure?: SeasonStructure | null;
   default_best_of?: number | null;

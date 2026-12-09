@@ -20,6 +20,7 @@ import {
   computeRoleNormalizedRatings,
   filterPlayersByStage,
 } from "@/utils/riotStatsAggregation";
+import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
 import {
   fetchAllScdlSeries,
   fetchScdlSheetStats,
@@ -170,11 +171,19 @@ const loadCachedHomeStatsBlock = unstable_cache(
       const stagePlayers = regularOnly.some((p) => p.games > 0)
         ? regularOnly
         : rawPlayers;
-      const ratedPlayers = computeRoleNormalizedRatings(stagePlayers, {
-        anchorPool: stagePlayers,
-        anchorMeanWeight: 0.25,
-        anchorSdWeight: 0.35,
-      });
+      const ratedPlayers =
+        applyFrozenRatings(
+          stagePlayers,
+          sheetSummary?.frozenRatings,
+          "all",
+          "regular",
+          false
+        ) ??
+        computeRoleNormalizedRatings(stagePlayers, {
+          anchorPool: stagePlayers,
+          anchorMeanWeight: 0.25,
+          anchorSdWeight: 0.35,
+        });
 
       const teamLogoByName = new Map(
         activeTeams.map((t) => [t.teamName.toLowerCase(), t.logoUrl])
@@ -226,14 +235,20 @@ const loadCachedHomeStatsBlock = unstable_cache(
 
       divisionTopPerformers = statsCtx.divisions.map((d) => {
         const divTheme = resolveDivisionTheme(d.theme_key);
-        const divRated = computeRoleNormalizedRatings(
-          stagePlayers.filter((p) => p.divisionId === d.id),
-          {
+        const divPool = stagePlayers.filter((p) => p.divisionId === d.id);
+        const divRated =
+          applyFrozenRatings(
+            divPool,
+            sheetSummary?.frozenRatings,
+            d.id,
+            "regular",
+            false
+          ) ??
+          computeRoleNormalizedRatings(divPool, {
             anchorPool: stagePlayers,
             anchorMeanWeight: 0.25,
             anchorSdWeight: 0.35,
-          }
-        );
+          });
         const topDivPlayers = divRated
           .filter((p) => p.games > 0)
           .sort((a, b) => (b.leagueRating ?? 0) - (a.leagueRating ?? 0))
@@ -309,7 +324,7 @@ const loadCachedHomeStatsBlock = unstable_cache(
       recentMatches,
     };
   },
-  ["home-stats-block"],
+  ["home-stats-block-v2"],
   { revalidate: 3600, tags: ["public-stats", "home-stats"] }
 );
 

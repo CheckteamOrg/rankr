@@ -67,11 +67,13 @@ import {
   type PrecomputedSheetDashboardMeta,
 } from "@/utils/statsOverview";
 import {
+  applyFrozenRatings,
   computeRoleNormalizedRatings,
   filterPlayersByStage,
   getPriorityPickRanks,
   getRoleFilteredSoloChampions,
   isMatchPlayoff,
+  RANKR_RATING_VERSION,
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
   type StatsStageBucket,
@@ -724,6 +726,15 @@ export function StatsDashboard({
           (divisionFilter === "all" || p.divisionId === divisionFilter) &&
           (!p.isSub || p.games > 0)
       );
+
+      const frozen = applyFrozenRatings(
+        scopedStage,
+        pre.frozenRatings,
+        divisionFilter,
+        stageBucket,
+        includeSubs
+      );
+      if (frozen) return frozen;
 
       if (stageBucket === "playoffs") {
         const divRegularAnchor = allRegularStage.filter(
@@ -1583,6 +1594,7 @@ export function StatsDashboard({
 
           type LeaderboardCard = {
             title: string;
+            versionBadge?: string;
             icons?: React.ReactNode;
             rows: AggregatedPlayerStats[];
             fmt: (p: AggregatedPlayerStats) => string;
@@ -1593,6 +1605,9 @@ export function StatsDashboard({
 
           const ratingCard: LeaderboardCard = {
             title: "Rankr Rating",
+            versionBadge:
+              sheetData?.precomputed?.frozenRatingVersion ??
+              RANKR_RATING_VERSION,
             icons: <RankrLogoIcon className="w-6 h-5 text-[#f0c020]" />,
             rows: topRating,
             fmt: (p) => p.leagueRating.toFixed(1),
@@ -1835,6 +1850,11 @@ export function StatsDashboard({
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <span>{card.title}</span>
+                    {card.versionBadge && (
+                      <span className="text-[9px] font-semibold lowercase tracking-normal text-[#c7c5b8]/70">
+                        {card.versionBadge}
+                      </span>
+                    )}
                     {card.copiedBadge && !exportingLeaderboard && (
                       <span className="text-[9px] text-[#7cd438] normal-case font-semibold">
                         Copied!

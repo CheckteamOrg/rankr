@@ -14,6 +14,7 @@ import {
   computeRoleNormalizedRatings,
   filterPlayersByStage,
 } from "@/utils/riotStatsAggregation";
+import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
 import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
 import { createPublicClient } from "@/utils/supabase/server";
 import { LEAGUE_ROLES } from "@/utils/roles";
@@ -89,14 +90,40 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       { playerKey: string; role: string }
     >();
     if (sheetSummary && sheetSummary.matchCount > 0) {
+      const allRegularPlayers = filterPlayersByStage(
+        sheetSummary.players,
+        "regular"
+      );
       const scopes = ["all", ...ctx.divisions.map((d) => d.id)];
       for (const scope of scopes) {
         const scoped = sheetSummary.players.filter((p) =>
           scope === "all" ? true : p.divisionId === scope
         );
+        const scopedRegular = filterPlayersByStage(scoped, "regular");
         for (const stage of ["regular", "playoffs"] as const) {
-          const rated = computeRoleNormalizedRatings(
-            filterPlayersByStage(scoped, stage)
+          const stagePool =
+            stage === "regular"
+              ? scopedRegular
+              : filterPlayersByStage(scoped, "playoffs");
+          const rated = (
+            applyFrozenRatings(
+              stagePool,
+              sheetSummary.frozenRatings,
+              scope,
+              stage,
+              false
+            ) ??
+            (stage === "playoffs"
+              ? computeRoleNormalizedRatings(stagePool, {
+                  anchorPool: scopedRegular,
+                  anchorMeanWeight: 0.6,
+                  anchorSdWeight: 0.6,
+                })
+              : computeRoleNormalizedRatings(stagePool, {
+                  anchorPool: allRegularPlayers,
+                  anchorMeanWeight: 0.25,
+                  anchorSdWeight: 0.35,
+                }))
           ).filter((p) => p.games > 0);
           for (const roleDef of LEAGUE_ROLES) {
             const top = rated
@@ -157,7 +184,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       initialSheetData: compactSheet,
     };
   },
-  ["public-stats-dashboard-v2"],
+  ["public-stats-dashboard-v3"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

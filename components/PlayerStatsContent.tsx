@@ -16,6 +16,7 @@ import {
   getPriorityPickRanks,
   getRoleFilteredSoloChampions,
 } from "@/utils/riotStatsAggregation";
+import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
 import {
   fetchAllScdlSeries,
@@ -178,8 +179,18 @@ export async function PlayerStatsContent({
     (p) => p.divisionId === soloPlayer.divisionId && p.games > 0
   );
 
+  const targetDivPool =
+    statsStageBucket === "playoffs" ? divPlayoffPlayers : divRegularPlayers;
+  const frozenRatedDiv = applyFrozenRatings(
+    targetDivPool,
+    sheetSummary?.frozenRatings,
+    soloPlayer.divisionId || "all",
+    statsStageBucket,
+    false
+  );
   const ratedDivPlayers =
-    statsStageBucket === "playoffs"
+    frozenRatedDiv ??
+    (statsStageBucket === "playoffs"
       ? computeRoleNormalizedRatings(divPlayoffPlayers, {
           anchorPool: divRegularPlayers,
           anchorMeanWeight: 0.6,
@@ -189,7 +200,7 @@ export async function PlayerStatsContent({
           anchorPool: allRegularPlayers.filter((p) => p.games > 0),
           anchorMeanWeight: 0.25,
           anchorSdWeight: 0.35,
-        });
+        }));
   const lp =
     ratedDivPlayers.find((p) => p.playerKey === soloPlayer.playerKey) ?? null;
 

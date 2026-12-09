@@ -1202,23 +1202,101 @@ export function AdminDashboard({
     if (
       nextStatus === "archived" &&
       !window.confirm(
-        `Archive "${season.name}"? Archived seasons become read-only historical snapshots in Past Seasons.`
+        `Archive "${season.name}"? This will freeze all current stats, match history, and Rankr Ratings as a permanent historical snapshot in Past Seasons.`
       )
     ) {
       return;
     }
     setBusy(true);
-    await supabase
-      .from("seasons")
-      .update({
-        is_active: nextStatus === "active",
-        is_archived: nextStatus === "archived",
-      })
-      .eq("id", season.id);
-    revalidateStatsCache({ seasonId: season.id });
-    revalidateStatsCache({ scope: "content" });
-    await refreshAll();
-    setBusy(false);
+    try {
+      if (nextStatus === "archived" && !season.stats_frozen_at) {
+        const freezeRes = await fetch("/api/admin/season-stats-freeze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seasonId: season.id, action: "freeze" }),
+        });
+        const freezeJson = (await freezeRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (!freezeRes.ok) {
+          setStatusMsg(
+            `Archive aborted — failed to freeze season stats: ${
+              freezeJson.error || freezeRes.status
+            }`
+          );
+          setBusy(false);
+          return;
+        }
+      }
+
+      await supabase
+        .from("seasons")
+        .update({
+          is_active: nextStatus === "active",
+          is_archived: nextStatus === "archived",
+        })
+        .eq("id", season.id);
+
+      if (nextStatus !== "archived" && season.stats_frozen_at) {
+        setStatusMsg(
+          `Unarchived "${season.name}" — stats remain frozen (${
+            season.stats_rating_version ?? "locked"
+          }). Click Unfreeze Stats if you want to resume live recalculation.`
+        );
+      } else if (nextStatus === "archived") {
+        setStatusMsg(
+          `Archived "${season.name}" and froze its stats & Rankr Ratings.`
+        );
+      }
+
+      revalidateStatsCache({ seasonId: season.id });
+      revalidateStatsCache({ scope: "content" });
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleSeasonStatsFreeze(
+    season: Season,
+    action: "freeze" | "unfreeze"
+  ) {
+    if (
+      action === "unfreeze" &&
+      !window.confirm(
+        `Unfreeze stats for "${season.name}"? This will remove the frozen snapshot (${
+          season.stats_rating_version ?? "locked"
+        }) and recalculate stats/Rankr Ratings live under the current algorithm.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/season-stats-freeze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seasonId: season.id, action }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        ratingVersion?: string | null;
+      };
+      if (!res.ok) {
+        setStatusMsg(
+          `Failed to ${action} stats: ${json.error || res.status}`
+        );
+      } else {
+        setStatusMsg(
+          action === "freeze"
+            ? `Froze stats & Rankr Ratings (${json.ratingVersion ?? "v2"}) for "${season.name}".`
+            : `Unfroze stats for "${season.name}" — live recalculation resumed.`
+        );
+        await refreshAll();
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
 
@@ -2963,6 +3041,9 @@ export function AdminDashboard({
           onSaveSeason={handleSaveSeason}
           onSetSeasonStatus={(s, nextStatus) =>
             void handleSetSeasonStatus(s, nextStatus)
+          }
+          onToggleSeasonStatsFreeze={(s, action) =>
+            void handleToggleSeasonStatsFreeze(s, action)
           }
           onDeleteSeason={handleDeleteSeason}
         />

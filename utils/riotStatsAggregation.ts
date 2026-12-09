@@ -427,6 +427,49 @@ export function getRoleFilteredSoloChampions(
     .slice(0, limit);
 }
 
+export const RANKR_RATING_VERSION = "v2";
+
+export interface FrozenStageRatings {
+  /** Map of playerKey -> frozen leagueRating (starters only) */
+  ratingsByPlayerKey: Record<string, number>;
+  /** Map of playerKey -> frozen leagueRating (with subs included) */
+  subRatingsByPlayerKey: Record<string, number>;
+}
+
+/** Keyed by scope ("all" or divisionId) -> stage ("regular" | "playoffs") */
+export type FrozenRatingsMatrix = Record<
+  string,
+  Partial<Record<"regular" | "playoffs", FrozenStageRatings>>
+>;
+
+/**
+ * Applies frozen pre-computed Rankr Ratings for a given scope/stage if present.
+ * Returns null when no frozen matrix exists for that scope/stage so callers fall
+ * back to live `computeRoleNormalizedRatings`.
+ */
+export function applyFrozenRatings(
+  players: AggregatedPlayerStats[],
+  frozenRatings: FrozenRatingsMatrix | undefined,
+  scope: string,
+  stage: "regular" | "playoffs",
+  includeSubs = false
+): AggregatedPlayerStats[] | null {
+  if (!frozenRatings) return null;
+  const entry = frozenRatings[scope]?.[stage];
+  if (!entry) return null;
+  return players.map((p) => {
+    if (p.games <= 0) return { ...p, leagueRating: 0 };
+    const frozenVal = includeSubs
+      ? entry.subRatingsByPlayerKey[p.playerKey] ??
+        entry.ratingsByPlayerKey[p.playerKey]
+      : entry.ratingsByPlayerKey[p.playerKey];
+    return {
+      ...p,
+      leagueRating: frozenVal ?? p.leagueRating,
+    };
+  });
+}
+
 export interface RoleRatingOptions {
   /** Optional broader reference pool (e.g., all divisions' Regular Season, or division Regular Season for Playoffs/Weekly). */
   anchorPool?: AggregatedPlayerStats[];

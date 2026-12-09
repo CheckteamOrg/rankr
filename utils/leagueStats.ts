@@ -13,6 +13,11 @@ import {
   type AggregatedTeamStats,
   type RiotPlayerStatRow,
 } from "@/utils/riotStatsAggregation";
+import {
+  loadFrozenSeasonStats,
+  type FrozenRatingsMatrix,
+} from "@/utils/frozenSeasonStats";
+import type { WeeklySpotlightBucket } from "@/utils/weeklySpotlight";
 
 export interface DraftRecord {
   blueTeam: string;
@@ -84,6 +89,10 @@ export interface SheetSyncSummary {
   draftIntegrityIssues: DraftIntegrityIssue[];
   activeOverrideGameIds?: string[];
   bouncedBackGameIds?: string[];
+  frozenAt?: string | null;
+  frozenRatingVersion?: string | null;
+  frozenRatings?: FrozenRatingsMatrix;
+  frozenWeeklySpotlightsByDiv?: Record<string, WeeklySpotlightBucket[]>;
   playoffSeries: PlayoffSeriesMatchup[];
   fetchedAt: string;
   rowCount: number;
@@ -434,6 +443,8 @@ export interface SheetSourceConfig {
   creditsUrl?: string | null;
   creditsAttribution?: string | null;
   bypassCache?: boolean;
+  /** When true, bypasses any frozen snapshot to compute live stats (used when freezing). */
+  skipFrozen?: boolean;
 }
 
 const fetchMergedDraftsFromDb = unstable_cache(
@@ -982,6 +993,19 @@ export async function fetchScdlSheetStats(
   rosterTeams: AggregatedTeamStats[],
   config?: SheetSourceConfig
 ): Promise<SheetSyncSummary> {
+  if (config?.seasonId && !config.skipFrozen) {
+    const frozen = await loadFrozenSeasonStats(config.seasonId);
+    if (frozen) {
+      return {
+        ...frozen.sheetSummary,
+        frozenAt: frozen.frozenAt,
+        frozenRatingVersion: frozen.ratingVersion,
+        frozenRatings: frozen.frozenRatings,
+        frozenWeeklySpotlightsByDiv: frozen.weeklySpotlightsByDiv,
+      };
+    }
+  }
+
   const [sheetMeta, draftsByGameId] = await Promise.all([
     loadUniqueSheetRowsWithMeta(config),
     loadMergedDraftsCached(
@@ -1994,6 +2018,13 @@ function formatRoundLabel(matchLabel: string): string {
 export async function fetchAllScdlSeries(
   config?: SheetSourceConfig
 ): Promise<ScdlSeriesDetail[]> {
+  if (config?.seasonId && !config.skipFrozen) {
+    const frozen = await loadFrozenSeasonStats(config.seasonId);
+    if (frozen) {
+      return frozen.allSeries;
+    }
+  }
+
   const [rows, draftsByGameId] = await Promise.all([
     loadUniqueSheetRows(config).catch(() => []),
     loadMergedDraftsCached(
