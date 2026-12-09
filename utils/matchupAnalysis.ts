@@ -1127,12 +1127,16 @@ export function buildMatchupBreakdown(params: {
     });
   }
 
-  // 3. Momentum (chronological win streak across Regular + Playoffs)
+  // 3. Momentum (chronological win streak across Regular + Playoffs — only when one team has a strict edge)
   const hotTeam =
-    summaryA.seriesStreak >= 2 && summaryA.seriesStreak >= summaryB.seriesStreak
-      ? summaryA
-      : summaryB.seriesStreak >= 2
-      ? summaryB
+    summaryA.seriesStreak !== summaryB.seriesStreak
+      ? summaryA.seriesStreak >= 2 &&
+        summaryA.seriesStreak > summaryB.seriesStreak
+        ? summaryA
+        : summaryB.seriesStreak >= 2 &&
+          summaryB.seriesStreak > summaryA.seriesStreak
+        ? summaryB
+        : null
       : null;
   if (hotTeam) {
     candidates.push({
@@ -1145,11 +1149,15 @@ export function buildMatchupBreakdown(params: {
     });
   }
 
-  // 4. Playoff Form (unbeaten in Playoffs)
+  // 4. Playoff Form (unbeaten in Playoffs — skip if both teams are unbeaten with equal wins)
   const unbeatenPo = [summaryA, summaryB]
     .filter((s) => s.playoffGames >= 2 && s.playoffWins === s.playoffGames)
     .sort((a, b) => b.playoffGames - a.playoffGames);
-  if (unbeatenPo[0]) {
+  if (
+    unbeatenPo.length === 1 ||
+    (unbeatenPo.length === 2 &&
+      unbeatenPo[0].playoffWins > unbeatenPo[1].playoffWins)
+  ) {
     const t = unbeatenPo[0];
     candidates.push({
       category: "playoff_form",
@@ -1231,7 +1239,14 @@ export function buildMatchupBreakdown(params: {
         (b.conversionRatePct ?? 0) - (a.conversionRatePct ?? 0) ||
         b.conversionGames - a.conversionGames
     );
-  if (closerCandidates[0]) {
+  if (
+    closerCandidates.length === 1 ||
+    (closerCandidates.length === 2 &&
+      (Math.round(closerCandidates[0].conversionRatePct!) >
+        Math.round(closerCandidates[1].conversionRatePct!) ||
+        closerCandidates[0].conversionGames >
+          closerCandidates[1].conversionGames))
+  ) {
     const c = closerCandidates[0];
     const pct = Math.round(c.conversionRatePct!);
     candidates.push({
@@ -1253,7 +1268,13 @@ export function buildMatchupBreakdown(params: {
           b.lateWins / b.lateGames - a.lateWins / a.lateGames ||
           b.lateGames - a.lateGames
       );
-    if (lateCandidates[0]) {
+    if (
+      lateCandidates.length === 1 ||
+      (lateCandidates.length === 2 &&
+        (lateCandidates[0].lateWins / lateCandidates[0].lateGames >
+          lateCandidates[1].lateWins / lateCandidates[1].lateGames ||
+          lateCandidates[0].lateWins > lateCandidates[1].lateWins))
+    ) {
       const l = lateCandidates[0];
       candidates.push({
         category: "closing",
@@ -1272,7 +1293,7 @@ export function buildMatchupBreakdown(params: {
       summaryA.uniqueChamps >= summaryB.uniqueChamps ? summaryA : summaryB;
     const other = deeper === summaryA ? summaryB : summaryA;
     const diff = deeper.uniqueChamps - other.uniqueChamps;
-    if (deeper.uniqueChamps >= 25 || diff >= 5) {
+    if (diff > 0 && (deeper.uniqueChamps >= 25 || diff >= 5)) {
       candidates.push({
         category: "depth",
         score: diff >= 5 ? 74 : 68,
