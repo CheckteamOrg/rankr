@@ -5,6 +5,11 @@ import { InfoTooltip } from "@/components/InfoTooltip";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
+import {
+  PlayerStageStatsSection,
+  type PlayerStageMetricCell,
+  type PlayerStageStatsSnapshot,
+} from "@/components/stats/PlayerStageStatsSection";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -171,7 +176,7 @@ export async function PlayerStatsContent({
   const playerPoGames =
     allPlayoffPlayers.find((p) => p.playerKey === soloPlayer.playerKey)?.games ??
     0;
-  const statsStageBucket: "regular" | "playoffs" =
+  const defaultStage: "regular" | "playoffs" =
     playerPoGames > playerRegGames ? "playoffs" : "regular";
 
   const divRegularPlayers = allRegularPlayers.filter(
@@ -181,38 +186,175 @@ export async function PlayerStatsContent({
     (p) => p.divisionId === soloPlayer.divisionId && p.games > 0
   );
 
-  const targetDivPool =
-    statsStageBucket === "playoffs" ? divPlayoffPlayers : divRegularPlayers;
-  const frozenRatedDiv = applyFrozenRatings(
-    targetDivPool,
-    sheetSummary?.frozenRatings,
-    soloPlayer.divisionId || "all",
-    statsStageBucket,
-    false
-  );
-  const ratedDivPlayers =
-    frozenRatedDiv ??
-    (statsStageBucket === "playoffs"
-      ? computeRoleNormalizedRatings(divPlayoffPlayers, {
-          anchorPool: divRegularPlayers,
-          anchorMeanWeight: 0.6,
-          anchorSdWeight: 0.6,
-        })
-      : computeRoleNormalizedRatings(divRegularPlayers, {
-          anchorPool: allRegularPlayers.filter((p) => p.games > 0),
-          anchorMeanWeight: 0.25,
-          anchorSdWeight: 0.35,
-        }));
-  const lp =
-    ratedDivPlayers.find((p) => p.playerKey === soloPlayer.playerKey) ?? null;
+  const roleMeta = getRoleMeta(soloPlayer.role as LeagueRole);
+  const roleShortLabel =
+    soloPlayer.role === "jungle"
+      ? "Jgl"
+      : soloPlayer.role === "support"
+      ? "Sup"
+      : roleMeta.label;
 
-  const sameRoleDiv = ratedDivPlayers
-    .filter((p) => p.role === soloPlayer.role)
-    .sort((a, b) => b.leagueRating - a.leagueRating);
-  const roleRankIdx = sameRoleDiv.findIndex(
-    (p) => p.playerKey === soloPlayer.playerKey
-  );
-  const roleRank = roleRankIdx >= 0 ? roleRankIdx + 1 : null;
+  const emptyMetrics: PlayerStageMetricCell[] = [
+    "KDA",
+    "KP%",
+    "DPM",
+    "GPM",
+    "CS/m",
+    "DMG%",
+    "VS/m",
+    "GD@15",
+    "Solo Kills",
+    "FB%",
+  ].map((label) => ({ label, val: "—" }));
+
+  const targetPlayer = soloPlayer;
+
+  function buildStageSnapshot(
+    stage: "regular" | "playoffs"
+  ): PlayerStageStatsSnapshot | null {
+    const targetDivPool =
+      stage === "playoffs" ? divPlayoffPlayers : divRegularPlayers;
+    if (targetDivPool.length === 0) return null;
+
+    const frozenRatedDiv = applyFrozenRatings(
+      targetDivPool,
+      sheetSummary?.frozenRatings,
+      targetPlayer.divisionId || "all",
+      stage,
+      false
+    );
+    const ratedDivPlayers =
+      frozenRatedDiv ??
+      (stage === "playoffs"
+        ? computeRoleNormalizedRatings(divPlayoffPlayers, {
+            anchorPool: divRegularPlayers,
+            anchorMeanWeight: 0.6,
+            anchorSdWeight: 0.6,
+          })
+        : computeRoleNormalizedRatings(divRegularPlayers, {
+            anchorPool: allRegularPlayers.filter((p) => p.games > 0),
+            anchorMeanWeight: 0.25,
+            anchorSdWeight: 0.35,
+          }));
+
+    const stagePlayer =
+      ratedDivPlayers.find((p) => p.playerKey === targetPlayer.playerKey) ??
+      null;
+    if (!stagePlayer || stagePlayer.games <= 0) return null;
+
+    const sameRoleDiv = ratedDivPlayers
+      .filter((p) => p.role === targetPlayer.role)
+      .sort((a, b) => b.leagueRating - a.leagueRating);
+    const roleRankIdx = sameRoleDiv.findIndex(
+      (p) => p.playerKey === targetPlayer.playerKey
+    );
+    const stageRoleRank = roleRankIdx >= 0 ? roleRankIdx + 1 : null;
+    const stageLabel = stage === "playoffs" ? "Playoffs" : "Regular Season";
+
+    const makeCell = (
+      label: string,
+      val: string,
+      rankInfo: { rank: number; total: number; color: string } | null
+    ): PlayerStageMetricCell => ({
+      label,
+      val,
+      color: rankInfo?.color,
+      tooltip: rankInfo
+        ? `#${rankInfo.rank} of ${rankInfo.total} ${roleMeta.label} in ${targetPlayer.divisionName} (${stageLabel})`
+        : undefined,
+    });
+
+    return {
+      stage,
+      games: stagePlayer.games,
+      roleRank: stageRoleRank,
+      roleRankColor:
+        stageRoleRank !== null
+          ? getRoleRankColor(stageRoleRank, sameRoleDiv.length)
+          : undefined,
+      roleShortLabel,
+      leagueRating: stagePlayer.leagueRating,
+      metrics: [
+        makeCell(
+          "KDA",
+          stagePlayer.kda.toFixed(2),
+          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.kda)
+        ),
+        makeCell(
+          "KP%",
+          `${stagePlayer.kpPct.toFixed(0)}%`,
+          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.kpPct)
+        ),
+        makeCell(
+          "DPM",
+          `${Math.round(stagePlayer.dpm)}`,
+          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.dpm)
+        ),
+        makeCell(
+          "GPM",
+          `${Math.round(stagePlayer.gpm)}`,
+          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.gpm)
+        ),
+        makeCell(
+          "CS/m",
+          stagePlayer.csPerMin.toFixed(1),
+          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.csPerMin)
+        ),
+        makeCell(
+          "DMG%",
+          `${stagePlayer.damageSharePct.toFixed(0)}%`,
+          computeStatRank(
+            sameRoleDiv,
+            stagePlayer.playerKey,
+            (p) => p.damageSharePct
+          )
+        ),
+        makeCell(
+          "VS/m",
+          stagePlayer.visionPerMin.toFixed(2),
+          computeStatRank(
+            sameRoleDiv,
+            stagePlayer.playerKey,
+            (p) => p.visionPerMin
+          )
+        ),
+        makeCell(
+          "GD@15",
+          formatSigned(stagePlayer.avgGoldDiff15),
+          computeStatRank(
+            sameRoleDiv,
+            stagePlayer.playerKey,
+            (p) => p.avgGoldDiff15
+          )
+        ),
+        makeCell(
+          "Solo Kills",
+          stagePlayer.hasSoloKillsData ? `${stagePlayer.soloKills ?? 0}` : "—",
+          stagePlayer.hasSoloKillsData
+            ? computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+                p.hasSoloKillsData ? p.soloKills ?? 0 : null
+              )
+            : null
+        ),
+        makeCell(
+          "FB%",
+          stagePlayer.firstBloodPct != null
+            ? `${stagePlayer.firstBloodPct.toFixed(0)}%`
+            : "—",
+          computeStatRank(
+            sameRoleDiv,
+            stagePlayer.playerKey,
+            (p) => p.firstBloodPct
+          )
+        ),
+      ],
+    };
+  }
+
+  const regularSnapshot =
+    playerRegGames > 0 ? buildStageSnapshot("regular") : null;
+  const playoffSnapshot =
+    playerPoGames > 0 ? buildStageSnapshot("playoffs") : null;
 
   const teamLeague = sheetSummary?.teams.find(
     (t) => t.teamId === soloPlayer.teamId
@@ -275,7 +417,6 @@ export async function PlayerStatsContent({
     }
   }
 
-  const roleMeta = getRoleMeta(soloPlayer.role as LeagueRole);
   const styledRank = formatStyledSoloRank(
     soloPlayer.soloTier,
     soloPlayer.soloRank,
@@ -295,8 +436,7 @@ export async function PlayerStatsContent({
       ? "baron"
       : "scdl";
 
-  const leagueChamps =
-    fullSeasonPlayer?.topChampions ?? lp?.topChampions ?? [];
+  const leagueChamps = fullSeasonPlayer?.topChampions ?? [];
   const leaguePrioRanks = getPriorityPickRanks(
     leagueChamps,
     soloPlayer.masteryTop4,
@@ -344,275 +484,77 @@ export async function PlayerStatsContent({
       </div>
 
       <RetroWindow title="Player Stats" theme={windowTheme} customTheme={divTheme}>
-        {/* Player Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-white/10">
-          <div className="flex items-center gap-4">
-            <img
-              src={roleMeta.icon}
-              alt={roleMeta.label}
-              className="w-12 h-12 object-contain shrink-0"
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
-                  {soloPlayer.displayName}
-                </h1>
-                <span className="text-sm tabular-nums text-[#a6a89e]">
-                  {soloPlayer.riotId}
-                </span>
-              </div>
-              <div className="mt-1 space-y-0.5 text-sm">
-                {soloPlayer.teamId ? (
-                  <Link
-                    href={teamStatsHref(soloPlayer.teamId, basePath, ctx.seasonSlug)}
-                    prefetch={false}
-                    className="group inline-flex items-center gap-2 text-base sm:text-lg font-extrabold text-[#f0ede0] hover:text-[#f0c020] transition-colors"
-                  >
-                    {soloPlayer.teamLogoUrl && (
-                      <img
-                        src={soloPlayer.teamLogoUrl}
-                        alt={soloPlayer.teamName}
-                        className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
-                      />
-                    )}
-                    <span className="group-hover:text-[#f0c020] transition-colors">
-                      {soloPlayer.teamName}
+        <PlayerStageStatsSection
+          regularStats={regularSnapshot}
+          playoffStats={playoffSnapshot}
+          emptyMetrics={emptyMetrics}
+          defaultStage={defaultStage}
+          identityHeader={
+            <div className="flex items-center gap-4">
+              <img
+                src={roleMeta.icon}
+                alt={roleMeta.label}
+                className="w-12 h-12 object-contain shrink-0"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
+                    {soloPlayer.displayName}
+                  </h1>
+                  <span className="text-sm tabular-nums text-[#a6a89e]">
+                    {soloPlayer.riotId}
+                  </span>
+                </div>
+                <div className="mt-1 space-y-0.5 text-sm">
+                  {soloPlayer.teamId ? (
+                    <Link
+                      href={teamStatsHref(soloPlayer.teamId, basePath, ctx.seasonSlug)}
+                      prefetch={false}
+                      className="group inline-flex items-center gap-2 text-base sm:text-lg font-extrabold text-[#f0ede0] hover:text-[#f0c020] transition-colors"
+                    >
+                      {soloPlayer.teamLogoUrl && (
+                        <img
+                          src={soloPlayer.teamLogoUrl}
+                          alt={soloPlayer.teamName}
+                          className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="group-hover:text-[#f0c020] transition-colors">
+                        {soloPlayer.teamName}
+                      </span>
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-2 text-base sm:text-lg font-extrabold text-[#f0ede0]">
+                      {soloPlayer.teamLogoUrl && (
+                        <img
+                          src={soloPlayer.teamLogoUrl}
+                          alt={soloPlayer.teamName}
+                          className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                        />
+                      )}
+                      <span>{soloPlayer.teamName}</span>
+                    </div>
+                  )}
+                  <div className="font-bold text-[#f0c020]">
+                    {leaguePrefix} {ctx.seasonName} •{" "}
+                    <span style={{ color: divTheme.accent_text_color }}>
+                      {soloPlayer.divisionName}
                     </span>
-                  </Link>
-                ) : (
-                  <div className="flex items-center gap-2 text-base sm:text-lg font-extrabold text-[#f0ede0]">
-                    {soloPlayer.teamLogoUrl && (
-                      <img
-                        src={soloPlayer.teamLogoUrl}
-                        alt={soloPlayer.teamName}
-                        className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
-                      />
-                    )}
-                    <span>{soloPlayer.teamName}</span>
                   </div>
-                )}
-                <div className="font-bold text-[#f0c020]">
-                  {leaguePrefix} {ctx.seasonName} •{" "}
-                  <span style={{ color: divTheme.accent_text_color }}>
-                    {soloPlayer.divisionName}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
-                  <span>
-                    Current Rank:{" "}
-                    <span className={styledRank.className}>
-                      {styledRank.label}
+                  <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
+                    <span>
+                      Current Rank:{" "}
+                      <span className={styledRank.className}>
+                        {styledRank.label}
+                      </span>
                     </span>
-                  </span>
-                  <OffroleBadge status={soloPlayer.offroleStatus} compact />
+                    <OffroleBadge status={soloPlayer.offroleStatus} compact />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-
-          <div className="flex flex-col items-stretch sm:items-end gap-1.5 w-full sm:w-auto shrink-0">
-            {lp && lp.games > 0 && (
-              <div className="flex items-center justify-end">
-                <span
-                  title={`Stats, Role Rank, and Rankr Rating shown for ${
-                    statsStageBucket === "playoffs"
-                      ? "Playoffs"
-                      : "Regular Season"
-                  }`}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${
-                    statsStageBucket === "playoffs"
-                      ? "bg-[#2a2210] text-[#f0c020] border-[#c89b3c]/60"
-                      : "bg-white/5 text-[#c7c5b8] border-white/15"
-                  }`}
-                >
-                  {statsStageBucket === "playoffs"
-                    ? "Playoffs Stats"
-                    : "Regular Season Stats"}
-                </span>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2.5 text-center w-full sm:w-auto">
-              <div className="xp-inset px-4 py-2.5 min-w-[110px]">
-                <div className="text-[11px] uppercase text-[#a6a89e]">
-                  Role Rank
-                </div>
-                <div
-                  style={
-                    roleRank !== null
-                      ? { color: getRoleRankColor(roleRank, sameRoleDiv.length) }
-                      : undefined
-                  }
-                  className="text-xl sm:text-2xl font-black text-white"
-                >
-                  {roleRank !== null
-                    ? `#${roleRank} ${
-                        soloPlayer.role === "jungle"
-                          ? "Jgl"
-                          : soloPlayer.role === "support"
-                          ? "Sup"
-                          : roleMeta.label
-                      }`
-                    : "—"}
-                </div>
-              </div>
-              <div className="xp-inset px-4 py-2.5 min-w-[110px]">
-                <div className="text-[11px] uppercase text-[#a6a89e]">
-                  Rankr Rating
-                </div>
-                <div
-                  style={
-                    roleRank !== null
-                      ? { color: getRoleRankColor(roleRank, sameRoleDiv.length) }
-                      : undefined
-                  }
-                  className="text-xl sm:text-2xl font-black text-white"
-                >
-                  {lp && lp.games > 0 ? lp.leagueRating.toFixed(1) : "—"}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Full Season Individual Stats Strip (Strictly League Data, Color-Coded vs Role Peers) */}
-        <div className="mb-6">
-          <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 text-center">
-            {[
-              {
-                label: "KDA",
-                val: lp && lp.games > 0 ? lp.kda.toFixed(2) : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(sameRoleDiv, lp.playerKey, (p) => p.kda)
-                    : null,
-              },
-              {
-                label: "KP%",
-                val: lp && lp.games > 0 ? `${lp.kpPct.toFixed(0)}%` : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(sameRoleDiv, lp.playerKey, (p) => p.kpPct)
-                    : null,
-              },
-              {
-                label: "DPM",
-                val: lp && lp.games > 0 ? `${Math.round(lp.dpm)}` : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(sameRoleDiv, lp.playerKey, (p) => p.dpm)
-                    : null,
-              },
-              {
-                label: "GPM",
-                val: lp && lp.games > 0 ? `${Math.round(lp.gpm)}` : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(sameRoleDiv, lp.playerKey, (p) => p.gpm)
-                    : null,
-              },
-              {
-                label: "CS/m",
-                val: lp && lp.games > 0 ? lp.csPerMin.toFixed(1) : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(
-                        sameRoleDiv,
-                        lp.playerKey,
-                        (p) => p.csPerMin
-                      )
-                    : null,
-              },
-              {
-                label: "DMG%",
-                val:
-                  lp && lp.games > 0 ? `${lp.damageSharePct.toFixed(0)}%` : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(
-                        sameRoleDiv,
-                        lp.playerKey,
-                        (p) => p.damageSharePct
-                      )
-                    : null,
-              },
-              {
-                label: "VS/m",
-                val: lp && lp.games > 0 ? lp.visionPerMin.toFixed(2) : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(
-                        sameRoleDiv,
-                        lp.playerKey,
-                        (p) => p.visionPerMin
-                      )
-                    : null,
-              },
-              {
-                label: "GD@15",
-                val:
-                  lp && lp.games > 0 ? formatSigned(lp.avgGoldDiff15) : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(
-                        sameRoleDiv,
-                        lp.playerKey,
-                        (p) => p.avgGoldDiff15
-                      )
-                    : null,
-              },
-              {
-                label: "Solo Kills",
-                val:
-                  lp && lp.games > 0 && lp.hasSoloKillsData
-                    ? `${lp.soloKills ?? 0}`
-                    : "—",
-                rankInfo:
-                  lp && lp.games > 0 && lp.hasSoloKillsData
-                    ? computeStatRank(
-                        sameRoleDiv,
-                        lp.playerKey,
-                        (p) => (p.hasSoloKillsData ? p.soloKills ?? 0 : null)
-                      )
-                    : null,
-              },
-              {
-                label: "FB%",
-                val:
-                  lp && lp.games > 0 && lp.firstBloodPct != null
-                    ? `${lp.firstBloodPct.toFixed(0)}%`
-                    : "—",
-                rankInfo:
-                  lp && lp.games > 0
-                    ? computeStatRank(
-                        sameRoleDiv,
-                        lp.playerKey,
-                        (p) => p.firstBloodPct
-                      )
-                    : null,
-              },
-            ].map((s) => (
-              <div
-                key={s.label}
-                title={
-                  s.rankInfo
-                    ? `#${s.rankInfo.rank} of ${s.rankInfo.total} ${roleMeta.label} in ${soloPlayer.divisionName}`
-                    : undefined
-                }
-                className="xp-inset px-2.5 py-2.5"
-              >
-                <div className="text-[11px] font-bold uppercase text-[#a6a89e]">
-                  {s.label}
-                </div>
-                <div
-                  style={s.rankInfo ? { color: s.rankInfo.color } : undefined}
-                  className="text-lg sm:text-xl font-black text-white mt-0.5 tabular-nums"
-                >
-                  {s.val}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+          }
+        />
 
         {/* 12-Col Champion & Mastery Breakdown */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 mb-6">
