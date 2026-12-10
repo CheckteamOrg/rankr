@@ -329,11 +329,12 @@ export function computeChampionStats(
     }))
     .sort((a, b) => b.games - a.games || b.winRate - a.winRate || b.kda - a.kda);
 
-  // "Carrying the Champ": best win rate among players with 3+ games
+  // "Carrying the Champ": best win rate among players with 3+ games and a
+  // winning record (more than half their games won)
   let bestIdx = -1;
   let bestWr = -1;
   playerLeaderboard.forEach((p, i) => {
-    if (p.games >= 3 && p.winRate > bestWr) {
+    if (p.games >= 3 && p.wins * 2 > p.games && p.winRate > bestWr) {
       bestWr = p.winRate;
       bestIdx = i;
     }

@@ -462,7 +462,7 @@ export function ChampionStatsContent({
                 Player Leaderboard ({sortedPlayers.length})
               </h2>
               <span className="text-xs text-[#a6a89e]">
-                Carrying badge requires 3+ games
+                Carrying badge requires 3+ games and a winning record
               </span>
             </div>
             {sortedPlayers.length === 0 ? (
@@ -568,7 +568,7 @@ export function ChampionStatsContent({
                             </Link>
                             {p.isCarrying && (
                               <span
-                                title="Carrying the Champ: highest win rate with 3+ games"
+                                title="Carrying the Champ: highest win rate with 3+ games and a winning record"
                                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/50 text-[#f0c020] text-[10px] font-extrabold shrink-0"
                               >
                                 <Flame className="w-3 h-3" />
