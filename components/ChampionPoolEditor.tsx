@@ -119,6 +119,28 @@ function tierLabelLines(label: string): number {
   return (label || "").trim().length > 24 ? 4 : 3;
 }
 
+/**
+ * Only splits a single unspaced word that still exceeds one line even at the
+ * minimum font size, inserting `-\n` so it wraps with hyphenation instead of
+ * overflowing the tier tile. Normal words are returned untouched.
+ */
+function hyphenateOversizedWords(
+  label: string,
+  fontPx: number,
+  width: number
+): string {
+  const maxChars = Math.max(6, Math.floor(width / (fontPx * 0.62)));
+  return (label || "").replace(/\S+/g, (word) => {
+    if (word.length <= maxChars) return word;
+    const chunkSize = Math.max(4, maxChars - 1);
+    const parts: string[] = [];
+    for (let i = 0; i < word.length; i += chunkSize) {
+      parts.push(word.slice(i, i + chunkSize));
+    }
+    return parts.join("-\n");
+  });
+}
+
 interface DragChampMeta {
   source: "pool" | string; // "pool" or tier.id
   champion: ChampionPoolTierItem;
@@ -459,7 +481,8 @@ function DroppableTierRow({
             <div className="inline-grid items-center justify-items-center max-w-full">
               <span
                 aria-hidden="true"
-                className={`col-start-1 row-start-1 invisible whitespace-pre-wrap break-words px-2 py-1 font-black leading-tight text-center min-w-[2ch] max-w-[132px]`}
+                lang="en"
+                className="col-start-1 row-start-1 invisible whitespace-pre-wrap break-words hyphens-auto px-2 py-1 font-black leading-tight text-center min-w-[2ch] max-w-[132px]"
                 style={{ fontSize: labelFontPx }}
               >
                 {(tier.label || "Tier...") + "\u200b"}
@@ -467,6 +490,7 @@ function DroppableTierRow({
               <textarea
                 rows={1}
                 cols={1}
+                lang="en"
                 value={tier.label}
                 onChange={(e) =>
                   onLabelChange(e.target.value.replace(/\r?\n/g, " "))
@@ -481,7 +505,7 @@ function DroppableTierRow({
                 placeholder="Tier..."
                 aria-label="Tier label"
                 style={{ color: contrastColor, fontSize: labelFontPx }}
-                className="col-start-1 row-start-1 w-full h-full min-w-0 resize-none overflow-hidden bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black leading-tight focus:outline-none placeholder:text-white/50 transition-colors"
+                className="col-start-1 row-start-1 w-full h-full min-w-0 resize-none overflow-hidden bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black leading-tight break-words hyphens-auto focus:outline-none placeholder:text-white/50 transition-colors"
               />
             </div>
           </div>
@@ -2598,14 +2622,19 @@ export function ChampionPoolEditor({
                     className="flex rounded-lg border border-white/10 bg-[#141820] overflow-hidden"
                   >
                     <div
-                      className={`w-32 shrink-0 p-3 flex items-center justify-center text-center font-black leading-tight break-words`}
-                    style={{
-                      fontSize: exportLabelPx,
-                      backgroundColor: tier.color,
-                      color: contrast,
-                    }}
+                      className="w-32 shrink-0 p-3 flex items-center justify-center text-center font-black leading-tight"
+                      style={{
+                        fontSize: exportLabelPx,
+                        backgroundColor: tier.color,
+                        color: contrast,
+                      }}
                     >
-                      {tier.label}
+                      <span
+                        lang="en"
+                        className="min-w-0 max-w-full whitespace-pre-wrap break-words hyphens-auto"
+                      >
+                        {hyphenateOversizedWords(tier.label, exportLabelPx, 102)}
+                      </span>
                     </div>
                     <div className="flex-1 flex flex-col">
                       <div className="flex-1 flex items-stretch">
