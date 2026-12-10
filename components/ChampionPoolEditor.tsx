@@ -1632,13 +1632,12 @@ export function ChampionPoolEditor({
                 Privacy Notice
               </p>
               <p className="text-[11px] leading-relaxed text-[#d6d3c4]">
-                Your champion pools live only in this browser (never uploaded
-                or published; clearing browser data or switching devices loses
-                them). Choose a passphrase to encrypt them (no, the
-                web admin can&apos;t see them either; forgotten passphrases
-                can&apos;t be recovered), or use open mode for no passphrase.
-                Open pools are not encrypted. You can switch anytime via the
-                key button.
+                All champion pools are stored locally in your browser. Clearing
+                your browser data or switching devices will require
+                re-creating them. You also have the option of adding a local
+                passphrase (can be added later) to protect your pools, but
+                forgotten passphrases can&apos;t be recovered. Nothing is
+                stored or published on the server at any time.
               </p>
             </div>
           </div>
