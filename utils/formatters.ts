@@ -77,3 +77,13 @@ export function normalizeChampionKey(name: string): string {
   if (k === "renataglasc") return "renata";
   return k;
 }
+
+/** Single-game KDA: "Perfect" for 0-death games. Combined stats stay numeric. */
+export function formatGameKda(
+  kills: number,
+  deaths: number,
+  assists: number
+): string {
+  return deaths > 0 ? ((kills + assists) / deaths).toFixed(2) : "Perfect";
+}
+

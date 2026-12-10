@@ -16,7 +16,7 @@ import { getChampionIconUrl } from "@/utils/riotApi";
 import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { resolveDivisionTheme } from "@/utils/themes";
-import { formatSigned as formatSignedBase } from "@/utils/formatters";
+import { formatGameKda, formatSigned as formatSignedBase } from "@/utils/formatters";
 import { computeChampionStats, type ChampionStatsPayload } from "@/utils/championStats";
 import {
   championStatsHref,
@@ -651,10 +651,7 @@ export function ChampionStatsContent({
               <div className="divide-y divide-white/10">
                 {[...stats.recentGames].reverse().map((g, idx) => {
                   const mins = Math.max(g.gameDuration / 60, 1);
-                  const kda =
-                    g.deaths > 0
-                      ? ((g.kills + g.assists) / g.deaths).toFixed(2)
-                      : (g.kills + g.assists).toFixed(2);
+                  const kda = formatGameKda(g.kills, g.deaths, g.assists);
                   const roleMeta = getRoleMeta(g.role as LeagueRole);
                   return (
                     <Link

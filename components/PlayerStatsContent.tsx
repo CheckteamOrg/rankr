@@ -29,7 +29,7 @@ import {
   type ScdlGamePlayerRow,
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
-import { deriveLeaguePrefix, formatSigned as formatSignedBase } from "@/utils/formatters";
+import { deriveLeaguePrefix, formatGameKda, formatSigned as formatSignedBase } from "@/utils/formatters";
 
 export const dynamic = "force-dynamic";
 
@@ -722,10 +722,11 @@ export async function PlayerStatsContent({
               {[...playerGames].reverse().map((g, idx) => {
                 const mins = Math.max(g.duration / 60, 1);
                 const dpm = Math.round(g.row.damageDealt / mins);
-                const kda =
-                  g.row.deaths > 0
-                    ? ((g.row.kills + g.row.assists) / g.row.deaths).toFixed(2)
-                    : (g.row.kills + g.row.assists).toFixed(2);
+                const kda = formatGameKda(
+                  g.row.kills,
+                  g.row.deaths,
+                  g.row.assists
+                );
                 const isSupport = soloPlayer.role === "support";
                 const kpPct =
                   g.teamKills > 0
