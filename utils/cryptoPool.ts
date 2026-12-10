@@ -127,6 +127,48 @@ export async function decryptPoolPayload(
   }
 }
 
+/**
+ * "Open" pools skip the passphrase entirely. They reuse the same record shape
+ * (encryption_version = 0, payload = base64 JSON, empty salt/iv) so no schema
+ * change is required and the pool can be switched back to passphrase mode.
+ */
+export const OPEN_POOL_VERSION = 0;
+
+export function isOpenPoolRecord(record: {
+  encryption_version: number;
+}): boolean {
+  return record.encryption_version === OPEN_POOL_VERSION;
+}
+
+export function encodeOpenPoolPayload(
+  payload: ChampionPoolPayload
+): EncryptedPoolFields {
+  return {
+    encrypted_payload: toBase64(
+      new TextEncoder().encode(JSON.stringify(payload))
+    ),
+    encryption_salt: "",
+    encryption_iv: "",
+    encryption_version: OPEN_POOL_VERSION,
+  };
+}
+
+export function decodeOpenPoolPayload(
+  record: Pick<EncryptedPoolFields, "encrypted_payload">
+): ChampionPoolPayload {
+  try {
+    const parsed = JSON.parse(
+      new TextDecoder().decode(fromBase64(record.encrypted_payload))
+    ) as ChampionPoolPayload;
+    if (!parsed || typeof parsed !== "object" || !parsed.roles) {
+      throw new Error("Invalid champion pool format.");
+    }
+    return parsed;
+  } catch {
+    throw new Error("Saved champion pool could not be read.");
+  }
+}
+
 function getLocalStorageKey(userId: string): string {
   return `rankr_champ_pool_pass_${userId}`;
 }

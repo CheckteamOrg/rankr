@@ -479,6 +479,12 @@ function DroppableTierRow({
                 value={tier.label}
                 maxLength={13}
                 onChange={(e) => onLabelChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }
+                }}
                 placeholder="Tier..."
                 style={{ color: contrastText }}
                 className={`col-start-1 row-start-1 w-full min-w-0 bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black ${labelSizeClass} leading-tight focus:outline-none placeholder:text-white/50 disabled:opacity-75 transition-colors`}

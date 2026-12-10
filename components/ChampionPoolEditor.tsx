@@ -55,9 +55,12 @@ import type {
 import type { ChampionMatchupsResponse } from "@/utils/lolalyticsMatchups";
 import {
   clearStoredPassphrase,
+  decodeOpenPoolPayload,
   decryptPoolPayload,
+  encodeOpenPoolPayload,
   encryptPoolPayload,
   getStoredPassphrase,
+  isOpenPoolRecord,
   storePassphrase,
 } from "@/utils/cryptoPool";
 import { getRoleMeta, LEAGUE_ROLES, type LeagueRole } from "@/utils/roles";
@@ -79,6 +82,32 @@ interface ChampionPoolEditorProps {
 }
 
 const ANON_POOL_STORAGE_KEY = "rankr_anon_champ_pool_v1";
+
+const TIER_LABEL_SIZES = [
+  { cls: "text-4xl", px: 36 },
+  { cls: "text-2xl", px: 24 },
+  { cls: "text-xl", px: 20 },
+  { cls: "text-lg", px: 18 },
+  { cls: "text-base", px: 16 },
+  { cls: "text-sm", px: 14 },
+  { cls: "text-xs", px: 12 },
+] as const;
+
+/** Steps the font size down until the longest word fits on one line. */
+function fitTierLabelSize(baseClass: string, label: string): string {
+  const longestWord = (label || "")
+    .split(/\s+/)
+    .reduce((max, w) => Math.max(max, w.length), 0);
+  let idx = TIER_LABEL_SIZES.findIndex((s) => s.cls === baseClass);
+  if (idx < 0) idx = 0;
+  while (
+    idx < TIER_LABEL_SIZES.length - 1 &&
+    TIER_LABEL_SIZES[idx].px * 0.68 * longestWord > 104
+  ) {
+    idx++;
+  }
+  return TIER_LABEL_SIZES[idx].cls;
+}
 
 interface DragChampMeta {
   source: "pool" | string; // "pool" or tier.id
@@ -397,17 +426,20 @@ function DroppableTierRow({
 
   const contrastColor = getTierContrastText(tier.color);
   const labelLen = (tier.label || "").trim().length;
-  const labelSizeClass = !showControls
-    ? labelLen <= 4
-      ? "text-4xl"
-      : labelLen <= 18
+  const labelSizeClass = fitTierLabelSize(
+    !showControls
+      ? labelLen <= 4
+        ? "text-4xl"
+        : labelLen <= 18
+        ? "text-2xl"
+        : "text-base"
+      : labelLen <= 4
       ? "text-2xl"
-      : "text-base"
-    : labelLen <= 4
-    ? "text-2xl"
-    : labelLen <= 18
-    ? "text-lg"
-    : "text-sm";
+      : labelLen <= 18
+      ? "text-lg"
+      : "text-sm",
+    tier.label
+  );
   const blindableChamps = tier.champions.filter((c) => Boolean(c.isBlindable));
   const generalChamps = tier.champions.filter((c) => !c.isBlindable);
 
@@ -438,6 +470,12 @@ function DroppableTierRow({
                   onLabelChange(e.target.value.replace(/\r?\n/g, " "))
                 }
                 maxLength={40}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }
+                }}
                 placeholder="Tier..."
                 aria-label="Tier label"
                 style={{ color: contrastColor }}
@@ -718,6 +756,9 @@ export function ChampionPoolEditor({
   const [passConfirmInput, setPassConfirmInput] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [stayUnlocked, setStayUnlocked] = useState(false);
+  // Open mode = no passphrase (pool stored unencrypted in this browser/account)
+  const [openMode, setOpenMode] = useState(false);
+  const [createOpen, setCreateOpen] = useState(true);
   const [startingRole, setStartingRole] = useState<LeagueRole>("mid");
   const [authError, setAuthError] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -847,7 +888,30 @@ export function ChampionPoolEditor({
           setExistingRecord(rec);
 
           const stored = getStoredPassphrase(storageUserKey);
-          if (stored.passphrase && stored.remembered) {
+          if (isOpenPoolRecord(rec)) {
+            const decoded = decodeOpenPoolPayload(rec);
+            if (cancelled) return;
+            setPool(decoded);
+            setSavedRolesJson(
+              Object.fromEntries(
+                LEAGUE_ROLES.map((r) => [
+                  r.key,
+                  JSON.stringify(decoded.roles[r.key] ?? null),
+                ])
+              )
+            );
+            setOpenMode(true);
+            const populatedRoles = LEAGUE_ROLES.map((r) => r.key).filter(
+              (r) => {
+                const sec = decoded.roles[r];
+                return sec && sec.tiers.some((t) => t.champions.length > 0);
+              }
+            );
+            if (populatedRoles.length > 0) {
+              setActiveRole(populatedRoles[0]);
+            }
+            setUnlocked(true);
+          } else if (stored.passphrase && stored.remembered) {
             try {
               const decrypted = await decryptPoolPayload(
                 rec,
@@ -969,13 +1033,15 @@ export function ChampionPoolEditor({
   async function handleCreatePoolSubmit(e: React.FormEvent) {
     e.preventDefault();
     setAuthError(null);
-    if (passInput.length < 4) {
-      setAuthError("Passphrase must be at least 4 characters.");
-      return;
-    }
-    if (passInput !== passConfirmInput) {
-      setAuthError("Passphrases do not match.");
-      return;
+    if (!createOpen) {
+      if (passInput.length < 4) {
+        setAuthError("Passphrase must be at least 4 characters.");
+        return;
+      }
+      if (passInput !== passConfirmInput) {
+        setAuthError("Passphrases do not match.");
+        return;
+      }
     }
 
     const initialPayload: ChampionPoolPayload = {
@@ -988,7 +1054,9 @@ export function ChampionPoolEditor({
 
     try {
       setSaving(true);
-      const encrypted = await encryptPoolPayload(initialPayload, passInput);
+      const encrypted = createOpen
+        ? encodeOpenPoolPayload(initialPayload)
+        : await encryptPoolPayload(initialPayload, passInput);
       const nowIso = new Date().toISOString();
       let savedRec: EncryptedChampionPoolRecord;
 
@@ -1022,11 +1090,12 @@ export function ChampionPoolEditor({
         );
       }
 
-      if (stayUnlocked) {
+      if (!createOpen && stayUnlocked) {
         storePassphrase(storageUserKey, passInput, true);
       } else {
         clearStoredPassphrase(storageUserKey);
       }
+      setOpenMode(createOpen);
       setExistingRecord(savedRec);
       setPool(initialPayload);
       setSavedRolesJson(
@@ -1038,7 +1107,7 @@ export function ChampionPoolEditor({
         )
       );
       setActiveRole(startingRole);
-      setActivePassphrase(passInput);
+      setActivePassphrase(createOpen ? "" : passInput);
       setPassInput("");
       setPassConfirmInput("");
       setDirty(false);
@@ -1142,7 +1211,7 @@ export function ChampionPoolEditor({
     performLockPool();
   }
 
-  async function savePoolWithPassphrase(passToUse: string) {
+  async function savePoolWithPassphrase(passToUse: string | null) {
     setSaving(true);
     setSaveError(null);
     setSaveMessage(null);
@@ -1159,7 +1228,10 @@ export function ChampionPoolEditor({
         setSavedAuthorName(resolvedAuthor);
       }
 
-      const encrypted = await encryptPoolPayload(pool, passToUse);
+      const encrypted =
+        passToUse === null
+          ? encodeOpenPoolPayload(pool)
+          : await encryptPoolPayload(pool, passToUse);
       const nowIso = new Date().toISOString();
       let savedRec: EncryptedChampionPoolRecord;
 
@@ -1192,11 +1264,13 @@ export function ChampionPoolEditor({
           JSON.stringify(savedRec)
         );
       }
-      if (stayUnlocked) {
-        storePassphrase(storageUserKey, passInput, true);
+      if (passToUse !== null && stayUnlocked) {
+        storePassphrase(storageUserKey, passToUse, true);
       } else {
         clearStoredPassphrase(storageUserKey);
       }
+      setOpenMode(passToUse === null);
+      setActivePassphrase(passToUse ?? "");
       setExistingRecord(savedRec);
       setSavedRolesJson(
         Object.fromEntries(
@@ -1237,6 +1311,22 @@ export function ChampionPoolEditor({
     setNewPassInput("");
     setNewPassConfirm("");
     setChangePassOpen(false);
+  }
+
+  function handleSwitchToOpenMode() {
+    setConfirmModal({
+      title: "Switch to Open Mode",
+      message:
+        "Your champion pools will be saved without a passphrase (no encryption) and stay open in this browser. You can set a passphrase again anytime.",
+      confirmLabel: "Switch to Open Mode",
+      onConfirm: async () => {
+        setConfirmModal(null);
+        await savePoolWithPassphrase(null);
+        setNewPassInput("");
+        setNewPassConfirm("");
+        setChangePassOpen(false);
+      },
+    });
   }
 
   // DnD collision detection: resolve both gaps and left/right tile halves to gap-drop targets
@@ -1579,10 +1669,12 @@ export function ChampionPoolEditor({
                 Privacy Notice
               </p>
               <p className="text-[11px] leading-relaxed text-[#d6d3c4]">
-                Your champion pools are stored locally (encrypted) in your
-                browser. They are never published, and require your passphrase
-                to unlock and view (no, the web admin can&apos;t see them
-                either). Forgotten passphrases cannot be recovered.
+                Your champion pools are stored locally in your browser and
+                never published. Choose a passphrase to encrypt them (no, the
+                web admin can&apos;t see them either; forgotten passphrases
+                can&apos;t be recovered), or use open mode for no passphrase.
+                Open pools are not encrypted. You can switch anytime via the
+                key button.
               </p>
             </div>
           </div>
@@ -1689,6 +1781,28 @@ export function ChampionPoolEditor({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { open: true, label: "Open (no passphrase)" },
+                  { open: false, label: "Passphrase-protected" },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setCreateOpen(opt.open)}
+                    className={`p-2 rounded border text-[11px] font-bold transition cursor-pointer ${
+                      createOpen === opt.open
+                        ? "bg-[#221d12] border-[#f0c020] text-[#f0c020]"
+                        : "bg-[#141820] border-white/10 text-[#a6a89e] hover:border-white/25"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {!createOpen && (
+              <>
               <div>
                 <label className="block text-xs font-bold text-[#f0ede0] mb-1">
                   Set Local Encryption Passphrase
@@ -1727,6 +1841,8 @@ export function ChampionPoolEditor({
                   className="w-full bg-[#0f131a] border border-white/15 rounded px-3 py-2 text-xs text-white focus:outline-none focus:border-[#f0c020]"
                 />
               </div>
+              </>
+              )}
 
               <button
                 type="submit"
@@ -1734,7 +1850,11 @@ export function ChampionPoolEditor({
                 className="w-full xp-btn xp-btn-primary py-2 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <KeyRound className="w-4 h-4" />
-                {saving ? "Encrypting..." : "Unlock Champion Pool Editor"}
+                {saving
+                  ? "Creating..."
+                  : createOpen
+                  ? "Open Champion Pool Editor"
+                  : "Unlock Champion Pool Editor"}
               </button>
             </form>
           )}
@@ -1932,7 +2052,7 @@ export function ChampionPoolEditor({
             <button
               type="button"
               onClick={() => setChangePassOpen((v) => !v)}
-              title="Change passphrase"
+              title={openMode ? "Set a passphrase" : "Change passphrase"}
               className="xp-btn text-xs"
             >
               <KeyRound className="w-3.5 h-3.5" />
@@ -1947,7 +2067,7 @@ export function ChampionPoolEditor({
           >
             <div>
               <label className="block text-[11px] font-bold text-[#c7c9be] mb-1">
-                New Passphrase
+                {openMode ? "Passphrase" : "New Passphrase"}
               </label>
               <input
                 type="password"
@@ -1958,7 +2078,7 @@ export function ChampionPoolEditor({
             </div>
             <div>
               <label className="block text-[11px] font-bold text-[#c7c9be] mb-1">
-                Confirm New Passphrase
+                {openMode ? "Confirm Passphrase" : "Confirm New Passphrase"}
               </label>
               <input
                 type="password"
@@ -1971,8 +2091,18 @@ export function ChampionPoolEditor({
               type="submit"
               className="xp-btn xp-btn-primary px-3 py-1.5 text-xs font-bold cursor-pointer"
             >
-              Update &amp; Re-encrypt
+              {openMode ? "Set Passphrase & Encrypt" : "Update & Re-encrypt"}
             </button>
+            {!openMode && (
+              <button
+                type="button"
+                onClick={handleSwitchToOpenMode}
+                className="xp-btn text-xs"
+                title="Remove the passphrase and keep pools open"
+              >
+                Switch to Open Mode
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setChangePassOpen(false)}
@@ -2058,12 +2188,18 @@ export function ChampionPoolEditor({
           </button>
           <button
             type="button"
-            onClick={() => savePoolWithPassphrase(activePassphrase)}
+            onClick={() =>
+              savePoolWithPassphrase(openMode ? null : activePassphrase)
+            }
             disabled={saving}
             className="xp-btn xp-btn-primary text-xs min-w-[126px] whitespace-nowrap justify-center"
           >
             <Save className="w-3.5 h-3.5" />
-            {saving ? "Encrypting..." : `Save Pools${dirty ? "*" : ""}`}
+            {saving
+              ? openMode
+                ? "Saving..."
+                : "Encrypting..."
+              : `Save Pools${dirty ? "*" : ""}`}
           </button>
           <button
             type="button"
