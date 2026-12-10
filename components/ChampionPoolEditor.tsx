@@ -86,31 +86,37 @@ interface ChampionPoolEditorProps {
 }
 
 
-const TIER_LABEL_SIZES = [
-  { cls: "text-4xl", px: 36 },
-  { cls: "text-3xl", px: 30 },
-  { cls: "text-2xl", px: 24 },
-  { cls: "text-xl", px: 20 },
-  { cls: "text-lg", px: 18 },
-  { cls: "text-base", px: 16 },
-  { cls: "text-sm", px: 14 },
-  { cls: "text-xs", px: 12 },
-] as const;
-
-/** Steps the font size down until the longest word fits on one line. */
-function fitTierLabelSize(baseClass: string, label: string): string {
-  const longestWord = (label || "")
-    .split(/\s+/)
-    .reduce((max, w) => Math.max(max, w.length), 0);
-  let idx = TIER_LABEL_SIZES.findIndex((s) => s.cls === baseClass);
-  if (idx < 0) idx = 0;
-  while (
-    idx < TIER_LABEL_SIZES.length - 1 &&
-    TIER_LABEL_SIZES[idx].px * 0.68 * longestWord > 104
-  ) {
-    idx++;
+/**
+ * Largest font size (px, capped at maxPx) at which the label wraps onto at
+ * most maxLines lines within `width` px without splitting a word.
+ */
+function fitTierLabelPx(
+  label: string,
+  opts: { maxPx: number; width: number; maxLines: number }
+): number {
+  const words = (label || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return opts.maxPx;
+  const longest = words.reduce((m, w) => Math.max(m, w.length), 0);
+  for (let px = opts.maxPx; px >= 11; px--) {
+    const charsPerLine = Math.floor(opts.width / (px * 0.62));
+    if (longest > charsPerLine) continue;
+    let lines = 1;
+    let cur = 0;
+    for (const w of words) {
+      if (cur === 0) cur = w.length;
+      else if (cur + 1 + w.length <= charsPerLine) cur += 1 + w.length;
+      else {
+        lines++;
+        cur = w.length;
+      }
+    }
+    if (lines <= opts.maxLines) return px;
   }
-  return TIER_LABEL_SIZES[idx].cls;
+  return 11;
+}
+
+function tierLabelLines(label: string): number {
+  return (label || "").trim().length > 24 ? 4 : 3;
 }
 
 interface DragChampMeta {
@@ -430,20 +436,11 @@ function DroppableTierRow({
 
   const contrastColor = getTierContrastText(tier.color);
   const labelLen = (tier.label || "").trim().length;
-  const labelSizeClass = fitTierLabelSize(
-    !showControls
-      ? labelLen <= 4
-        ? "text-4xl"
-        : labelLen <= 18
-        ? "text-2xl"
-        : "text-base"
-      : labelLen <= 4
-      ? "text-2xl"
-      : labelLen <= 18
-      ? "text-lg"
-      : "text-sm",
-    tier.label
-  );
+  const labelFontPx = fitTierLabelPx(tier.label, {
+    maxPx: !showControls ? (labelLen <= 4 ? 36 : 26) : labelLen <= 4 ? 24 : 20,
+    width: 106,
+    maxLines: tierLabelLines(tier.label),
+  });
   const blindableChamps = tier.champions.filter((c) => Boolean(c.isBlindable));
   const generalChamps = tier.champions.filter((c) => !c.isBlindable);
 
@@ -462,7 +459,8 @@ function DroppableTierRow({
             <div className="inline-grid items-center justify-items-center max-w-full">
               <span
                 aria-hidden="true"
-                className={`col-start-1 row-start-1 invisible whitespace-pre-wrap break-words px-2 py-1 font-black ${labelSizeClass} leading-tight text-center min-w-[2ch] max-w-[132px]`}
+                className={`col-start-1 row-start-1 invisible whitespace-pre-wrap break-words px-2 py-1 font-black leading-tight text-center min-w-[2ch] max-w-[132px]`}
+                style={{ fontSize: labelFontPx }}
               >
                 {(tier.label || "Tier...") + "\u200b"}
               </span>
@@ -482,8 +480,8 @@ function DroppableTierRow({
                 }}
                 placeholder="Tier..."
                 aria-label="Tier label"
-                style={{ color: contrastColor }}
-                className={`col-start-1 row-start-1 w-full h-full min-w-0 resize-none overflow-hidden bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black ${labelSizeClass} leading-tight focus:outline-none placeholder:text-white/50 transition-colors`}
+                style={{ color: contrastColor, fontSize: labelFontPx }}
+                className="col-start-1 row-start-1 w-full h-full min-w-0 resize-none overflow-hidden bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black leading-tight focus:outline-none placeholder:text-white/50 transition-colors"
               />
             </div>
           </div>
@@ -2588,10 +2586,11 @@ export function ChampionPoolEditor({
                 const blindChamps = tier.champions.filter((c) => c.isBlindable);
                 const genChamps = tier.champions.filter((c) => !c.isBlindable);
                 const tLen = (tier.label || "").trim().length;
-                const exportLabelSize = fitTierLabelSize(
-                  tLen <= 6 ? "text-3xl" : tLen <= 18 ? "text-2xl" : "text-sm",
-                  tier.label
-                );
+                const exportLabelPx = fitTierLabelPx(tier.label, {
+                  maxPx: tLen <= 6 ? 30 : 26,
+                  width: 102,
+                  maxLines: tierLabelLines(tier.label),
+                });
 
                 return (
                   <div
@@ -2599,8 +2598,12 @@ export function ChampionPoolEditor({
                     className="flex rounded-lg border border-white/10 bg-[#141820] overflow-hidden"
                   >
                     <div
-                      className={`w-32 shrink-0 p-3 flex items-center justify-center text-center font-black leading-tight break-words ${exportLabelSize}`}
-                      style={{ backgroundColor: tier.color, color: contrast }}
+                      className={`w-32 shrink-0 p-3 flex items-center justify-center text-center font-black leading-tight break-words`}
+                    style={{
+                      fontSize: exportLabelPx,
+                      backgroundColor: tier.color,
+                      color: contrast,
+                    }}
                     >
                       {tier.label}
                     </div>
