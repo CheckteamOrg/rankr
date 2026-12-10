@@ -88,6 +88,7 @@ interface ChampionPoolEditorProps {
 
 const TIER_LABEL_SIZES = [
   { cls: "text-4xl", px: 36 },
+  { cls: "text-3xl", px: 30 },
   { cls: "text-2xl", px: 24 },
   { cls: "text-xl", px: 20 },
   { cls: "text-lg", px: 18 },
@@ -2587,8 +2588,10 @@ export function ChampionPoolEditor({
                 const blindChamps = tier.champions.filter((c) => c.isBlindable);
                 const genChamps = tier.champions.filter((c) => !c.isBlindable);
                 const tLen = (tier.label || "").trim().length;
-                const exportLabelSize =
-                  tLen <= 6 ? "text-3xl" : tLen <= 18 ? "text-2xl" : "text-sm";
+                const exportLabelSize = fitTierLabelSize(
+                  tLen <= 6 ? "text-3xl" : tLen <= 18 ? "text-2xl" : "text-sm",
+                  tier.label
+                );
 
                 return (
                   <div
