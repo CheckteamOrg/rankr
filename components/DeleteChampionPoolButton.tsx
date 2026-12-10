@@ -5,8 +5,15 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Trash2, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import { removeLocalPool } from "@/utils/cryptoPool";
 
-export function DeleteChampionPoolButton({ poolId }: { poolId: string }) {
+export function DeleteChampionPoolButton({
+  userId,
+  onDeleted,
+}: {
+  userId: string;
+  onDeleted?: () => void;
+}) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,10 +23,12 @@ export function DeleteChampionPoolButton({ poolId }: { poolId: string }) {
   async function handleConfirmDelete() {
     setDeleting(true);
     setError(null);
+    // Pools live in this browser; also clear any legacy server-side row.
+    removeLocalPool(userId);
     const { error: delError } = await supabase
       .from("champion_pools")
       .delete()
-      .eq("id", poolId);
+      .eq("user_id", userId);
 
     if (delError) {
       setError(delError.message);
@@ -29,6 +38,7 @@ export function DeleteChampionPoolButton({ poolId }: { poolId: string }) {
 
     setConfirmOpen(false);
     setDeleting(false);
+    onDeleted?.();
     router.refresh();
   }
 

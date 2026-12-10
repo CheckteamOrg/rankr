@@ -61,7 +61,11 @@ import {
   encryptPoolPayload,
   getStoredPassphrase,
   isOpenPoolRecord,
+  readLocalPool,
+  removeLocalPool,
   storePassphrase,
+  writeLocalPool,
+  type LocalPoolRecord,
 } from "@/utils/cryptoPool";
 import { getRoleMeta, LEAGUE_ROLES, type LeagueRole } from "@/utils/roles";
 import { getTierContrastText } from "@/utils/formatters";
@@ -81,7 +85,6 @@ interface ChampionPoolEditorProps {
   onUnsavedChange?: (dirty: boolean) => void;
 }
 
-const ANON_POOL_STORAGE_KEY = "rankr_anon_champ_pool_v1";
 
 const TIER_LABEL_SIZES = [
   { cls: "text-4xl", px: 36 },
@@ -851,6 +854,35 @@ export function ChampionPoolEditor({
   useEffect(() => {
     let cancelled = false;
 
+    // Pools live only in this browser. Legacy server rows (signed-in users)
+    // are copied into local storage once, then removed from the server.
+    async function loadLocalOrMigrate(): Promise<{
+      data: EncryptedChampionPoolRecord | null;
+      error: { message: string } | null;
+    }> {
+      const local = readLocalPool(storageUserKey);
+      if (local) {
+        if (userId) {
+          void supabase.from("champion_pools").delete().eq("user_id", userId);
+        }
+        return { data: local as EncryptedChampionPoolRecord, error: null };
+      }
+      if (!userId) return { data: null, error: null };
+      const { data, error } = await supabase
+        .from("champion_pools")
+        .select("*")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error || !data) return { data: null, error: null };
+      try {
+        writeLocalPool(storageUserKey, data as LocalPoolRecord);
+      } catch {
+        return { data: data as EncryptedChampionPoolRecord, error: null };
+      }
+      await supabase.from("champion_pools").delete().eq("user_id", userId);
+      return { data: data as EncryptedChampionPoolRecord, error: null };
+    }
+
     async function loadInitial() {
       setLoadingRecord(true);
       try {
@@ -859,23 +891,7 @@ export function ChampionPoolEditor({
             if (!r.ok) throw new Error(`Catalog error (${r.status})`);
             return (await r.json()) as ChampionCatalogResponse;
           }),
-          userId
-            ? supabase
-                .from("champion_pools")
-                .select("*")
-                .eq("user_id", userId)
-                .maybeSingle()
-            : Promise.resolve({
-                data: (() => {
-                  try {
-                    const raw = window.localStorage.getItem(ANON_POOL_STORAGE_KEY);
-                    return raw ? (JSON.parse(raw) as EncryptedChampionPoolRecord) : null;
-                  } catch {
-                    return null;
-                  }
-                })(),
-                error: null,
-              }),
+          loadLocalOrMigrate(),
         ]);
 
         if (cancelled) return;
@@ -1058,37 +1074,14 @@ export function ChampionPoolEditor({
         ? encodeOpenPoolPayload(initialPayload)
         : await encryptPoolPayload(initialPayload, passInput);
       const nowIso = new Date().toISOString();
-      let savedRec: EncryptedChampionPoolRecord;
-
-      if (userId) {
-        const { data, error } = await supabase
-          .from("champion_pools")
-          .upsert(
-            {
-              user_id: userId,
-              ...encrypted,
-              updated_at: nowIso,
-            },
-            { onConflict: "user_id" }
-          )
-          .select("*")
-          .single();
-
-        if (error) throw error;
-        savedRec = data as EncryptedChampionPoolRecord;
-      } else {
-        savedRec = {
-          id: "anon",
-          user_id: "anon",
-          ...encrypted,
-          created_at: nowIso,
-          updated_at: nowIso,
-        };
-        window.localStorage.setItem(
-          ANON_POOL_STORAGE_KEY,
-          JSON.stringify(savedRec)
-        );
-      }
+      const savedRec: EncryptedChampionPoolRecord = {
+        id: "local",
+        user_id: storageUserKey,
+        ...encrypted,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      writeLocalPool(storageUserKey, savedRec);
 
       if (!createOpen && stayUnlocked) {
         storePassphrase(storageUserKey, passInput, true);
@@ -1163,15 +1156,8 @@ export function ChampionPoolEditor({
   async function handleResetEncryptedPool() {
     setAuthError(null);
     try {
-      if (userId) {
-        const { error } = await supabase
-          .from("champion_pools")
-          .delete()
-          .eq("user_id", userId);
-        if (error) throw error;
-      } else {
-        window.localStorage.removeItem(ANON_POOL_STORAGE_KEY);
-      }
+      removeLocalPool(storageUserKey);
+      clearStoredPassphrase(storageUserKey);
       setExistingRecord(null);
       setActivePassphrase("");
       setUnlocked(false);
@@ -1233,37 +1219,14 @@ export function ChampionPoolEditor({
           ? encodeOpenPoolPayload(pool)
           : await encryptPoolPayload(pool, passToUse);
       const nowIso = new Date().toISOString();
-      let savedRec: EncryptedChampionPoolRecord;
-
-      if (userId) {
-        const { data, error } = await supabase
-          .from("champion_pools")
-          .upsert(
-            {
-              user_id: userId,
-              ...encrypted,
-              updated_at: nowIso,
-            },
-            { onConflict: "user_id" }
-          )
-          .select("*")
-          .single();
-
-        if (error) throw error;
-        savedRec = data as EncryptedChampionPoolRecord;
-      } else {
-        savedRec = {
-          id: "anon",
-          user_id: "anon",
-          ...encrypted,
-          created_at: existingRecord?.created_at ?? nowIso,
-          updated_at: nowIso,
-        };
-        window.localStorage.setItem(
-          ANON_POOL_STORAGE_KEY,
-          JSON.stringify(savedRec)
-        );
-      }
+      const savedRec: EncryptedChampionPoolRecord = {
+        id: "local",
+        user_id: storageUserKey,
+        ...encrypted,
+        created_at: existingRecord?.created_at ?? nowIso,
+        updated_at: nowIso,
+      };
+      writeLocalPool(storageUserKey, savedRec);
       if (passToUse !== null && stayUnlocked) {
         storePassphrase(storageUserKey, passToUse, true);
       } else {
@@ -1669,8 +1632,9 @@ export function ChampionPoolEditor({
                 Privacy Notice
               </p>
               <p className="text-[11px] leading-relaxed text-[#d6d3c4]">
-                Your champion pools are stored locally in your browser and
-                never published. Choose a passphrase to encrypt them (no, the
+                Your champion pools live only in this browser (never uploaded
+                or published; clearing browser data or switching devices loses
+                them). Choose a passphrase to encrypt them (no, the
                 web admin can&apos;t see them either; forgotten passphrases
                 can&apos;t be recovered), or use open mode for no passphrase.
                 Open pools are not encrypted. You can switch anytime via the

@@ -169,6 +169,42 @@ export function decodeOpenPoolPayload(
   }
 }
 
+/** Pools live only in this browser's localStorage (never on the server). */
+export function getLocalPoolKey(userKey: string): string {
+  return userKey === "anon"
+    ? "rankr_anon_champ_pool_v1"
+    : `rankr_champ_pool_v1_${userKey}`;
+}
+
+export interface LocalPoolRecord extends EncryptedPoolFields {
+  id: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function readLocalPool(userKey: string): LocalPoolRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(getLocalPoolKey(userKey));
+    return raw ? (JSON.parse(raw) as LocalPoolRecord) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalPool(userKey: string, record: LocalPoolRecord): void {
+  window.localStorage.setItem(getLocalPoolKey(userKey), JSON.stringify(record));
+}
+
+export function removeLocalPool(userKey: string): void {
+  try {
+    window.localStorage.removeItem(getLocalPoolKey(userKey));
+  } catch {
+    // ignore
+  }
+}
+
 function getLocalStorageKey(userId: string): string {
   return `rankr_champ_pool_pass_${userId}`;
 }
