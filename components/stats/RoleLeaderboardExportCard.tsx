@@ -86,13 +86,15 @@ export function RoleLeaderboardExportCard({
   const roleMeta = getRoleMeta(role);
   const columns = ROLE_EXPORT_COLUMNS[role];
 
-  const sortedPlayers = [...players].sort(
-    (a, b) =>
-      b.leagueRating - a.leagueRating ||
-      b.games - a.games ||
-      b.kda - a.kda ||
-      a.displayName.localeCompare(b.displayName)
-  );
+  const sortedPlayers = players
+    .filter((p) => p.games > 0)
+    .sort(
+      (a, b) =>
+        b.leagueRating - a.leagueRating ||
+        b.games - a.games ||
+        b.kda - a.kda ||
+        a.displayName.localeCompare(b.displayName)
+    );
 
   const ratingColorMap = computeRankColorMap(
     sortedPlayers,
