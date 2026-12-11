@@ -464,11 +464,12 @@ export function StatsDashboard({
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       );
+      const exportWidth = Math.ceil(roleExportCardRef.current.offsetWidth);
       const exportHeight = Math.ceil(roleExportCardRef.current.offsetHeight);
       const dataUrl = await exportElementToPng(roleExportCardRef.current, {
         cacheBust: true,
         pixelRatio: 2,
-        width: 680,
+        width: exportWidth,
         height: exportHeight,
         style: { margin: "0" },
       });
@@ -2560,7 +2561,7 @@ export function StatsDashboard({
 
       {roleFilter !== "all" && roleLeaderboardPlayers.length > 0 && (
         <div className="fixed -left-[9999px] top-0 pointer-events-none">
-          <div ref={roleExportCardRef} className="w-[780px] p-2.5">
+          <div ref={roleExportCardRef} className="w-[720px] p-2.5">
             <RoleLeaderboardExportCard
               role={roleFilter}
               players={roleLeaderboardPlayers}
