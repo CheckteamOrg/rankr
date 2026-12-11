@@ -155,7 +155,7 @@ export function RoleLeaderboardExportCard({
 
       {/* Leaderboard Table Body (edge-to-edge below title bar) */}
       <div className="bg-[#121614]">
-        <div className="grid grid-cols-[40px_minmax(0,1fr)_96px_68px_68px_68px_68px] items-center gap-2 px-6 py-2.5 bg-black/45 border-b border-[#c89b3c]/40 text-[11px] font-extrabold uppercase tracking-wider text-[#a6a89e]">
+        <div className="grid grid-cols-[36px_minmax(0,1fr)_88px_60px_60px_60px_60px] items-center gap-2 px-6 py-2.5 bg-black/45 border-b border-[#c89b3c]/40 text-[11px] font-extrabold uppercase tracking-wider text-[#a6a89e]">
           <div className="text-center">#</div>
           <div>Player</div>
           <div className="text-right text-[#f0c020] flex items-center justify-end gap-1">
@@ -187,7 +187,7 @@ export function RoleLeaderboardExportCard({
             return (
               <div
                 key={p.playerKey}
-                className={`grid grid-cols-[40px_minmax(0,1fr)_96px_68px_68px_68px_68px] items-center gap-2 px-6 py-2.5 ${
+                className={`grid grid-cols-[36px_minmax(0,1fr)_88px_60px_60px_60px_60px] items-center gap-2 px-6 py-2.5 ${
                   idx === 0 && hasGames
                     ? "bg-[#f0c020]/[0.08]"
                     : idx % 2 === 1
@@ -211,7 +211,11 @@ export function RoleLeaderboardExportCard({
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="text-base font-extrabold text-[#f0ede0] truncate leading-tight">
+                      <div
+                        className={`font-extrabold text-[#f0ede0] truncate leading-tight ${
+                          p.displayName.length > 20 ? "text-sm" : "text-base"
+                        }`}
+                      >
                         {p.displayName}
                       </div>
                       <div className="text-[11px] font-semibold text-[#a6a89e] truncate leading-tight">
