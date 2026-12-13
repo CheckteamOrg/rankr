@@ -1,6 +1,39 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Inter Local";
+  src: url("/fonts/Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Inter Local";
+  src: url("/fonts/Inter-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Inter Local";
+  src: url("/fonts/Inter-Black.ttf") format("truetype");
+  font-weight: 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "PT Serif Local";
+  src: url("/fonts/PTSerif-Bold.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: block;
+}
+
 :root {
+  --font-inter: "Inter Local";
   --scdl-green: #2d5a3f;
   --scdl-green-dark: #193624;
   --scdl-cream: #e8e6b8;
@@ -524,4 +557,189 @@ body.rankr-overlay-body::before {
     animation: none;
     color: #e0f2fe;
   }
+  .runback-card-float {
+    animation: none !important;
+  }
+  .runback-reveal-glimmer {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* Rankr Runback TCG Card Float, Hover Emphasis, 3D Flip & Pseudo-Holo Foil */
+@keyframes runbackCardFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes runbackRevealGlimmer {
+  0% {
+    transform: translateX(-145%) skewX(-22deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(225%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.runback-card-scene {
+  perspective: 1400px;
+}
+
+.runback-card-hover-wrap {
+  --holo-x: 50%;
+  --holo-y: 50%;
+  --holo-bg-x: 50%;
+  --holo-bg-y: 50%;
+  --holo-opacity: 0.22;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.runback-card-hover-wrap:hover {
+  --holo-opacity: 0.56;
+  transform: translateY(-12px);
+}
+
+.runback-card-float {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: runbackCardFloat 3.8s ease-in-out infinite;
+}
+
+.runback-card-hover-wrap:hover .runback-card-float {
+  animation-play-state: paused;
+}
+
+.runback-card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.runback-card-flipper.is-unrevealed {
+  transform: rotateY(180deg);
+}
+
+.runback-card-flipper.is-revealed {
+  transform: rotateY(0deg);
+}
+
+.runback-card-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 12px;
+  transition: box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.runback-card-hover-wrap:hover .runback-card-face {
+  box-shadow:
+    0 32px 64px rgba(0, 0, 0, 0.92),
+    0 12px 26px rgba(0, 0, 0, 0.8),
+    0 0 28px rgba(240, 192, 32, 0.22);
+}
+
+.runback-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Pseudo-Holographic Foil Overlay on Artwork Window */
+.runback-holo-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  opacity: var(--holo-opacity);
+  transition: opacity 260ms ease;
+  background-image:
+    repeating-linear-gradient(
+      125deg,
+      rgba(255, 215, 110, 0.22) 0%,
+      rgba(90, 230, 165, 0.22) 16%,
+      rgba(86, 204, 242, 0.24) 32%,
+      rgba(192, 132, 252, 0.22) 48%,
+      rgba(255, 130, 175, 0.2) 64%,
+      rgba(255, 215, 110, 0.22) 80%
+    ),
+    radial-gradient(
+      circle 175px at var(--holo-x) var(--holo-y),
+      rgba(255, 255, 255, 0.38) 0%,
+      rgba(255, 248, 210, 0.14) 38%,
+      transparent 72%
+    );
+  background-size: 260% 260%, 100% 100%;
+  background-position: var(--holo-bg-x) var(--holo-bg-y), center;
+}
+
+/* Subtler Micro-Foil Sheen Across Cardstock Surface */
+.runback-holo-cardstock {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--holo-opacity) * 0.72);
+  transition: opacity 260ms ease;
+  background-image:
+    linear-gradient(
+      118deg,
+      transparent 12%,
+      rgba(124, 212, 56, 0.22) 32%,
+      rgba(240, 192, 32, 0.26) 46%,
+      rgba(96, 165, 250, 0.22) 58%,
+      rgba(192, 132, 252, 0.18) 70%,
+      transparent 88%
+    ),
+    radial-gradient(
+      circle 260px at var(--holo-x) var(--holo-y),
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.06) 45%,
+      transparent 75%
+    );
+  background-size: 240% 240%, 100% 100%;
+  background-position: var(--holo-bg-x) var(--holo-bg-y), center;
+}
+
+/* One-Shot Diagonal Glimmer Flash Shortly After First Reveal */
+.runback-reveal-glimmer {
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  left: 0;
+  width: 58%;
+  pointer-events: none;
+  z-index: 35;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.1) 24%,
+    rgba(255, 252, 232, 0.62) 48%,
+    rgba(240, 192, 32, 0.32) 58%,
+    rgba(255, 255, 255, 0.08) 76%,
+    transparent 100%
+  );
+  animation: runbackRevealGlimmer 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

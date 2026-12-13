@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Info, Lock } from "lucide-react";
-import { RetroWindow } from "@/components/RetroWindow";
+import { ArrowLeft, Info, Lock } from "lucide-react";
 import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
 import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
-import { loadSeasonRunback } from "@/utils/runbackServer";
-import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import {
+  canPreviewNonLiveRunback,
+  loadSeasonRunback,
+} from "@/utils/runbackServer";
 import { safeDecodeParam } from "@/utils/ogFonts";
+import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
   playerStatsHref,
   runbackHref,
   statsHref,
-  teamRunbackHref,
+  teamStatsHref,
 } from "@/utils/statsLinks";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,13 @@ export async function generateMetadata({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
+  if (!(await canPreviewNonLiveRunback(data.isRunbackLive))) {
+    return {
+      title: "Rankr Runback | Rankr",
+      description: `${data.leagueName} ${data.seasonName} season recap card.`,
+    };
+  }
+
   const card =
     data.bundle.allPlayers.find(
       (p) =>
@@ -39,27 +48,26 @@ export async function generateMetadata({
 
   if (!card) {
     return {
-      title: `Rankr Runback | Rankr`,
+      title: "Rankr Runback | Rankr",
       description: `${data.leagueName} ${data.seasonName} season recap card.`,
     };
   }
 
-  const title = `${card.displayName} — Rankr Runback | Rankr`;
-  const subtitle = `${card.leagueName} ${card.seasonName} • ${card.divisionName}`;
-  const description = `${subtitle} — ${card.superlative.title} (${card.superlative.proof}).`;
+  const subtitle = `${card.leagueName} ${card.seasonName} - ${card.divisionName}`;
+  const description = `${subtitle} - ${card.superlative.title} (${card.superlative.proof}).`;
 
   return {
-    title,
+    title: `${card.displayName} - Rankr Runback | Rankr`,
     description,
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title: `${card.displayName} — Rankr Runback`,
+      title: `${card.displayName} - Rankr Runback`,
       description,
     },
     twitter: {
       card: "summary_large_image",
-      title: `${card.displayName} — Rankr Runback`,
+      title: `${card.displayName} - Rankr Runback`,
       description,
     },
   };
@@ -70,7 +78,7 @@ export default async function PlayerRunbackPage({
   searchParams,
 }: {
   params: Promise<{ playerKey: string }>;
-  searchParams: Promise<{ season?: string; preview?: string }>;
+  searchParams: Promise<{ season?: string }>;
 }) {
   const { playerKey } = await params;
   const sp = await searchParams;
@@ -78,14 +86,8 @@ export default async function PlayerRunbackPage({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  const wantPreview = sp.preview === "1" || sp.preview === "true";
-  let isStaffPreview = false;
-  if (wantPreview && !data.isRunbackLive) {
-    const auth = await getServerAuthContext();
-    if (auth.user && (auth.isAdmin || auth.isOperator)) {
-      isStaffPreview = true;
-    }
-  }
+  const canPreview = await canPreviewNonLiveRunback(data.isRunbackLive);
+  const isStaffPreview = !data.isRunbackLive && canPreview;
 
   if (!data.isRunbackLive && !isStaffPreview) {
     return (
@@ -99,8 +101,12 @@ export default async function PlayerRunbackPage({
           <span>Back to Stats Dashboard</span>
         </Link>
 
-        <RetroWindow title="Rankr Runback" theme="scdl">
-          <div className="p-8 text-center space-y-3 max-w-md mx-auto">
+        <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+          />
+          <div className="relative z-10 p-10 text-center space-y-3 max-w-md mx-auto">
             <Lock className="w-8 h-8 text-[#f0c020] mx-auto" />
             <h1 className="wow-heading text-xl font-extrabold text-white">
               Rankr Runback isn&apos;t live yet
@@ -110,7 +116,7 @@ export default async function PlayerRunbackPage({
               up. Check back after the season finishes.
             </p>
           </div>
-        </RetroWindow>
+        </div>
       </div>
     );
   }
@@ -134,18 +140,19 @@ export default async function PlayerRunbackPage({
     return (
       <div className="space-y-4">
         <Link
-          href={runbackHref(
-            data.seasonSlug,
-            isStaffPreview ? { preview: "1" } : undefined
-          )}
+          href={runbackHref(data.seasonSlug)}
           prefetch={false}
           className="xp-btn text-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Runback Hub</span>
         </Link>
-        <RetroWindow title="Player Not Found" theme="scdl">
-          <div className="p-6 text-center space-y-3">
+        <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+          />
+          <div className="relative z-10 p-8 text-center space-y-3">
             <p className="text-xs text-[#a6a89e]">
               No Runback card found for this player in {data.leagueName}{" "}
               {data.seasonName}.
@@ -155,14 +162,15 @@ export default async function PlayerRunbackPage({
               prefetch={false}
               className="xp-btn xp-btn-primary text-xs"
             >
-              Browse All Runback Cards
+              Return to Runback Search
             </Link>
           </div>
-        </RetroWindow>
+        </div>
       </div>
     );
   }
 
+  const roleMeta = getRoleMeta(targetPlayer.role as LeagueRole);
   const teamCard = targetPlayer.teamId
     ? data.bundle.allTeams.find((t) => t.teamId === targetPlayer.teamId) ?? null
     : null;
@@ -171,55 +179,102 @@ export default async function PlayerRunbackPage({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
-          href={runbackHref(
-            data.seasonSlug,
-            isStaffPreview ? { preview: "1" } : undefined
-          )}
+          href={runbackHref(data.seasonSlug)}
           prefetch={false}
           className="xp-btn text-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Runback Hub</span>
         </Link>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={playerStatsHref(
-              targetPlayer.playerKey,
-              "/stats",
-              data.seasonSlug
-            )}
-            prefetch={false}
-            className="xp-btn text-xs"
-          >
-            <span>Full Player Stats</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          {teamCard && (
-            <Link
-              href={teamRunbackHref(teamCard.teamId, data.seasonSlug)}
-              prefetch={false}
-              className="xp-btn text-xs"
-            >
-              <span>Full Team Runback</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          )}
-        </div>
       </div>
 
-      <RetroWindow
-        title={`${targetPlayer.leagueName} ${targetPlayer.seasonName} • ${targetPlayer.divisionName}`}
-        theme="scdl"
-      >
-        <div className="space-y-6">
+      {/* Consensus-Style Award Spotlight Frame */}
+      <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+        />
+
+        <div className="relative z-10 px-4 sm:px-8 py-7 sm:py-9 space-y-8">
+          {/* Centered Title Block with Role Icon & Team Icon */}
+          <div className="text-center space-y-1.5">
+            <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+              {targetPlayer.leagueLogoUrl && (
+                <img
+                  src={targetPlayer.leagueLogoUrl}
+                  alt={targetPlayer.leagueName}
+                  className="w-4 h-4 object-contain shrink-0"
+                />
+              )}
+              <span>
+                {targetPlayer.leagueName} {"\u2022"} {targetPlayer.divisionName}
+              </span>
+            </div>
+            <h1 className="wow-heading text-xl sm:text-2xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href={playerStatsHref(
+                  targetPlayer.playerKey,
+                  "/stats",
+                  data.seasonSlug
+                )}
+                prefetch={false}
+                className="inline-flex items-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+              >
+                <img
+                  src={roleMeta.icon}
+                  alt={roleMeta.label}
+                  className="w-5 h-5 object-contain shrink-0"
+                />
+                <span>{targetPlayer.displayName}</span>
+              </Link>
+              {targetPlayer.teamName && (
+                <>
+                  <span className="text-[#7e8781]" aria-hidden="true">
+                    {"\u2022"}
+                  </span>
+                  {teamCard ? (
+                    <Link
+                      href={teamStatsHref(
+                        teamCard.teamId,
+                        "/stats",
+                        data.seasonSlug
+                      )}
+                      prefetch={false}
+                      className="inline-flex items-center gap-2 text-[#e8e5d8] hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                    >
+                      {targetPlayer.teamLogoUrl && (
+                        <img
+                          src={targetPlayer.teamLogoUrl}
+                          alt={targetPlayer.teamName}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span>{targetPlayer.teamName}</span>
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-2 text-[#e8e5d8]">
+                      {targetPlayer.teamLogoUrl && (
+                        <img
+                          src={targetPlayer.teamLogoUrl}
+                          alt={targetPlayer.teamName}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span>{targetPlayer.teamName}</span>
+                    </span>
+                  )}
+                </>
+              )}
+            </h1>
+          </div>
+
           {qualifiedCard ? (
             <div
               className={`grid grid-cols-1 ${
                 teamCard ? "lg:grid-cols-2" : ""
-              } gap-8 items-start justify-items-center py-2`}
+              } gap-10 items-start justify-items-center pt-1 pb-4`}
             >
-              <div className="w-full flex flex-col items-center gap-2">
+              <div className="w-full flex flex-col items-center gap-7">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
                   Your Player Card
                 </div>
@@ -227,11 +282,12 @@ export default async function PlayerRunbackPage({
                   card={qualifiedCard}
                   divisionThemes={data.divisionThemes}
                   ddVersion={data.ddVersion}
+                  floatDelayMs={0}
                 />
               </div>
 
               {teamCard && (
-                <div className="w-full flex flex-col items-center gap-2">
+                <div className="w-full flex flex-col items-center gap-7">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
                     Your Team Card
                   </div>
@@ -239,18 +295,18 @@ export default async function PlayerRunbackPage({
                     card={teamCard}
                     divisionThemes={data.divisionThemes}
                     ddVersion={data.ddVersion}
-                    linkToDetail
+                    floatDelayMs={650}
                   />
                 </div>
               )}
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-8 pb-4">
               <div className="xp-inset p-5 rounded max-w-xl mx-auto text-center space-y-2 border border-white/10">
                 <Info className="w-6 h-6 text-[#f0c020] mx-auto" />
-                <h1 className="wow-heading text-lg font-extrabold text-white">
+                <h2 className="wow-heading text-lg font-extrabold text-white">
                   Not enough rounds for a Runback card
-                </h1>
+                </h2>
                 <p className="text-xs text-[#c7c5b8] leading-relaxed">
                   {targetPlayer.displayName} played in{" "}
                   <strong className="text-white">
@@ -263,23 +319,10 @@ export default async function PlayerRunbackPage({
                   rounds this season. Players need at least 50% round
                   participation to earn a Runback card.
                 </p>
-                <div className="pt-2">
-                  <Link
-                    href={playerStatsHref(
-                      targetPlayer.playerKey,
-                      "/stats",
-                      data.seasonSlug
-                    )}
-                    prefetch={false}
-                    className="xp-btn xp-btn-primary text-xs"
-                  >
-                    View Full Player Stats
-                  </Link>
-                </div>
               </div>
 
               {teamCard && (
-                <div className="flex flex-col items-center gap-2">
+                <div className="flex flex-col items-center gap-7">
                   <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
                     Team Runback Card
                   </div>
@@ -287,14 +330,13 @@ export default async function PlayerRunbackPage({
                     card={teamCard}
                     divisionThemes={data.divisionThemes}
                     ddVersion={data.ddVersion}
-                    linkToDetail
                   />
                 </div>
               )}
             </div>
           )}
         </div>
-      </RetroWindow>
+      </div>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   buildSeasonRunback,
   type SeasonRunbackBundle,
 } from "@/utils/runbackEngine";
+import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import type { DivisionTheme } from "@/types/database";
 
 export interface LoadedSeasonRunback {
@@ -68,7 +69,7 @@ const loadCachedSeasonRunback = unstable_cache(
       bundle,
     };
   },
-  ["season-runback-v1"],
+  ["season-runback-v7"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 
@@ -77,4 +78,18 @@ export async function loadSeasonRunback(
   isExplicitSeason = true
 ): Promise<LoadedSeasonRunback> {
   return loadCachedSeasonRunback(seasonSlug?.trim() || "", isExplicitSeason);
+}
+
+export async function isRunbackStaff(): Promise<boolean> {
+  const auth = await getServerAuthContext();
+  return Boolean(
+    auth.user && !auth.isBanned && (auth.isAdmin || auth.isOperator)
+  );
+}
+
+export async function canPreviewNonLiveRunback(
+  isRunbackLive: boolean
+): Promise<boolean> {
+  if (isRunbackLive) return true;
+  return isRunbackStaff();
 }

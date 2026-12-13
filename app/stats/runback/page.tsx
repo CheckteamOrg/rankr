@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
-import { RetroWindow } from "@/components/RetroWindow";
 import { RankrRunbackGallery } from "@/components/stats/RankrRunbackGallery";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
-import { loadSeasonRunback } from "@/utils/runbackServer";
-import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import {
+  isRunbackStaff,
+  loadSeasonRunback,
+} from "@/utils/runbackServer";
 import { statsHref } from "@/utils/statsLinks";
 
 export const dynamic = "force-dynamic";
@@ -24,21 +25,14 @@ export default async function RunbackHubPage({
     season?: string;
     division?: string;
     tab?: string;
-    preview?: string;
   }>;
 }) {
   const sp = await searchParams;
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  const wantPreview = sp.preview === "1" || sp.preview === "true";
-  let isStaffPreview = false;
-  if (wantPreview && !data.isRunbackLive) {
-    const auth = await getServerAuthContext();
-    if (auth.user && (auth.isAdmin || auth.isOperator)) {
-      isStaffPreview = true;
-    }
-  }
+  const isStaff = await isRunbackStaff();
+  const isStaffPreview = !data.isRunbackLive && isStaff;
 
   if (!data.isRunbackLive && !isStaffPreview) {
     return (
@@ -52,8 +46,12 @@ export default async function RunbackHubPage({
           <span>Back to Stats Dashboard</span>
         </Link>
 
-        <RetroWindow title="Rankr Runback" theme="scdl">
-          <div className="p-8 text-center space-y-3 max-w-md mx-auto">
+        <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+          />
+          <div className="relative z-10 p-10 text-center space-y-3 max-w-md mx-auto">
             <div className="w-12 h-12 rounded-full bg-black/40 border border-white/15 flex items-center justify-center mx-auto">
               <Lock className="w-6 h-6 text-[#f0c020]" />
             </div>
@@ -74,7 +72,7 @@ export default async function RunbackHubPage({
               </Link>
             </div>
           </div>
-        </RetroWindow>
+        </div>
       </div>
     );
   }
@@ -87,6 +85,7 @@ export default async function RunbackHubPage({
       initialDivision={sp.division}
       initialTab={initialTab}
       isStaffPreview={isStaffPreview}
+      isStaff={isStaff}
     />
   );
 }

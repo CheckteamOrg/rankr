@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
-import { RetroWindow } from "@/components/RetroWindow";
+import { ArrowLeft, Lock } from "lucide-react";
 import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
 import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
-import { loadSeasonRunback } from "@/utils/runbackServer";
-import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import {
+  canPreviewNonLiveRunback,
+  loadSeasonRunback,
+} from "@/utils/runbackServer";
 import { safeDecodeParam } from "@/utils/ogFonts";
 import {
   runbackHref,
@@ -37,6 +38,13 @@ export async function generateMetadata({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
+  if (!(await canPreviewNonLiveRunback(data.isRunbackLive))) {
+    return {
+      title: "Team Runback | Rankr",
+      description: `${data.leagueName} ${data.seasonName} team recap card.`,
+    };
+  }
+
   const teamCard =
     data.bundle.allTeams.find((t) => t.teamId === decoded) ?? null;
 
@@ -47,21 +55,21 @@ export async function generateMetadata({
     };
   }
 
-  const subtitle = `${teamCard.leagueName} ${teamCard.seasonName} • ${teamCard.divisionName}`;
-  const description = `${subtitle} — ${teamCard.superlative.title} (${teamCard.superlative.proof}).`;
+  const subtitle = `${teamCard.leagueName} ${teamCard.seasonName} - ${teamCard.divisionName}`;
+  const description = `${subtitle} - ${teamCard.superlative.title} (${teamCard.superlative.proof}).`;
 
   return {
-    title: `${teamCard.teamName} — Rankr Runback | Rankr`,
+    title: `${teamCard.teamName} - Rankr Runback | Rankr`,
     description,
     openGraph: {
       type: "website",
       siteName: "Rankr",
-      title: `${teamCard.teamName} — Rankr Runback`,
+      title: `${teamCard.teamName} - Rankr Runback`,
       description,
     },
     twitter: {
       card: "summary_large_image",
-      title: `${teamCard.teamName} — Rankr Runback`,
+      title: `${teamCard.teamName} - Rankr Runback`,
       description,
     },
   };
@@ -72,7 +80,7 @@ export default async function TeamRunbackPage({
   searchParams,
 }: {
   params: Promise<{ teamId: string }>;
-  searchParams: Promise<{ season?: string; preview?: string }>;
+  searchParams: Promise<{ season?: string }>;
 }) {
   const { teamId } = await params;
   const sp = await searchParams;
@@ -80,14 +88,8 @@ export default async function TeamRunbackPage({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  const wantPreview = sp.preview === "1" || sp.preview === "true";
-  let isStaffPreview = false;
-  if (wantPreview && !data.isRunbackLive) {
-    const auth = await getServerAuthContext();
-    if (auth.user && (auth.isAdmin || auth.isOperator)) {
-      isStaffPreview = true;
-    }
-  }
+  const canPreview = await canPreviewNonLiveRunback(data.isRunbackLive);
+  const isStaffPreview = !data.isRunbackLive && canPreview;
 
   if (!data.isRunbackLive && !isStaffPreview) {
     return (
@@ -100,8 +102,12 @@ export default async function TeamRunbackPage({
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Stats Dashboard</span>
         </Link>
-        <RetroWindow title="Rankr Runback" theme="scdl">
-          <div className="p-8 text-center space-y-3 max-w-md mx-auto">
+        <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+          />
+          <div className="relative z-10 p-10 text-center space-y-3 max-w-md mx-auto">
             <Lock className="w-8 h-8 text-[#f0c020] mx-auto" />
             <h1 className="wow-heading text-xl font-extrabold text-white">
               Rankr Runback isn&apos;t live yet
@@ -111,7 +117,7 @@ export default async function TeamRunbackPage({
               up. Check back after the season finishes.
             </p>
           </div>
-        </RetroWindow>
+        </div>
       </div>
     );
   }
@@ -123,24 +129,25 @@ export default async function TeamRunbackPage({
     return (
       <div className="space-y-4">
         <Link
-          href={runbackHref(
-            data.seasonSlug,
-            isStaffPreview ? { preview: "1" } : undefined
-          )}
+          href={runbackHref(data.seasonSlug)}
           prefetch={false}
           className="xp-btn text-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Runback Hub</span>
         </Link>
-        <RetroWindow title="Team Not Found" theme="scdl">
-          <div className="p-6 text-center space-y-3">
+        <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+          />
+          <div className="relative z-10 p-8 text-center space-y-3">
             <p className="text-xs text-[#a6a89e]">
               No Team Runback card found for this team in {data.leagueName}{" "}
               {data.seasonName}.
             </p>
           </div>
-        </RetroWindow>
+        </div>
       </div>
     );
   }
@@ -157,34 +164,56 @@ export default async function TeamRunbackPage({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
-          href={runbackHref(
-            data.seasonSlug,
-            isStaffPreview ? { preview: "1", tab: "teams" } : { tab: "teams" }
-          )}
+          href={runbackHref(data.seasonSlug)}
           prefetch={false}
           className="xp-btn text-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Runback Hub</span>
         </Link>
-
-        <Link
-          href={teamStatsHref(teamCard.teamId, "/stats", data.seasonSlug)}
-          prefetch={false}
-          className="xp-btn text-xs"
-        >
-          <span>Full Team Stats</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
       </div>
 
-      <RetroWindow
-        title={`${teamCard.leagueName} ${teamCard.seasonName} • ${teamCard.divisionName}`}
-        theme="scdl"
-      >
-        <div className="space-y-8 py-2">
-          {/* Team Card Featured */}
-          <div className="flex flex-col items-center gap-2">
+      {/* Consensus-Style Award Spotlight Frame */}
+      <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]"
+        />
+
+        <div className="relative z-10 px-4 sm:px-8 py-7 sm:py-9 space-y-8">
+          {/* Centered Title Block with League & Team Icon */}
+          <div className="text-center space-y-1.5">
+            <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+              {teamCard.leagueLogoUrl && (
+                <img
+                  src={teamCard.leagueLogoUrl}
+                  alt={teamCard.leagueName}
+                  className="w-4 h-4 object-contain shrink-0"
+                />
+              )}
+              <span>
+                {teamCard.leagueName} {"\u2022"} {teamCard.divisionName}
+              </span>
+            </div>
+            <h1 className="wow-heading text-xl sm:text-2xl font-extrabold text-white">
+              <Link
+                href={teamStatsHref(teamCard.teamId, "/stats", data.seasonSlug)}
+                prefetch={false}
+                className="inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+              >
+                {teamCard.logoUrl && (
+                  <img
+                    src={teamCard.logoUrl}
+                    alt={teamCard.teamName}
+                    className="w-6 h-6 object-contain shrink-0"
+                  />
+                )}
+                <span>{teamCard.teamName}</span>
+              </Link>
+            </h1>
+          </div>
+
+          <div className="flex flex-col items-center gap-7 pb-2">
             <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
               Team Card
             </div>
@@ -195,9 +224,8 @@ export default async function TeamRunbackPage({
             />
           </div>
 
-          {/* All Qualified Roster Player Cards */}
           {rosterCards.length > 0 && (
-            <div className="space-y-4 pt-4 border-t border-white/10">
+            <div className="space-y-6 pt-6 border-t border-white/10">
               <div className="text-center">
                 <h2 className="wow-heading text-lg font-extrabold text-white">
                   Roster Cards ({rosterCards.length})
@@ -206,22 +234,22 @@ export default async function TeamRunbackPage({
                   Each qualifying player&apos;s individual Rankr Runback card.
                 </p>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {rosterCards.map((card) => (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 pb-4">
+                {rosterCards.map((card, idx) => (
                   <RankrRunbackCard
                     key={card.playerKey}
                     card={card}
                     divisionThemes={data.divisionThemes}
                     ddVersion={data.ddVersion}
-                    linkToDetail
                     compactActions
+                    floatDelayMs={(idx % 3) * 450}
                   />
                 ))}
               </div>
             </div>
           )}
         </div>
-      </RetroWindow>
+      </div>
     </div>
   );
 }
