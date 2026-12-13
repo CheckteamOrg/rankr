@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { StatsDashboard } from "@/components/StatsDashboard";
 import {

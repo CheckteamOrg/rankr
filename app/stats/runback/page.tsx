@@ -4,7 +4,7 @@ import { ArrowLeft, Lock } from "lucide-react";
 import { RankrRunbackGallery } from "@/components/stats/RankrRunbackGallery";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
 import {
-  isRunbackStaff,
+  getRunbackStaffContext,
   loadSeasonRunback,
 } from "@/utils/runbackServer";
 import { statsHref } from "@/utils/statsLinks";
@@ -31,8 +31,13 @@ export default async function RunbackHubPage({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  const isStaff = await isRunbackStaff();
-  const isStaffPreview = !data.isRunbackLive && isStaff;
+  const staff = await getRunbackStaffContext();
+  const canPreviewThisSeason =
+    staff.isSiteAdmin ||
+    (data.leagueId
+      ? staff.operatorLeagueIds.includes(data.leagueId)
+      : staff.operatorLeagueIds.length > 0);
+  const isStaffPreview = !data.isRunbackLive && canPreviewThisSeason;
 
   if (!data.isRunbackLive && !isStaffPreview) {
     return (
@@ -77,15 +82,13 @@ export default async function RunbackHubPage({
     );
   }
 
-  const initialTab = sp.tab === "teams" ? "teams" : "players";
-
   return (
     <RankrRunbackGallery
       data={data}
       initialDivision={sp.division}
-      initialTab={initialTab}
       isStaffPreview={isStaffPreview}
-      isStaff={isStaff}
+      isStaff={staff.isStaff}
+      staffLeagueIds={staff.isSiteAdmin ? null : staff.operatorLeagueIds}
     />
   );
 }

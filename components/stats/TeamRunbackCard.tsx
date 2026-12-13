@@ -139,7 +139,6 @@ interface TeamRunbackCardProps {
 export function TeamRunbackCard({
   card,
   divisionThemes = [],
-  compactActions = false,
   floatDelayMs = 650,
 }: TeamRunbackCardProps) {
   const exportRef = useRef<HTMLDivElement>(null);
@@ -151,8 +150,9 @@ export function TeamRunbackCard({
   const [glimmerActive, setGlimmerActive] = useState(false);
 
   useEffect(() => {
+    const timers = glimmerTimersRef.current;
     return () => {
-      glimmerTimersRef.current.forEach((id) => window.clearTimeout(id));
+      timers.forEach((id) => window.clearTimeout(id));
     };
   }, []);
 

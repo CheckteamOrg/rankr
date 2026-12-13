@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, Calendar, Clock, HelpCircle } from "lucide-react";
+import { ArrowLeft, Ban, Calendar, Clock, HelpCircle, Sparkles } from "lucide-react";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
@@ -25,6 +25,7 @@ import {
   matchStatsHref,
   playerStatsHref,
   statsHref,
+  teamRunbackHref,
 } from "@/utils/statsLinks";
 import type { DivisionTheme } from "@/types/database";
 
@@ -46,6 +47,7 @@ interface TeamScoutingViewProps {
   >;
   statsStageBucket?: "regular" | "playoffs";
   basePath?: string;
+  isRunbackLive?: boolean;
 }
 
 const RANK_COLOR_MAP: Record<string, string> = {
@@ -135,6 +137,7 @@ export function TeamScoutingView({
   soloChampsByPlayerKey,
   statsStageBucket = "regular",
   basePath = "/admin/stats",
+  isRunbackLive = false,
 }: TeamScoutingViewProps) {
   const leaguePrefix = deriveLeaguePrefix(leagueName);
   const divTheme = resolveDivisionTheme(divisionThemeKey, divisionThemes);
@@ -287,17 +290,29 @@ export function TeamScoutingView({
   return (
     <div className="space-y-4 w-[min(1560px,94vw)] relative left-1/2 -translate-x-1/2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={statsHref(basePath, seasonSlug, {
-            division: team.divisionId,
-            tab: "teams",
-          })}
-          prefetch={false}
-          className="xp-btn text-xs"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Stats Dashboard</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={statsHref(basePath, seasonSlug, {
+              division: team.divisionId,
+              tab: "teams",
+            })}
+            prefetch={false}
+            className="xp-btn text-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Stats Dashboard</span>
+          </Link>
+          {isRunbackLive && (
+            <Link
+              href={teamRunbackHref(team.teamId, seasonSlug)}
+              prefetch={false}
+              className="xp-btn xp-btn-gold text-xs font-bold"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Season Runback</span>
+            </Link>
+          )}
+        </div>
         <div className="text-[11px] text-[#a6a89e] flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5 text-[#f0c020]" />
           <span>

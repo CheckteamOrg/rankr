@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, Lock, Sparkles } from "lucide-react";
 import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
 import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
@@ -12,6 +12,7 @@ import { safeDecodeParam } from "@/utils/ogFonts";
 import {
   runbackHref,
   statsHref,
+  teamRunbackHref,
   teamStatsHref,
 } from "@/utils/statsLinks";
 
@@ -38,7 +39,7 @@ export async function generateMetadata({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  if (!(await canPreviewNonLiveRunback(data.isRunbackLive))) {
+  if (!(await canPreviewNonLiveRunback(data.isRunbackLive, data.leagueId))) {
     return {
       title: "Team Runback | Rankr",
       description: `${data.leagueName} ${data.seasonName} team recap card.`,
@@ -55,12 +56,13 @@ export async function generateMetadata({
     };
   }
 
-  const subtitle = `${teamCard.leagueName} ${teamCard.seasonName} - ${teamCard.divisionName}`;
-  const description = `${subtitle} - ${teamCard.superlative.title} (${teamCard.superlative.proof}).`;
+  const subtitle = `${teamCard.leagueName} ${teamCard.seasonName} • ${teamCard.divisionName}`;
+  const description = `${subtitle} — ${teamCard.superlative.title} (${teamCard.superlative.proof}).`;
 
   return {
     title: `${teamCard.teamName} - Rankr Runback | Rankr`,
     description,
+    alternates: { canonical: teamRunbackHref(teamCard.teamId) },
     openGraph: {
       type: "website",
       siteName: "Rankr",
@@ -88,7 +90,10 @@ export default async function TeamRunbackPage({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  const canPreview = await canPreviewNonLiveRunback(data.isRunbackLive);
+  const canPreview = await canPreviewNonLiveRunback(
+    data.isRunbackLive,
+    data.leagueId
+  );
   const isStaffPreview = !data.isRunbackLive && canPreview;
 
   if (!data.isRunbackLive && !isStaffPreview) {
@@ -173,6 +178,15 @@ export default async function TeamRunbackPage({
         </Link>
       </div>
 
+      {isStaffPreview && !data.isRunbackLive && (
+        <div className="xp-panel border border-[#f0c020]/70 bg-[#2a2210]/90 px-3.5 py-2 text-xs font-bold text-[#f0c020] flex items-center gap-2">
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>
+            Admin Preview — Rankr Runback is not public for this season yet.
+          </span>
+        </div>
+      )}
+
       {/* Consensus-Style Award Spotlight Frame */}
       <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
         <div
@@ -192,7 +206,8 @@ export default async function TeamRunbackPage({
                 />
               )}
               <span>
-                {teamCard.leagueName} {"\u2022"} {teamCard.divisionName}
+                {teamCard.leagueName} {teamCard.seasonName} {"\u2022"}{" "}
+                {teamCard.divisionName}
               </span>
             </div>
             <h1 className="wow-heading text-xl sm:text-2xl font-extrabold text-white">
@@ -234,15 +249,14 @@ export default async function TeamRunbackPage({
                   Each qualifying player&apos;s individual Rankr Runback card.
                 </p>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 pb-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 justify-items-center pb-4">
                 {rosterCards.map((card, idx) => (
                   <RankrRunbackCard
                     key={card.playerKey}
                     card={card}
                     divisionThemes={data.divisionThemes}
                     ddVersion={data.ddVersion}
-                    compactActions
-                    floatDelayMs={(idx % 3) * 450}
+                    floatDelayMs={(idx % 2) * 450}
                   />
                 ))}
               </div>

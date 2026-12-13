@@ -556,14 +556,11 @@ function pickBestGame(
   const roundLabel = sMeta?.roundLabel || (m.matchLabel?.split("_")[0] ?? "Season");
   const seriesKey = sMeta?.seriesKey || m.matchLabel || rawGameId;
 
-  const mins = Math.max(1, m.gameDuration / 60);
   const kp = m.teamKills > 0 ? Math.round(((m.kills + m.assists) / m.teamKills) * 100) : 0;
   const dmgShare =
     m.teamDamage > 0
       ? Math.round((m.totalDamageDealtToChampions / m.teamDamage) * 100)
       : 0;
-  const visPerMin = m.visionScore / mins;
-  const gd15 = typeof m.goldDiff15 === "number" ? m.goldDiff15 : 0;
 
   const kda =
     m.deaths > 0 ? (m.kills + m.assists) / m.deaths : m.kills + m.assists;
@@ -1044,9 +1041,6 @@ export function buildSeasonRunback(
       );
     }
 
-    const divHasQuestionPings = [...derivedCombByKey.values()].some(
-      (d) => d.hasQuestionPingsData
-    );
     const medianGames =
       qualifiedWorking.length > 0
         ? [...qualifiedWorking]
@@ -1303,11 +1297,13 @@ export function buildSeasonRunback(
       // Farmville, USA
       const csm = evalMetric((d) => d.csPerMin);
       if (role !== "support" && csm.val !== null && csm.z > 0.45) {
-        const delta = `+${(csm.val - csm.mean).toFixed(1)}`;
+        const diff = csm.val - csm.mean;
+        const deltaSuffix =
+          diff >= 0.1 ? ` (+${diff.toFixed(1)} vs role avg)` : "";
         addCand(
           "farmville",
           "Farmville, USA",
-          `${csm.val.toFixed(1)} CS/min (${delta} vs role avg)`,
+          `${csm.val.toFixed(1)} CS/min${deltaSuffix}`,
           "coins",
           "laning",
           csm.z
@@ -2329,12 +2325,13 @@ export function buildSeasonRunback(
       const zChamps = zScore(tm.uniqueChamps, distChamps.mean, distChamps.std);
       if (zChamps > 0.35) {
         const delta = Math.round(tm.uniqueChamps - distChamps.mean);
+        const deltaSuffix = delta > 0 ? ` (+${delta} vs avg)` : "";
         teamCandidates.push({
           teamId: tid,
           superlative: {
             id: "fearless_freddy",
             title: "Fearless Freddies",
-            proof: `${tm.uniqueChamps} unique champions played (+${delta} vs avg)`,
+            proof: `${tm.uniqueChamps} unique champions played${deltaSuffix}`,
             iconKey: "users",
             category: "draft",
           },

@@ -48,6 +48,7 @@ export interface StatsSeasonOption {
   isActive: boolean;
   isArchived?: boolean;
   runbackEnabled?: boolean;
+  leagueId?: string | null;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
@@ -58,6 +59,7 @@ export interface LoadedStatsContext {
   missingTable: boolean;
   hasRiotKey: boolean;
   ddVersion: string;
+  leagueId?: string | null;
   leagueName: string;
   leagueLogoUrl: string | null;
   seasonName: string;
@@ -90,6 +92,7 @@ const UNAUTHORIZED_CONTEXT = (
   missingTable: false,
   hasRiotKey,
   ddVersion,
+  leagueId: null,
   leagueName: "",
   leagueLogoUrl: null,
   seasonName: "",
@@ -457,6 +460,7 @@ async function loadStatsContextInternal(
       runbackEnabled: Boolean(
         (s as { runback_enabled?: boolean | null }).runback_enabled
       ),
+      leagueId: s.league_id ? String(s.league_id) : null,
       leagueName: lgObj?.name ?? "League",
       leagueShortName: lgObj?.short_name || lgObj?.name || "League",
       leagueLogoUrl: lgObj?.logo_url ?? null,
@@ -757,6 +761,7 @@ async function loadStatsContextInternal(
         (activeSeason as { runback_enabled?: boolean | null } | null)
           ?.runback_enabled
     ),
+    leagueId: activeSeason?.league_id ? String(activeSeason.league_id) : null,
     sheetConfig,
   };
 }

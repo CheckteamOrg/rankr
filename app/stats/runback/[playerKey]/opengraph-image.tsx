@@ -1,8 +1,13 @@
 import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
-import { loadOgFonts, resolveOgImageSrc, safeDecodeParam } from "@/utils/ogFonts";
+import {
+  getOgChampionCenteredSplashJpg,
+  loadOgFonts,
+  OG_CACHE_HEADERS,
+  resolveOgImageSrc,
+  safeDecodeParam,
+} from "@/utils/ogFonts";
 import { loadSeasonRunback } from "@/utils/runbackServer";
-import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 
@@ -26,12 +31,14 @@ export default async function PlayerRunbackOgImage({
     loadOgFonts(),
   ]);
 
-  const card =
-    data.bundle.allPlayers.find(
-      (p) => p.playerKey === decoded || p.displayName.toLowerCase() === decoded
-    ) ?? null;
+  const card = data.isRunbackLive
+    ? data.bundle.allPlayers.find(
+        (p) =>
+          p.playerKey === decoded || p.displayName.toLowerCase() === decoded
+      ) ?? null
+    : null;
 
-  if (!card) {
+  if (!data.isRunbackLive || !card) {
     return new ImageResponse(
       (
         <div
@@ -52,7 +59,13 @@ export default async function PlayerRunbackOgImage({
           Rankr Runback
         </div>
       ),
-      { ...size, ...(fonts.length > 0 ? { fonts } : {}) }
+      {
+        ...size,
+        ...(fonts.length > 0 ? { fonts } : {}),
+        headers: !data.isRunbackLive
+          ? { "Cache-Control": "no-store" }
+          : OG_CACHE_HEADERS,
+      }
     );
   }
 
@@ -76,10 +89,13 @@ export default async function PlayerRunbackOgImage({
 
   const [splashSrc, teamLogoSrc] = await Promise.all([
     resolveOgImageSrc(
-      getChampionCenteredSplashUrl(card.signatureChampion.name)
+      getOgChampionCenteredSplashJpg(card.signatureChampion.name)
     ),
     card.teamLogoUrl ? resolveOgImageSrc(card.teamLogoUrl) : Promise.resolve(null),
   ]);
+
+  const displayRoleRating = card.bestRoleRating ?? card.roleRating;
+  const displayRoleRank = card.bestRoleRank ?? card.roleRank;
 
   return new ImageResponse(
     (
@@ -92,6 +108,7 @@ export default async function PlayerRunbackOgImage({
           background: "#0e1311",
           border: `12px solid ${borderColor}`,
           color: "#f5f2e6",
+          fontFamily: "SiteBody, sans-serif",
           overflow: "hidden",
         }}
       >
@@ -236,7 +253,7 @@ export default async function PlayerRunbackOgImage({
             }}
           >
             <div>
-              {card.roleRating.toFixed(1)} RATING (#{card.roleRank}{" "}
+              {displayRoleRating.toFixed(1)} RATING (#{displayRoleRank}{" "}
               {roleMeta.label.toUpperCase()}) • {card.signatureChampion.name} (
               {card.signatureChampion.games} games)
             </div>
@@ -245,6 +262,10 @@ export default async function PlayerRunbackOgImage({
         </div>
       </div>
     ),
-    { ...size, ...(fonts.length > 0 ? { fonts } : {}) }
+    {
+      ...size,
+      ...(fonts.length > 0 ? { fonts } : {}),
+      headers: OG_CACHE_HEADERS,
+    }
   );
 }

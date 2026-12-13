@@ -115,6 +115,7 @@ export default async function PublicTeamStatsPage({
       soloChampsByPlayerKey={scouting.soloChampsByPlayerKey}
       statsStageBucket={scouting.statsStageBucket}
       basePath="/stats"
+      isRunbackLive={ctx.isRunbackLive}
     />
   );
 }

@@ -529,7 +529,6 @@ interface RankrRunbackCardProps {
 export function RankrRunbackCard({
   card,
   divisionThemes = [],
-  compactActions = false,
   floatDelayMs = 0,
 }: RankrRunbackCardProps) {
   const exportRef = useRef<HTMLDivElement>(null);
@@ -541,8 +540,9 @@ export function RankrRunbackCard({
   const [glimmerActive, setGlimmerActive] = useState(false);
 
   useEffect(() => {
+    const timers = glimmerTimersRef.current;
     return () => {
-      glimmerTimersRef.current.forEach((id) => window.clearTimeout(id));
+      timers.forEach((id) => window.clearTimeout(id));
     };
   }, []);
 
@@ -592,7 +592,6 @@ export function RankrRunbackCard({
   ]);
 
   const displayRoleRank = card.bestRoleRank ?? card.roleRank;
-  const displayRoleRating = card.bestRoleRating ?? card.roleRating;
   const displayRoleStageLabel =
     card.bestRoleStage === "both"
       ? "Season + Playoffs"

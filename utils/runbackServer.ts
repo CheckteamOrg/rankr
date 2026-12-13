@@ -13,6 +13,7 @@ import type { DivisionTheme } from "@/types/database";
 
 export interface LoadedSeasonRunback {
   ddVersion: string;
+  leagueId: string | null;
   leagueName: string;
   leagueLogoUrl: string | null;
   seasonName: string;
@@ -55,6 +56,7 @@ const loadCachedSeasonRunback = unstable_cache(
 
     return {
       ddVersion: ctx.ddVersion,
+      leagueId: ctx.leagueId ?? null,
       leagueName: ctx.leagueName,
       leagueLogoUrl: ctx.leagueLogoUrl,
       seasonName: ctx.seasonName,
@@ -69,7 +71,7 @@ const loadCachedSeasonRunback = unstable_cache(
       bundle,
     };
   },
-  ["season-runback-v7"],
+  ["season-runback-v8"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 
@@ -80,16 +82,40 @@ export async function loadSeasonRunback(
   return loadCachedSeasonRunback(seasonSlug?.trim() || "", isExplicitSeason);
 }
 
-export async function isRunbackStaff(): Promise<boolean> {
+export interface RunbackStaffContext {
+  isStaff: boolean;
+  isSiteAdmin: boolean;
+  operatorLeagueIds: string[];
+}
+
+export async function getRunbackStaffContext(): Promise<RunbackStaffContext> {
   const auth = await getServerAuthContext();
-  return Boolean(
-    auth.user && !auth.isBanned && (auth.isAdmin || auth.isOperator)
-  );
+  if (!auth.user || auth.isBanned) {
+    return { isStaff: false, isSiteAdmin: false, operatorLeagueIds: [] };
+  }
+  const isSiteAdmin = Boolean(auth.isAdmin);
+  const operatorLeagueIds = auth.operatorLeagueIds ?? [];
+  return {
+    isStaff: isSiteAdmin || operatorLeagueIds.length > 0,
+    isSiteAdmin,
+    operatorLeagueIds,
+  };
+}
+
+export async function isRunbackStaff(
+  leagueId?: string | null
+): Promise<boolean> {
+  const staff = await getRunbackStaffContext();
+  if (!staff.isStaff) return false;
+  if (staff.isSiteAdmin) return true;
+  if (leagueId) return staff.operatorLeagueIds.includes(leagueId);
+  return staff.operatorLeagueIds.length > 0;
 }
 
 export async function canPreviewNonLiveRunback(
-  isRunbackLive: boolean
+  isRunbackLive: boolean,
+  leagueId?: string | null
 ): Promise<boolean> {
   if (isRunbackLive) return true;
-  return isRunbackStaff();
+  return isRunbackStaff(leagueId);
 }

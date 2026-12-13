@@ -5,7 +5,7 @@
   src: url("/fonts/Inter-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
 }
 
 @font-face {
@@ -13,7 +13,7 @@
   src: url("/fonts/Inter-Bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
 }
 
 @font-face {
@@ -21,7 +21,7 @@
   src: url("/fonts/Inter-Black.ttf") format("truetype");
   font-weight: 900;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
 }
 
 @font-face {
@@ -29,11 +29,10 @@
   src: url("/fonts/PTSerif-Bold.ttf") format("truetype");
   font-weight: 400 700;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
 }
 
 :root {
-  --font-inter: "Inter Local";
   --scdl-green: #2d5a3f;
   --scdl-green-dark: #193624;
   --scdl-cream: #e8e6b8;

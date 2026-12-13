@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Info, Lock } from "lucide-react";
+import { ArrowLeft, Info, Lock, Sparkles } from "lucide-react";
 import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
 import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
@@ -11,6 +11,7 @@ import {
 import { safeDecodeParam } from "@/utils/ogFonts";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
+  playerRunbackHref,
   playerStatsHref,
   runbackHref,
   statsHref,
@@ -32,7 +33,7 @@ export async function generateMetadata({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  if (!(await canPreviewNonLiveRunback(data.isRunbackLive))) {
+  if (!(await canPreviewNonLiveRunback(data.isRunbackLive, data.leagueId))) {
     return {
       title: "Rankr Runback | Rankr",
       description: `${data.leagueName} ${data.seasonName} season recap card.`,
@@ -53,12 +54,13 @@ export async function generateMetadata({
     };
   }
 
-  const subtitle = `${card.leagueName} ${card.seasonName} - ${card.divisionName}`;
-  const description = `${subtitle} - ${card.superlative.title} (${card.superlative.proof}).`;
+  const subtitle = `${card.leagueName} ${card.seasonName} • ${card.divisionName}`;
+  const description = `${subtitle} — ${card.superlative.title} (${card.superlative.proof}).`;
 
   return {
     title: `${card.displayName} - Rankr Runback | Rankr`,
     description,
+    alternates: { canonical: playerRunbackHref(card.playerKey) },
     openGraph: {
       type: "website",
       siteName: "Rankr",
@@ -86,7 +88,10 @@ export default async function PlayerRunbackPage({
   const focusCtx = await getFocusedSeasonContext(sp.season);
   const data = await loadSeasonRunback(focusCtx.slug, focusCtx.isExplicit);
 
-  const canPreview = await canPreviewNonLiveRunback(data.isRunbackLive);
+  const canPreview = await canPreviewNonLiveRunback(
+    data.isRunbackLive,
+    data.leagueId
+  );
   const isStaffPreview = !data.isRunbackLive && canPreview;
 
   if (!data.isRunbackLive && !isStaffPreview) {
@@ -188,6 +193,15 @@ export default async function PlayerRunbackPage({
         </Link>
       </div>
 
+      {isStaffPreview && !data.isRunbackLive && (
+        <div className="xp-panel border border-[#f0c020]/70 bg-[#2a2210]/90 px-3.5 py-2 text-xs font-bold text-[#f0c020] flex items-center gap-2">
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>
+            Admin Preview — Rankr Runback is not public for this season yet.
+          </span>
+        </div>
+      )}
+
       {/* Consensus-Style Award Spotlight Frame */}
       <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
         <div
@@ -207,7 +221,8 @@ export default async function PlayerRunbackPage({
                 />
               )}
               <span>
-                {targetPlayer.leagueName} {"\u2022"} {targetPlayer.divisionName}
+                {targetPlayer.leagueName} {targetPlayer.seasonName} {"\u2022"}{" "}
+                {targetPlayer.divisionName}
               </span>
             </div>
             <h1 className="wow-heading text-xl sm:text-2xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5">

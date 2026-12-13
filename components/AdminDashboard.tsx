@@ -1302,14 +1302,30 @@ export function AdminDashboard({
   async function handleToggleSeasonRunback(season: Season) {
     const nextEnabled = !Boolean(season.runback_enabled);
     setBusy(true);
-    await supabase
-      .from("seasons")
-      .update({ runback_enabled: nextEnabled })
-      .eq("id", season.id);
-    revalidateStatsCache({ seasonId: season.id });
-    revalidateStatsCache({ scope: "content" });
-    await refreshAll();
-    setBusy(false);
+    try {
+      const { error } = await supabase
+        .from("seasons")
+        .update({ runback_enabled: nextEnabled })
+        .eq("id", season.id);
+      if (error) {
+        setStatusMsg(
+          `Failed to update Runback status for "${season.name}": ${error.message}`
+        );
+        return;
+      }
+      await Promise.all([
+        revalidateStatsCache({ seasonId: season.id }),
+        revalidateStatsCache({ scope: "content" }),
+      ]);
+      setStatusMsg(
+        nextEnabled
+          ? `Published Rankr Runback for "${season.name}".`
+          : `Unpublished Rankr Runback for "${season.name}".`
+      );
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
   }
 
 

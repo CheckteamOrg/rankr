@@ -1,6 +1,12 @@
-﻿import type { Metadata, Viewport } from "next";
+import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { headers } from "next/headers";
 import Link from "next/link";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+});
 import "./globals.css";
 import { Suspense } from "react";
 import { unstable_cache } from "next/cache";
@@ -76,7 +82,7 @@ export default async function RootLayout({
   const hdrs = await headers();
   if (hdrs.get("x-rankr-overlay") === "1") {
     return (
-      <html lang="en" className="rankr-overlay-mode">
+      <html lang="en" className={`${inter.variable} rankr-overlay-mode`}>
         <head>
           <link
             rel="preconnect"
@@ -105,36 +111,8 @@ export default async function RootLayout({
   const buildTimeIso = process.env.NEXT_PUBLIC_BUILD_TIME;
 
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <head>
-        <link
-          rel="preload"
-          href="/fonts/PTSerif-Bold.ttf"
-          as="font"
-          type="font/ttf"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/Inter-Regular.ttf"
-          as="font"
-          type="font/ttf"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/Inter-Bold.ttf"
-          as="font"
-          type="font/ttf"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/Inter-Black.ttf"
-          as="font"
-          type="font/ttf"
-          crossOrigin="anonymous"
-        />
         <link
           rel="preconnect"
           href="https://ddragon.leagueoflegends.com"
@@ -176,7 +154,7 @@ export default async function RootLayout({
         )}
         {maintenanceMode && auth.realIsAdmin && (
           <div className="bg-[#7a1616] border-b border-[#ff857a] text-white text-xs font-bold px-4 py-2 text-center">
-            KILL SWITCH ACTIVE - Rankr is currently offline for non-admin users.{" "}
+            KILL SWITCH ACTIVE — Rankr is currently offline for non-admin users.{" "}
             <Link href="/admin" className="underline text-[#f0c020] ml-1">
               Manage in Admin Console
             </Link>
@@ -208,28 +186,28 @@ export default async function RootLayout({
             >
               Broadcast
             </Link>
-            <span className="text-white/20">-</span>
+            <span className="text-white/20">•</span>
             <Link
               href="/terms"
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Terms of Service
             </Link>
-            <span className="text-white/20">-</span>
+            <span className="text-white/20">•</span>
             <Link
               href="/privacy"
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Privacy Policy
             </Link>
-            <span className="text-white/20">-</span>
+            <span className="text-white/20">•</span>
             <Link
               href="/contact"
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Contact
             </Link>
-            <span className="text-white/20">-</span>
+            <span className="text-white/20">•</span>
             <a
               href="https://github.com/CheckteamOrg/rankr"
               target="_blank"
@@ -260,21 +238,21 @@ export default async function RootLayout({
               <span className="text-[#f0c020] font-semibold">{shortSha}</span>
               {buildTimeIso && (
                 <>
-                  <span className="text-white/25">-</span>
+                  <span className="text-white/25">•</span>
                   <LocalTimestamp iso={buildTimeIso} />
                 </>
               )}
             </a>
           </div>
           <div className="text-[11px] font-semibold text-[#c7c5b8]">
-            (c) 2026{" "}
+            © 2026{" "}
             <a
               href="https://checkteam.org"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[#f0c020] underline"
             >
-              Checkteam
+              Checkteam™
             </a>
             . All rights reserved.
           </div>

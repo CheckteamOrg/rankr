@@ -16,9 +16,9 @@ import type { LoadedSeasonRunback } from "@/utils/runbackServer";
 interface RankrRunbackGalleryProps {
   data: LoadedSeasonRunback;
   initialDivision?: string;
-  initialTab?: "players" | "teams";
   isStaffPreview?: boolean;
   isStaff?: boolean;
+  staffLeagueIds?: string[] | null;
 }
 
 export function RankrRunbackGallery({
@@ -26,6 +26,7 @@ export function RankrRunbackGallery({
   initialDivision,
   isStaffPreview = false,
   isStaff = false,
+  staffLeagueIds,
 }: RankrRunbackGalleryProps) {
   const router = useRouter();
   const divisions = data.bundle.divisions;
@@ -96,15 +97,18 @@ export function RankrRunbackGallery({
       .slice(0, 8);
   }, [searchQuery, searchablePlayers]);
 
-  const liveOrArchivedSeasons = isStaff
-    ? data.allSeasons
-    : data.allSeasons.filter(
-        (s) => s.isArchived || s.runbackEnabled || s.slug === data.seasonSlug
-      );
+  const liveOrArchivedSeasons = data.allSeasons.filter((s) => {
+    if (s.isArchived || s.runbackEnabled || s.slug === data.seasonSlug) {
+      return true;
+    }
+    if (!isStaff) return false;
+    if (staffLeagueIds === null || staffLeagueIds === undefined) return true;
+    return Boolean(s.leagueId && staffLeagueIds.includes(s.leagueId));
+  });
 
-  const headingSuffix = focusedDivision
-    ? focusedDivision.divisionName
-    : data.seasonName;
+  const headingTitle = focusedDivision
+    ? `${data.leagueName} ${data.seasonName} • ${focusedDivision.divisionName}`
+    : `${data.leagueName} ${data.seasonName}`;
 
   return (
     <div className="space-y-4">
@@ -193,9 +197,7 @@ export function RankrRunbackGallery({
                     className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
                   />
                 )}
-                <span>
-                  {data.leagueName} - {headingSuffix}
-                </span>
+                <span>{headingTitle}</span>
               </h1>
               <p className="text-sm sm:text-base text-[#c7c5b8]">
                 Search your summoner name to claim your Runback cards for this

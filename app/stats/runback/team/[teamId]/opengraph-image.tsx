@@ -1,6 +1,11 @@
 import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
-import { loadOgFonts, resolveOgImageSrc, safeDecodeParam } from "@/utils/ogFonts";
+import {
+  loadOgFonts,
+  OG_CACHE_HEADERS,
+  resolveOgImageSrc,
+  safeDecodeParam,
+} from "@/utils/ogFonts";
 import { loadSeasonRunback } from "@/utils/runbackServer";
 import { resolveDivisionTheme } from "@/utils/themes";
 
@@ -24,10 +29,11 @@ export default async function TeamRunbackOgImage({
     loadOgFonts(),
   ]);
 
-  const card =
-    data.bundle.allTeams.find((t) => t.teamId === decoded) ?? null;
+  const card = data.isRunbackLive
+    ? data.bundle.allTeams.find((t) => t.teamId === decoded) ?? null
+    : null;
 
-  if (!card) {
+  if (!data.isRunbackLive || !card) {
     return new ImageResponse(
       (
         <div
@@ -48,7 +54,13 @@ export default async function TeamRunbackOgImage({
           Rankr Runback
         </div>
       ),
-      { ...size, ...(fonts.length > 0 ? { fonts } : {}) }
+      {
+        ...size,
+        ...(fonts.length > 0 ? { fonts } : {}),
+        headers: !data.isRunbackLive
+          ? { "Cache-Control": "no-store" }
+          : OG_CACHE_HEADERS,
+      }
     );
   }
 
@@ -84,6 +96,7 @@ export default async function TeamRunbackOgImage({
           background: `radial-gradient(circle at 80% 45%, ${divTheme.primary_color}44 0%, #0e1311 70%)`,
           border: `12px solid ${borderColor}`,
           color: "#f5f2e6",
+          fontFamily: "SiteBody, sans-serif",
         }}
       >
         <div
@@ -190,6 +203,10 @@ export default async function TeamRunbackOgImage({
         </div>
       </div>
     ),
-    { ...size, ...(fonts.length > 0 ? { fonts } : {}) }
+    {
+      ...size,
+      ...(fonts.length > 0 ? { fonts } : {}),
+      headers: OG_CACHE_HEADERS,
+    }
   );
 }
