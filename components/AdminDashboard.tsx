@@ -1299,6 +1299,19 @@ export function AdminDashboard({
     }
   }
 
+  async function handleToggleSeasonRunback(season: Season) {
+    const nextEnabled = !Boolean(season.runback_enabled);
+    setBusy(true);
+    await supabase
+      .from("seasons")
+      .update({ runback_enabled: nextEnabled })
+      .eq("id", season.id);
+    revalidateStatsCache({ seasonId: season.id });
+    revalidateStatsCache({ scope: "content" });
+    await refreshAll();
+    setBusy(false);
+  }
+
 
   async function handleAddDivision(e: React.FormEvent) {
     e.preventDefault();
@@ -3045,6 +3058,7 @@ export function AdminDashboard({
           onToggleSeasonStatsFreeze={(s, action) =>
             void handleToggleSeasonStatsFreeze(s, action)
           }
+          onToggleRunback={(s) => void handleToggleSeasonRunback(s)}
           onDeleteSeason={handleDeleteSeason}
         />
       )}

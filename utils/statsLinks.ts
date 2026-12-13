@@ -90,3 +90,28 @@ export function matchupStatsHref(
     beforeSeries: cleanBeforeSeries,
   })}`;
 }
+
+export function runbackHref(
+  seasonSlug?: string | null,
+  extra?: Record<string, string | null | undefined>
+): string {
+  return `/stats/runback${buildSeasonQuery(seasonSlug, extra)}`;
+}
+
+export function playerRunbackHref(
+  playerKey: string,
+  seasonSlug?: string | null
+): string {
+  return `/stats/runback/${encodeURIComponent(playerKey)}${buildSeasonQuery(
+    seasonSlug
+  )}`;
+}
+
+export function teamRunbackHref(
+  teamId: string,
+  seasonSlug?: string | null
+): string {
+  return `/stats/runback/team/${encodeURIComponent(teamId)}${buildSeasonQuery(
+    seasonSlug
+  )}`;
+}

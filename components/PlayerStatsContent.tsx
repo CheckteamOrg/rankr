@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft, Calendar, ExternalLink } from "lucide-react";
-import { championStatsHref, matchStatsHref, statsHref, teamStatsHref } from "@/utils/statsLinks";
+import { ArrowLeft, Calendar, ExternalLink, Sparkles } from "lucide-react";
+import { championStatsHref, matchStatsHref, playerRunbackHref, statsHref, teamStatsHref } from "@/utils/statsLinks";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
@@ -470,6 +470,16 @@ export async function PlayerStatsContent({
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Stats Dashboard</span>
           </Link>
+          {ctx.isRunbackLive && (
+            <Link
+              href={playerRunbackHref(soloPlayer.playerKey, ctx.seasonSlug)}
+              prefetch={false}
+              className="xp-btn xp-btn-gold text-xs font-bold"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Season Runback</span>
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e]">

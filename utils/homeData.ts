@@ -33,6 +33,7 @@ export interface HomeSeasonSummary {
   slug: string;
   isActive: boolean;
   isArchived: boolean;
+  runbackEnabled: boolean;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
@@ -346,7 +347,7 @@ const fetchHomeDataStable = unstable_cache(
   ] = await Promise.all([
     supabase
       .from("seasons")
-      .select("id, name, slug, is_active, is_archived, stats_sheet_id, created_at, leagues ( * )")
+      .select("id, name, slug, is_active, is_archived, runback_enabled, stats_sheet_id, created_at, leagues ( * )")
       .order("is_active", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
@@ -409,6 +410,9 @@ const fetchHomeDataStable = unstable_cache(
       slug: s.slug,
       isActive: Boolean(s.is_active),
       isArchived: Boolean((s as { is_archived?: boolean }).is_archived),
+      runbackEnabled: Boolean(
+        (s as { runback_enabled?: boolean | null }).runback_enabled
+      ),
       leagueName: league?.name ?? "League",
       leagueShortName: league?.short_name ?? league?.name ?? "League",
       leagueLogoUrl: league?.logo_url ?? null,

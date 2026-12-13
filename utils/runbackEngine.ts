@@ -1,0 +1,2698 @@
+import type { CompactRiotMatch } from "@/utils/riotApi";
+import {
+  aggregatePlayerStats,
+  applyFrozenRatings,
+  computeRoleNormalizedRatings,
+  filterPlayersByStage,
+  getPriorityPickRanks,
+  isMatchPlayoff,
+  sortLeagueChampionsBySignature,
+  type AggregatedPlayerStats,
+  type AggregatedTeamStats,
+  type RiotPlayerStatRow,
+} from "@/utils/riotStatsAggregation";
+import type {
+  PlayoffSeriesMatchup,
+  ScdlSeriesDetail,
+  SheetSyncSummary,
+} from "@/utils/leagueStats";
+import type { LoadedStatsContext } from "@/utils/riotStatsServer";
+import { sortTeamsForStandings } from "@/utils/statsOverview";
+import { LEAGUE_ROLES, getRoleMeta, type LeagueRole } from "@/utils/roles";
+import type { SeasonStructure } from "@/types/database";
+
+export type RunbackEdition = "champion" | "runner_up" | "standard";
+
+export interface RunbackSuperlative {
+  id: string;
+  title: string;
+  proof: string;
+  iconKey: string;
+  category: string;
+}
+
+export interface RunbackStatTile {
+  label: string;
+  value: string;
+  subtext?: string;
+}
+
+export interface RunbackMoneyballStat {
+  label: string;
+  value: string;
+  deltaText: string;
+}
+
+export interface RunbackBestGame {
+  matchId: string;
+  seriesKey: string;
+  champion: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  win: boolean;
+  roundLabel: string;
+  opponentTeam: string;
+  highlightLabel: string;
+  isPopOffWorthy?: boolean;
+}
+
+export interface PlayerRunbackCardData {
+  playerKey: string;
+  displayName: string;
+  riotId: string;
+  role: string;
+  teamId: string | null;
+  teamName: string;
+  teamLogoUrl: string | null;
+  divisionId: string;
+  divisionName: string;
+  divisionLogoUrl?: string | null;
+  divisionThemeKey: string;
+  leagueName: string;
+  leagueLogoUrl?: string | null;
+  seasonName: string;
+  seasonSlug: string | null;
+  cardNumber: number;
+  divisionCardTotal: number;
+  edition: RunbackEdition;
+  editionLabel: string;
+  isAllPro: "regular" | "playoffs" | "both" | null;
+  scope: "regular_only" | "regular_and_playoffs";
+  scopeLabel: string;
+  playedRounds: number;
+  totalApplicableRounds: number;
+  qualified: boolean;
+  games: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  roleRating: number;
+  roleRank: number;
+  roleTotal: number;
+  bestRoleRank?: number;
+  bestRoleRating?: number;
+  bestRoleStage?: "regular" | "playoffs" | "both" | "combined";
+  signatureChampion: {
+    name: string;
+    games: number;
+    wins: number;
+    winRate: number;
+  };
+  secondarySignatureChampion?: {
+    name: string;
+    games: number;
+    wins: number;
+    winRate: number;
+  } | null;
+  superlative: RunbackSuperlative;
+  secondarySuperlatives?: RunbackSuperlative[];
+  coreStats: RunbackStatTile[];
+  moneyballStat: RunbackMoneyballStat;
+  bestGame: RunbackBestGame | null;
+}
+
+export interface TeamRunbackStarter {
+  playerKey: string;
+  displayName: string;
+  role: string;
+  qualified: boolean;
+  signatureChampionName?: string | null;
+}
+
+export interface TeamRunbackSignatureGame {
+  seriesKey: string;
+  roundLabel: string;
+  opponentTeam: string;
+  scoreline: string;
+  durationText: string;
+  tag: string;
+}
+
+export interface TeamRunbackCardData {
+  teamId: string;
+  teamName: string;
+  logoUrl: string | null;
+  divisionId: string;
+  divisionName: string;
+  divisionLogoUrl?: string | null;
+  divisionThemeKey: string;
+  leagueName: string;
+  leagueLogoUrl?: string | null;
+  seasonName: string;
+  seasonSlug: string | null;
+  seed: number | null;
+  finalPlacementLabel: string;
+  placementLine?: string;
+  edition: RunbackEdition;
+  editionLabel: string;
+  scope: "regular_only" | "regular_and_playoffs";
+  scopeLabel: string;
+  seriesWins: number;
+  seriesLosses: number;
+  games: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  avgGameMinutes: number;
+  teamKda: number;
+  starters: TeamRunbackStarter[];
+  topChampions: { name: string; games: number; wins: number }[];
+  superlative: RunbackSuperlative;
+  secondarySuperlatives?: RunbackSuperlative[];
+  coreStats: RunbackStatTile[];
+  moneyballStat: RunbackMoneyballStat;
+  signatureGame: TeamRunbackSignatureGame | null;
+}
+
+export interface DivisionSeasonRecords {
+  longestGame: {
+    durationSec: number;
+    durationText: string;
+    teamA: string;
+    teamB: string;
+    roundLabel: string;
+    seriesKey: string;
+    dragons: number;
+    barons: number;
+  } | null;
+  fastestWin: {
+    durationSec: number;
+    durationText: string;
+    winner: string;
+    loser: string;
+    roundLabel: string;
+    seriesKey: string;
+  } | null;
+  bloodiestBrawl: {
+    totalKills: number;
+    teamA: string;
+    teamB: string;
+    scoreline: string;
+    roundLabel: string;
+    seriesKey: string;
+  } | null;
+  seasonTotals: {
+    totalGames: number;
+    totalDragons: number;
+    totalBarons: number;
+    totalPentakills: number;
+    totalSteals: number;
+    dFlashWinRate: number | null;
+    fFlashWinRate: number | null;
+    flashSampleGames: number;
+  };
+}
+
+export interface DivisionRunbackBundle {
+  divisionId: string;
+  divisionName: string;
+  divisionSlug: string;
+  divisionThemeKey: string;
+  records: DivisionSeasonRecords;
+  players: PlayerRunbackCardData[];
+  ineligiblePlayers: PlayerRunbackCardData[];
+  teams: TeamRunbackCardData[];
+}
+
+export interface SeasonRunbackBundle {
+  divisions: DivisionRunbackBundle[];
+  allPlayers: PlayerRunbackCardData[];
+  allIneligiblePlayers: PlayerRunbackCardData[];
+  allTeams: TeamRunbackCardData[];
+  isSeasonLikelyComplete: boolean;
+  completionReason: string | null;
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+const ROLE_ORDER: Record<string, number> = {
+  top: 0,
+  jungle: 1,
+  mid: 2,
+  bot: 3,
+  support: 4,
+};
+
+function canonicalRoundKey(matchLabel?: string | null, fallbackId?: string): string {
+  const raw = (matchLabel ?? "").trim();
+  if (!raw) return (fallbackId ?? "unknown").toLowerCase();
+  const stripped = raw
+    .replace(/[_\s-]+g(?:ame)?\s*\d+$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  return stripped || raw.toLowerCase();
+}
+
+function formatClock(sec: number): string {
+  if (!Number.isFinite(sec) || sec <= 0) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function formatDeltaPct(val: number, mean: number): string {
+  if (!Number.isFinite(mean) || Math.abs(mean) < 1e-6) return "above avg";
+  const pct = Math.round(((val - mean) / Math.abs(mean)) * 100);
+  return pct >= 0 ? `+${pct}% vs avg` : `${pct}% vs avg`;
+}
+
+function formatSignedInt(n: number): string {
+  const r = Math.round(n);
+  return r >= 0 ? `+${r.toLocaleString("en-US")}` : r.toLocaleString("en-US");
+}
+
+function computeMeanStd(values: number[]): { mean: number; std: number } {
+  if (values.length === 0) return { mean: 0, std: 0 };
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  if (values.length < 2) return { mean, std: 0 };
+  const variance =
+    values.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / values.length;
+  return { mean, std: Math.sqrt(variance) };
+}
+
+function zScore(val: number, mean: number, std: number, invert = false): number {
+  const diff = invert ? mean - val : val - mean;
+  if (std <= 1e-6) return diff > 0 ? 1.0 : 0;
+  return diff / std;
+}
+
+function extractRoundNumber(matchLabel?: string | null): number | null {
+  const raw = (matchLabel ?? "").trim();
+  const m = raw.match(/^(?:round|week|r|w)\s*(\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+
+function rebuildPlayerWithMatches(
+  p: AggregatedPlayerStats,
+  matches: CompactRiotMatch[]
+): AggregatedPlayerStats {
+  const syntheticRow: RiotPlayerStatRow = {
+    player_key: p.playerKey,
+    riot_id: p.riotId,
+    puuid: null,
+    season_id: null,
+    division_id: p.divisionId,
+    team_id: p.teamId,
+    role: p.role,
+    solo_tier: p.soloTier,
+    solo_rank: p.soloRank,
+    solo_lp: p.soloLp,
+    solo_wins: null,
+    solo_losses: null,
+    matches,
+    mastery_top4: p.masteryTop4,
+    deep_synced_at: p.deepSyncedAt,
+    sync_error: p.syncError,
+    synced_at: p.syncedAt ?? "",
+  };
+  return aggregatePlayerStats(syntheticRow, {
+    playerKey: p.playerKey,
+    riotId: p.riotId,
+    teamId: p.teamId,
+    teamName: p.teamName,
+    teamLogoUrl: p.teamLogoUrl,
+    divisionId: p.divisionId,
+    divisionName: p.divisionName,
+    role: p.role,
+    altAccounts: p.altAccounts,
+    isSub: p.isSub,
+  });
+}
+
+// ─── Extended Per-Player Derived Metrics ────────────────────────────────────
+
+interface PlayerDerivedMetrics {
+  games: number;
+  wins: number;
+  kda: number;
+  deathsPerGame: number;
+  assistsPerGame: number;
+  kpPct: number;
+  dpm: number;
+  damageSharePct: number;
+  csPerMin: number;
+  visionPerMin: number;
+  avgGoldDiff15: number | null;
+  soloKills: number;
+  soloKillsPerGame: number;
+  firstBloodPct: number | null;
+  turretDpm: number;
+  objectiveDpm: number;
+  mitigatedPerMin: number;
+  controlWardsPerGame: number;
+  hasControlWardsData: boolean;
+  ccPerMin: number;
+  hasCcData: boolean;
+  platesPerGame: number;
+  hasPlatesData: boolean;
+  steals: number;
+  pentas: number;
+  pentaChamps: string[];
+  pentaRound: string | null;
+  quadras: number;
+  triples: number;
+  multikillsPerGame: number;
+  uniqueChamps: number;
+  champDiversity: number;
+  topChampName: string;
+  topChampGames: number;
+  topChampWins: number;
+  topChampShare: number;
+  topChampWr: number;
+  undefeatedChamp: { name: string; wins: number } | null;
+  questionPingsPerGame: number;
+  hasQuestionPingsData: boolean;
+  lateGames: number;
+  lateWins: number;
+  lateWr: number;
+  targetBans: number;
+  targetBansPerGame: number;
+  mostBannedChamp: { name: string; count: number } | null;
+}
+
+function computeDerivedMetrics(
+  p: AggregatedPlayerStats,
+  targetBanInfo?: { total: number; topChamp: { name: string; count: number } | null }
+): PlayerDerivedMetrics {
+  const matches = p.matches;
+  const games = matches.length;
+  const totalMinutes = matches.reduce((s, m) => s + m.gameDuration, 0) / 60;
+
+  let controlWards = 0;
+  let hasControlWardsData = false;
+  let ccTotal = 0;
+  let hasCcData = false;
+  let platesTotal = 0;
+  let hasPlatesData = false;
+  let steals = 0;
+  let pentas = 0;
+  const pentaChamps: string[] = [];
+  let pentaRound: string | null = null;
+  let quadras = 0;
+  let triples = 0;
+  let questionPings = 0;
+  let hasQuestionPingsData = false;
+  let lateGames = 0;
+  let lateWins = 0;
+
+  const champCounts = new Map<string, { games: number; wins: number }>();
+  for (const m of matches) {
+    if (typeof m.controlWardsBought === "number" && m.controlWardsBought > 0) {
+      controlWards += m.controlWardsBought;
+      hasControlWardsData = true;
+    }
+    if (typeof m.timeCCingOthers === "number" && m.timeCCingOthers > 0) {
+      ccTotal += m.timeCCingOthers;
+      hasCcData = true;
+    }
+    if (typeof m.turretPlates === "number" && m.turretPlates > 0) {
+      platesTotal += m.turretPlates;
+      hasPlatesData = true;
+    }
+    if (typeof m.objectivesStolen === "number" && m.objectivesStolen > 0) {
+      steals += m.objectivesStolen;
+    }
+    if (typeof m.pentaKills === "number" && m.pentaKills > 0) {
+      pentas += m.pentaKills;
+      if (!pentaChamps.includes(m.championName)) pentaChamps.push(m.championName);
+      if (!pentaRound) pentaRound = m.matchLabel || "Season";
+    }
+    if (typeof m.quadraKills === "number" && m.quadraKills > 0) {
+      quadras += m.quadraKills;
+    }
+    if (typeof m.tripleKills === "number" && m.tripleKills > 0) {
+      triples += m.tripleKills;
+    }
+    if (typeof m.questionPings === "number" && m.questionPings > 0) {
+      questionPings += m.questionPings;
+      hasQuestionPingsData = true;
+    }
+    if (m.gameDuration >= 35 * 60) {
+      lateGames += 1;
+      if (m.win) lateWins += 1;
+    }
+    const cur = champCounts.get(m.championName) ?? { games: 0, wins: 0 };
+    cur.games += 1;
+    if (m.win) cur.wins += 1;
+    champCounts.set(m.championName, cur);
+  }
+
+  const sortedChamps = [...champCounts.entries()]
+    .map(([name, v]) => ({ name, ...v }))
+    .sort((a, b) => b.games - a.games || b.wins - a.wins);
+
+  const top = sortedChamps[0] ?? { name: "Champion", games: 0, wins: 0 };
+  const undefeated = sortedChamps
+    .filter((c) => c.games >= 2 && c.wins === c.games)
+    .sort((a, b) => b.wins - a.wins)[0];
+
+  const targetBans = targetBanInfo?.total ?? 0;
+
+  return {
+    games,
+    wins: p.wins,
+    kda: p.kda,
+    deathsPerGame: p.deathsPerGame,
+    assistsPerGame: p.assistsPerGame,
+    kpPct: p.kpPct,
+    dpm: p.dpm,
+    damageSharePct: p.damageSharePct,
+    csPerMin: p.csPerMin,
+    visionPerMin: p.visionPerMin,
+    avgGoldDiff15: p.avgGoldDiff15,
+    soloKills: p.soloKills,
+    soloKillsPerGame: games > 0 ? p.soloKills / games : 0,
+    firstBloodPct: p.firstBloodPct,
+    turretDpm: p.turretDpm,
+    objectiveDpm: p.objectiveDpm,
+    mitigatedPerMin: p.mitigatedPerMin,
+    controlWardsPerGame: games > 0 ? controlWards / games : 0,
+    hasControlWardsData,
+    ccPerMin: totalMinutes > 0 ? ccTotal / totalMinutes : 0,
+    hasCcData,
+    platesPerGame: games > 0 ? platesTotal / games : 0,
+    hasPlatesData,
+    steals,
+    pentas,
+    pentaChamps,
+    pentaRound,
+    quadras,
+    triples,
+    multikillsPerGame: games > 0 ? (quadras * 2 + triples) / games : 0,
+    uniqueChamps: champCounts.size,
+    champDiversity: games > 0 ? champCounts.size / games : 0,
+    topChampName: top.name,
+    topChampGames: top.games,
+    topChampWins: top.wins,
+    topChampShare: games > 0 ? top.games / games : 0,
+    topChampWr: top.games > 0 ? (top.wins / top.games) * 100 : 0,
+    undefeatedChamp: undefeated ? { name: undefeated.name, wins: undefeated.wins } : null,
+    questionPingsPerGame: games > 0 ? questionPings / games : 0,
+    hasQuestionPingsData,
+    lateGames,
+    lateWins,
+    lateWr: lateGames > 0 ? (lateWins / lateGames) * 100 : 0,
+    targetBans,
+    targetBansPerGame: games > 0 ? targetBans / games : 0,
+    mostBannedChamp: targetBanInfo?.topChamp ?? null,
+  };
+}
+
+// ─── Best Pop-Off Game ──────────────────────────────────────────────────────
+
+function pickBestGame(
+  p: AggregatedPlayerStats,
+  seriesMetaByGameId: Map<
+    string,
+    { seriesKey: string; roundLabel: string; blueTeam: string; redTeam: string }
+  >
+): RunbackBestGame | null {
+  if (p.matches.length === 0) return null;
+  const isSupport = p.role === "support";
+  const isJungle = p.role === "jungle";
+
+  let best: { match: CompactRiotMatch; score: number } | null = null;
+  for (const m of p.matches) {
+    const mins = Math.max(1, m.gameDuration / 60);
+    const kp = m.teamKills > 0 ? ((m.kills + m.assists) / m.teamKills) * 100 : 0;
+    const dmgShare =
+      m.teamDamage > 0 ? (m.totalDamageDealtToChampions / m.teamDamage) * 100 : 0;
+    const visPerMin = m.visionScore / mins;
+    const gd15 = typeof m.goldDiff15 === "number" ? m.goldDiff15 : 0;
+
+    let score = m.win ? 18 : 0;
+    score += isSupport
+      ? m.kills * 2.2 + m.assists * 2.4 - m.deaths * 2.0 + visPerMin * 4.5 + kp * 0.2
+      : m.kills * 3.1 +
+        m.assists * 1.6 -
+        m.deaths * 2.2 +
+        dmgShare * 0.45 +
+        kp * 0.15 +
+        (isJungle ? visPerMin * 2.0 : 0);
+    if (gd15 > 0) score += Math.min(12, gd15 / 350);
+    if (typeof m.soloKills === "number") score += m.soloKills * 3.5;
+    if (typeof m.pentaKills === "number") score += m.pentaKills * 28;
+    if (typeof m.quadraKills === "number") score += m.quadraKills * 14;
+    if (typeof m.tripleKills === "number") score += m.tripleKills * 6;
+    if (typeof m.objectivesStolen === "number") score += m.objectivesStolen * 12;
+
+    if (!best || score > best.score) {
+      best = { match: m, score };
+    }
+  }
+
+  if (!best) return null;
+  const m = best.match;
+  const rawGameId = m.matchId.replace(/^SCDL_/i, "");
+  const sMeta = seriesMetaByGameId.get(rawGameId);
+  const myTeamLower = (m.teamName ?? p.teamName).toLowerCase();
+  const opponentTeam = sMeta
+    ? sMeta.blueTeam.toLowerCase() === myTeamLower
+      ? sMeta.redTeam
+      : sMeta.blueTeam
+    : "Opponent";
+  const roundLabel = sMeta?.roundLabel || (m.matchLabel?.split("_")[0] ?? "Season");
+  const seriesKey = sMeta?.seriesKey || m.matchLabel || rawGameId;
+
+  const mins = Math.max(1, m.gameDuration / 60);
+  const kp = m.teamKills > 0 ? Math.round(((m.kills + m.assists) / m.teamKills) * 100) : 0;
+  const dmgShare =
+    m.teamDamage > 0
+      ? Math.round((m.totalDamageDealtToChampions / m.teamDamage) * 100)
+      : 0;
+  const visPerMin = m.visionScore / mins;
+  const gd15 = typeof m.goldDiff15 === "number" ? m.goldDiff15 : 0;
+
+  const kda =
+    m.deaths > 0 ? (m.kills + m.assists) / m.deaths : m.kills + m.assists;
+  const takedowns = m.kills + m.assists;
+
+  let highlightLabel = `${kda.toFixed(1)} KDA`;
+  if ((m.pentaKills ?? 0) > 0) highlightLabel = "Pentakill";
+  else if ((m.quadraKills ?? 0) > 0) highlightLabel = "Quadra Kill";
+  else if ((m.objectivesStolen ?? 0) > 0) highlightLabel = "Objective Steal";
+  else if ((m.soloKills ?? 0) >= 3) highlightLabel = `${m.soloKills} Solo Kills`;
+  else if ((m.tripleKills ?? 0) >= 1) highlightLabel = "Triple Kill";
+  else if (m.deaths === 0) highlightLabel = "Deathless";
+  else if (!isSupport && dmgShare >= 35) highlightLabel = `${dmgShare}% Team Dmg`;
+  else if (kp >= 80) highlightLabel = `${kp}% KP`;
+
+  const hasMultikillOrLandmark =
+    (m.pentaKills ?? 0) > 0 ||
+    (m.quadraKills ?? 0) > 0 ||
+    (m.objectivesStolen ?? 0) > 0 ||
+    (m.soloKills ?? 0) >= 3 ||
+    ((m.tripleKills ?? 0) >= 1 && kda >= 2.5);
+
+  const isPopOffWorthy =
+    (hasMultikillOrLandmark && kda >= 1.5) ||
+    (m.win &&
+      m.deaths <= 5 &&
+      ((m.deaths === 0 && takedowns >= 5) ||
+        (takedowns >= 8 &&
+          (kda >= 4.0 ||
+            (!isSupport && m.kills >= 8 && kda >= 3.0) ||
+            (isSupport && m.assists >= 14 && kda >= 3.5))))) ||
+    (!m.win &&
+      m.deaths <= 4 &&
+      kda >= 5.0 &&
+      takedowns >= 10 &&
+      (m.kills >= 8 || kp >= 80));
+
+  return {
+    matchId: m.matchId,
+    seriesKey,
+    champion: m.championName,
+    kills: m.kills,
+    deaths: m.deaths,
+    assists: m.assists,
+    win: m.win,
+    roundLabel,
+    opponentTeam,
+    highlightLabel,
+    isPopOffWorthy,
+  };
+}
+
+// ─── Main Entry Point ───────────────────────────────────────────────────────
+
+export function buildSeasonRunback(
+  ctx: LoadedStatsContext,
+  sheetSummary: SheetSyncSummary | null,
+  allSeries: ScdlSeriesDetail[]
+): SeasonRunbackBundle {
+  const emptyBundle: SeasonRunbackBundle = {
+    divisions: [],
+    allPlayers: [],
+    allIneligiblePlayers: [],
+    allTeams: [],
+    isSeasonLikelyComplete: false,
+    completionReason: null,
+  };
+  if (!sheetSummary || sheetSummary.matchCount === 0) return emptyBundle;
+
+  const seasonStructure: SeasonStructure = ctx.seasonStructure ?? "regular_playoffs";
+  const leagueName = ctx.leagueName || "Rankr";
+  const leagueLogoUrl = ctx.leagueLogoUrl ?? null;
+  const seasonName = ctx.seasonName || "Season";
+  const seasonSlug = ctx.seasonSlug ?? null;
+
+  // Map gameId -> series metadata for opponent names, round labels, and draft bans
+  const seriesMetaByGameId = new Map<
+    string,
+    {
+      seriesKey: string;
+      roundLabel: string;
+      blueTeam: string;
+      redTeam: string;
+      gameDuration: number;
+      blueKills: number;
+      redKills: number;
+      blueDragons: number;
+      redDragons: number;
+      blueBarons: number;
+      redBarons: number;
+      winnerTeam: string;
+      blueBans: string[];
+      redBans: string[];
+    }
+  >();
+  for (const s of allSeries) {
+    for (const g of s.games) {
+      seriesMetaByGameId.set(g.gameId, {
+        seriesKey: s.seriesKey,
+        roundLabel: g.roundLabel || s.roundLabel || "Season",
+        blueTeam: g.blueTeam,
+        redTeam: g.redTeam,
+        gameDuration: g.gameDuration,
+        blueKills: g.blueKills,
+        redKills: g.redKills,
+        blueDragons: g.blueDragons,
+        redDragons: g.redDragons,
+        blueBarons: g.blueBarons,
+        redBarons: g.redBarons,
+        winnerTeam: g.winnerTeam,
+        blueBans: g.draft?.blueBans ?? [],
+        redBans: g.draft?.redBans ?? [],
+      });
+    }
+  }
+
+  // Combine rostered players + subs that belong to a team/division
+  const allCandidatePlayers: AggregatedPlayerStats[] = [
+    ...sheetSummary.players,
+    ...(sheetSummary.subPlayers ?? []).filter((s) => s.teamId && s.divisionId),
+  ];
+
+  // Track season completion signal
+  let maxRegularRound = 0;
+  for (const p of allCandidatePlayers) {
+    for (const m of p.matches) {
+      if (!isMatchPlayoff(m)) {
+        const rn = extractRoundNumber(m.matchLabel);
+        if (rn !== null && rn > maxRegularRound) maxRegularRound = rn;
+      }
+    }
+  }
+  const divisionsWithFinalsWinner = new Set<string>();
+
+  const divisionBundles: DivisionRunbackBundle[] = [];
+
+  for (const div of ctx.divisions) {
+    const divTeamsRaw = sheetSummary.teams.filter((t) => t.divisionId === div.id);
+    const divPlayersRaw = allCandidatePlayers.filter((p) => p.divisionId === div.id);
+    if (divTeamsRaw.length === 0 && divPlayersRaw.length === 0) continue;
+
+    // 1. Determine Top-2 Editions (Champion Gold & Runner-Up Silver)
+    const divPlayoffSeries: PlayoffSeriesMatchup[] = (
+      sheetSummary.playoffSeries ?? []
+    ).filter((ps) => ps.divisionId === div.id);
+
+    let championTeamId: string | null = null;
+    let runnerUpTeamId: string | null = null;
+    const isRegularOnly = seasonStructure === "regular_only";
+
+    if (isRegularOnly) {
+      const sorted = sortTeamsForStandings(divTeamsRaw, div.id);
+      championTeamId = sorted[0]?.teamId ?? null;
+      runnerUpTeamId = sorted[1]?.teamId ?? null;
+    } else {
+      const finalsSeries =
+        divPlayoffSeries.find(
+          (ps) =>
+            (ps.roundOrder === 5 ||
+              (/\bfinal/i.test(ps.roundLabel) && !/semi/i.test(ps.roundLabel))) &&
+            Boolean(ps.winnerTeamName)
+        ) ?? null;
+      if (finalsSeries && finalsSeries.winnerTeamName) {
+        const winLower = finalsSeries.winnerTeamName.toLowerCase();
+        const isTeamAWinner =
+          finalsSeries.teamAName.toLowerCase() === winLower;
+        championTeamId = isTeamAWinner
+          ? finalsSeries.teamAId
+          : finalsSeries.teamBId;
+        runnerUpTeamId = isTeamAWinner
+          ? finalsSeries.teamBId
+          : finalsSeries.teamAId;
+        divisionsWithFinalsWinner.add(div.id);
+      }
+    }
+
+    const getTeamEdition = (teamId: string | null): {
+      edition: RunbackEdition;
+      playerLabel: string;
+      teamLabel: string;
+    } => {
+      if (teamId && teamId === championTeamId) {
+        return {
+          edition: "champion",
+          playerLabel: isRegularOnly ? "1ST PLACE" : "CHAMPION",
+          teamLabel: isRegularOnly ? "1ST PLACE" : "CHAMPION",
+        };
+      }
+      if (teamId && teamId === runnerUpTeamId) {
+        return {
+          edition: "runner_up",
+          playerLabel: isRegularOnly ? "2ND PLACE" : "FINALIST",
+          teamLabel: isRegularOnly ? "2ND PLACE" : "FINALIST",
+        };
+      }
+      return {
+        edition: "standard",
+        playerLabel: "RUNBACK",
+        teamLabel: "TEAM RUNBACK",
+      };
+    };
+
+    // 2. Compute per-team applicable rounds & unique matches (regular vs regular+playoffs)
+    const teamMatchesById = new Map<string, CompactRiotMatch[]>();
+    const teamHasPlayoffs = new Map<string, boolean>();
+    const teamApplicableRoundsById = new Map<string, Set<string>>();
+
+    for (const p of divPlayersRaw) {
+      if (!p.teamId) continue;
+      const list = teamMatchesById.get(p.teamId) ?? [];
+      for (const m of p.matches) {
+        list.push(m);
+        if (isMatchPlayoff(m)) teamHasPlayoffs.set(p.teamId, true);
+      }
+      teamMatchesById.set(p.teamId, list);
+    }
+
+    for (const t of divTeamsRaw) {
+      const hasPO = Boolean(teamHasPlayoffs.get(t.teamId));
+      const allTeamMatches = teamMatchesById.get(t.teamId) ?? [];
+      const rounds = new Set<string>();
+      for (const m of allTeamMatches) {
+        if (!hasPO && isMatchPlayoff(m)) continue;
+        rounds.add(canonicalRoundKey(m.matchLabel, m.matchId));
+      }
+      teamApplicableRoundsById.set(t.teamId, rounds);
+    }
+
+    // 3. Evaluate Player Qualification (>= 50% applicable rounds & games >= 2)
+    interface WorkingPlayer {
+      base: AggregatedPlayerStats;
+      applicable: AggregatedPlayerStats;
+      regularOnly: AggregatedPlayerStats;
+      playoffOnly: AggregatedPlayerStats;
+      scope: "regular_only" | "regular_and_playoffs";
+      playedRounds: number;
+      totalApplicableRounds: number;
+      qualified: boolean;
+    }
+
+    const workingPlayers: WorkingPlayer[] = [];
+    for (const p of divPlayersRaw) {
+      const hasPO = Boolean(p.teamId && teamHasPlayoffs.get(p.teamId));
+      const scope: "regular_only" | "regular_and_playoffs" = hasPO
+        ? "regular_and_playoffs"
+        : "regular_only";
+      const applicableMatches = hasPO
+        ? p.matches
+        : p.matches.filter((m) => !isMatchPlayoff(m));
+      const regularMatches = p.matches.filter((m) => !isMatchPlayoff(m));
+      const playoffMatches = p.matches.filter((m) => isMatchPlayoff(m));
+
+      const playedRoundSet = new Set(
+        applicableMatches.map((m) => canonicalRoundKey(m.matchLabel, m.matchId))
+      );
+      const totalApplicableRounds =
+        (p.teamId ? teamApplicableRoundsById.get(p.teamId)?.size : 0) ?? 0;
+      const playedRounds = playedRoundSet.size;
+      const qualified =
+        totalApplicableRounds > 0 &&
+        playedRounds / totalApplicableRounds >= 0.5 &&
+        applicableMatches.length >= 2;
+
+      // Skip subs who did not qualify (only keep rostered players in ineligiblePlayers)
+      if (!qualified && p.isSub) continue;
+
+      workingPlayers.push({
+        base: p,
+        applicable: rebuildPlayerWithMatches(p, applicableMatches),
+        regularOnly: rebuildPlayerWithMatches(p, regularMatches),
+        playoffOnly: rebuildPlayerWithMatches(p, playoffMatches),
+        scope,
+        playedRounds,
+        totalApplicableRounds,
+        qualified,
+      });
+    }
+
+    const qualifiedWorking = workingPlayers.filter((w) => w.qualified);
+    const ineligibleWorking = workingPlayers.filter((w) => !w.qualified);
+
+    // 4. Compute Fair Ratings: Combined (for card), Regular-only (for Reg Season MVP/All-Pro), Playoffs-only (for Playoffs MVP/All-Pro)
+    const qualifiedApplicable = qualifiedWorking.map((w) => w.applicable);
+    const qualifiedRegular = qualifiedWorking
+      .map((w) => w.regularOnly)
+      .filter((p) => p.games > 0);
+    const qualifiedPlayoffs = qualifiedWorking
+      .map((w) => w.playoffOnly)
+      .filter((p) => p.games >= 2);
+
+    const frozenReg = applyFrozenRatings(
+      qualifiedRegular,
+      sheetSummary.frozenRatings,
+      div.id,
+      "regular",
+      true
+    );
+    const frozenPo = applyFrozenRatings(
+      qualifiedPlayoffs,
+      sheetSummary.frozenRatings,
+      div.id,
+      "playoffs",
+      true
+    );
+
+    const regRated =
+      frozenReg ?? computeRoleNormalizedRatings(qualifiedRegular);
+    const regByKey = new Map(regRated.map((p) => [p.playerKey, p]));
+
+    const poRated =
+      frozenPo ?? computeRoleNormalizedRatings(qualifiedPlayoffs);
+    const poByKey = new Map(poRated.map((p) => [p.playerKey, p]));
+
+    const liveCombinedRated = computeRoleNormalizedRatings(qualifiedApplicable);
+    const liveCombinedByKey = new Map(
+      liveCombinedRated.map((p) => [p.playerKey, p])
+    );
+
+    const hasFrozenStageRatings = Boolean(frozenReg || frozenPo);
+    const combinedRated = hasFrozenStageRatings
+      ? qualifiedApplicable.map((basePlayer) => {
+          const rEntry = regByKey.get(basePlayer.playerKey);
+          const pEntry = poByKey.get(basePlayer.playerKey);
+          const rGames = rEntry?.games ?? 0;
+          const pGames = pEntry?.games ?? 0;
+          const totalStageGames = rGames + pGames;
+          if (totalStageGames > 0 && (rEntry || pEntry)) {
+            const weightedRating =
+              ((rEntry ? rEntry.leagueRating * rGames : 0) +
+                (pEntry ? pEntry.leagueRating * pGames : 0)) /
+              totalStageGames;
+            return {
+              ...basePlayer,
+              leagueRating: Number(weightedRating.toFixed(1)),
+            };
+          }
+          return (
+            liveCombinedByKey.get(basePlayer.playerKey) ?? basePlayer
+          );
+        })
+      : liveCombinedRated;
+    const combinedByKey = new Map(combinedRated.map((p) => [p.playerKey, p]));
+
+    // Identify Regular Season MVP & All-Pro, Playoffs MVP & All-Pro
+    const regMvpKey =
+      [...regRated].sort((a, b) => b.leagueRating - a.leagueRating)[0]
+        ?.playerKey ?? null;
+    const poMvpKey =
+      poRated.length >= 5
+        ? [...poRated].sort((a, b) => b.leagueRating - a.leagueRating)[0]
+            ?.playerKey ?? null
+        : null;
+
+    const regAllProByRole = new Map<string, string>();
+    const poAllProByRole = new Map<string, string>();
+    for (const roleDef of LEAGUE_ROLES) {
+      const topReg = regRated
+        .filter((p) => p.role === roleDef.key)
+        .sort((a, b) => b.leagueRating - a.leagueRating)[0];
+      if (topReg) regAllProByRole.set(roleDef.key, topReg.playerKey);
+
+      if (poRated.length >= 5) {
+        const topPo = poRated
+          .filter((p) => p.role === roleDef.key)
+          .sort((a, b) => b.leagueRating - a.leagueRating)[0];
+        if (topPo) poAllProByRole.set(roleDef.key, topPo.playerKey);
+      }
+    }
+
+    // Role rank maps on combined, regular-only, and playoffs-only ratings
+    const roleRankMap = new Map<string, { rank: number; total: number }>();
+    const regRoleRankMap = new Map<string, { rank: number; rating: number }>();
+    const poRoleRankMap = new Map<string, { rank: number; rating: number }>();
+    for (const roleDef of LEAGUE_ROLES) {
+      const list = combinedRated
+        .filter((p) => p.role === roleDef.key)
+        .sort((a, b) => b.leagueRating - a.leagueRating);
+      list.forEach((p, idx) => {
+        roleRankMap.set(p.playerKey, { rank: idx + 1, total: list.length });
+      });
+
+      const regList = regRated
+        .filter((p) => p.role === roleDef.key)
+        .sort((a, b) => b.leagueRating - a.leagueRating);
+      regList.forEach((p, idx) => {
+        regRoleRankMap.set(p.playerKey, {
+          rank: idx + 1,
+          rating: p.leagueRating,
+        });
+      });
+
+      const poList = poRated
+        .filter((p) => p.role === roleDef.key)
+        .sort((a, b) => b.leagueRating - a.leagueRating);
+      poList.forEach((p, idx) => {
+        poRoleRankMap.set(p.playerKey, {
+          rank: idx + 1,
+          rating: p.leagueRating,
+        });
+      });
+    }
+
+    // 5. Compute Target Bans per player from enemy bans in allSeries
+    const targetBanMap = new Map<
+      string,
+      { total: number; byChamp: Map<string, number> }
+    >();
+    const teamPlayersByTeamId = new Map<string, WorkingPlayer[]>();
+    for (const w of qualifiedWorking) {
+      if (!w.base.teamId) continue;
+      const list = teamPlayersByTeamId.get(w.base.teamId) ?? [];
+      list.push(w);
+      teamPlayersByTeamId.set(w.base.teamId, list);
+    }
+
+    for (const [, tPlayers] of teamPlayersByTeamId.entries()) {
+      // Map each champion played by the team to the player who played it most
+      const ownerByChamp = new Map<string, { playerKey: string; games: number }>();
+      for (const wp of tPlayers) {
+        for (const c of wp.applicable.topChampions) {
+          const ck = c.name.toLowerCase();
+          const cur = ownerByChamp.get(ck);
+          if (!cur || c.games > cur.games) {
+            ownerByChamp.set(ck, { playerKey: wp.base.playerKey, games: c.games });
+          }
+        }
+      }
+      // Scan distinct games played by this team
+      const seenGameIds = new Set<string>();
+      for (const wp of tPlayers) {
+        for (const m of wp.applicable.matches) {
+          const gid = m.matchId.replace(/^SCDL_/i, "");
+          if (seenGameIds.has(gid)) continue;
+          seenGameIds.add(gid);
+          const sMeta = seriesMetaByGameId.get(gid);
+          if (!sMeta) continue;
+          const isBlue = m.teamId === 100;
+          const enemyBans = isBlue ? sMeta.redBans : sMeta.blueBans;
+          for (const ban of enemyBans) {
+            const owner = ownerByChamp.get(ban.toLowerCase());
+            if (!owner) continue;
+            const entry = targetBanMap.get(owner.playerKey) ?? {
+              total: 0,
+              byChamp: new Map<string, number>(),
+            };
+            entry.total += 1;
+            entry.byChamp.set(ban, (entry.byChamp.get(ban) ?? 0) + 1);
+            targetBanMap.set(owner.playerKey, entry);
+          }
+        }
+      }
+    }
+
+    // 6. Compute Derived Metrics (regular-season baseline + combined)
+    const derivedRegByKey = new Map<string, PlayerDerivedMetrics>();
+    const derivedCombByKey = new Map<string, PlayerDerivedMetrics>();
+    for (const w of qualifiedWorking) {
+      const tb = targetBanMap.get(w.base.playerKey);
+      const topBanned = tb
+        ? [...tb.byChamp.entries()].sort((a, b) => b[1] - a[1])[0]
+        : undefined;
+      const tbInfo = tb
+        ? {
+            total: tb.total,
+            topChamp: topBanned ? { name: topBanned[0], count: topBanned[1] } : null,
+          }
+        : undefined;
+      derivedCombByKey.set(
+        w.base.playerKey,
+        computeDerivedMetrics(combinedByKey.get(w.base.playerKey) ?? w.applicable, tbInfo)
+      );
+      derivedRegByKey.set(
+        w.base.playerKey,
+        computeDerivedMetrics(
+          regByKey.get(w.base.playerKey) ?? w.regularOnly,
+          tbInfo
+        )
+      );
+    }
+
+    const divHasQuestionPings = [...derivedCombByKey.values()].some(
+      (d) => d.hasQuestionPingsData
+    );
+    const medianGames =
+      qualifiedWorking.length > 0
+        ? [...qualifiedWorking]
+            .map((w) => w.applicable.games)
+            .sort((a, b) => a - b)[Math.floor(qualifiedWorking.length / 2)]
+        : 6;
+
+    // Peer baseline helper (regular-season pool for fair apples-to-apples comparisons)
+    const getPeerStats = (
+      role: string,
+      getter: (d: PlayerDerivedMetrics) => number | null
+    ): { mean: number; std: number } => {
+      const roleVals = qualifiedWorking
+        .filter((w) => w.base.role === role)
+        .map((w) => getter(derivedRegByKey.get(w.base.playerKey)!))
+        .filter((v): v is number => v !== null && Number.isFinite(v));
+      if (roleVals.length >= 4) return computeMeanStd(roleVals);
+      const allVals = qualifiedWorking
+        .map((w) => getter(derivedRegByKey.get(w.base.playerKey)!))
+        .filter((v): v is number => v !== null && Number.isFinite(v));
+      return computeMeanStd(allVals);
+    };
+
+    // Build candidate superlatives for every qualified player
+    interface ScoredSuperlative {
+      playerKey: string;
+      teamId: string | null;
+      superlative: RunbackSuperlative;
+      score: number;
+      exemptRepeat?: boolean;
+    }
+
+    const allPlayerCandidates: ScoredSuperlative[] = [];
+    const moneyballByPlayerKey = new Map<string, RunbackMoneyballStat>();
+
+    for (const w of qualifiedWorking) {
+      const pk = w.base.playerKey;
+      const role = w.base.role;
+      const roleLabel = getRoleMeta(role as LeagueRole).label;
+      const comb = derivedCombByKey.get(pk)!;
+      const reg = derivedRegByKey.get(pk)!;
+      const combRating = combinedByKey.get(pk)?.leagueRating ?? 0;
+      const regRating = regByKey.get(pk)?.leagueRating ?? combRating;
+      const poRating = poByKey.get(pk)?.leagueRating ?? 0;
+
+      const addCand = (
+        id: string,
+        title: string,
+        proof: string,
+        iconKey: string,
+        category: string,
+        score: number,
+        exemptRepeat = false
+      ) => {
+        allPlayerCandidates.push({
+          playerKey: pk,
+          teamId: w.base.teamId,
+          superlative: { id, title, proof, iconKey, category },
+          score,
+          exemptRepeat,
+        });
+      };
+
+      // Tier 1: Landmark Honors
+      const isRegMvp = pk === regMvpKey;
+      const isPoMvp = pk === poMvpKey;
+      if (isRegMvp && isPoMvp) {
+        addCand(
+          "season_po_mvp",
+          "Season & Playoffs MVP",
+          `#1 overall rating (${regRating.toFixed(1)} reg / ${poRating.toFixed(1)} PO)`,
+          "crown",
+          "prestige",
+          8.0,
+          true
+        );
+      } else if (isRegMvp) {
+        addCand(
+          "reg_mvp",
+          "Regular Season MVP",
+          `#1 overall rating (${regRating.toFixed(1)}) in ${div.name}`,
+          "crown",
+          "prestige",
+          7.2,
+          true
+        );
+      } else if (isPoMvp) {
+        addCand(
+          "po_mvp",
+          "Playoffs MVP",
+          `#1 playoffs rating (${poRating.toFixed(1)}) in ${div.name}`,
+          "crown",
+          "prestige",
+          7.2,
+          true
+        );
+      }
+
+      if (comb.pentas >= 1) {
+        const proof =
+          comb.pentas > 1
+            ? `${comb.pentas} Pentakills this season (${comb.pentaChamps.join(", ")})`
+            : `Pentakill on ${comb.pentaChamps[0] ?? comb.topChampName} (${comb.pentaRound ?? "Season"})`;
+        addCand("pentakill", "Pentakill Secured", proof, "flame", "prestige", 6.8 + comb.pentas, true);
+      }
+
+      const isRegAllPro = regAllProByRole.get(role) === pk;
+      const isPoAllPro = poAllProByRole.get(role) === pk;
+      if (isRegAllPro && isPoAllPro && !(isRegMvp && isPoMvp)) {
+        addCand(
+          "total_all_pro",
+          "Total All-Pro",
+          `#1 ${roleLabel} in ${div.name} (${regRating.toFixed(1)} reg / ${poRating.toFixed(1)} PO)`,
+          "award",
+          "prestige",
+          5.8,
+          true
+        );
+      } else {
+        if (isRegAllPro && !isRegMvp) {
+          addCand(
+            "reg_all_pro",
+            "Regular Season All-Pro",
+            `#1 ${roleLabel} in ${div.name} (${regRating.toFixed(1)} rating)`,
+            "award",
+            "prestige",
+            5.2,
+            true
+          );
+        }
+        if (isPoAllPro && !isPoMvp) {
+          addCand(
+            "po_all_pro",
+            "Playoffs All-Pro",
+            `#1 playoffs ${roleLabel} in ${div.name} (${poRating.toFixed(1)} rating)`,
+            "award",
+            "prestige",
+            5.0,
+            true
+          );
+        }
+      }
+
+      if (comb.steals >= 1) {
+        addCand(
+          "smite_thief",
+          "Smite Thief",
+          `${comb.steals} stolen objective${comb.steals === 1 ? "" : "s"}`,
+          "zap",
+          "objectives",
+          4.4 + comb.steals * 0.8,
+          true
+        );
+      }
+
+      // Helper for apples-to-apples z-score (best of reg vs combined so playoffs never penalize reg dominance)
+      const evalMetric = (
+        getter: (d: PlayerDerivedMetrics) => number | null,
+        invert = false
+      ) => {
+        const { mean, std } = getPeerStats(role, getter);
+        const vReg = getter(reg);
+        const vComb = getter(comb);
+        const zReg = vReg !== null ? zScore(vReg, mean, std, invert) : -99;
+        const zComb = vComb !== null ? zScore(vComb, mean, std, invert) : -99;
+        const useComb = zComb >= zReg;
+        const val = useComb ? vComb : vReg;
+        const z = Math.max(zReg, zComb);
+        return { val, z, mean, std };
+      };
+
+      const moneyballCandidates: { label: string; value: string; deltaText: string; z: number }[] = [];
+
+      // Multikill Machine
+      const mk = evalMetric((d) => d.multikillsPerGame);
+      if ((comb.quadras > 0 || comb.triples >= 2) && mk.z > 0.45 && mk.val !== null) {
+        const parts: string[] = [];
+        if (comb.quadras > 0) parts.push(`${comb.quadras} Quadra`);
+        if (comb.triples > 0) parts.push(`${comb.triples} Triple`);
+        addCand("multikill", "Multikill Machine", `${parts.join(" & ")} kills`, "swords", "carry", mk.z);
+      }
+
+      // Damage Dealer
+      const dmg = evalMetric((d) => d.dpm);
+      if (role !== "support" && dmg.z > 0.45 && dmg.val !== null) {
+        addCand(
+          "damage_dealer",
+          "Damage Dealer",
+          `${Math.round(comb.dpm)} DPM • ${Math.round(comb.damageSharePct)}% team damage`,
+          "flame",
+          "carry",
+          dmg.z
+        );
+      }
+
+      // Laning Phase Larry
+      const gd = evalMetric((d) => d.avgGoldDiff15);
+      if (gd.val !== null && gd.val > 250 && gd.z > 0.45) {
+        const delta = formatSignedInt(gd.val - gd.mean);
+        addCand(
+          "laning_larry",
+          "Laning Phase Larry",
+          `${formatSignedInt(gd.val)} avg GD@15 (${delta} vs role avg)`,
+          "trending_up",
+          "laning",
+          gd.z
+        );
+        moneyballCandidates.push({
+          label: "Avg GD@15",
+          value: formatSignedInt(gd.val),
+          deltaText: `${delta} vs avg`,
+          z: gd.z,
+        });
+      }
+
+      // 1v1 Demon
+      const sk = evalMetric((d) => d.soloKillsPerGame);
+      if (comb.soloKills >= 2 && sk.val !== null && sk.z > 0.45) {
+        addCand(
+          "solo_demon",
+          "1v1 Demon",
+          `${comb.soloKills} solo kills (${comb.soloKillsPerGame.toFixed(1)}/game)`,
+          "swords",
+          "laning",
+          sk.z
+        );
+        moneyballCandidates.push({
+          label: "Solo Kills",
+          value: `${comb.soloKills}`,
+          deltaText: formatDeltaPct(comb.soloKillsPerGame, sk.mean),
+          z: sk.z,
+        });
+      }
+
+      // Bloodthirsty
+      const fb = evalMetric((d) => d.firstBloodPct);
+      if (fb.val !== null && fb.val >= 25 && fb.z > 0.45) {
+        addCand(
+          "bloodthirsty",
+          "Bloodthirsty",
+          `First blood in ${Math.round(fb.val)}% of games`,
+          "droplet",
+          "laning",
+          fb.z
+        );
+        moneyballCandidates.push({
+          label: "First Blood",
+          value: `${Math.round(fb.val)}%`,
+          deltaText: formatDeltaPct(fb.val, fb.mean),
+          z: fb.z,
+        });
+      }
+
+      // Farmville, USA
+      const csm = evalMetric((d) => d.csPerMin);
+      if (role !== "support" && csm.val !== null && csm.z > 0.45) {
+        const delta = `+${(csm.val - csm.mean).toFixed(1)}`;
+        addCand(
+          "farmville",
+          "Farmville, USA",
+          `${csm.val.toFixed(1)} CS/min (${delta} vs role avg)`,
+          "coins",
+          "laning",
+          csm.z
+        );
+      }
+
+      // Demolition Man
+      const pl = evalMetric((d) => (d.hasPlatesData ? d.platesPerGame : null));
+      if (comb.hasPlatesData && pl.val !== null && pl.val >= 1.5 && pl.z > 0.45) {
+        addCand(
+          "demolition_man",
+          "Demolition Man",
+          `${pl.val.toFixed(1)} turret plates/game`,
+          "hammer",
+          "laning",
+          pl.z
+        );
+        moneyballCandidates.push({
+          label: "Plates / Game",
+          value: pl.val.toFixed(1),
+          deltaText: formatDeltaPct(pl.val, pl.mean),
+          z: pl.z,
+        });
+      }
+
+      // You Can See Everything
+      const vis = evalMetric((d) => d.visionPerMin);
+      if (vis.val !== null && vis.z > 0.45) {
+        addCand(
+          "vision_all",
+          "You Can See Everything",
+          `${vis.val.toFixed(2)} vision/min (${formatDeltaPct(vis.val, vis.mean)})`,
+          "eye",
+          "vision",
+          vis.z
+        );
+        if (role !== "support") {
+          moneyballCandidates.push({
+            label: "Vision / Min",
+            value: vis.val.toFixed(2),
+            deltaText: formatDeltaPct(vis.val, vis.mean),
+            z: vis.z,
+          });
+        }
+      }
+
+      // Ward Warden
+      const cw = evalMetric((d) => (d.hasControlWardsData ? d.controlWardsPerGame : null));
+      if (comb.hasControlWardsData && cw.val !== null && cw.val >= 2 && cw.z > 0.45) {
+        addCand(
+          "ward_warden",
+          "Ward Warden",
+          `${cw.val.toFixed(1)} control wards/game`,
+          "eye",
+          "vision",
+          cw.z
+        );
+        moneyballCandidates.push({
+          label: "Control Wards",
+          value: `${cw.val.toFixed(1)}/g`,
+          deltaText: formatDeltaPct(cw.val, cw.mean),
+          z: cw.z,
+        });
+      }
+
+      // Boss Burner
+      const obj = evalMetric((d) => d.objectiveDpm);
+      if (obj.val !== null && obj.val > 150 && obj.z > 0.45) {
+        addCand(
+          "boss_burner",
+          "Boss Burner",
+          `${Math.round(obj.val)} objective DPM`,
+          "flame",
+          "objectives",
+          obj.z
+        );
+        if (role !== "jungle") {
+          moneyballCandidates.push({
+            label: "Obj. DPM",
+            value: `${Math.round(obj.val)}`,
+            deltaText: formatDeltaPct(obj.val, obj.mean),
+            z: obj.z,
+          });
+        }
+      }
+
+      // Tower Melter
+      const tur = evalMetric((d) => d.turretDpm);
+      if (tur.val !== null && tur.val > 80 && tur.z > 0.45) {
+        addCand(
+          "tower_melter",
+          "Tower Melter",
+          `${Math.round(tur.val)} turret DPM`,
+          "tower",
+          "objectives",
+          tur.z
+        );
+        moneyballCandidates.push({
+          label: "Turret DPM",
+          value: `${Math.round(tur.val)}`,
+          deltaText: formatDeltaPct(tur.val, tur.mean),
+          z: tur.z,
+        });
+      }
+
+      // Always There
+      const kp = evalMetric((d) => d.kpPct);
+      if (kp.val !== null && kp.z > 0.45) {
+        addCand("always_there", "Always There", `${Math.round(kp.val)}% kill participation`, "users", "teamfight", kp.z);
+      }
+
+      // Setup Artist
+      const ast = evalMetric((d) => d.assistsPerGame);
+      if (ast.val !== null && ast.z > 0.45) {
+        addCand("setup_artist", "Setup Artist", `${ast.val.toFixed(1)} assists/game`, "sparkles", "teamfight", ast.z);
+        moneyballCandidates.push({
+          label: "Assists / Game",
+          value: ast.val.toFixed(1),
+          deltaText: formatDeltaPct(ast.val, ast.mean),
+          z: ast.z,
+        });
+      }
+
+      // Crowd Controller
+      const cc = evalMetric((d) => (d.hasCcData ? d.ccPerMin : null));
+      if (comb.hasCcData && cc.val !== null && cc.z > 0.45) {
+        addCand("crowd_controller", "Crowd Controller", `${cc.val.toFixed(1)} CC score/min`, "zap", "teamfight", cc.z);
+        moneyballCandidates.push({
+          label: "CC / Min",
+          value: cc.val.toFixed(1),
+          deltaText: formatDeltaPct(cc.val, cc.mean),
+          z: cc.z,
+        });
+      }
+
+      // Brick Wall
+      const mit = evalMetric((d) => d.mitigatedPerMin);
+      if (mit.val !== null && mit.val > 400 && mit.z > 0.45) {
+        addCand("brick_wall", "Brick Wall", `${Math.round(mit.val)} dmg mitigated/min`, "shield", "teamfight", mit.z);
+        moneyballCandidates.push({
+          label: "Mitigated / Min",
+          value: `${Math.round(mit.val)}`,
+          deltaText: formatDeltaPct(mit.val, mit.mean),
+          z: mit.z,
+        });
+      }
+
+      // Hard to Kill (low deaths + strong KDA)
+      const dth = evalMetric((d) => d.deathsPerGame, true);
+      if (dth.val !== null && comb.kda >= 3.2 && dth.z > 0.5) {
+        addCand(
+          "hard_to_kill",
+          "Hard to Kill",
+          `${comb.deathsPerGame.toFixed(1)} deaths/game • ${comb.kda.toFixed(1)} KDA`,
+          "shield",
+          "teamfight",
+          dth.z
+        );
+      }
+
+      // Target Banned
+      const tb = evalMetric((d) => d.targetBansPerGame);
+      if (comb.targetBans >= 3 && tb.val !== null && tb.z > 0.45) {
+        const topPart = comb.mostBannedChamp
+          ? ` (${comb.mostBannedChamp.name} banned ${comb.mostBannedChamp.count}x)`
+          : "";
+        addCand(
+          "target_banned",
+          "Target Banned",
+          `Drew ${comb.targetBans} enemy bans${topPart}`,
+          "target",
+          "draft",
+          tb.z + 0.35
+        );
+        moneyballCandidates.push({
+          label: "Target Bans",
+          value: `${comb.targetBans}`,
+          deltaText: formatDeltaPct(comb.targetBansPerGame, tb.mean),
+          z: tb.z + 0.2,
+        });
+      }
+
+      // Champ Ocean (scale-invariant diversity ratio)
+      const divMetric = evalMetric((d) => d.champDiversity);
+      if (comb.uniqueChamps >= 3 && divMetric.val !== null && divMetric.z > 0.5) {
+        addCand(
+          "champ_ocean",
+          "Champ Ocean",
+          `${comb.uniqueChamps} unique champions across ${comb.games} games`,
+          "users",
+          "draft",
+          divMetric.z
+        );
+        moneyballCandidates.push({
+          label: "Champ Pool",
+          value: `${comb.uniqueChamps} champs`,
+          deltaText: `${Math.round(comb.champDiversity * 100)}% variety`,
+          z: divMetric.z,
+        });
+      }
+
+      // Signature Pick
+      if (comb.topChampGames >= 3 && comb.topChampShare >= 0.42 && comb.topChampWr >= 50) {
+        addCand(
+          "signature_pick",
+          "Signature Pick",
+          `${comb.topChampGames} games on ${comb.topChampName} (${Math.round(comb.topChampWr)}% WR)`,
+          "star",
+          "draft",
+          1.1 + comb.topChampShare
+        );
+      }
+
+      // Pocket Pick (scale-safe undefeated streak)
+      const minUndefeated = medianGames >= 10 ? 3 : 2;
+      if (comb.undefeatedChamp && comb.undefeatedChamp.wins >= minUndefeated) {
+        addCand(
+          "pocket_pick",
+          "Pocket Pick",
+          `Undefeated ${comb.undefeatedChamp.wins}-0 on ${comb.undefeatedChamp.name}`,
+          "star",
+          "draft",
+          1.4 + comb.undefeatedChamp.wins * 0.25
+        );
+      }
+
+      // Clutched Up (Playoff surge vs regular)
+      if (w.playoffOnly.games >= 2 && w.regularOnly.games >= 2 && w.regularOnly.kda > 0) {
+        const jumpPct = Math.round(
+          ((w.playoffOnly.kda - w.regularOnly.kda) / w.regularOnly.kda) * 100
+        );
+        if (jumpPct >= 18) {
+          addCand(
+            "clutched_up",
+            "Clutched Up",
+            `+${jumpPct}% KDA jump in playoffs`,
+            "trending_up",
+            "clutch",
+            1.2 + Math.min(2.0, jumpPct / 30)
+          );
+        }
+      }
+
+      // Hyperscaler (35+ min closer)
+      if (comb.lateGames >= 2 && comb.lateWr >= 65) {
+        addCand(
+          "hyperscaler",
+          "Hyperscaler",
+          `${comb.lateWins}-${comb.lateGames - comb.lateWins} in 35+ min games`,
+          "clock",
+          "clutch",
+          1.0 + (comb.lateWr - 50) / 35
+        );
+      }
+
+      // Ironman (100% round attendance)
+      if (w.playedRounds >= w.totalApplicableRounds && w.totalApplicableRounds >= 4) {
+        addCand(
+          "ironman",
+          "Ironman",
+          `Played every round (${comb.games} games)`,
+          "shield",
+          "clutch",
+          0.65
+        );
+      }
+
+      // Select best Moneyball 4th stat slot
+      moneyballCandidates.sort((a, b) => b.z - a.z);
+      const topMoneyball = moneyballCandidates[0];
+      if (topMoneyball) {
+        moneyballByPlayerKey.set(pk, {
+          label: topMoneyball.label,
+          value: topMoneyball.value,
+          deltaText: topMoneyball.deltaText,
+        });
+      } else {
+        moneyballByPlayerKey.set(pk, {
+          label: "Champ Pool",
+          value: `${comb.uniqueChamps} champs`,
+          deltaText: `${comb.games} games`,
+        });
+      }
+    }
+
+    // 7. Greedy Uniqueness-Aware Superlative Assignment for Players
+    const assignedSuperlative = new Map<string, RunbackSuperlative>();
+    const usedInTeam = new Map<string, Set<string>>();
+    const usedInDiv = new Map<string, number>();
+
+    const remainingPlayers = new Set(qualifiedWorking.map((w) => w.base.playerKey));
+    while (remainingPlayers.size > 0) {
+      let bestPick: { cand: ScoredSuperlative; adjScore: number } | null = null;
+      for (const c of allPlayerCandidates) {
+        if (!remainingPlayers.has(c.playerKey)) continue;
+        let penalty = 0;
+        if (!c.exemptRepeat) {
+          if (c.teamId && usedInTeam.get(c.teamId)?.has(c.superlative.id)) {
+            penalty += 1.5;
+          }
+          const divCount = usedInDiv.get(c.superlative.id) ?? 0;
+          if (divCount > 0) penalty += 0.75 * divCount;
+        }
+        const adjScore = c.score - penalty;
+        if (!bestPick || adjScore > bestPick.adjScore) {
+          bestPick = { cand: c, adjScore };
+        }
+      }
+      if (!bestPick || bestPick.adjScore < 0.2) break;
+      const { cand } = bestPick;
+      assignedSuperlative.set(cand.playerKey, cand.superlative);
+      remainingPlayers.delete(cand.playerKey);
+      if (cand.teamId) {
+        const set = usedInTeam.get(cand.teamId) ?? new Set<string>();
+        set.add(cand.superlative.id);
+        usedInTeam.set(cand.teamId, set);
+      }
+      usedInDiv.set(cand.superlative.id, (usedInDiv.get(cand.superlative.id) ?? 0) + 1);
+    }
+
+    // Fallback: Consistency is Key
+    for (const pk of remainingPlayers) {
+      const comb = derivedCombByKey.get(pk)!;
+      assignedSuperlative.set(pk, {
+        id: "consistency_is_key",
+        title: "Consistency is Key",
+        proof: `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${comb.games} games`,
+        iconKey: "award",
+        category: "fallback",
+      });
+    }
+
+    // 8. Build Final PlayerRunbackCardData objects
+    const buildPlayerCard = (
+      w: WorkingPlayer,
+      idx: number,
+      total: number
+    ): PlayerRunbackCardData => {
+      const pk = w.base.playerKey;
+      const combPlayer = combinedByKey.get(pk) ?? w.applicable;
+      const comb = derivedCombByKey.get(pk) ?? computeDerivedMetrics(combPlayer);
+      const ed = getTeamEdition(w.base.teamId);
+      const rankInfo = roleRankMap.get(pk) ?? { rank: 1, total: 1 };
+      const isRegAP = regAllProByRole.get(w.base.role) === pk;
+      const isPoAP = poAllProByRole.get(w.base.role) === pk;
+      const isAllPro: "regular" | "playoffs" | "both" | null =
+        isRegAP && isPoAP ? "both" : isRegAP ? "regular" : isPoAP ? "playoffs" : null;
+
+      // 3 Core stats (Role-optimal 3rd slot)
+      const thirdStat: RunbackStatTile =
+        w.base.role === "support"
+          ? {
+              label: "Vision / Min",
+              value: comb.visionPerMin.toFixed(2),
+              subtext: comb.hasControlWardsData
+                ? `${comb.controlWardsPerGame.toFixed(1)} pinks/g`
+                : undefined,
+            }
+          : w.base.role === "jungle"
+          ? {
+              label: "Obj. DPM",
+              value: `${Math.round(comb.objectiveDpm)}`,
+              subtext: `${comb.visionPerMin.toFixed(1)} vis/m`,
+            }
+          : w.base.role === "top"
+          ? comb.avgGoldDiff15 !== null
+            ? {
+                label: "Avg GD@15",
+                value: formatSignedInt(comb.avgGoldDiff15),
+                subtext: `${comb.csPerMin.toFixed(1)} CS/m`,
+              }
+            : {
+                label: "CS / Min",
+                value: comb.csPerMin.toFixed(1),
+                subtext: `${Math.round(comb.dpm)} DPM`,
+              }
+          : {
+              label: "DPM",
+              value: `${Math.round(comb.dpm)}`,
+              subtext: `${Math.round(comb.damageSharePct)}% dmg`,
+            };
+
+      const coreStats: RunbackStatTile[] = [
+        {
+          label: "KDA",
+          value: comb.kda.toFixed(1),
+          subtext: `${combPlayer.killsPerGame.toFixed(1)}/${combPlayer.deathsPerGame.toFixed(1)}/${combPlayer.assistsPerGame.toFixed(1)}`,
+        },
+        {
+          label: "Kill Part.",
+          value: `${Math.round(comb.kpPct)}%`,
+          subtext: `${comb.games} games`,
+        },
+        thirdStat,
+      ];
+
+      // Resolve #1 and #2 signature champions using the same All-Pro priority pick logic
+      const leagueChamps = combPlayer.topChampions.map((c) => ({
+        name: c.name,
+        games: c.games,
+        wins: c.wins,
+      }));
+      const prioRanks = getPriorityPickRanks(
+        leagueChamps,
+        combPlayer.masteryTop4,
+        "league"
+      );
+      const sigOrdered = sortLeagueChampionsBySignature(leagueChamps, {
+        masteryTop4: combPlayer.masteryTop4,
+        role: w.base.role,
+      });
+      const rankedChamps = [...sigOrdered].sort((a, b) => {
+        const rA = prioRanks.get(a.name) ?? 999;
+        const rB = prioRanks.get(b.name) ?? 999;
+        if (rA !== rB) return rA - rB;
+        return 0;
+      });
+      const firstChamp = rankedChamps[0] ?? {
+        name: comb.topChampName,
+        games: comb.topChampGames,
+        wins: comb.topChampWins,
+      };
+      const secondChamp = rankedChamps[1] ?? null;
+
+      const primarySup: RunbackSuperlative = assignedSuperlative.get(pk) ?? {
+        id: "consistency_is_key",
+        title: "Consistency is Key",
+        proof: `${comb.kda.toFixed(1)} KDA across ${comb.games} games`,
+        iconKey: "award",
+        category: "fallback",
+      };
+
+      const bestGame = pickBestGame(combPlayer, seriesMetaByGameId);
+
+      // Collect up to 3 distinct secondary season superlatives (Pop-Off renders in the bottom italic slot)
+      const seenSupIds = new Set<string>([primarySup.id]);
+      const secondarySuperlatives: RunbackSuperlative[] = [];
+      const playerCandsSorted = allPlayerCandidates
+        .filter((c) => c.playerKey === pk && c.score >= 0.45)
+        .sort((a, b) => b.score - a.score);
+      for (const cand of playerCandsSorted) {
+        if (seenSupIds.has(cand.superlative.id)) continue;
+        seenSupIds.add(cand.superlative.id);
+        secondarySuperlatives.push(cand.superlative);
+        if (secondarySuperlatives.length >= 3) break;
+      }
+
+      return {
+        playerKey: pk,
+        displayName: w.base.displayName,
+        riotId: w.base.riotId,
+        role: w.base.role,
+        teamId: w.base.teamId,
+        teamName: w.base.teamName,
+        teamLogoUrl: w.base.teamLogoUrl,
+        divisionId: div.id,
+        divisionName: div.name,
+        divisionLogoUrl: div.logo_url ?? null,
+        divisionThemeKey: div.theme_key,
+        leagueName,
+        leagueLogoUrl,
+        seasonName,
+        seasonSlug,
+        cardNumber: idx + 1,
+        divisionCardTotal: total,
+        edition: ed.edition,
+        editionLabel: ed.playerLabel,
+        isAllPro,
+        scope: w.scope,
+        scopeLabel:
+          w.scope === "regular_and_playoffs" ? "Regular + Playoffs" : "Regular Season",
+        playedRounds: w.playedRounds,
+        totalApplicableRounds: w.totalApplicableRounds,
+        qualified: w.qualified,
+        games: comb.games,
+        wins: comb.wins,
+        losses: Math.max(0, comb.games - comb.wins),
+        winRate: comb.games > 0 ? (comb.wins / comb.games) * 100 : 0,
+        roleRating: combPlayer.leagueRating,
+        roleRank: rankInfo.rank,
+        roleTotal: rankInfo.total,
+        ...(() => {
+          const regEntry = regRoleRankMap.get(pk);
+          const poEntry = poRoleRankMap.get(pk);
+          if (regEntry && poEntry) {
+            if (poEntry.rank < regEntry.rank) {
+              return {
+                bestRoleRank: poEntry.rank,
+                bestRoleRating: poEntry.rating,
+                bestRoleStage: "playoffs" as const,
+              };
+            }
+            if (regEntry.rank < poEntry.rank) {
+              return {
+                bestRoleRank: regEntry.rank,
+                bestRoleRating: regEntry.rating,
+                bestRoleStage: "regular" as const,
+              };
+            }
+            return {
+              bestRoleRank: regEntry.rank,
+              bestRoleRating: Math.max(regEntry.rating, poEntry.rating),
+              bestRoleStage: "both" as const,
+            };
+          }
+          if (regEntry) {
+            return {
+              bestRoleRank: regEntry.rank,
+              bestRoleRating: regEntry.rating,
+              bestRoleStage: "regular" as const,
+            };
+          }
+          if (poEntry) {
+            return {
+              bestRoleRank: poEntry.rank,
+              bestRoleRating: poEntry.rating,
+              bestRoleStage: "playoffs" as const,
+            };
+          }
+          return {
+            bestRoleRank: rankInfo.rank,
+            bestRoleRating: combPlayer.leagueRating,
+            bestRoleStage: "combined" as const,
+          };
+        })(),
+        signatureChampion: {
+          name: firstChamp.name,
+          games: firstChamp.games,
+          wins: firstChamp.wins,
+          winRate:
+            firstChamp.games > 0 ? (firstChamp.wins / firstChamp.games) * 100 : 0,
+        },
+        secondarySignatureChampion: secondChamp
+          ? {
+              name: secondChamp.name,
+              games: secondChamp.games,
+              wins: secondChamp.wins,
+              winRate:
+                secondChamp.games > 0
+                  ? (secondChamp.wins / secondChamp.games) * 100
+                  : 0,
+            }
+          : null,
+        superlative: primarySup,
+        secondarySuperlatives,
+        coreStats,
+        moneyballStat: moneyballByPlayerKey.get(pk) ?? {
+          label: "Champ Pool",
+          value: `${comb.uniqueChamps} champs`,
+          deltaText: `${comb.games} games`,
+        },
+        bestGame,
+      };
+    };
+
+    const sortedQualified = [...qualifiedWorking].sort((a, b) => {
+      const rA = combinedByKey.get(a.base.playerKey)?.leagueRating ?? 0;
+      const rB = combinedByKey.get(b.base.playerKey)?.leagueRating ?? 0;
+      return rB - rA;
+    });
+    const playerCards = sortedQualified.map((w, i) =>
+      buildPlayerCard(w, i, sortedQualified.length)
+    );
+    const ineligibleCards = ineligibleWorking.map((w, i) =>
+      buildPlayerCard(w, i, sortedQualified.length)
+    );
+
+    // 9. Build Division Season Records (Longest Game, Fastest Win, Bloodiest Brawl, Season Totals)
+    const divTeamNamesLower = new Set(divTeamsRaw.map((t) => t.teamName.toLowerCase()));
+    const divSeries = allSeries.filter(
+      (s) =>
+        divTeamNamesLower.has(s.teamA.toLowerCase()) ||
+        divTeamNamesLower.has(s.teamB.toLowerCase())
+    );
+
+    let longestGame: DivisionSeasonRecords["longestGame"] = null;
+    let fastestWin: DivisionSeasonRecords["fastestWin"] = null;
+    let bloodiestBrawl: DivisionSeasonRecords["bloodiestBrawl"] = null;
+    let totalGames = 0;
+    let totalDragons = 0;
+    let totalBarons = 0;
+
+    for (const s of divSeries) {
+      for (const g of s.games) {
+        if (g.gameDuration <= 0) continue;
+        totalGames += 1;
+        const gDragons = (g.blueDragons ?? 0) + (g.redDragons ?? 0);
+        const gBarons = (g.blueBarons ?? 0) + (g.redBarons ?? 0);
+        totalDragons += gDragons;
+        totalBarons += gBarons;
+
+        if (!longestGame || g.gameDuration > longestGame.durationSec) {
+          longestGame = {
+            durationSec: g.gameDuration,
+            durationText: formatClock(g.gameDuration),
+            teamA: g.blueTeam,
+            teamB: g.redTeam,
+            roundLabel: g.roundLabel || s.roundLabel,
+            seriesKey: s.seriesKey,
+            dragons: gDragons,
+            barons: gBarons,
+          };
+        }
+        if (
+          g.winnerTeam &&
+          (!fastestWin || g.gameDuration < fastestWin.durationSec)
+        ) {
+          const loser =
+            g.winnerTeam.toLowerCase() === g.blueTeam.toLowerCase()
+              ? g.redTeam
+              : g.blueTeam;
+          fastestWin = {
+            durationSec: g.gameDuration,
+            durationText: formatClock(g.gameDuration),
+            winner: g.winnerTeam,
+            loser,
+            roundLabel: g.roundLabel || s.roundLabel,
+            seriesKey: s.seriesKey,
+          };
+        }
+        const combinedKills = (g.blueKills ?? 0) + (g.redKills ?? 0);
+        if (!bloodiestBrawl || combinedKills > bloodiestBrawl.totalKills) {
+          bloodiestBrawl = {
+            totalKills: combinedKills,
+            teamA: g.blueTeam,
+            teamB: g.redTeam,
+            scoreline: `${g.blueKills}-${g.redKills}`,
+            roundLabel: g.roundLabel || s.roundLabel,
+            seriesKey: s.seriesKey,
+          };
+        }
+      }
+    }
+
+    let totalPentakills = 0;
+    let totalSteals = 0;
+    let dFlashGames = 0;
+    let dFlashWins = 0;
+    let fFlashGames = 0;
+    let fFlashWins = 0;
+    for (const p of divPlayersRaw) {
+      for (const m of p.matches) {
+        totalPentakills += m.pentaKills ?? 0;
+        totalSteals += m.objectivesStolen ?? 0;
+        if (m.flashKey === "D") {
+          dFlashGames += 1;
+          if (m.win) dFlashWins += 1;
+        } else if (m.flashKey === "F") {
+          fFlashGames += 1;
+          if (m.win) fFlashWins += 1;
+        }
+      }
+    }
+    const flashSampleGames = dFlashGames + fFlashGames;
+
+    const records: DivisionSeasonRecords = {
+      longestGame,
+      fastestWin,
+      bloodiestBrawl,
+      seasonTotals: {
+        totalGames,
+        totalDragons,
+        totalBarons,
+        totalPentakills,
+        totalSteals,
+        dFlashWinRate: dFlashGames >= 10 ? (dFlashWins / dFlashGames) * 100 : null,
+        fFlashWinRate: fFlashGames >= 10 ? (fFlashWins / fFlashGames) * 100 : null,
+        flashSampleGames,
+      },
+    };
+
+    // 10. Build Team Runback Cards (Scale-Invariant Team Superlatives vs Division Teams)
+    interface TeamMetrics {
+      team: AggregatedTeamStats;
+      scope: "regular_only" | "regular_and_playoffs";
+      games: number;
+      wins: number;
+      seriesWins: number;
+      seriesLosses: number;
+      winRate: number;
+      teamKda: number;
+      avgGameMin: number;
+      avgWinMin: number | null;
+      lateGames: number;
+      lateWins: number;
+      longestWinSec: number;
+      killsPerMin: number;
+      avgTeamGd15: number | null;
+      uniqueChamps: number;
+      objectivesPerGame: number;
+      dragonsPerGame: number;
+      baronsPerGame: number;
+      visionPerMin: number;
+      turretDpm: number;
+      blueGames: number;
+      blueWins: number;
+      redGames: number;
+      redWins: number;
+      cleanSweeps: number;
+      topChampions: { name: string; games: number; wins: number }[];
+      signatureGame: TeamRunbackSignatureGame | null;
+    }
+
+    const teamMetricsList: TeamMetrics[] = [];
+    for (const t of divTeamsRaw) {
+      const hasPO = Boolean(teamHasPlayoffs.get(t.teamId));
+      const scope: "regular_only" | "regular_and_playoffs" = hasPO
+        ? "regular_and_playoffs"
+        : "regular_only";
+      const allPlayerMatches = (teamMatchesById.get(t.teamId) ?? []).filter(
+        (m) => hasPO || !isMatchPlayoff(m)
+      );
+      if (allPlayerMatches.length === 0) continue;
+
+      const byGame = new Map<string, CompactRiotMatch[]>();
+      for (const m of allPlayerMatches) {
+        const gid = m.matchId.replace(/^SCDL_/i, "");
+        const arr = byGame.get(gid) ?? [];
+        arr.push(m);
+        byGame.set(gid, arr);
+      }
+
+      const distinctGameIds = [...byGame.keys()];
+      const games = distinctGameIds.length;
+      let wins = 0;
+      let totalSec = 0;
+      let winSec = 0;
+      let lateGames = 0;
+      let lateWins = 0;
+      let longestWinSec = 0;
+      let combinedKillsSum = 0;
+      let gd15Sum = 0;
+      let gd15Games = 0;
+      let dragonsSum = 0;
+      let baronsSum = 0;
+      let visionSum = 0;
+      let turretDmgSum = 0;
+      let blueGames = 0;
+      let blueWins = 0;
+      let redGames = 0;
+      let redWins = 0;
+      let totalKills = 0;
+      let totalDeaths = 0;
+      let totalAssists = 0;
+
+      const champMap = new Map<string, { games: number; wins: number }>();
+      const seriesBuckets = new Map<string, { w: number; l: number }>();
+
+      let bestTeamWin: {
+        score: number;
+        sig: TeamRunbackSignatureGame;
+      } | null = null;
+
+      for (const gid of distinctGameIds) {
+        const rows = byGame.get(gid)!;
+        const sample = rows[0];
+        const sMeta = seriesMetaByGameId.get(gid);
+        const isWin = sample.win;
+        const dur = sample.gameDuration;
+        if (isWin) {
+          wins += 1;
+          winSec += dur;
+          if (dur > longestWinSec) longestWinSec = dur;
+        }
+        totalSec += dur;
+        if (dur >= 35 * 60) {
+          lateGames += 1;
+          if (isWin) lateWins += 1;
+        }
+        const isBlue = sample.teamId === 100;
+        if (isBlue) {
+          blueGames += 1;
+          if (isWin) blueWins += 1;
+        } else {
+          redGames += 1;
+          if (isWin) redWins += 1;
+        }
+
+        const sKey = sample.matchLabel?.trim() || gid;
+        const sb = seriesBuckets.get(sKey) ?? { w: 0, l: 0 };
+        if (isWin) sb.w += 1;
+        else sb.l += 1;
+        seriesBuckets.set(sKey, sb);
+
+        let gameGd15 = 0;
+        let hasGd15 = false;
+        for (const r of rows) {
+          totalKills += r.kills;
+          totalDeaths += r.deaths;
+          totalAssists += r.assists;
+          visionSum += r.visionScore;
+          turretDmgSum += r.damageDealtToTurrets ?? 0;
+          if (typeof r.goldDiff15 === "number" && Number.isFinite(r.goldDiff15)) {
+            gameGd15 += r.goldDiff15;
+            hasGd15 = true;
+          }
+          const c = champMap.get(r.championName) ?? { games: 0, wins: 0 };
+          c.games += 1;
+          if (r.win) c.wins += 1;
+          champMap.set(r.championName, c);
+        }
+        if (hasGd15) {
+          gd15Sum += gameGd15;
+          gd15Games += 1;
+        }
+
+        const gBlueKills = sMeta?.blueKills ?? (isBlue ? sample.teamKills : 0);
+        const gRedKills = sMeta?.redKills ?? (!isBlue ? sample.teamKills : 0);
+        combinedKillsSum += gBlueKills + gRedKills;
+        if (sMeta) {
+          dragonsSum += isBlue ? sMeta.blueDragons : sMeta.redDragons;
+          baronsSum += isBlue ? sMeta.blueBarons : sMeta.redBarons;
+        }
+
+        if (isWin && sMeta) {
+          const opp = isBlue ? sMeta.redTeam : sMeta.blueTeam;
+          const myK = isBlue ? sMeta.blueKills : sMeta.redKills;
+          const oppK = isBlue ? sMeta.redKills : sMeta.blueKills;
+          const isFinals =
+            /\bfinal/i.test(sMeta.roundLabel) && !/semi/i.test(sMeta.roundLabel);
+          const isFastest = fastestWin && dur <= fastestWin.durationSec;
+          const isLongest = longestGame && dur >= longestGame.durationSec;
+          const isBloodiest =
+            bloodiestBrawl && gBlueKills + gRedKills >= bloodiestBrawl.totalKills;
+
+          let winScore = (myK - oppK) + (isFinals ? 100 : 0);
+          let tag = "Decisive Win";
+          if (isFinals) {
+            tag = "Finals Victory";
+          } else if (isFastest) {
+            winScore += 45;
+            tag = "Division Fastest Win";
+          } else if (isLongest) {
+            winScore += 40;
+            tag = "Marathon Win";
+          } else if (isBloodiest) {
+            winScore += 35;
+            tag = "Bloodiest Brawl Win";
+          } else if (dur <= 24 * 60) {
+            winScore += 20;
+            tag = "Speedrun Win";
+          } else if (dur >= 38 * 60) {
+            winScore += 18;
+            tag = "Late Game Thriller";
+          }
+
+          if (!bestTeamWin || winScore > bestTeamWin.score) {
+            bestTeamWin = {
+              score: winScore,
+              sig: {
+                seriesKey: sMeta.seriesKey,
+                roundLabel: sMeta.roundLabel,
+                opponentTeam: opp,
+                scoreline: `${myK}-${oppK} Kills`,
+                durationText: formatClock(dur),
+                tag,
+              },
+            };
+          }
+        }
+      }
+
+      let seriesWins = 0;
+      let seriesLosses = 0;
+      let cleanSweeps = 0;
+      for (const sb of seriesBuckets.values()) {
+        if (sb.w > sb.l) {
+          seriesWins += 1;
+          if (sb.w >= 2 && sb.l === 0) cleanSweeps += 1;
+        } else if (sb.l > sb.w) {
+          seriesLosses += 1;
+        }
+      }
+
+      const totalMinutes = Math.max(1, totalSec / 60);
+      teamMetricsList.push({
+        team: t,
+        scope,
+        games,
+        wins,
+        seriesWins,
+        seriesLosses,
+        winRate: games > 0 ? (wins / games) * 100 : 0,
+        teamKda:
+          totalDeaths > 0
+            ? (totalKills + totalAssists) / totalDeaths
+            : totalKills + totalAssists,
+        avgGameMin: games > 0 ? totalMinutes / games : 0,
+        avgWinMin: wins > 0 ? winSec / 60 / wins : null,
+        lateGames,
+        lateWins,
+        longestWinSec,
+        killsPerMin: combinedKillsSum / totalMinutes,
+        avgTeamGd15: gd15Games > 0 ? gd15Sum / gd15Games : null,
+        uniqueChamps: champMap.size,
+        objectivesPerGame: games > 0 ? (dragonsSum + baronsSum) / games : 0,
+        dragonsPerGame: games > 0 ? dragonsSum / games : 0,
+        baronsPerGame: games > 0 ? baronsSum / games : 0,
+        visionPerMin: visionSum / totalMinutes,
+        turretDpm: turretDmgSum / totalMinutes,
+        blueGames,
+        blueWins,
+        redGames,
+        redWins,
+        cleanSweeps,
+        topChampions: [...champMap.entries()]
+          .map(([name, val]) => ({ name, ...val }))
+          .sort((a, b) => b.games - a.games || b.wins - a.wins)
+          .slice(0, 5),
+        signatureGame: bestTeamWin?.sig ?? null,
+      });
+    }
+
+    // Team superlative z-scores
+    const teamStatDist = (getter: (tm: TeamMetrics) => number | null) =>
+      computeMeanStd(
+        teamMetricsList
+          .map(getter)
+          .filter((v): v is number => v !== null && Number.isFinite(v))
+      );
+
+    const distWinMin = teamStatDist((tm) => tm.avgWinMin);
+    const distGameMin = teamStatDist((tm) => tm.avgGameMin);
+    const distKillsMin = teamStatDist((tm) => tm.killsPerMin);
+    const distGd15 = teamStatDist((tm) => tm.avgTeamGd15);
+    const distChamps = teamStatDist((tm) => tm.uniqueChamps);
+    const distObj = teamStatDist((tm) => tm.objectivesPerGame);
+    const distVis = teamStatDist((tm) => tm.visionPerMin);
+    const distTur = teamStatDist((tm) => tm.turretDpm);
+
+    interface ScoredTeamSup {
+      teamId: string;
+      superlative: RunbackSuperlative;
+      score: number;
+    }
+    const teamCandidates: ScoredTeamSup[] = [];
+    const teamMoneyballMap = new Map<string, RunbackMoneyballStat>();
+
+    for (const tm of teamMetricsList) {
+      const tid = tm.team.teamId;
+      const mbCands: { label: string; value: string; deltaText: string; z: number }[] = [];
+
+      if (tm.avgWinMin !== null && tm.wins >= 2) {
+        const z = zScore(tm.avgWinMin, distWinMin.mean, distWinMin.std, true);
+        if (z > 0.35) {
+          const fasterSec = Math.round((distWinMin.mean - tm.avgWinMin) * 60);
+          teamCandidates.push({
+            teamId: tid,
+            superlative: {
+              id: "speedrunners",
+              title: "Speedrunners",
+              proof: `Avg win ${formatClock(tm.avgWinMin * 60)} (${formatClock(Math.max(0, fasterSec))} faster than division avg)`,
+              iconKey: "zap",
+              category: "pace",
+            },
+            score: z,
+          });
+        }
+      }
+
+      if (tm.lateGames >= 2 && tm.lateWins / tm.lateGames >= 0.6) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "play_slow",
+            title: "Play Slow, We Scale",
+            proof: `${tm.lateWins}-${tm.lateGames - tm.lateWins} in 35+ min games (longest win ${formatClock(tm.longestWinSec)})`,
+            iconKey: "clock",
+            category: "pace",
+          },
+          score: 0.9 + (tm.lateWins / tm.lateGames),
+        });
+      }
+
+      const zKills = zScore(tm.killsPerMin, distKillsMin.mean, distKillsMin.std);
+      if (zKills > 0.35) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "clown_fiesta",
+            title: "Clown Fiesta",
+            proof: `${tm.killsPerMin.toFixed(2)} combined kills/min (${formatDeltaPct(tm.killsPerMin, distKillsMin.mean)})`,
+            iconKey: "flame",
+            category: "action",
+          },
+          score: zKills,
+        });
+        mbCands.push({
+          label: "Kills / Min",
+          value: tm.killsPerMin.toFixed(2),
+          deltaText: formatDeltaPct(tm.killsPerMin, distKillsMin.mean),
+          z: zKills,
+        });
+      }
+
+      if (tm.avgTeamGd15 !== null && tm.avgTeamGd15 > 500) {
+        const zGd = zScore(tm.avgTeamGd15, distGd15.mean, distGd15.std);
+        if (zGd > 0.35) {
+          teamCandidates.push({
+            teamId: tid,
+            superlative: {
+              id: "lane_diff",
+              title: "Lane Diffs",
+              proof: `${formatSignedInt(tm.avgTeamGd15)} avg team GD@15`,
+              iconKey: "trending_up",
+              category: "early",
+            },
+            score: zGd,
+          });
+          mbCands.push({
+            label: "Team GD@15",
+            value: formatSignedInt(tm.avgTeamGd15),
+            deltaText: `${formatSignedInt(tm.avgTeamGd15 - distGd15.mean)} vs avg`,
+            z: zGd,
+          });
+        }
+      }
+
+      const zChamps = zScore(tm.uniqueChamps, distChamps.mean, distChamps.std);
+      if (zChamps > 0.35) {
+        const delta = Math.round(tm.uniqueChamps - distChamps.mean);
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "fearless_freddy",
+            title: "Fearless Freddies",
+            proof: `${tm.uniqueChamps} unique champions played (+${delta} vs avg)`,
+            iconKey: "users",
+            category: "draft",
+          },
+          score: zChamps,
+        });
+        mbCands.push({
+          label: "Champ Pool",
+          value: `${tm.uniqueChamps} champs`,
+          deltaText: `+${delta} vs avg`,
+          z: zChamps,
+        });
+      }
+
+      const zObj = zScore(tm.objectivesPerGame, distObj.mean, distObj.std);
+      if (tm.objectivesPerGame > 0 && zObj > 0.35) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "object_oriented",
+            title: "Object Oriented",
+            proof: `${tm.dragonsPerGame.toFixed(1)} dragons & ${tm.baronsPerGame.toFixed(1)} barons per game`,
+            iconKey: "flame",
+            category: "objectives",
+          },
+          score: zObj,
+        });
+        mbCands.push({
+          label: "Dragons / g",
+          value: tm.dragonsPerGame.toFixed(1),
+          deltaText: formatDeltaPct(tm.objectivesPerGame, distObj.mean),
+          z: zObj,
+        });
+      }
+
+      const zVis = zScore(tm.visionPerMin, distVis.mean, distVis.std);
+      if (zVis > 0.35) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "all_seeing",
+            title: "All-Seeing",
+            proof: `${tm.visionPerMin.toFixed(1)} team vision/min (${formatDeltaPct(tm.visionPerMin, distVis.mean)})`,
+            iconKey: "eye",
+            category: "vision",
+          },
+          score: zVis,
+        });
+        mbCands.push({
+          label: "Team Vis/m",
+          value: tm.visionPerMin.toFixed(1),
+          deltaText: formatDeltaPct(tm.visionPerMin, distVis.mean),
+          z: zVis,
+        });
+      }
+
+      const zTur = zScore(tm.turretDpm, distTur.mean, distTur.std);
+      if (zTur > 0.35) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "tower_topplers",
+            title: "Tower Topplers",
+            proof: `${Math.round(tm.turretDpm)} team turret DPM (${formatDeltaPct(tm.turretDpm, distTur.mean)})`,
+            iconKey: "tower",
+            category: "siege",
+          },
+          score: zTur,
+        });
+        mbCands.push({
+          label: "Turret DPM",
+          value: `${Math.round(tm.turretDpm)}`,
+          deltaText: formatDeltaPct(tm.turretDpm, distTur.mean),
+          z: zTur,
+        });
+      }
+
+      // Blue / Red Side Specialists (Team-only!)
+      const blueWr = tm.blueGames >= 3 ? (tm.blueWins / tm.blueGames) * 100 : 0;
+      const redWr = tm.redGames >= 3 ? (tm.redWins / tm.redGames) * 100 : 0;
+      if (blueWr >= 75 && blueWr >= redWr + 15) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "blue_side_specialist",
+            title: "Blue Side Specialists",
+            proof: `${Math.round(blueWr)}% WR on Blue side (${tm.blueWins}-${tm.blueGames - tm.blueWins})`,
+            iconKey: "arrow_left",
+            category: "side",
+          },
+          score: 1.0 + (blueWr - 65) / 25,
+        });
+      } else if (redWr >= 75 && redWr >= blueWr + 15) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "red_side_specialist",
+            title: "Red Side Specialists",
+            proof: `${Math.round(redWr)}% WR on Red side (${tm.redWins}-${tm.redGames - tm.redWins})`,
+            iconKey: "arrow_right",
+            category: "side",
+          },
+          score: 1.0 + (redWr - 65) / 25,
+        });
+      }
+
+      if (tm.cleanSweeps >= 2) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "flawless_victory",
+            title: "Flawless Victory",
+            proof: `${tm.cleanSweeps} clean series sweeps`,
+            iconKey: "trophy",
+            category: "dominance",
+          },
+          score: 0.9 + tm.cleanSweeps * 0.25,
+        });
+      }
+
+      mbCands.sort((a, b) => b.z - a.z);
+      teamMoneyballMap.set(
+        tid,
+        mbCands[0]
+          ? {
+              label: mbCands[0].label,
+              value: mbCands[0].value,
+              deltaText: mbCands[0].deltaText,
+            }
+          : {
+              label: "Champ Pool",
+              value: `${tm.uniqueChamps} champs`,
+              deltaText: `${tm.games} games`,
+            }
+      );
+    }
+
+    // Greedy uniqueness-aware assignment for Teams
+    const assignedTeamSup = new Map<string, RunbackSuperlative>();
+    const usedTeamSupIds = new Map<string, number>();
+    const remainingTeams = new Set(teamMetricsList.map((tm) => tm.team.teamId));
+
+    while (remainingTeams.size > 0) {
+      let bestPick: { cand: ScoredTeamSup; adj: number } | null = null;
+      for (const c of teamCandidates) {
+        if (!remainingTeams.has(c.teamId)) continue;
+        const usedCount = usedTeamSupIds.get(c.superlative.id) ?? 0;
+        const adj = c.score - usedCount * 1.25;
+        if (!bestPick || adj > bestPick.adj) bestPick = { cand: c, adj };
+      }
+      if (!bestPick || bestPick.adj < 0.2) break;
+      assignedTeamSup.set(bestPick.cand.teamId, bestPick.cand.superlative);
+      remainingTeams.delete(bestPick.cand.teamId);
+      usedTeamSupIds.set(
+        bestPick.cand.superlative.id,
+        (usedTeamSupIds.get(bestPick.cand.superlative.id) ?? 0) + 1
+      );
+    }
+
+    const sortedTeamsStandings = sortTeamsForStandings(divTeamsRaw, div.id);
+    const seedByTeamId = new Map<string, number>();
+    sortedTeamsStandings.forEach((t, i) => seedByTeamId.set(t.teamId, t.seed ?? i + 1));
+
+    const teamCards: TeamRunbackCardData[] = teamMetricsList
+      .map((tm) => {
+        const tid = tm.team.teamId;
+        const ed = getTeamEdition(tid);
+        const seed = seedByTeamId.get(tid) ?? null;
+        const formatOrdinal = (n: number): string => {
+          const mod100 = n % 100;
+          if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+          const mod10 = n % 10;
+          if (mod10 === 1) return `${n}st`;
+          if (mod10 === 2) return `${n}nd`;
+          if (mod10 === 3) return `${n}rd`;
+          return `${n}th`;
+        };
+        const teamNameLower = tm.team.teamName.toLowerCase();
+        const teamPlayoffRounds = divPlayoffSeries
+          .filter(
+            (ps) =>
+              ps.teamAId === tid ||
+              ps.teamBId === tid ||
+              ps.teamAName.toLowerCase() === teamNameLower ||
+              ps.teamBName.toLowerCase() === teamNameLower
+          )
+          .sort((a, b) => (b.roundOrder ?? 0) - (a.roundOrder ?? 0));
+        const lastPlayoffRound = teamPlayoffRounds[0]?.roundLabel?.trim() || null;
+
+        const placementLine =
+          ed.edition === "champion"
+            ? isRegularOnly
+              ? "1st Place"
+              : "Champions"
+            : ed.edition === "runner_up"
+            ? isRegularOnly
+              ? "2nd Place"
+              : "Finalist"
+            : lastPlayoffRound
+            ? lastPlayoffRound
+            : seed !== null
+            ? `${formatOrdinal(seed)} Place`
+            : div.name;
+
+        const finalPlacementLabel =
+          ed.edition === "champion"
+            ? isRegularOnly
+              ? "#1 Finish"
+              : "Finals Winner"
+            : ed.edition === "runner_up"
+            ? isRegularOnly
+              ? "#2 Finish"
+              : "Finals Runner-Up"
+            : seed !== null
+            ? `#${seed} Seed`
+            : div.name;
+
+        const rosterCards = [...playerCards, ...ineligibleCards]
+          .filter((p) => p.teamId === tid)
+          .sort(
+            (a, b) =>
+              (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) ||
+              b.games - a.games
+          );
+        const starters: TeamRunbackStarter[] = rosterCards.slice(0, 5).map((p) => ({
+          playerKey: p.playerKey,
+          displayName: p.displayName,
+          role: p.role,
+          qualified: p.qualified,
+          signatureChampionName: p.signatureChampion?.name ?? null,
+        }));
+
+        const gameMinDeltaSec = Math.round((tm.avgGameMin - distGameMin.mean) * 60);
+        const gameMinDeltaText =
+          Math.abs(gameMinDeltaSec) < 15
+            ? "league avg"
+            : gameMinDeltaSec < 0
+            ? `${formatClock(Math.abs(gameMinDeltaSec))} faster`
+            : `${formatClock(gameMinDeltaSec)} longer`;
+
+        const primaryTeamSup: RunbackSuperlative = assignedTeamSup.get(tid) ?? {
+          id: "making_the_dream_work",
+          title: "Making the Dream Work",
+          proof: `${tm.teamKda.toFixed(1)} team KDA • ${Math.round(tm.winRate)}% WR across ${tm.games} games`,
+          iconKey: "users",
+          category: "fallback",
+        };
+        const seenTeamSupIds = new Set<string>([primaryTeamSup.id]);
+        const secondaryTeamSups: RunbackSuperlative[] = [];
+        const teamCandsSorted = teamCandidates
+          .filter((c) => c.teamId === tid && c.score >= 0.35)
+          .sort((a, b) => b.score - a.score);
+        for (const cand of teamCandsSorted) {
+          if (seenTeamSupIds.has(cand.superlative.id)) continue;
+          seenTeamSupIds.add(cand.superlative.id);
+          secondaryTeamSups.push(cand.superlative);
+          if (secondaryTeamSups.length >= 3) break;
+        }
+
+        return {
+          teamId: tid,
+          teamName: tm.team.teamName,
+          logoUrl: tm.team.logoUrl,
+          divisionId: div.id,
+          divisionName: div.name,
+          divisionLogoUrl: div.logo_url ?? null,
+          divisionThemeKey: div.theme_key,
+          leagueName,
+          leagueLogoUrl,
+          seasonName,
+          seasonSlug,
+          seed,
+          finalPlacementLabel,
+          placementLine,
+          edition: ed.edition,
+          editionLabel: ed.teamLabel,
+          scope: tm.scope,
+          scopeLabel:
+            tm.scope === "regular_and_playoffs"
+              ? "Regular + Playoffs"
+              : "Regular Season",
+          seriesWins: tm.seriesWins,
+          seriesLosses: tm.seriesLosses,
+          games: tm.games,
+          wins: tm.wins,
+          losses: Math.max(0, tm.games - tm.wins),
+          winRate: tm.winRate,
+          avgGameMinutes: tm.avgGameMin,
+          teamKda: tm.teamKda,
+          starters,
+          topChampions: tm.topChampions,
+          superlative: primaryTeamSup,
+          secondarySuperlatives: secondaryTeamSups,
+          coreStats: [
+            {
+              label: "Win Rate",
+              value: `${Math.round(tm.winRate)}%`,
+              subtext: `${tm.games} games`,
+            },
+            {
+              label: "Team KDA",
+              value: tm.teamKda.toFixed(1),
+              subtext: `${tm.seriesWins}-${tm.seriesLosses} series`,
+            },
+            {
+              label: "Avg Game",
+              value: formatClock(tm.avgGameMin * 60),
+              subtext: gameMinDeltaText,
+            },
+          ],
+          moneyballStat: teamMoneyballMap.get(tid) ?? {
+            label: "Champ Pool",
+            value: `${tm.uniqueChamps} champs`,
+            deltaText: `${tm.games} games`,
+          },
+          signatureGame: tm.signatureGame,
+        };
+      })
+      .sort((a, b) => {
+        const edRank = (e: RunbackEdition) =>
+          e === "champion" ? 0 : e === "runner_up" ? 1 : 2;
+        return (
+          edRank(a.edition) - edRank(b.edition) ||
+          (a.seed ?? 99) - (b.seed ?? 99) ||
+          b.winRate - a.winRate
+        );
+      });
+
+    divisionBundles.push({
+      divisionId: div.id,
+      divisionName: div.name,
+      divisionSlug: div.slug,
+      divisionThemeKey: div.theme_key,
+      records,
+      players: playerCards,
+      ineligiblePlayers: ineligibleCards,
+      teams: teamCards,
+    });
+  }
+
+  const regularRoundsTarget = ctx.sheetConfig?.regularSeasonRounds ?? null;
+  let isSeasonLikelyComplete = false;
+  let completionReason: string | null = null;
+  if (seasonStructure === "regular_only") {
+    if (regularRoundsTarget !== null && maxRegularRound >= regularRoundsTarget) {
+      isSeasonLikelyComplete = true;
+      completionReason = `All ${regularRoundsTarget} regular rounds recorded`;
+    }
+  } else if (divisionsWithFinalsWinner.size > 0) {
+    isSeasonLikelyComplete = true;
+    completionReason = "Finals winner recorded";
+  }
+
+  return {
+    divisions: divisionBundles,
+    allPlayers: divisionBundles.flatMap((d) => d.players),
+    allIneligiblePlayers: divisionBundles.flatMap((d) => d.ineligiblePlayers),
+    allTeams: divisionBundles.flatMap((d) => d.teams),
+    isSeasonLikelyComplete,
+    completionReason,
+  };
+}

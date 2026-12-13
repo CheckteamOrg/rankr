@@ -1,8 +1,19 @@
 "use client";
 
 import React from "react";
-import { Flame, Plus, Save, Snowflake, Trash2, Upload } from "lucide-react";
+import Link from "next/link";
+import {
+  ExternalLink,
+  Flame,
+  Plus,
+  Save,
+  Snowflake,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import type { League, Season } from "@/types/database";
+import { runbackHref } from "@/utils/statsLinks";
 
 export type SeasonLifecycleStatus = "inactive" | "active" | "archived";
 
@@ -32,6 +43,7 @@ interface AdminSeasonsTabProps {
     season: Season,
     action: "freeze" | "unfreeze"
   ) => void;
+  onToggleRunback?: (season: Season) => void;
   onDeleteSeason: (season: Season) => void;
 }
 
@@ -58,6 +70,7 @@ export function AdminSeasonsTab({
   onSaveSeason,
   onSetSeasonStatus,
   onToggleSeasonStatsFreeze,
+  onToggleRunback,
   onDeleteSeason,
 }: AdminSeasonsTabProps) {
   const leagueSeasons = newSeasonLeagueId
@@ -342,6 +355,52 @@ export function AdminSeasonsTab({
                       </button>
                     </div>
                   </div>
+                  {(status === "active" || status === "archived") && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
+                      <div className="flex items-center gap-1.5">
+                        {status === "active" && onToggleRunback && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onToggleRunback(s)}
+                            className={`xp-btn text-[10px] px-2 py-0.5 font-bold ${
+                              s.runback_enabled ? "xp-btn-gold" : ""
+                            }`}
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            <span>
+                              {s.runback_enabled
+                                ? "Runback Live"
+                                : "Publish Runback"}
+                            </span>
+                          </button>
+                        )}
+                        {status === "archived" && (
+                          <span className="text-[10px] font-bold text-[#7cd438]">
+                            Runback Live (Archived)
+                          </span>
+                        )}
+                      </div>
+                      <Link
+                        href={runbackHref(
+                          s.slug,
+                          status === "active" && !s.runback_enabled
+                            ? { preview: "1" }
+                            : undefined
+                        )}
+                        target="_blank"
+                        prefetch={false}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#a6a89e] hover:text-[#f0c020] transition"
+                      >
+                        <span>
+                          {status === "active" && !s.runback_enabled
+                            ? "Preview Runback"
+                            : "Open Runback"}
+                        </span>
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
               );
             })
