@@ -500,6 +500,27 @@ export function TeamMatchHub({
   });
   const historyCount = myPlayedSeries.length + pastUnlinkedMatches.length;
 
+  const historyItems = [
+    ...myPlayedSeries.map((s) => ({
+      kind: "series" as const,
+      series: s,
+      isPlayoffs: s.isPlayoffs,
+      roundOrder: s.roundOrder,
+      scheduledAtMs: 0,
+    })),
+    ...pastUnlinkedMatches.map((m) => ({
+      kind: "pending" as const,
+      match: m,
+      isPlayoffs: m.stage === "playoffs",
+      roundOrder: m.round_number,
+      scheduledAtMs: m.scheduled_at ? Date.parse(m.scheduled_at) : 0,
+    })),
+  ].sort((a, b) => {
+    if (a.isPlayoffs !== b.isPlayoffs) return a.isPlayoffs ? -1 : 1;
+    if (b.roundOrder !== a.roundOrder) return b.roundOrder - a.roundOrder;
+    return b.scheduledAtMs - a.scheduledAtMs;
+  });
+
   const myRoster = normalizeRoster(myTeam.roster, myTeam.captain);
   const myStat = teamStatsMap[myTeam.id];
 
@@ -1614,7 +1635,57 @@ export function TeamMatchHub({
             </div>
           ) : (
             <div className="space-y-2">
-              {myPlayedSeries.map((s) => {
+              {historyItems.map((item) => {
+                if (item.kind === "pending") {
+                  const m = item.match;
+                  const opp = resolveOpponent(m);
+                  const oppHref = opp
+                    ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
+                    : null;
+                  return (
+                    <div
+                      key={`past-${m.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 text-xs"
+                    >
+                      <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
+                        <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/15 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
+                          Pending
+                        </span>
+                        <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                          {m.round_label}
+                        </span>
+                        <div className="flex-1 min-w-0 md:flex-none md:w-[190px] flex items-center gap-1.5 md:gap-2.5">
+                          {opp?.logo_url && (
+                            <img
+                              src={opp.logo_url}
+                              alt={opp.name}
+                              className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
+                            />
+                          )}
+                          {oppHref ? (
+                            <Link
+                              href={oppHref}
+                              prefetch={false}
+                              className="text-xs md:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
+                            >
+                              vs {opp?.name ?? "TBD"}
+                            </Link>
+                          ) : (
+                            <span className="text-xs md:text-sm font-bold text-[#f0ede0] truncate">
+                              vs {opp?.name ?? "TBD"}
+                            </span>
+                          )}
+                        </div>
+                        {m.scheduled_at && (
+                          <span className="text-xs text-[#a6a89e] hidden md:inline pl-2 tabular-nums">
+                            <LocalTimestamp iso={m.scheduled_at} includeWeekday />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+                const s = item.series;
                 const isTeamA =
                   s.teamA.trim().toLowerCase() === myTeamNameLower;
                 const oppName = isTeamA ? s.teamB : s.teamA;
@@ -1839,55 +1910,6 @@ export function TeamMatchHub({
                         })}
                       </div>
                     )}
-                  </div>
-                );
-              })}
-
-              {pastUnlinkedMatches.map((m) => {
-                const opp = resolveOpponent(m);
-                const oppHref = opp
-                  ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
-                  : null;
-                return (
-                  <div
-                    key={`past-${m.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 text-xs"
-                  >
-                    <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
-                      <span className="w-[72px] md:w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-white/5 border border-white/15 text-[10px] md:text-[11px] font-extrabold uppercase text-[#a6a89e] shrink-0">
-                        Pending
-                      </span>
-                      <span className="min-w-[64px] md:min-w-[92px] text-center px-1.5 md:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] md:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
-                        {m.round_label}
-                      </span>
-                      <div className="flex-1 min-w-0 md:flex-none md:w-[190px] flex items-center gap-1.5 md:gap-2.5">
-                        {opp?.logo_url && (
-                          <img
-                            src={opp.logo_url}
-                            alt={opp.name}
-                            className="w-5 h-5 md:w-6 md:h-6 object-contain shrink-0"
-                          />
-                        )}
-                        {oppHref ? (
-                          <Link
-                            href={oppHref}
-                            prefetch={false}
-                            className="text-xs md:text-sm font-bold text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate"
-                          >
-                            vs {opp?.name ?? "TBD"}
-                          </Link>
-                        ) : (
-                          <span className="text-xs md:text-sm font-bold text-[#f0ede0] truncate">
-                            vs {opp?.name ?? "TBD"}
-                          </span>
-                        )}
-                      </div>
-                      {m.scheduled_at && (
-                        <span className="text-xs text-[#a6a89e] hidden md:inline pl-2 tabular-nums">
-                          <LocalTimestamp iso={m.scheduled_at} includeWeekday />
-                        </span>
-                      )}
-                    </div>
                   </div>
                 );
               })}

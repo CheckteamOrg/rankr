@@ -125,140 +125,205 @@ export function StatsQuickSearch({
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
 
-    const out: { title: string; hits: SearchHit[] }[] = [];
+    function scoreMatch(primaryText: string, secondaryText?: string): number {
+      const primary = primaryText.toLowerCase();
+      const secondary = (secondaryText ?? "").toLowerCase();
+      const combined = secondary ? `${primary} ${secondary}` : primary;
+      if (!tokens.every((t) => combined.includes(t))) return 0;
+      if (primary === q) return 100;
+      if (primary.startsWith(q)) return 85;
+      if (primary.includes(q)) return 70;
+      if (tokens.every((t) => primary.includes(t))) return 60;
+      if (secondary.startsWith(q)) return 40;
+      if (secondary.includes(q)) return 30;
+      return 20;
+    }
+
+    const out: { title: string; hits: SearchHit[]; topScore: number; order: number }[] = [];
 
     // 1. Runback (only when live)
     if (isRunbackLive) {
-      const rbHits: SearchHit[] = [];
+      const rbScored: { hit: SearchHit; score: number }[] = [];
       for (const p of players) {
-        if (rbHits.length >= 3) break;
-        if (
-          p.displayName.toLowerCase().includes(q) ||
-          p.riotId.toLowerCase().includes(q)
-        ) {
+        const score = scoreMatch(p.displayName, p.riotId);
+        if (score > 0) {
           const rm = getRoleMeta(p.role as LeagueRole);
-          rbHits.push({
-            key: `rb-p-${p.playerKey}`,
-            href: playerRunbackHref(p.playerKey, seasonSlug),
-            label: `${p.displayName} Runback`,
-            sublabel: `${p.teamName} • ${p.divisionName}`,
-            iconType: "role",
-            iconSrc: rm.icon,
+          rbScored.push({
+            score,
+            hit: {
+              key: `rb-p-${p.playerKey}`,
+              href: playerRunbackHref(p.playerKey, seasonSlug),
+              label: `${p.displayName} Runback`,
+              sublabel: `${p.teamName} • ${p.divisionName}`,
+              iconType: "role",
+              iconSrc: rm.icon,
+            },
           });
         }
       }
       for (const t of teams) {
-        if (rbHits.length >= 4) break;
-        if (t.teamName.toLowerCase().includes(q)) {
-          rbHits.push({
-            key: `rb-t-${t.teamId}`,
-            href: teamRunbackHref(t.teamId, seasonSlug),
-            label: `${t.teamName} Team Runback`,
-            sublabel: t.divisionName,
-            iconType: "team",
-            iconSrc: t.logoUrl,
+        const score = scoreMatch(t.teamName);
+        if (score > 0) {
+          rbScored.push({
+            score,
+            hit: {
+              key: `rb-t-${t.teamId}`,
+              href: teamRunbackHref(t.teamId, seasonSlug),
+              label: `${t.teamName} Team Runback`,
+              sublabel: t.divisionName,
+              iconType: "team",
+              iconSrc: t.logoUrl,
+            },
           });
         }
       }
-      if (rbHits.length > 0) out.push({ title: "Runback", hits: rbHits });
+      rbScored.sort((a, b) => b.score - a.score);
+      if (rbScored.length > 0) {
+        out.push({
+          title: "Runback",
+          hits: rbScored.slice(0, 4).map((x) => x.hit),
+          topScore: rbScored[0].score,
+          order: 0,
+        });
+      }
     }
 
     // 2. Players
-    const playerHits: SearchHit[] = players
-      .filter(
-        (p) =>
-          p.displayName.toLowerCase().includes(q) ||
-          p.riotId.toLowerCase().includes(q) ||
-          p.teamName.toLowerCase().includes(q)
-      )
-      .slice(0, 4)
-      .map((p) => {
-        const rm = getRoleMeta(p.role as LeagueRole);
-        return {
-          key: `p-${p.playerKey}`,
-          href: playerStatsHref(p.playerKey, basePath, seasonSlug),
-          label: p.displayName,
-          sublabel: `${p.teamName} • ${p.divisionName}`,
-          iconType: "role",
-          iconSrc: rm.icon,
-        };
+    const playerScored = players
+      .map((p) => ({
+        p,
+        score: scoreMatch(p.displayName, `${p.riotId} ${p.teamName}`),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (playerScored.length > 0) {
+      out.push({
+        title: "Players",
+        topScore: playerScored[0].score,
+        order: 2,
+        hits: playerScored.map(({ p }) => {
+          const rm = getRoleMeta(p.role as LeagueRole);
+          return {
+            key: `p-${p.playerKey}`,
+            href: playerStatsHref(p.playerKey, basePath, seasonSlug),
+            label: p.displayName,
+            sublabel: `${p.teamName} • ${p.divisionName}`,
+            iconType: "role",
+            iconSrc: rm.icon,
+          };
+        }),
       });
-    if (playerHits.length > 0) out.push({ title: "Players", hits: playerHits });
+    }
 
     // 3. Teams
-    const teamHits: SearchHit[] = teams
-      .filter((t) => t.teamName.toLowerCase().includes(q))
-      .slice(0, 4)
+    const teamScored = teams
       .map((t) => ({
-        key: `t-${t.teamId}`,
-        href: teamStatsHref(t.teamId, basePath, seasonSlug),
-        label: t.teamName,
-        sublabel: `${t.wins}W-${Math.max(0, t.games - t.wins)}L • ${t.divisionName}`,
-        iconType: "team",
-        iconSrc: t.logoUrl,
-      }));
-    if (teamHits.length > 0) out.push({ title: "Teams", hits: teamHits });
+        t,
+        score: scoreMatch(t.teamName, t.divisionName),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (teamScored.length > 0) {
+      out.push({
+        title: "Teams",
+        topScore: teamScored[0].score,
+        order: 1,
+        hits: teamScored.map(({ t }) => ({
+          key: `t-${t.teamId}`,
+          href: teamStatsHref(t.teamId, basePath, seasonSlug),
+          label: t.teamName,
+          sublabel: `${t.wins}W-${Math.max(0, t.games - t.wins)}L • ${t.divisionName}`,
+          iconType: "team",
+          iconSrc: t.logoUrl,
+        })),
+      });
+    }
 
     // 4. Champions
-    const champHits: SearchHit[] = champions
-      .filter((c) => c.name.toLowerCase().includes(q))
-      .slice(0, 4)
+    const champScored = champions
       .map((c) => ({
-        key: `c-${c.name}`,
-        href: championStatsHref(c.name, basePath, seasonSlug, divisionSlug),
-        label: c.name,
-        sublabel: `${c.games} games • ${
-          c.games > 0 ? Math.round((c.wins / c.games) * 100) : 0
-        }% WR`,
-        iconType: "champ",
-        iconSrc: getChampionIconUrl(c.name, ddVersion),
-      }));
-    if (champHits.length > 0) out.push({ title: "Champions", hits: champHits });
+        c,
+        score: scoreMatch(c.name),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (champScored.length > 0) {
+      out.push({
+        title: "Champions",
+        topScore: champScored[0].score,
+        order: 3,
+        hits: champScored.map(({ c }) => ({
+          key: `c-${c.name}`,
+          href: championStatsHref(c.name, basePath, seasonSlug, divisionSlug),
+          label: c.name,
+          sublabel: `${c.games} games • ${
+            c.games > 0 ? Math.round((c.wins / c.games) * 100) : 0
+          }% WR`,
+          iconType: "champ",
+          iconSrc: getChampionIconUrl(c.name, ddVersion),
+        })),
+      });
+    }
 
     // 5. Match Results
-    const seriesHits: SearchHit[] = seriesItems
-      .filter(
-        (s) =>
-          s.teamA.toLowerCase().includes(q) ||
-          s.teamB.toLowerCase().includes(q) ||
-          s.roundLabel.toLowerCase().includes(q)
-      )
-      .slice(0, 4)
+    const seriesScored = seriesItems
       .map((s) => ({
-        key: `s-${s.seriesKey}`,
-        href: matchStatsHref(s.seriesKey, basePath, seasonSlug),
-        label: `${s.teamA} vs. ${s.teamB} (${s.score})`,
-        sublabel: s.roundLabel,
-        iconType: "match",
-      }));
-    if (seriesHits.length > 0)
-      out.push({ title: "Match Results", hits: seriesHits });
+        s,
+        score: scoreMatch(`${s.teamA} vs. ${s.teamB}`, s.roundLabel),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (seriesScored.length > 0) {
+      out.push({
+        title: "Match Results",
+        topScore: seriesScored[0].score,
+        order: 4,
+        hits: seriesScored.map(({ s }) => ({
+          key: `s-${s.seriesKey}`,
+          href: matchStatsHref(s.seriesKey, basePath, seasonSlug),
+          label: `${s.teamA} vs. ${s.teamB} (${s.score})`,
+          sublabel: s.roundLabel,
+          iconType: "match",
+        })),
+      });
+    }
 
     // 6. Matchups (Tale of the Tape)
-    const matchupHits: SearchHit[] = matchupItems
-      .filter(
-        (m) =>
-          m.teamAName.toLowerCase().includes(q) ||
-          m.teamBName.toLowerCase().includes(q) ||
-          m.roundLabel.toLowerCase().includes(q)
-      )
-      .slice(0, 4)
+    const matchupScored = matchupItems
       .map((m) => ({
-        key: `m-${m.matchId}`,
-        href: matchupStatsHref(seasonSlug, {
-          matchId: m.matchId,
-          teamA: m.teamAId,
-          teamB: m.teamBId,
-        }),
-        label: `${m.teamAName} vs. ${m.teamBName}`,
-        sublabel: `Matchup Breakdown • ${m.roundLabel}`,
-        iconType: "match",
-      }));
-    if (matchupHits.length > 0)
-      out.push({ title: "Matchups", hits: matchupHits });
+        m,
+        score: scoreMatch(`${m.teamAName} vs. ${m.teamBName}`, m.roundLabel),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+    if (matchupScored.length > 0) {
+      out.push({
+        title: "Matchups",
+        topScore: matchupScored[0].score,
+        order: 5,
+        hits: matchupScored.map(({ m }) => ({
+          key: `m-${m.matchId}`,
+          href: matchupStatsHref(seasonSlug, {
+            matchId: m.matchId,
+            teamA: m.teamAId,
+            teamB: m.teamBId,
+          }),
+          label: `${m.teamAName} vs. ${m.teamBName}`,
+          sublabel: `Matchup Breakdown • ${m.roundLabel}`,
+          iconType: "match",
+        })),
+      });
+    }
 
-    return out;
+    out.sort((a, b) => b.topScore - a.topScore || a.order - b.order);
+    return out.map(({ title, hits }) => ({ title, hits }));
   }, [
     query,
     isRunbackLive,
