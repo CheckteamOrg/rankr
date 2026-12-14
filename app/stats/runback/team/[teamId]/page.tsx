@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Lock, Sparkles } from "lucide-react";
+import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
 import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
@@ -195,26 +196,49 @@ export default async function TeamRunbackPage({
         />
 
         <div className="relative z-10 px-4 sm:px-8 py-7 sm:py-9 space-y-8">
-          {/* Centered Title Block with League & Team Icon */}
-          <div className="text-center space-y-1.5">
-            <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
-              {teamCard.leagueLogoUrl && (
-                <img
-                  src={teamCard.leagueLogoUrl}
-                  alt={teamCard.leagueName}
-                  className="w-4 h-4 object-contain shrink-0"
-                />
-              )}
-              <span>
-                {teamCard.leagueName} {teamCard.seasonName} {"\u2022"}{" "}
-                {teamCard.divisionName}
+          {/* Centered Brand + League / Season + Division Header */}
+          <div className="text-center space-y-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div className="inline-flex items-center gap-2">
+                <RankrLogoIcon className="w-8 h-6 sm:w-9 sm:h-7 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
+                <span className="wow-heading text-2xl sm:text-3xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
+                  Rankr
+                </span>
+              </div>
+              <span
+                style={{
+                  fontFamily:
+                    "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
+                }}
+                className="text-sm sm:text-base font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+              >
+                RUNBACK
               </span>
             </div>
-            <h1 className="wow-heading text-xl sm:text-2xl font-extrabold text-white">
+
+            <div className="space-y-1">
+              <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+                {teamCard.leagueLogoUrl && (
+                  <img
+                    src={teamCard.leagueLogoUrl}
+                    alt={teamCard.leagueName}
+                    className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+                  />
+                )}
+                <span>{teamCard.leagueName}</span>
+              </h1>
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+                {teamCard.seasonName} {"\u2022"} {teamCard.divisionName}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-7 pb-2">
+            <div className="flex flex-col items-center gap-1 text-center">
               <Link
                 href={teamStatsHref(teamCard.teamId, "/stats", data.seasonSlug)}
                 prefetch={false}
-                className="inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
               >
                 {teamCard.logoUrl && (
                   <img
@@ -225,12 +249,9 @@ export default async function TeamRunbackPage({
                 )}
                 <span>{teamCard.teamName}</span>
               </Link>
-            </h1>
-          </div>
-
-          <div className="flex flex-col items-center gap-7 pb-2">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
-              Team Card
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                Team Card
+              </div>
             </div>
             <TeamRunbackCard
               card={teamCard}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Info, Lock, Sparkles } from "lucide-react";
+import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
 import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
@@ -210,77 +211,41 @@ export default async function PlayerRunbackPage({
         />
 
         <div className="relative z-10 px-4 sm:px-8 py-7 sm:py-9 space-y-8">
-          {/* Centered Title Block with Role Icon & Team Icon */}
-          <div className="text-center space-y-1.5">
-            <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
-              {targetPlayer.leagueLogoUrl && (
-                <img
-                  src={targetPlayer.leagueLogoUrl}
-                  alt={targetPlayer.leagueName}
-                  className="w-4 h-4 object-contain shrink-0"
-                />
-              )}
-              <span>
-                {targetPlayer.leagueName} {targetPlayer.seasonName} {"\u2022"}{" "}
-                {targetPlayer.divisionName}
+          {/* Centered Brand + League / Season + Division Header */}
+          <div className="text-center space-y-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div className="inline-flex items-center gap-2">
+                <RankrLogoIcon className="w-8 h-6 sm:w-9 sm:h-7 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
+                <span className="wow-heading text-2xl sm:text-3xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
+                  Rankr
+                </span>
+              </div>
+              <span
+                style={{
+                  fontFamily:
+                    "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
+                }}
+                className="text-sm sm:text-base font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+              >
+                RUNBACK
               </span>
             </div>
-            <h1 className="wow-heading text-xl sm:text-2xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5">
-              <Link
-                href={playerStatsHref(
-                  targetPlayer.playerKey,
-                  "/stats",
-                  data.seasonSlug
+
+            <div className="space-y-1">
+              <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+                {targetPlayer.leagueLogoUrl && (
+                  <img
+                    src={targetPlayer.leagueLogoUrl}
+                    alt={targetPlayer.leagueName}
+                    className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+                  />
                 )}
-                prefetch={false}
-                className="inline-flex items-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
-              >
-                <img
-                  src={roleMeta.icon}
-                  alt={roleMeta.label}
-                  className="w-5 h-5 object-contain shrink-0"
-                />
-                <span>{targetPlayer.displayName}</span>
-              </Link>
-              {targetPlayer.teamName && (
-                <>
-                  <span className="text-[#7e8781]" aria-hidden="true">
-                    {"\u2022"}
-                  </span>
-                  {teamCard ? (
-                    <Link
-                      href={teamStatsHref(
-                        teamCard.teamId,
-                        "/stats",
-                        data.seasonSlug
-                      )}
-                      prefetch={false}
-                      className="inline-flex items-center gap-2 text-[#e8e5d8] hover:text-[#f0c020] hover:underline underline-offset-4 transition"
-                    >
-                      {targetPlayer.teamLogoUrl && (
-                        <img
-                          src={targetPlayer.teamLogoUrl}
-                          alt={targetPlayer.teamName}
-                          className="w-5 h-5 object-contain shrink-0"
-                        />
-                      )}
-                      <span>{targetPlayer.teamName}</span>
-                    </Link>
-                  ) : (
-                    <span className="inline-flex items-center gap-2 text-[#e8e5d8]">
-                      {targetPlayer.teamLogoUrl && (
-                        <img
-                          src={targetPlayer.teamLogoUrl}
-                          alt={targetPlayer.teamName}
-                          className="w-5 h-5 object-contain shrink-0"
-                        />
-                      )}
-                      <span>{targetPlayer.teamName}</span>
-                    </span>
-                  )}
-                </>
-              )}
-            </h1>
+                <span>{targetPlayer.leagueName}</span>
+              </h1>
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+                {targetPlayer.seasonName} {"\u2022"} {targetPlayer.divisionName}
+              </div>
+            </div>
           </div>
 
           {qualifiedCard ? (
@@ -290,8 +255,26 @@ export default async function PlayerRunbackPage({
               } gap-10 items-start justify-items-center pt-1 pb-4`}
             >
               <div className="w-full flex flex-col items-center gap-7">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
-                  Your Player Card
+                <div className="flex flex-col items-center gap-1 text-center">
+                  <Link
+                    href={playerStatsHref(
+                      targetPlayer.playerKey,
+                      "/stats",
+                      data.seasonSlug
+                    )}
+                    prefetch={false}
+                    className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                  >
+                    <img
+                      src={roleMeta.icon}
+                      alt={roleMeta.label}
+                      className="w-5 h-5 object-contain shrink-0"
+                    />
+                    <span>{targetPlayer.displayName}</span>
+                  </Link>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                    Your Player Card
+                  </div>
                 </div>
                 <RankrRunbackCard
                   card={qualifiedCard}
@@ -303,8 +286,28 @@ export default async function PlayerRunbackPage({
 
               {teamCard && (
                 <div className="w-full flex flex-col items-center gap-7">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
-                    Your Team Card
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    <Link
+                      href={teamStatsHref(
+                        teamCard.teamId,
+                        "/stats",
+                        data.seasonSlug
+                      )}
+                      prefetch={false}
+                      className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                    >
+                      {targetPlayer.teamLogoUrl && (
+                        <img
+                          src={targetPlayer.teamLogoUrl}
+                          alt={targetPlayer.teamName}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span>{targetPlayer.teamName}</span>
+                    </Link>
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                      Your Team Card
+                    </div>
                   </div>
                   <TeamRunbackCard
                     card={teamCard}
@@ -319,7 +322,25 @@ export default async function PlayerRunbackPage({
             <div className="space-y-8 pb-4">
               <div className="xp-inset p-5 rounded max-w-xl mx-auto text-center space-y-2 border border-white/10">
                 <Info className="w-6 h-6 text-[#f0c020] mx-auto" />
-                <h2 className="wow-heading text-lg font-extrabold text-white">
+                <div className="flex items-center justify-center gap-2">
+                  <img
+                    src={roleMeta.icon}
+                    alt={roleMeta.label}
+                    className="w-5 h-5 object-contain shrink-0"
+                  />
+                  <Link
+                    href={playerStatsHref(
+                      targetPlayer.playerKey,
+                      "/stats",
+                      data.seasonSlug
+                    )}
+                    prefetch={false}
+                    className="wow-heading text-lg font-extrabold text-white hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                  >
+                    {targetPlayer.displayName}
+                  </Link>
+                </div>
+                <h2 className="wow-heading text-base font-extrabold text-[#f0c020]">
                   Not enough rounds for a Runback card
                 </h2>
                 <p className="text-xs text-[#c7c5b8] leading-relaxed">
@@ -338,8 +359,28 @@ export default async function PlayerRunbackPage({
 
               {teamCard && (
                 <div className="flex flex-col items-center gap-7">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
-                    Team Runback Card
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    <Link
+                      href={teamStatsHref(
+                        teamCard.teamId,
+                        "/stats",
+                        data.seasonSlug
+                      )}
+                      prefetch={false}
+                      className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                    >
+                      {targetPlayer.teamLogoUrl && (
+                        <img
+                          src={targetPlayer.teamLogoUrl}
+                          alt={targetPlayer.teamName}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span>{targetPlayer.teamName}</span>
+                    </Link>
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                      Team Runback Card
+                    </div>
                   </div>
                   <TeamRunbackCard
                     card={teamCard}

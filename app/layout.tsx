@@ -27,6 +27,7 @@ const siteDescription =
 
 export const viewport: Viewport = {
   themeColor: "#c89b3c",
+  colorScheme: "dark",
 };
 
 export const metadata: Metadata = {
@@ -57,6 +58,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: siteOgTitle,
     description: siteDescription,
+  },
+  other: {
+    "darkreader-lock": "",
   },
 };
 

@@ -304,7 +304,7 @@ export function RunbackCardBack({
       >
         {/* Tactile Cardstock Grit Overlay */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-[0.16] mix-blend-overlay"
+          className="runback-card-noise absolute inset-0 pointer-events-none opacity-[0.08]"
           style={{
             backgroundImage: RANKR_CARDSTOCK_NOISE_DATA_URI,
             backgroundRepeat: "repeat",
@@ -728,7 +728,7 @@ export function RankrRunbackCard({
               }`}
             >
               {/* FRONT FACE */}
-              <div className="runback-card-face">
+              <div className="runback-card-face runback-card-front">
                 <div
                   ref={exportRef}
                   style={{
@@ -743,13 +743,13 @@ export function RankrRunbackCard({
                   >
                     {/* Tactile Rankr Emerald Cardstock Grit Overlay */}
                     <div
-                      className="absolute inset-0 pointer-events-none opacity-[0.14] mix-blend-overlay"
+                      className="runback-card-noise absolute inset-0 pointer-events-none opacity-[0.07]"
                       style={{
                         backgroundImage: RANKR_CARDSTOCK_NOISE_DATA_URI,
                         backgroundRepeat: "repeat",
                       }}
                     />
-                    {!exporting && (
+                    {revealed && !exporting && (
                       <div
                         className="runback-holo-cardstock"
                         aria-hidden="true"
@@ -857,7 +857,7 @@ export function RankrRunbackCard({
                           }}
                         />
 
-                        {!exporting && (
+                        {revealed && !exporting && (
                           <div
                             className="runback-holo-art"
                             aria-hidden="true"
