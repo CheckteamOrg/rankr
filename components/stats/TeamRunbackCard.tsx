@@ -238,6 +238,8 @@ export function TeamRunbackCard({
   };
 
   const secondarySuperlatives = (card.secondarySuperlatives ?? []).slice(0, 3);
+  const compactAbilities =
+    secondarySuperlatives.length >= 3 && Boolean(card.signatureGame);
   const useNumericFallback =
     card.superlative.category === "fallback" &&
     secondarySuperlatives.length === 0;
@@ -275,8 +277,14 @@ export function TeamRunbackCard({
       const dataUrl = await exportElementToPng(exportRef.current, {
         backgroundColor: "#0c1b12",
         pixelRatio: 2,
-        width: exportRef.current.offsetWidth,
-        height: exportRef.current.offsetHeight,
+        width: 404,
+        height: 590,
+        style: {
+          width: "404px",
+          maxWidth: "404px",
+          height: "590px",
+          margin: "0",
+        },
       });
       const link = document.createElement("a");
       link.download = `${slug}.png`;
@@ -521,6 +529,7 @@ export function TeamRunbackCard({
                           <SuperlativeAbilityRow
                             sup={card.superlative}
                             isPrimary
+                            compact={compactAbilities}
                             serifFontStyle={serifFontStyle}
                           />
 
@@ -528,6 +537,7 @@ export function TeamRunbackCard({
                             <SuperlativeAbilityRow
                               key={sup.id}
                               sup={sup}
+                              compact={compactAbilities}
                               serifFontStyle={serifFontStyle}
                             />
                           ))}

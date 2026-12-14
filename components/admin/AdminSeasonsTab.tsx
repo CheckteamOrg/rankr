@@ -382,12 +382,7 @@ export function AdminSeasonsTab({
                         )}
                       </div>
                       <Link
-                        href={runbackHref(
-                          s.slug,
-                          status === "active" && !s.runback_enabled
-                            ? { preview: "1" }
-                            : undefined
-                        )}
+                        href={runbackHref(s.slug)}
                         target="_blank"
                         prefetch={false}
                         className="inline-flex items-center gap-1 text-[10px] font-bold text-[#a6a89e] hover:text-[#f0c020] transition"

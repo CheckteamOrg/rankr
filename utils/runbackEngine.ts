@@ -57,6 +57,11 @@ export interface RunbackBestGame {
   isPopOffWorthy?: boolean;
 }
 
+export interface RunbackFlashbackMeta {
+  recordCallout?: string | null;
+  bestSeriesSummary?: string | null;
+}
+
 export interface PlayerRunbackCardData {
   playerKey: string;
   displayName: string;
@@ -110,6 +115,7 @@ export interface PlayerRunbackCardData {
   coreStats: RunbackStatTile[];
   moneyballStat: RunbackMoneyballStat;
   bestGame: RunbackBestGame | null;
+  flashback?: RunbackFlashbackMeta;
 }
 
 export interface TeamRunbackStarter {
@@ -163,6 +169,7 @@ export interface TeamRunbackCardData {
   coreStats: RunbackStatTile[];
   moneyballStat: RunbackMoneyballStat;
   signatureGame: TeamRunbackSignatureGame | null;
+  flashback?: RunbackFlashbackMeta;
 }
 
 export interface DivisionSeasonRecords {
@@ -1975,6 +1982,37 @@ export function buildSeasonRunback(
       },
     };
 
+    const getTeamRecordCallout = (teamName: string): string | null => {
+      const lower = teamName.trim().toLowerCase();
+      if (!lower) return null;
+      if (fastestWin && fastestWin.winner.toLowerCase() === lower) {
+        return `Division Fastest Win (${fastestWin.durationText} vs. ${fastestWin.loser})`;
+      }
+      if (
+        longestGame &&
+        (longestGame.teamA.toLowerCase() === lower ||
+          longestGame.teamB.toLowerCase() === lower)
+      ) {
+        const opp =
+          longestGame.teamA.toLowerCase() === lower
+            ? longestGame.teamB
+            : longestGame.teamA;
+        return `Division Longest Game (${longestGame.durationText} vs. ${opp})`;
+      }
+      if (
+        bloodiestBrawl &&
+        (bloodiestBrawl.teamA.toLowerCase() === lower ||
+          bloodiestBrawl.teamB.toLowerCase() === lower)
+      ) {
+        const opp =
+          bloodiestBrawl.teamA.toLowerCase() === lower
+            ? bloodiestBrawl.teamB
+            : bloodiestBrawl.teamA;
+        return `Season Bloodiest Brawl (${bloodiestBrawl.totalKills} combined kills vs. ${opp})`;
+      }
+      return null;
+    };
+
     // 10. Build Team Runback Cards (Scale-Invariant Team Superlatives vs Division Teams)
     interface TeamMetrics {
       team: AggregatedTeamStats;
@@ -2647,6 +2685,10 @@ export function buildSeasonRunback(
             deltaText: `${tm.games} games`,
           },
           signatureGame: tm.signatureGame,
+          flashback: {
+            recordCallout: getTeamRecordCallout(tm.team.teamName),
+            bestSeriesSummary: `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`,
+          },
         };
       })
       .sort((a, b) => {
@@ -2658,6 +2700,20 @@ export function buildSeasonRunback(
           b.winRate - a.winRate
         );
       });
+
+    const teamFlashbackById = new Map(
+      teamCards.map((tc) => [tc.teamId, tc.flashback])
+    );
+    for (const pc of playerCards) {
+      if (pc.teamId && teamFlashbackById.has(pc.teamId)) {
+        pc.flashback = teamFlashbackById.get(pc.teamId);
+      }
+    }
+    for (const pc of ineligibleCards) {
+      if (pc.teamId && teamFlashbackById.has(pc.teamId)) {
+        pc.flashback = teamFlashbackById.get(pc.teamId);
+      }
+    }
 
     divisionBundles.push({
       divisionId: div.id,

@@ -1,29 +1,66 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, Sparkles, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  RotateCcw,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
+import { TeamGroupIcon } from "@/components/TeamGroupIcon";
+import { RankrRunbackCard } from "@/components/stats/RankrRunbackCard";
+import { RunbackFlashbackSequence } from "@/components/stats/RunbackFlashbackSequence";
+import { TeamRunbackCard } from "@/components/stats/TeamRunbackCard";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
   playerRunbackHref,
+  playerStatsHref,
   runbackHref,
   statsHref,
+  teamRunbackHref,
+  teamStatsHref,
 } from "@/utils/statsLinks";
 import type { LoadedSeasonRunback } from "@/utils/runbackServer";
 
 interface RankrRunbackGalleryProps {
   data: LoadedSeasonRunback;
   initialDivision?: string;
+  initialPlayer?: string;
+  initialTeam?: string;
+  initialSkipFlashback?: boolean;
   isStaffPreview?: boolean;
   isStaff?: boolean;
   staffLeagueIds?: string[] | null;
 }
 
+type RunbackSelection =
+  | { type: "player"; playerKey: string }
+  | { type: "team"; teamId: string };
+
+type RunbackPhase = "search" | "flashback" | "reveal";
+
+const ROLE_ORDER: Record<string, number> = {
+  top: 0,
+  jungle: 1,
+  mid: 2,
+  bot: 3,
+  support: 4,
+};
+
 export function RankrRunbackGallery({
   data,
   initialDivision,
+  initialPlayer,
+  initialTeam,
+  initialSkipFlashback = false,
   isStaffPreview = false,
   isStaff = false,
   staffLeagueIds,
@@ -31,9 +68,77 @@ export function RankrRunbackGallery({
   const router = useRouter();
   const divisions = data.bundle.divisions;
 
+  // All rostered players (qualified + ineligible) deduped by playerKey
+  const searchablePlayers = useMemo(() => {
+    const seen = new Set<string>();
+    const combined = [
+      ...data.bundle.allPlayers,
+      ...data.bundle.allIneligiblePlayers,
+    ];
+    return combined.filter((p) => {
+      if (seen.has(p.playerKey)) return false;
+      seen.add(p.playerKey);
+      return true;
+    });
+  }, [data.bundle.allPlayers, data.bundle.allIneligiblePlayers]);
+
+  const resolveInitialSelection = useCallback(
+    (pParam?: string | null, tParam?: string | null): RunbackSelection | null => {
+      if (pParam) {
+        const needle = pParam.trim().toLowerCase();
+        const match = searchablePlayers.find(
+          (p) =>
+            p.playerKey === needle ||
+            p.displayName.toLowerCase() === needle ||
+            p.riotId.toLowerCase() === needle
+        );
+        if (match) return { type: "player", playerKey: match.playerKey };
+      }
+      if (tParam) {
+        const needle = tParam.trim().toLowerCase();
+        const match = data.bundle.allTeams.find(
+          (t) =>
+            t.teamId.toLowerCase() === needle ||
+            t.teamName.toLowerCase() === needle
+        );
+        if (match) return { type: "team", teamId: match.teamId };
+      }
+      return null;
+    },
+    [searchablePlayers, data.bundle.allTeams]
+  );
+
+  const initialSelection = useMemo(
+    () => resolveInitialSelection(initialPlayer, initialTeam),
+    [resolveInitialSelection, initialPlayer, initialTeam]
+  );
+
+  const [selection, setSelection] = useState<RunbackSelection | null>(
+    initialSelection
+  );
+  const [phase, setPhase] = useState<RunbackPhase>(
+    initialSelection ? (initialSkipFlashback ? "reveal" : "flashback") : "search"
+  );
+  const [rosterExpanded, setRosterExpanded] = useState(false);
+  const [flashbackRunId, setFlashbackRunId] = useState(0);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync browser back/forward navigation with inline state
+  useEffect(() => {
+    function handlePopState() {
+      const sp = new URLSearchParams(window.location.search);
+      const nextSel = resolveInitialSelection(sp.get("player"), sp.get("team"));
+      setSelection(nextSel);
+      setPhase(nextSel ? "reveal" : "search");
+      setRosterExpanded(false);
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [resolveInitialSelection]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -61,21 +166,22 @@ export function RankrRunbackGallery({
     return null;
   }, [divisions, initialDivision]);
 
-  // All rostered players (qualified + ineligible) deduped by playerKey
-  const searchablePlayers = useMemo(() => {
-    const seen = new Set<string>();
-    const combined = [
-      ...data.bundle.allPlayers,
-      ...data.bundle.allIneligiblePlayers,
-    ];
-    return combined.filter((p) => {
-      if (seen.has(p.playerKey)) return false;
-      seen.add(p.playerKey);
-      return true;
-    });
-  }, [data.bundle.allPlayers, data.bundle.allIneligiblePlayers]);
+  // Matched teams (by team name)
+  const matchedTeams = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return data.bundle.allTeams
+      .filter((t) => t.teamName.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const aStarts = a.teamName.toLowerCase().startsWith(q) ? 0 : 1;
+        const bStarts = b.teamName.toLowerCase().startsWith(q) ? 0 : 1;
+        if (aStarts !== bStarts) return aStarts - bStarts;
+        return a.teamName.localeCompare(b.teamName);
+      })
+      .slice(0, 4);
+  }, [searchQuery, data.bundle.allTeams]);
 
-  // Players-only search by rostered summoner name (stripped of tagline or full Riot ID)
+  // Matched players (by summoner name, Riot ID, or team name)
   const matchedPlayers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -84,8 +190,12 @@ export function RankrRunbackGallery({
         const display = p.displayName.toLowerCase();
         const stripped = p.riotId.split("#")[0]?.trim().toLowerCase() ?? "";
         const full = p.riotId.toLowerCase();
+        const team = p.teamName.toLowerCase();
         return (
-          display.includes(q) || stripped.includes(q) || full.includes(q)
+          display.includes(q) ||
+          stripped.includes(q) ||
+          full.includes(q) ||
+          team.includes(q)
         );
       })
       .sort((a, b) => {
@@ -94,7 +204,7 @@ export function RankrRunbackGallery({
         if (aStarts !== bStarts) return aStarts - bStarts;
         return a.displayName.localeCompare(b.displayName);
       })
-      .slice(0, 8);
+      .slice(0, 6);
   }, [searchQuery, searchablePlayers]);
 
   const liveOrArchivedSeasons = data.allSeasons.filter((s) => {
@@ -106,21 +216,152 @@ export function RankrRunbackGallery({
     return Boolean(s.leagueId && staffLeagueIds.includes(s.leagueId));
   });
 
-  const headingTitle = focusedDivision
-    ? `${data.leagueName} ${data.seasonName} • ${focusedDivision.divisionName}`
-    : `${data.leagueName} ${data.seasonName}`;
+  const currentSeasonMeta = data.allSeasons.find(
+    (s) => s.slug === data.seasonSlug
+  );
+
+  // Selected entities for flashback & reveal
+  const selectedQualifiedPlayer =
+    selection?.type === "player"
+      ? data.bundle.allPlayers.find(
+          (p) => p.playerKey === selection.playerKey
+        ) ?? null
+      : null;
+
+  const selectedIneligiblePlayer =
+    selection?.type === "player" && !selectedQualifiedPlayer
+      ? data.bundle.allIneligiblePlayers.find(
+          (p) => p.playerKey === selection.playerKey
+        ) ?? null
+      : null;
+
+  const selectedPlayer = selectedQualifiedPlayer ?? selectedIneligiblePlayer;
+
+  const selectedTeam =
+    selection?.type === "team"
+      ? data.bundle.allTeams.find((t) => t.teamId === selection.teamId) ?? null
+      : selectedPlayer?.teamId
+      ? data.bundle.allTeams.find((t) => t.teamId === selectedPlayer.teamId) ??
+        null
+      : null;
+
+  const teamRosterCards = useMemo(() => {
+    if (selection?.type !== "team" || !selectedTeam) return [];
+    return data.bundle.allPlayers
+      .filter((p) => p.teamId === selectedTeam.teamId)
+      .sort(
+        (a, b) =>
+          (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) ||
+          b.roleRating - a.roleRating
+      );
+  }, [selection, selectedTeam, data.bundle.allPlayers]);
+
+  function selectPlayerInline(playerKey: string) {
+    setSearchOpen(false);
+    setRosterExpanded(false);
+    setSelection({ type: "player", playerKey });
+    setFlashbackRunId((n) => n + 1);
+    setPhase("flashback");
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        null,
+        "",
+        playerRunbackHref(playerKey, data.seasonSlug)
+      );
+    }
+  }
+
+  function selectTeamInline(teamId: string) {
+    setSearchOpen(false);
+    setRosterExpanded(false);
+    setSelection({ type: "team", teamId });
+    setFlashbackRunId((n) => n + 1);
+    setPhase("flashback");
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        null,
+        "",
+        teamRunbackHref(teamId, data.seasonSlug)
+      );
+    }
+  }
+
+  function returnToSearch() {
+    setSelection(null);
+    setPhase("search");
+    setRosterExpanded(false);
+    setSearchQuery("");
+    if (typeof window !== "undefined") {
+      window.history.pushState(null, "", runbackHref(data.seasonSlug));
+    }
+    window.setTimeout(() => searchInputRef.current?.focus(), 40);
+  }
+
+  function replayFlashback() {
+    setFlashbackRunId((n) => n + 1);
+    setPhase("flashback");
+  }
+
+  const handleFlashbackComplete = useCallback(() => {
+    setPhase("reveal");
+  }, []);
+
+  // Determine active division subtitle for the unified stacked header
+  const activeDivisionName =
+    selectedPlayer?.divisionName ??
+    selectedTeam?.divisionName ??
+    focusedDivision?.divisionName ??
+    null;
+
+  const seasonDivisionLine = activeDivisionName
+    ? `${data.seasonName} \u2022 ${activeDivisionName}`
+    : data.seasonName;
+
+  const hasSearchHits = matchedTeams.length > 0 || matchedPlayers.length > 0;
 
   return (
     <div className="space-y-4">
+      {data.isSeasonArchived && data.seasonSlug && (
+        <ArchivedSeasonBanner
+          seasonSlug={data.seasonSlug}
+          seasonName={data.seasonName}
+          leagueShortName={currentSeasonMeta?.leagueShortName ?? null}
+          activePage="runback"
+        />
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={statsHref("/stats", data.seasonSlug)}
-          prefetch={false}
-          className="xp-btn text-xs"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Stats Dashboard</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={statsHref("/stats", data.seasonSlug)}
+            prefetch={false}
+            className="xp-btn text-xs"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Stats Dashboard</span>
+          </Link>
+
+          {phase === "reveal" && selection && (
+            <>
+              <button
+                type="button"
+                onClick={returnToSearch}
+                className="xp-btn text-xs"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Search Another</span>
+              </button>
+              <button
+                type="button"
+                onClick={replayFlashback}
+                className="xp-btn text-xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Replay Flashback</span>
+              </button>
+            </>
+          )}
+        </div>
 
         {liveOrArchivedSeasons.length > 1 && (
           <select
@@ -152,7 +393,7 @@ export function RankrRunbackGallery({
         <div className="xp-panel border border-[#f0c020]/70 bg-[#2a2210]/90 px-3.5 py-2 text-xs font-bold text-[#f0c020] flex items-center gap-2">
           <Sparkles className="w-4 h-4 shrink-0" />
           <span>
-            Admin Preview - Rankr Runback is not public for this season yet.
+            Admin Preview — Rankr Runback is not public for this season yet.
           </span>
         </div>
       )}
@@ -166,129 +407,503 @@ export function RankrRunbackGallery({
           <div className="absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,_rgba(240,192,32,0.18),_rgba(23,59,36,0.16)_45%,_transparent_75%)]" />
         </div>
 
-        <div className="relative z-10 min-h-[420px] py-16 px-4 sm:px-8 flex flex-col items-center justify-center text-center">
-          <div className="w-full max-w-3xl space-y-6">
-            {/* Brand Lockup: Gold Wireframe Logo + Rankr Wordmark + White Stylized RUNBACK */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pb-1">
-              <div className="inline-flex items-center gap-2.5">
-                <RankrLogoIcon className="w-10 h-8 sm:w-11 sm:h-9 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
-                <span className="wow-heading text-3xl sm:text-4xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
-                  Rankr
+        {phase === "flashback" && selection ? (
+          selection.type === "player" && selectedPlayer ? (
+            <RunbackFlashbackSequence
+              key={`fb-p-${selectedPlayer.playerKey}-${flashbackRunId}`}
+              mode="player"
+              player={selectedPlayer}
+              team={selectedTeam}
+              onComplete={handleFlashbackComplete}
+            />
+          ) : selection.type === "team" && selectedTeam ? (
+            <RunbackFlashbackSequence
+              key={`fb-t-${selectedTeam.teamId}-${flashbackRunId}`}
+              mode="team"
+              team={selectedTeam}
+              onComplete={handleFlashbackComplete}
+            />
+          ) : null
+        ) : phase === "reveal" && selection ? (
+          <div className="relative z-10 px-4 sm:px-8 py-7 sm:py-9 space-y-8">
+            {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
+            <div className="text-center space-y-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <div className="inline-flex items-center gap-2">
+                  <RankrLogoIcon className="w-8 h-6 sm:w-9 sm:h-7 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
+                  <span className="wow-heading text-2xl sm:text-3xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
+                    Rankr
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontFamily:
+                      "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
+                  }}
+                  className="text-sm sm:text-base font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+                >
+                  RUNBACK
                 </span>
               </div>
-              <span
-                style={{
-                  fontFamily:
-                    "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
-                }}
-                className="text-lg sm:text-xl font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
-              >
-                RUNBACK
-              </span>
-            </div>
 
-            {/* League Logo + Non-Wrapping League - Season/Division Line */}
-            <div className="space-y-2.5">
-              <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 sm:whitespace-nowrap max-w-full">
-                {data.leagueLogoUrl && (
-                  <img
-                    src={data.leagueLogoUrl}
-                    alt={data.leagueName}
-                    className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
-                  />
-                )}
-                <span>{headingTitle}</span>
-              </h1>
-              <p className="text-sm sm:text-base text-[#c7c5b8]">
-                Search your summoner name to claim your Runback cards for this
-                season.
-              </p>
-            </div>
-
-            <div ref={searchBoxRef} className="relative w-full max-w-lg mx-auto">
-              <div className="relative flex items-center">
-                <Search className="w-5 h-5 text-[#a6a89e] absolute left-4 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onFocus={() => setSearchOpen(true)}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setSearchOpen(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && matchedPlayers.length > 0) {
-                      e.preventDefault();
-                      setSearchOpen(false);
-                      router.push(
-                        playerRunbackHref(
-                          matchedPlayers[0].playerKey,
-                          data.seasonSlug
-                        )
-                      );
-                    }
-                  }}
-                  placeholder="Enter your summoner name..."
-                  className="w-full rounded-full bg-[#0e1512] border-2 border-[#365a44] pl-12 pr-11 py-3.5 text-sm sm:text-base font-semibold text-white placeholder:text-[#7e8781] shadow-[inset_0_2px_6px_rgba(0,0,0,0.65),0_8px_24px_rgba(0,0,0,0.45)] focus:outline-none focus:border-[#f0c020] transition"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                    className="absolute right-4 text-[#a6a89e] hover:text-white transition"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
+              <div className="space-y-1">
+                <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+                  {data.leagueLogoUrl && (
+                    <img
+                      src={data.leagueLogoUrl}
+                      alt={data.leagueName}
+                      className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+                    />
+                  )}
+                  <span>{data.leagueName}</span>
+                </h1>
+                <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+                  {seasonDivisionLine}
+                </div>
               </div>
+            </div>
 
-              {searchOpen && searchQuery.trim().length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-2 z-40 rounded-2xl border border-[#c89b3c]/60 bg-[#101714] shadow-2xl p-2 max-h-80 overflow-y-auto text-left">
-                  {matchedPlayers.length === 0 ? (
-                    <div className="px-3 py-4 text-xs text-[#a6a89e] text-center">
-                      No rostered players matching &ldquo;{searchQuery.trim()}
-                      &rdquo;
+            {/* PLAYER INLINE REVEAL */}
+            {selection.type === "player" && selectedPlayer && (
+              <>
+                {selectedQualifiedPlayer ? (
+                  <div
+                    className={`grid grid-cols-1 ${
+                      selectedTeam ? "lg:grid-cols-2" : ""
+                    } gap-10 items-start justify-items-center pt-1 pb-4`}
+                  >
+                    <div className="w-full flex flex-col items-center gap-7">
+                      <div className="flex flex-col items-center gap-1 text-center">
+                        <Link
+                          href={playerStatsHref(
+                            selectedPlayer.playerKey,
+                            "/stats",
+                            data.seasonSlug
+                          )}
+                          prefetch={false}
+                          className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                        >
+                          <img
+                            src={
+                              getRoleMeta(selectedPlayer.role as LeagueRole)
+                                .icon
+                            }
+                            alt={
+                              getRoleMeta(selectedPlayer.role as LeagueRole)
+                                .label
+                            }
+                            className="w-5 h-5 object-contain shrink-0"
+                          />
+                          <span>{selectedPlayer.displayName}</span>
+                        </Link>
+                        <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                          Your Player Card
+                        </div>
+                      </div>
+                      <RankrRunbackCard
+                        card={selectedQualifiedPlayer}
+                        divisionThemes={data.divisionThemes}
+                        ddVersion={data.ddVersion}
+                        floatDelayMs={0}
+                      />
                     </div>
-                  ) : (
-                    <div className="space-y-0.5">
-                      {matchedPlayers.map((p) => {
-                        const rm = getRoleMeta(p.role as LeagueRole);
-                        return (
+
+                    {selectedTeam && (
+                      <div className="w-full flex flex-col items-center gap-7">
+                        <div className="flex flex-col items-center gap-1 text-center">
                           <Link
-                            key={p.playerKey}
-                            href={playerRunbackHref(
-                              p.playerKey,
+                            href={teamStatsHref(
+                              selectedTeam.teamId,
+                              "/stats",
                               data.seasonSlug
                             )}
                             prefetch={false}
-                            onClick={() => setSearchOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-sm transition"
+                            className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
                           >
-                            <img
-                              src={rm.icon}
-                              alt={rm.label}
-                              className="w-4 h-4 object-contain shrink-0"
-                            />
-                            <span className="font-bold text-white truncate">
-                              {p.displayName}
-                            </span>
-                            <span className="text-xs text-[#a6a89e] truncate ml-auto">
-                              {p.teamName}
-                              {!focusedDivision && p.divisionName
-                                ? ` \u2022 ${p.divisionName}`
-                                : ""}
-                            </span>
+                            {selectedTeam.logoUrl && (
+                              <img
+                                src={selectedTeam.logoUrl}
+                                alt={selectedTeam.teamName}
+                                className="w-5 h-5 object-contain shrink-0"
+                              />
+                            )}
+                            <span>{selectedTeam.teamName}</span>
                           </Link>
-                        );
-                      })}
+                          <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                            Your Team Card
+                          </div>
+                        </div>
+                        <TeamRunbackCard
+                          card={selectedTeam}
+                          divisionThemes={data.divisionThemes}
+                          ddVersion={data.ddVersion}
+                          floatDelayMs={650}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-8 pb-4">
+                    <div className="xp-inset p-5 rounded max-w-xl mx-auto text-center space-y-2 border border-white/10">
+                      <Info className="w-6 h-6 text-[#f0c020] mx-auto" />
+                      <div className="flex items-center justify-center gap-2">
+                        <img
+                          src={
+                            getRoleMeta(selectedPlayer.role as LeagueRole).icon
+                          }
+                          alt={
+                            getRoleMeta(selectedPlayer.role as LeagueRole).label
+                          }
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                        <Link
+                          href={playerStatsHref(
+                            selectedPlayer.playerKey,
+                            "/stats",
+                            data.seasonSlug
+                          )}
+                          prefetch={false}
+                          className="wow-heading text-lg font-extrabold text-white hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                        >
+                          {selectedPlayer.displayName}
+                        </Link>
+                      </div>
+                      <h2 className="wow-heading text-base font-extrabold text-[#f0c020]">
+                        Not enough rounds for a Runback card
+                      </h2>
+                      <p className="text-xs text-[#c7c5b8] leading-relaxed">
+                        {selectedPlayer.displayName} played in{" "}
+                        <strong className="text-white">
+                          {selectedPlayer.playedRounds}
+                        </strong>{" "}
+                        of{" "}
+                        <strong className="text-white">
+                          {selectedPlayer.totalApplicableRounds}
+                        </strong>{" "}
+                        rounds this season. Players need at least 50% round
+                        participation to earn a Runback card.
+                      </p>
                     </div>
+
+                    {selectedTeam && (
+                      <div className="flex flex-col items-center gap-7">
+                        <div className="flex flex-col items-center gap-1 text-center">
+                          <Link
+                            href={teamStatsHref(
+                              selectedTeam.teamId,
+                              "/stats",
+                              data.seasonSlug
+                            )}
+                            prefetch={false}
+                            className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                          >
+                            {selectedTeam.logoUrl && (
+                              <img
+                                src={selectedTeam.logoUrl}
+                                alt={selectedTeam.teamName}
+                                className="w-5 h-5 object-contain shrink-0"
+                              />
+                            )}
+                            <span>{selectedTeam.teamName}</span>
+                          </Link>
+                          <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                            Team Runback Card
+                          </div>
+                        </div>
+                        <TeamRunbackCard
+                          card={selectedTeam}
+                          divisionThemes={data.divisionThemes}
+                          ddVersion={data.ddVersion}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* TEAM-ONLY INLINE REVEAL WITH DEFAULT-COLLAPSED ROSTER CARDS */}
+            {selection.type === "team" && selectedTeam && (
+              <div className="space-y-8 pb-4">
+                <div className="flex flex-col items-center gap-7">
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    <Link
+                      href={teamStatsHref(
+                        selectedTeam.teamId,
+                        "/stats",
+                        data.seasonSlug
+                      )}
+                      prefetch={false}
+                      className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                    >
+                      {selectedTeam.logoUrl && (
+                        <img
+                          src={selectedTeam.logoUrl}
+                          alt={selectedTeam.teamName}
+                          className="w-6 h-6 object-contain shrink-0"
+                        />
+                      )}
+                      <span>{selectedTeam.teamName}</span>
+                    </Link>
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                      Team Card
+                    </div>
+                  </div>
+                  <TeamRunbackCard
+                    card={selectedTeam}
+                    divisionThemes={data.divisionThemes}
+                    ddVersion={data.ddVersion}
+                  />
+                </div>
+
+                {teamRosterCards.length > 0 && (
+                  <div className="pt-6 border-t border-white/10 space-y-6">
+                    <div className="flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setRosterExpanded((prev) => !prev)}
+                        aria-expanded={rosterExpanded}
+                        className="xp-btn text-xs font-bold px-4 py-2"
+                      >
+                        {rosterExpanded ? (
+                          <ChevronUp className="w-4 h-4 text-[#f0c020]" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-[#f0c020]" />
+                        )}
+                        <span>
+                          {rosterExpanded
+                            ? `Hide Roster Cards (${teamRosterCards.length})`
+                            : `Show Roster Cards (${teamRosterCards.length})`}
+                        </span>
+                      </button>
+                    </div>
+
+                    {rosterExpanded && (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 justify-items-center pt-2">
+                        {teamRosterCards.map((card, idx) => {
+                          const rm = getRoleMeta(card.role as LeagueRole);
+                          return (
+                            <div
+                              key={card.playerKey}
+                              className="w-full flex flex-col items-center gap-7"
+                            >
+                              <Link
+                                href={playerStatsHref(
+                                  card.playerKey,
+                                  "/stats",
+                                  data.seasonSlug
+                                )}
+                                prefetch={false}
+                                className="wow-heading text-lg sm:text-xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                              >
+                                <img
+                                  src={rm.icon}
+                                  alt={rm.label}
+                                  className="w-5 h-5 object-contain shrink-0"
+                                />
+                                <span>{card.displayName}</span>
+                              </Link>
+                              <RankrRunbackCard
+                                card={card}
+                                divisionThemes={data.divisionThemes}
+                                ddVersion={data.ddVersion}
+                                floatDelayMs={(idx % 2) * 450}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* SEARCH HUB PHASE */
+          <div className="relative z-10 min-h-[420px] py-16 px-4 sm:px-8 flex flex-col items-center justify-center text-center">
+            <div className="w-full max-w-3xl space-y-6">
+              {/* Brand Lockup */}
+              <div className="flex flex-wrap items-center justify-center gap-3 pb-1">
+                <div className="inline-flex items-center gap-2.5">
+                  <RankrLogoIcon className="w-10 h-8 sm:w-11 sm:h-9 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
+                  <span className="wow-heading text-3xl sm:text-4xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
+                    Rankr
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontFamily:
+                      "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
+                  }}
+                  className="text-lg sm:text-xl font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+                >
+                  RUNBACK
+                </span>
+              </div>
+
+              {/* Unified Stacked League + Season/Division Header */}
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+                    {data.leagueLogoUrl && (
+                      <img
+                        src={data.leagueLogoUrl}
+                        alt={data.leagueName}
+                        className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+                      />
+                    )}
+                    <span>{data.leagueName}</span>
+                  </h1>
+                  <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+                    {seasonDivisionLine}
+                  </div>
+                </div>
+                <p className="text-sm sm:text-base text-[#c7c5b8]">
+                  Search your summoner name or team to claim your Runback cards
+                  for this season.
+                </p>
+              </div>
+
+              <div
+                ref={searchBoxRef}
+                className="relative w-full max-w-lg mx-auto"
+              >
+                <div className="relative flex items-center">
+                  <Search className="w-5 h-5 text-[#a6a89e] absolute left-4 pointer-events-none" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onFocus={() => setSearchOpen(true)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setSearchOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        if (matchedPlayers.length > 0) {
+                          e.preventDefault();
+                          selectPlayerInline(matchedPlayers[0].playerKey);
+                        } else if (matchedTeams.length > 0) {
+                          e.preventDefault();
+                          selectTeamInline(matchedTeams[0].teamId);
+                        }
+                      }
+                    }}
+                    placeholder="Search summoner name or team..."
+                    className="w-full rounded-full bg-[#0e1512] border-2 border-[#365a44] pl-12 pr-11 py-3.5 text-sm sm:text-base font-semibold text-white placeholder:text-[#7e8781] shadow-[inset_0_2px_6px_rgba(0,0,0,0.65),0_8px_24px_rgba(0,0,0,0.45)] focus:outline-none focus:border-[#f0c020] transition"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
+                      className="absolute right-4 text-[#a6a89e] hover:text-white transition"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
-              )}
+
+                {searchOpen && searchQuery.trim().length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-2 z-40 rounded-2xl border border-[#c89b3c]/60 bg-[#101714] shadow-2xl p-2 max-h-80 overflow-y-auto text-left space-y-2">
+                    {!hasSearchHits ? (
+                      <div className="px-3 py-4 text-xs text-[#a6a89e] text-center">
+                        No players or teams matching &ldquo;{searchQuery.trim()}
+                        &rdquo;
+                      </div>
+                    ) : (
+                      <>
+                        {matchedPlayers.length > 0 && (
+                          <div>
+                            <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#8e9286]">
+                              Players
+                            </div>
+                            <div className="space-y-0.5">
+                              {matchedPlayers.map((p) => {
+                                const rm = getRoleMeta(p.role as LeagueRole);
+                                return (
+                                  <button
+                                    key={p.playerKey}
+                                    type="button"
+                                    onClick={() =>
+                                      selectPlayerInline(p.playerKey)
+                                    }
+                                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-sm transition text-left"
+                                  >
+                                    <img
+                                      src={rm.icon}
+                                      alt={rm.label}
+                                      className="w-4 h-4 object-contain shrink-0"
+                                    />
+                                    <span className="font-bold text-white truncate">
+                                      {p.displayName}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 text-xs text-[#a6a89e] truncate ml-auto shrink-0 max-w-[55%]">
+                                      {p.teamLogoUrl && (
+                                        <img
+                                          src={p.teamLogoUrl}
+                                          alt={p.teamName}
+                                          className="w-4 h-4 object-contain shrink-0"
+                                        />
+                                      )}
+                                      <span className="truncate">
+                                        {p.teamName}
+                                        {!focusedDivision && p.divisionName
+                                          ? ` \u2022 ${p.divisionName}`
+                                          : ""}
+                                      </span>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {matchedTeams.length > 0 && (
+                          <div>
+                            <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#8e9286]">
+                              Teams
+                            </div>
+                            <div className="space-y-0.5">
+                              {matchedTeams.map((t) => (
+                                <button
+                                  key={t.teamId}
+                                  type="button"
+                                  onClick={() => selectTeamInline(t.teamId)}
+                                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-sm transition text-left"
+                                >
+                                  {t.logoUrl ? (
+                                    <img
+                                      src={t.logoUrl}
+                                      alt={t.teamName}
+                                      className="w-5 h-5 object-contain shrink-0"
+                                    />
+                                  ) : (
+                                    <TeamGroupIcon className="w-4 h-4 text-[#a6a89e] shrink-0" />
+                                  )}
+                                  <span className="font-bold text-white truncate">
+                                    {t.teamName}
+                                  </span>
+                                  <span className="text-xs text-[#a6a89e] truncate ml-auto">
+                                    {t.divisionName} {"\u2022"} {t.seriesWins}W-
+                                    {t.seriesLosses}L
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

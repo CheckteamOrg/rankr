@@ -290,29 +290,17 @@ export function TeamScoutingView({
   return (
     <div className="space-y-4 w-[min(1560px,94vw)] relative left-1/2 -translate-x-1/2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={statsHref(basePath, seasonSlug, {
-              division: team.divisionId,
-              tab: "teams",
-            })}
-            prefetch={false}
-            className="xp-btn text-xs"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Stats Dashboard</span>
-          </Link>
-          {isRunbackLive && (
-            <Link
-              href={teamRunbackHref(team.teamId, seasonSlug)}
-              prefetch={false}
-              className="xp-btn xp-btn-gold text-xs font-bold"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Season Runback</span>
-            </Link>
-          )}
-        </div>
+        <Link
+          href={statsHref(basePath, seasonSlug, {
+            division: team.divisionId,
+            tab: "teams",
+          })}
+          prefetch={false}
+          className="xp-btn text-xs"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Stats Dashboard</span>
+        </Link>
         <div className="text-[11px] text-[#a6a89e] flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5 text-[#f0c020]" />
           <span>
@@ -328,6 +316,18 @@ export function TeamScoutingView({
         title="Team Stats"
         theme={windowTheme}
         customTheme={divTheme}
+        rightSlot={
+          isRunbackLive ? (
+            <Link
+              href={teamRunbackHref(team.teamId, seasonSlug)}
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/45 hover:bg-black/65 border border-[#f0c020]/55 hover:border-[#f0c020] text-[11px] font-extrabold text-[#f5e7b2] hover:text-[#f0c020] transition shadow-sm"
+            >
+              <Sparkles className="w-3 h-3 text-[#f0c020]" />
+              <span>Season Runback</span>
+            </Link>
+          ) : undefined
+        }
       >
         {/* Team Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-white/10">

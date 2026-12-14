@@ -102,16 +102,16 @@ export function playerRunbackHref(
   playerKey: string,
   seasonSlug?: string | null
 ): string {
-  return `/stats/runback/${encodeURIComponent(playerKey)}${buildSeasonQuery(
-    seasonSlug
-  )}`;
+  return `/stats/runback${buildSeasonQuery(seasonSlug, {
+    player: playerKey,
+  })}`;
 }
 
 export function teamRunbackHref(
   teamId: string,
   seasonSlug?: string | null
 ): string {
-  return `/stats/runback/team/${encodeURIComponent(teamId)}${buildSeasonQuery(
-    seasonSlug
-  )}`;
+  return `/stats/runback${buildSeasonQuery(seasonSlug, {
+    team: teamId,
+  })}`;
 }

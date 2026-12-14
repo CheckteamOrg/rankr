@@ -458,29 +458,17 @@ export async function PlayerStatsContent({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={statsHref(basePath, ctx.seasonSlug, {
-              division: soloPlayer.divisionId ?? "all",
-              tab: "players",
-            })}
-            prefetch={false}
-            className="xp-btn text-xs"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Stats Dashboard</span>
-          </Link>
-          {ctx.isRunbackLive && (
-            <Link
-              href={playerRunbackHref(soloPlayer.playerKey, ctx.seasonSlug)}
-              prefetch={false}
-              className="xp-btn xp-btn-gold text-xs font-bold"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Season Runback</span>
-            </Link>
-          )}
-        </div>
+        <Link
+          href={statsHref(basePath, ctx.seasonSlug, {
+            division: soloPlayer.divisionId ?? "all",
+            tab: "players",
+          })}
+          prefetch={false}
+          className="xp-btn text-xs"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Stats Dashboard</span>
+        </Link>
 
         <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e]">
           <Calendar className="w-3.5 h-3.5 text-[#f0c020]" />
@@ -493,7 +481,23 @@ export async function PlayerStatsContent({
         </div>
       </div>
 
-      <RetroWindow title="Player Stats" theme={windowTheme} customTheme={divTheme}>
+      <RetroWindow
+        title="Player Stats"
+        theme={windowTheme}
+        customTheme={divTheme}
+        rightSlot={
+          ctx.isRunbackLive ? (
+            <Link
+              href={playerRunbackHref(soloPlayer.playerKey, ctx.seasonSlug)}
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/45 hover:bg-black/65 border border-[#f0c020]/55 hover:border-[#f0c020] text-[11px] font-extrabold text-[#f5e7b2] hover:text-[#f0c020] transition shadow-sm"
+            >
+              <Sparkles className="w-3 h-3 text-[#f0c020]" />
+              <span>Season Runback</span>
+            </Link>
+          ) : undefined
+        }
+      >
         <PlayerStageStatsSection
           regularStats={regularSnapshot}
           playoffStats={playoffSnapshot}

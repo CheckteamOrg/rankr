@@ -62,6 +62,7 @@ interface SearchHit {
   sublabel: string;
   iconType: "role" | "team" | "champ" | "match" | "runback";
   iconSrc?: string | null;
+  subIconSrc?: string | null;
 }
 
 export function StatsQuickSearch({
@@ -159,6 +160,7 @@ export function StatsQuickSearch({
               sublabel: `${p.teamName} • ${p.divisionName}`,
               iconType: "role",
               iconSrc: rm.icon,
+              subIconSrc: p.teamLogoUrl,
             },
           });
         }
@@ -213,6 +215,7 @@ export function StatsQuickSearch({
             sublabel: `${p.teamName} • ${p.divisionName}`,
             iconType: "role",
             iconSrc: rm.icon,
+            subIconSrc: p.teamLogoUrl,
           };
         }),
       });
@@ -438,8 +441,16 @@ export function StatsQuickSearch({
                         <div className="text-xs font-bold text-white truncate">
                           {hit.label}
                         </div>
-                        <div className="text-[10px] text-[#a6a89e] truncate">
-                          {hit.sublabel}
+                        <div className="text-[10px] text-[#a6a89e] truncate flex items-center gap-1">
+                          {hit.subIconSrc && (
+                            <img
+                              src={hit.subIconSrc}
+                              alt=""
+                              loading="lazy"
+                              className="w-3.5 h-3.5 object-contain shrink-0"
+                            />
+                          )}
+                          <span className="truncate">{hit.sublabel}</span>
                         </div>
                       </div>
                     </Link>

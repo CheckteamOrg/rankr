@@ -14,8 +14,28 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Rankr Runback | Rankr",
   description:
-    "Season recap cards for every qualifying player and team on Rankr.",
+    "Claim your Rankr Runback season recap cards for every qualifying player and team.",
   alternates: { canonical: "/stats/runback" },
+  openGraph: {
+    type: "website",
+    siteName: "Rankr",
+    title: "Rankr Runback",
+    description: "Claim your season recap cards on Rankr.",
+    images: [
+      {
+        url: "/stats/runback/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Rankr Runback — Season Recap Cards",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Rankr Runback",
+    description: "Claim your season recap cards on Rankr.",
+    images: ["/stats/runback/opengraph-image"],
+  },
 };
 
 export default async function RunbackHubPage({
@@ -24,7 +44,9 @@ export default async function RunbackHubPage({
   searchParams: Promise<{
     season?: string;
     division?: string;
-    tab?: string;
+    player?: string;
+    team?: string;
+    skip?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -86,6 +108,9 @@ export default async function RunbackHubPage({
     <RankrRunbackGallery
       data={data}
       initialDivision={sp.division}
+      initialPlayer={sp.player}
+      initialTeam={sp.team}
+      initialSkipFlashback={sp.skip === "1"}
       isStaffPreview={isStaffPreview}
       isStaff={staff.isStaff}
       staffLeagueIds={staff.isSiteAdmin ? null : staff.operatorLeagueIds}
