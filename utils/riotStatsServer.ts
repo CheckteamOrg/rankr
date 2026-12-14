@@ -165,6 +165,25 @@ const loadCachedTeamSeasonSlugMap = unstable_cache(
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
+function parseScopeKey(scopeKey: string): {
+  playerKeyFilter?: string;
+  teamIdFilter?: string;
+  teamIdsFilter?: string[];
+} {
+  if (scopeKey.startsWith("player:")) {
+    return { playerKeyFilter: scopeKey.slice("player:".length) };
+  }
+  if (scopeKey.startsWith("team:")) {
+    return { teamIdFilter: scopeKey.slice("team:".length) };
+  }
+  if (scopeKey.startsWith("teams:")) {
+    return {
+      teamIdsFilter: scopeKey.slice("teams:".length).split(",").filter(Boolean),
+    };
+  }
+  return {};
+}
+
 const loadCachedPublicStatsContext = unstable_cache(
   async (
     seasonSlugKey: string,
@@ -173,16 +192,8 @@ const loadCachedPublicStatsContext = unstable_cache(
   ): Promise<LoadedStatsContext> => {
     const supabase = createPublicClient();
     const ddVersion = await getLatestDdragonVersion();
-    let playerKeyFilter: string | undefined;
-    let teamIdFilter: string | undefined;
-    let teamIdsFilter: string[] | undefined;
-    if (scopeKey.startsWith("player:")) {
-      playerKeyFilter = scopeKey.slice("player:".length);
-    } else if (scopeKey.startsWith("team:")) {
-      teamIdFilter = scopeKey.slice("team:".length);
-    } else if (scopeKey.startsWith("teams:")) {
-      teamIdsFilter = scopeKey.slice("teams:".length).split(",").filter(Boolean);
-    }
+    const { playerKeyFilter, teamIdFilter, teamIdsFilter } =
+      parseScopeKey(scopeKey);
     return loadStatsContextInternal(
       supabase as unknown as Awaited<ReturnType<typeof createClient>>,
       {
@@ -196,10 +207,11 @@ const loadCachedPublicStatsContext = unstable_cache(
         playerKeyFilter,
         teamIdFilter,
         teamIdsFilter,
+        throwOnRiotChunkError: true,
       }
     );
   },
-  ["public-stats-context-v3"],
+  ["public-stats-context-v4"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -278,8 +290,40 @@ const loadPublicStatsContextDeduped = cache(
     seasonSlugKey: string,
     includeRiotStats: boolean,
     scopeKey: string
-  ): Promise<LoadedStatsContext> =>
-    loadCachedPublicStatsContext(seasonSlugKey, includeRiotStats, scopeKey)
+  ): Promise<LoadedStatsContext> => {
+    try {
+      return await loadCachedPublicStatsContext(
+        seasonSlugKey,
+        includeRiotStats,
+        scopeKey
+      );
+    } catch (err) {
+      console.error(
+        "[riotStatsServer] cached public stats context failed, falling back to uncached fetch:",
+        err instanceof Error ? err.message : String(err)
+      );
+      const supabase = createPublicClient();
+      const ddVersion = await getLatestDdragonVersion();
+      const { playerKeyFilter, teamIdFilter, teamIdsFilter } =
+        parseScopeKey(scopeKey);
+      return loadStatsContextInternal(
+        supabase as unknown as Awaited<ReturnType<typeof createClient>>,
+        {
+          authorized: true,
+          hasRiotKey: false,
+          ddVersion,
+          stripAdminFields: true,
+          allowedLeagueIds: null,
+          seasonSlug: seasonSlugKey || undefined,
+          includeRiotStats,
+          playerKeyFilter,
+          teamIdFilter,
+          teamIdsFilter,
+          throwOnRiotChunkError: false,
+        }
+      );
+    }
+  }
 );
 
 export async function loadPublicStatsContext(
@@ -321,6 +365,7 @@ async function loadStatsContextInternal(
     teamIdFilter?: string;
     teamIdsFilter?: string[];
     playerKeyFilter?: string;
+    throwOnRiotChunkError?: boolean;
   }
 ): Promise<LoadedStatsContext> {
   const {
@@ -336,6 +381,7 @@ async function loadStatsContextInternal(
     teamIdFilter,
     teamIdsFilter,
     playerKeyFilter,
+    throwOnRiotChunkError = false,
   } = opts;
 
   const [
@@ -520,18 +566,46 @@ async function loadStatsContextInternal(
     }
 
     const keysList = [...targetKeys];
-    const CHUNK_SIZE = 15;
-    const chunkPromises = [];
+    const CHUNK_SIZE = 6;
+    const MAX_CONCURRENCY = 3;
+    const chunks: string[][] = [];
     for (let i = 0; i < keysList.length; i += CHUNK_SIZE) {
-      const chunk = keysList.slice(i, i + CHUNK_SIZE);
-      chunkPromises.push(
-        supabase
+      chunks.push(keysList.slice(i, i + CHUNK_SIZE));
+    }
+
+    const fetchChunkWithRetry = async (chunk: string[]) => {
+      let lastError: { message: string; code?: string } | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const res = await supabase
           .from("riot_player_stats")
           .select("*")
-          .in("player_key", chunk)
-      );
+          .in("player_key", chunk);
+        if (!res.error) return res;
+        if (
+          res.error.code === "42P01" ||
+          res.error.message.includes("riot_player_stats")
+        ) {
+          return res;
+        }
+        lastError = res.error;
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+        }
+      }
+      return { data: null, error: lastError };
+    };
+
+    const chunkResults: {
+      data: unknown[] | null;
+      error: { message: string; code?: string } | null;
+    }[] = [];
+    for (let i = 0; i < chunks.length; i += MAX_CONCURRENCY) {
+      const batch = chunks.slice(i, i + MAX_CONCURRENCY);
+      const batchRes = await Promise.all(batch.map(fetchChunkWithRetry));
+      chunkResults.push(...batchRes);
     }
-    const chunkResults = await Promise.all(chunkPromises);
+
+    let firstChunkError: string | null = null;
     for (const res of chunkResults) {
       if (res.error) {
         if (
@@ -540,11 +614,19 @@ async function loadStatsContextInternal(
         ) {
           missingTable = true;
         } else {
-          console.error("[riotStatsServer] riot_player_stats chunk error:", res.error.message);
+          console.error(
+            "[riotStatsServer] riot_player_stats chunk error after retries:",
+            res.error.message
+          );
+          if (!firstChunkError) firstChunkError = res.error.message;
         }
       } else if (Array.isArray(res.data)) {
         statRows.push(...(res.data as RiotPlayerStatRow[]));
       }
+    }
+
+    if (firstChunkError && throwOnRiotChunkError) {
+      throw new Error(`riot_player_stats chunk failed: ${firstChunkError}`);
     }
   }
 
