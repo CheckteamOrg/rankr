@@ -1402,18 +1402,6 @@ export function StatsDashboard({
           isSeasonPending ? "opacity-45 pointer-events-none" : ""
         }`}
       >
-      {/* Stats Notice Broadcast (pinned above section tabs so it never shifts across Players / Teams / General) */}
-      {statsNotice && (
-        <div
-          role="status"
-          data-testid="stats-notice-banner"
-          className="w-full sm:w-fit sm:max-w-[85%] mx-auto rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5"
-        >
-          <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
-          <span className="leading-snug">{statsNotice}</span>
-        </div>
-      )}
-
       {/* Section Toggle Buttons: Players | Teams | Division */}
       <div className="grid grid-cols-3 gap-2.5">
         {(
@@ -1448,6 +1436,18 @@ export function StatsDashboard({
           </button>
         ))}
       </div>
+
+      {/* Stats Notice Broadcast (pinned below section tabs so it never shifts across Players / Teams / General) */}
+      {statsNotice && (
+        <div
+          role="status"
+          data-testid="stats-notice-banner"
+          className="w-full sm:w-fit sm:max-w-[85%] mx-auto rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5"
+        >
+          <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
+          <span className="leading-snug">{statsNotice}</span>
+        </div>
+      )}
 
       {!sheetData ? (
         <div className="xp-panel p-8 text-center text-xs text-[#a6a89e] flex items-center justify-center gap-2">
