@@ -958,7 +958,7 @@ export function RankrRunbackCard({
                                   crossOrigin="anonymous"
                                   loading="eager"
                                   decoding="sync"
-                                  className="w-full h-full object-cover object-[50%_20%] brightness-105"
+                                  className="w-full h-full object-cover object-[50%_20%] origin-top scale-[1.05] brightness-105"
                                 />
                               )}
                             </div>
@@ -979,7 +979,7 @@ export function RankrRunbackCard({
                                 crossOrigin="anonymous"
                                 loading="eager"
                                 decoding="sync"
-                                className="w-full h-full object-cover object-[50%_20%] brightness-105"
+                                className="w-full h-full object-cover object-[50%_20%] origin-top scale-[1.05] brightness-105"
                               />
                             </div>
                           </div>
@@ -991,7 +991,7 @@ export function RankrRunbackCard({
                               crossOrigin="anonymous"
                               loading="eager"
                               decoding="sync"
-                              className="absolute inset-0 w-full h-full object-cover object-top brightness-105"
+                              className="absolute inset-0 w-full h-full object-cover object-top origin-top scale-[1.05] brightness-105"
                             />
                           )
                         )}
