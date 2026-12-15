@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AdminAccessDenied } from "@/components/AdminAccessDenied";
 import { StatsDashboard } from "@/components/StatsDashboard";
-import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchScdlSheetStats } from "@/utils/leagueStats";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
 import { createPublicClient } from "@/utils/supabase/server";
@@ -42,11 +42,10 @@ export default async function AdminStatsPage({
     );
   }
 
-  const [sheetSummary, allSeries, scheduleRes] = await Promise.all([
+  const [sheetSummary, scheduleRes] = await Promise.all([
     fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
-    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
     ctx.seasonId
       ? createPublicClient()
           .from("season_matches")
@@ -93,7 +92,6 @@ export default async function AdminStatsPage({
           ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
               manualWeekGroups: ctx.statsWeekGroups,
               scheduleMatches,
-              allSeries,
             })
           : null
       }

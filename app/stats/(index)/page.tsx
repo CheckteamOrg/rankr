@@ -94,7 +94,6 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
           manualWeekGroups: ctx.statsWeekGroups,
           scheduleMatches,
-          allSeries,
         })
       : null;
 
