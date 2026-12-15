@@ -123,9 +123,10 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
   const isBanned = Boolean(profile?.is_banned);
   const discordId = profile?.discord_id ?? null;
 
-  const viewAs = realIsAdmin
-    ? parseViewAsCookie(cookieStore.get(VIEW_AS_COOKIE_NAME)?.value)
-    : null;
+  const viewAs =
+    !isBanned && realIsAdmin
+      ? parseViewAsCookie(cookieStore.get(VIEW_AS_COOKIE_NAME)?.value)
+      : null;
 
   if (viewAs) {
     if (viewAs.mode === "operator") {

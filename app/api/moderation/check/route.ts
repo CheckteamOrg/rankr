@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/utils/rateLimit";
 import {
   formatBlockedMessage,
   type ModerationFieldInput,
@@ -32,6 +33,14 @@ export async function POST(request: Request) {
 
   if (profile?.is_banned) {
     return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
+
+  const rl = checkRateLimit(`moderation:${user.id}`, 30, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many moderation checks. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
   }
 
   const body = (await request.json().catch(() => null)) as {

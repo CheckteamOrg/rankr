@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/utils/rateLimit";
 import { createClient } from "@/utils/supabase/server";
 import { getRequestOrigin, sanitizeNextPath } from "@/utils/auth-allowlist";
 
 export async function GET(request: Request) {
+  const rl = checkRateLimit(`discord-oauth:${getClientIp(request)}`, 20, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many login attempts. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const origin = getRequestOrigin(request);
   const next = sanitizeNextPath(searchParams.get("next"));

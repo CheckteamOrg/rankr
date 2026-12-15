@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/utils/rateLimit";
 import {
   RiotRateLimitError,
   syncPlayerFromRiot,
@@ -29,8 +30,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (auth.isBanned) {
+    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+  }
+
   if (!auth.isAdmin && !auth.isOperator) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const rl = checkRateLimit(`riot-sync:${auth.user.id}`, 20, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many sync requests. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
   }
 
   const body = (await request.json().catch(() => null)) as {
@@ -53,14 +66,46 @@ export async function POST(request: Request) {
     }
   }
 
-  const players = Array.isArray(body?.players) ? body.players.slice(0, 5) : [];
+  const rawPlayers = Array.isArray(body?.players) ? body.players.slice(0, 5) : [];
   const matchCount = Math.min(Math.max(Number(body?.matchCount ?? 5), 1), 10);
 
-  if (players.length === 0) {
+  if (rawPlayers.length === 0) {
     return NextResponse.json(
       { error: "No players provided in batch." },
       { status: 400 }
     );
+  }
+
+  let players = rawPlayers;
+  if (!auth.isAdmin && seasonId) {
+    const [{ data: seasonDivs }, { data: seasonTeams }] = await Promise.all([
+      supabase.from("divisions").select("id").eq("season_id", seasonId),
+      supabase.from("teams").select("id").eq("season_id", seasonId),
+    ]);
+    const allowedDivIds = new Set((seasonDivs ?? []).map((d) => String(d.id)));
+    const allowedTeamIds = new Set((seasonTeams ?? []).map((t) => String(t.id)));
+
+    for (const p of rawPlayers) {
+      if (p.seasonId && p.seasonId !== seasonId) {
+        return NextResponse.json(
+          { error: "Player seasonId does not match authorized season." },
+          { status: 403 }
+        );
+      }
+      if (p.divisionId && !allowedDivIds.has(p.divisionId)) {
+        return NextResponse.json(
+          { error: "Player divisionId does not belong to authorized season." },
+          { status: 403 }
+        );
+      }
+      if (p.teamId && !allowedTeamIds.has(p.teamId)) {
+        return NextResponse.json(
+          { error: "Player teamId does not belong to authorized season." },
+          { status: 403 }
+        );
+      }
+    }
+    players = rawPlayers.map((p) => ({ ...p, seasonId }));
   }
 
   const results = [];

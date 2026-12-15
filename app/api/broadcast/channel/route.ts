@@ -67,7 +67,8 @@ export async function GET(request: Request) {
   let query = db
     .from("broadcast_channels")
     .select("*")
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .limit(100);
 
   if (!actor.isAdmin) {
     const orParts = [
@@ -279,7 +280,20 @@ export async function PATCH(request: Request) {
   if (typeof body?.title === "string" && body.title.trim()) {
     updates.title = body.title.trim().slice(0, 60);
   }
-  if (body && "leagueId" in body) updates.league_id = body.leagueId || null;
+  if (body && "leagueId" in body) {
+    const nextLeagueId =
+      typeof body.leagueId === "string" ? body.leagueId.trim() || null : null;
+    if (
+      !actor.isAllLeagues &&
+      (!nextLeagueId || !actor.casterLeagueIds.includes(nextLeagueId))
+    ) {
+      return NextResponse.json(
+        { error: "You do not have caster access for this league." },
+        { status: 403 }
+      );
+    }
+    updates.league_id = nextLeagueId;
+  }
   if (body && "seasonId" in body) updates.season_id = body.seasonId || null;
   if (body && "divisionId" in body) updates.division_id = body.divisionId || null;
   if (body && "teamAId" in body) updates.team_a_id = body.teamAId || null;

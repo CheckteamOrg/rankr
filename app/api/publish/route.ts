@@ -388,12 +388,15 @@ export async function POST(request: Request) {
     for (const o of incomingOverlays) {
       const safeUrl = sanitizeExternalUrl(o?.url);
       if (!safeUrl) continue;
+      const rawX = Number(o.x);
+      const rawY = Number(o.y);
+      const rawW = Number(o.width);
       sanitizedOverlays.push({
         id: String(o.id ?? "").slice(0, 64) || crypto.randomUUID(),
         url: safeUrl,
-        x: Math.max(-10, Math.min(100, Number(o.x ?? 38))),
-        y: Math.max(-10, Math.min(100, Number(o.y ?? 25))),
-        width: Math.max(4, Math.min(80, Number(o.width ?? 18))),
+        x: Math.max(-10, Math.min(100, Number.isFinite(rawX) ? rawX : 38)),
+        y: Math.max(-10, Math.min(100, Number.isFinite(rawY) ? rawY : 25)),
+        width: Math.max(4, Math.min(80, Number.isFinite(rawW) ? rawW : 18)),
       });
     }
 
@@ -886,14 +889,6 @@ export async function POST(request: Request) {
     }
 
     const savedId = rankingRes.data.id;
-    const { error: delErr } = await adminDb
-      .from("ranking_entries")
-      .delete()
-      .eq("ranking_id", savedId);
-    if (delErr) {
-      return NextResponse.json({ error: delErr.message }, { status: 500 });
-    }
-
     const entriesToInsert = entries.map((item, idx) => {
       const rank = idx + 1;
       const team = teamMap.get(item.teamId)!;
@@ -914,11 +909,16 @@ export async function POST(request: Request) {
       };
     });
 
-    const { error: insErr } = await adminDb
-      .from("ranking_entries")
-      .insert(entriesToInsert);
-    if (insErr) {
-      return NextResponse.json({ error: insErr.message }, { status: 500 });
+    const { error: repErr } = await adminDb.rpc("replace_ranking_entries", {
+      p_ranking_id: savedId,
+      p_entries: entriesToInsert,
+    });
+    if (repErr) {
+      console.error("[publish] replace_ranking_entries failed:", repErr.message);
+      return NextResponse.json(
+        { error: "Failed to save ranking entries." },
+        { status: 500 }
+      );
     }
 
     revalidateTag("home-stats");

@@ -61,13 +61,19 @@ export async function POST(req: Request) {
 
     const { data: codeRows, error: lookupErr } = await adminDb
       .from("tournament_codes")
-      .select("id, match_id, game_number, status, riot_game_id, ingested_at")
+      .select(
+        "id, match_id, game_number, status, riot_game_id, ingested_at, ingest_error"
+      )
       .eq("code", shortCode)
       .order("created_at", { ascending: false })
       .limit(1);
 
     if (lookupErr) {
-      return NextResponse.json({ error: lookupErr.message }, { status: 500 });
+      console.error("[riot-tournament-webhook] lookup failed:", lookupErr.message);
+      return NextResponse.json(
+        { error: "Failed to look up tournament code" },
+        { status: 500 }
+      );
     }
     const codeRow = codeRows?.[0] ?? null;
     if (!codeRow) {
@@ -81,19 +87,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, ignored: "superseded" });
     }
 
-    if (codeRow.status === "completed" && codeRow.ingested_at) {
+    if (
+      codeRow.status === "completed" &&
+      (codeRow.ingested_at || !codeRow.ingest_error)
+    ) {
       return NextResponse.json({ ok: true, deduplicated: true });
     }
 
-    const { error: updErr } = await adminDb
+    const { data: claimedRows, error: updErr } = await adminDb
       .from("tournament_codes")
       .update({
         status: "completed",
         riot_game_id: gameId,
+        ingest_error: null,
       })
-      .eq("id", codeRow.id);
+      .eq("id", codeRow.id)
+      .eq("status", codeRow.status)
+      .is("ingested_at", null)
+      .select("id");
     if (updErr) {
-      return NextResponse.json({ error: updErr.message }, { status: 500 });
+      console.error("[riot-tournament-webhook] claim failed:", updErr.message);
+      return NextResponse.json(
+        { error: "Failed to update tournament code" },
+        { status: 500 }
+      );
+    }
+    if (!claimedRows || claimedRows.length === 0) {
+      return NextResponse.json({ ok: true, deduplicated: true });
     }
 
     if (!gameId) {

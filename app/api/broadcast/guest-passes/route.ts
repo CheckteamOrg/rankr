@@ -10,14 +10,25 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(request: Request) {
   const auth = await getServerAuthContext();
-  if (!auth.user || (!auth.isAdmin && auth.operatorLeagueIds.length === 0)) {
+  if (
+    !auth.user ||
+    auth.isBanned ||
+    (!auth.isAdmin && auth.operatorLeagueIds.length === 0)
+  ) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);
   const leagueId = searchParams.get("leagueId")?.trim() || null;
+
+  if (leagueId && !UUID_REGEX.test(leagueId)) {
+    return NextResponse.json({ error: "Invalid leagueId." }, { status: 400 });
+  }
 
   if (
     leagueId &&
@@ -35,7 +46,8 @@ export async function GET(request: Request) {
     )
     .is("revoked_at", null)
     .gt("expires_at", new Date().toISOString())
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(100);
 
   if (leagueId) {
     if (auth.isAdmin) {
@@ -68,7 +80,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const auth = await getServerAuthContext();
-  if (!auth.user || (!auth.isAdmin && auth.operatorLeagueIds.length === 0)) {
+  if (
+    !auth.user ||
+    auth.isBanned ||
+    (!auth.isAdmin && auth.operatorLeagueIds.length === 0)
+  ) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 
@@ -146,7 +162,11 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const auth = await getServerAuthContext();
-  if (!auth.user || (!auth.isAdmin && auth.operatorLeagueIds.length === 0)) {
+  if (
+    !auth.user ||
+    auth.isBanned ||
+    (!auth.isAdmin && auth.operatorLeagueIds.length === 0)
+  ) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 

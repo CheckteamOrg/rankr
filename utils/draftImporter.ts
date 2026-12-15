@@ -39,6 +39,17 @@ function normTeam(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+const DRAFT_SEGMENT_RE = /^[A-Za-z0-9_-]{1,80}$/;
+
+export function sanitizeDraftPathSegment(
+  raw: string | undefined | null
+): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!DRAFT_SEGMENT_RE.test(trimmed)) return null;
+  return trimmed;
+}
+
 function normUrl(url: string): string {
   return url.trim().replace(/\/+$/, "").toLowerCase();
 }
@@ -47,7 +58,7 @@ async function buildChampionNormalizer() {
   const ver = await getLatestDdragonVersion();
   const res = await fetch(
     `https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`,
-    { next: { revalidate: 86400 } }
+    { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10000) }
   );
   const dd = (await res.json()) as {
     data: Record<string, { id: string; key: string; name: string }>;
@@ -144,10 +155,13 @@ async function fetchLowBudgetDraft(
   const parts = u.pathname.split("/").filter(Boolean);
 
   if (parts[0] === "fearless" && parts[1]) {
+    const fearlessId = sanitizeDraftPathSegment(parts[1]);
+    if (!fearlessId) throw new Error("Invalid lowbudgetlcs fearless id");
     const fRes = await fetch(
-      `https://backend.lowbudgetlcs.com/draft/api/pastFearless/${parts[1]}`,
-      { cache: "no-store" }
+      `https://backend.lowbudgetlcs.com/draft/api/pastFearless/${encodeURIComponent(fearlessId)}`,
+      { cache: "no-store", signal: AbortSignal.timeout(10000) }
     );
+    if (!fRes.ok) throw new Error(`lowbudgetlcs fearless API ${fRes.status}`);
     const fJson = (await fRes.json()) as {
       draftLobbyCodes?: string[];
       team1Picks?: string[];
@@ -155,29 +169,31 @@ async function fetchLowBudgetDraft(
       team1Bans?: string[];
       team2Bans?: string[];
     };
-    const lobbyCode = fJson?.draftLobbyCodes?.[0];
+    const lobbyCode = sanitizeDraftPathSegment(fJson?.draftLobbyCodes?.[0]);
     if (lobbyCode) {
       const dRes = await fetch(
-        `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${lobbyCode}`,
-        { cache: "no-store" }
+        `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${encodeURIComponent(lobbyCode)}`,
+        { cache: "no-store", signal: AbortSignal.timeout(10000) }
       );
-      const dJson = (await dRes.json()) as {
-        isValid?: boolean;
-        draftState?: {
-          blueBans?: string[];
-          redBans?: string[];
-          bluePicks?: string[];
-          redPicks?: string[];
+      if (dRes.ok) {
+        const dJson = (await dRes.json()) as {
+          isValid?: boolean;
+          draftState?: {
+            blueBans?: string[];
+            redBans?: string[];
+            bluePicks?: string[];
+            redPicks?: string[];
+          };
         };
-      };
-      if (dJson?.isValid && dJson?.draftState) {
-        const ds = dJson.draftState;
-        return {
-          blueBans: (ds.blueBans ?? []).map(normalizeChamp).filter(Boolean) as string[],
-          redBans: (ds.redBans ?? []).map(normalizeChamp).filter(Boolean) as string[],
-          bluePicks: (ds.bluePicks ?? []).map(normalizeChamp).filter(Boolean) as string[],
-          redPicks: (ds.redPicks ?? []).map(normalizeChamp).filter(Boolean) as string[],
-        };
+        if (dJson?.isValid && dJson?.draftState) {
+          const ds = dJson.draftState;
+          return {
+            blueBans: (ds.blueBans ?? []).map(normalizeChamp).filter(Boolean) as string[],
+            redBans: (ds.redBans ?? []).map(normalizeChamp).filter(Boolean) as string[],
+            bluePicks: (ds.bluePicks ?? []).map(normalizeChamp).filter(Boolean) as string[],
+            redPicks: (ds.redPicks ?? []).map(normalizeChamp).filter(Boolean) as string[],
+          };
+        }
       }
     }
     if (Array.isArray(fJson?.team1Picks)) {
@@ -191,11 +207,14 @@ async function fetchLowBudgetDraft(
     throw new Error("Empty pastFearless response");
   }
 
-  for (const code of parts) {
+  for (const rawCode of parts) {
+    const code = sanitizeDraftPathSegment(rawCode);
+    if (!code) continue;
     const res = await fetch(
-      `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${code}`,
-      { cache: "no-store" }
+      `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${encodeURIComponent(code)}`,
+      { cache: "no-store", signal: AbortSignal.timeout(10000) }
     );
+    if (!res.ok) continue;
     const json = (await res.json()) as {
       isValid?: boolean;
       draftState?: {
@@ -228,11 +247,12 @@ async function fetchDraftifyDraft(
 ) {
   const u = new URL(url);
   const parts = u.pathname.split("/").filter(Boolean);
-  const seriesId = parts[parts.length - 1];
+  const seriesId = sanitizeDraftPathSegment(parts[parts.length - 1]);
+  if (!seriesId) throw new Error("Invalid draftify series id");
   const gameNum = Number(u.searchParams.get("game") ?? "1") || 1;
   const res = await fetch(
-    `https://draftify.lol/api/series/${seriesId}/results`,
-    { cache: "no-store" }
+    `https://draftify.lol/api/series/${encodeURIComponent(seriesId)}/results`,
+    { cache: "no-store", signal: AbortSignal.timeout(10000) }
   );
   if (!res.ok) throw new Error(`draftify API ${res.status}`);
   const json = (await res.json()) as {
@@ -356,7 +376,7 @@ export async function importMissingDraftsForSeason(
 
   const schedRes = await fetch(
     `https://docs.google.com/spreadsheets/d/${sheetId}/htmlview/sheet?gid=${scheduleGid}`,
-    { cache: "no-store" }
+    { cache: "no-store", signal: AbortSignal.timeout(10000) }
   );
   if (!schedRes.ok) {
     throw new Error(
@@ -643,17 +663,23 @@ export async function importDraftsFromUrls(
       if (host === "lowbudgetlcs.com" || host.endsWith(".lowbudgetlcs.com")) {
         const parts = u.pathname.split("/").filter(Boolean);
         if (parts[0] === "fearless" && parts[1]) {
+          const fearlessId = sanitizeDraftPathSegment(parts[1]);
+          if (!fearlessId) throw new Error("Invalid lowbudgetlcs fearless id");
           const fRes = await fetch(
-            `https://backend.lowbudgetlcs.com/draft/api/pastFearless/${parts[1]}`,
-            { cache: "no-store" }
+            `https://backend.lowbudgetlcs.com/draft/api/pastFearless/${encodeURIComponent(fearlessId)}`,
+            { cache: "no-store", signal: AbortSignal.timeout(10000) }
           );
+          if (!fRes.ok) throw new Error(`lowbudgetlcs fearless API ${fRes.status}`);
           const fJson = (await fRes.json()) as { draftLobbyCodes?: string[] };
           const codes = fJson?.draftLobbyCodes ?? [];
-          for (const code of codes) {
+          for (const rawCode of codes) {
+            const code = sanitizeDraftPathSegment(rawCode);
+            if (!code) continue;
             const dRes = await fetch(
-              `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${code}`,
-              { cache: "no-store" }
+              `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${encodeURIComponent(code)}`,
+              { cache: "no-store", signal: AbortSignal.timeout(10000) }
             );
+            if (!dRes.ok) continue;
             const dJson = (await dRes.json()) as {
               isValid?: boolean;
               draftState?: {
@@ -684,11 +710,12 @@ export async function importDraftsFromUrls(
         }
       } else if (host === "draftify.lol" || host.endsWith(".draftify.lol")) {
         const parts = u.pathname.split("/").filter(Boolean);
-        const seriesId = parts[parts.length - 1];
+        const seriesId = sanitizeDraftPathSegment(parts[parts.length - 1]);
+        if (!seriesId) throw new Error("Invalid draftify series id");
         const explicitGame = u.searchParams.get("game");
         const res = await fetch(
-          `https://draftify.lol/api/series/${seriesId}/results`,
-          { cache: "no-store" }
+          `https://draftify.lol/api/series/${encodeURIComponent(seriesId)}/results`,
+          { cache: "no-store", signal: AbortSignal.timeout(10000) }
         );
         if (!res.ok) throw new Error(`draftify API ${res.status}`);
         const json = (await res.json()) as {

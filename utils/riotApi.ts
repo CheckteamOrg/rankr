@@ -116,7 +116,7 @@ export async function getChampionIdToNameMap(
   try {
     const res = await fetch(
       `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/data/en_US/champion.json`,
-      { next: { revalidate: 86400 } }
+      { next: { revalidate: 86400 }, signal: AbortSignal.timeout(8000) }
     );
     if (res.ok) {
       const json = (await res.json()) as {
@@ -144,7 +144,7 @@ export async function getLatestDdragonVersion(): Promise<string> {
   try {
     const res = await fetch(
       "https://ddragon.leagueoflegends.com/api/versions.json",
-      { next: { revalidate: 86400 } }
+      { next: { revalidate: 86400 }, signal: AbortSignal.timeout(8000) }
     );
     if (res.ok) {
       const versions = (await res.json()) as string[];
@@ -209,6 +209,7 @@ async function riotFetch<T>(url: string, apiKey: string): Promise<T> {
   const res = await fetch(url, {
     headers: { "X-Riot-Token": apiKey },
     cache: "no-store",
+    signal: AbortSignal.timeout(10000),
   });
 
   if (res.status === 429) {

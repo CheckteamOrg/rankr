@@ -7,6 +7,7 @@ import {
   getRequestOrigin,
   sanitizeNextPath,
 } from "@/utils/auth-allowlist";
+import { checkRateLimit, getClientIp } from "@/utils/rateLimit";
 import { createClient } from "@/utils/supabase/server";
 
 interface DiscordUser {
@@ -27,6 +28,10 @@ function safeCompareStrings(a: string, b: string): boolean {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const origin = getRequestOrigin(request);
+  const rl = checkRateLimit(`discord-oauth:${getClientIp(request)}`, 20, 60_000);
+  if (!rl.ok) {
+    return NextResponse.redirect(`${origin}/?auth_error=rate_limited`);
+  }
   const code = searchParams.get("code");
   const returnedState = searchParams.get("state");
 
@@ -77,6 +82,7 @@ export async function GET(request: Request) {
       code,
       redirect_uri: `${origin}/api/auth/discord/callback`,
     }),
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!tokenRes.ok) {
@@ -91,6 +97,7 @@ export async function GET(request: Request) {
   // Fetch Discord user profile (only identify scope — no unverified email linking)
   const userRes = await fetch("https://discord.com/api/users/@me", {
     headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!userRes.ok) {
