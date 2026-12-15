@@ -389,7 +389,7 @@ export function AdminSeasonsTab({
                               title="Preview live Runback banners & links across Home, Stats, and Player/Team pages (visible only to you)"
                             >
                               <Eye className="w-3 h-3 text-[#f0c020]" />
-                              <span>Preview Live Site</span>
+                              <span>Preview Runback</span>
                             </button>
                           )}
                         {status === "archived" && (
@@ -398,19 +398,17 @@ export function AdminSeasonsTab({
                           </span>
                         )}
                       </div>
-                      <Link
-                        href={runbackHref(s.slug)}
-                        target="_blank"
-                        prefetch={false}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#a6a89e] hover:text-[#f0c020] transition"
-                      >
-                        <span>
-                          {status === "active" && !s.runback_enabled
-                            ? "Preview Runback"
-                            : "Open Runback"}
-                        </span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
+                      {(status === "archived" || s.runback_enabled) && (
+                        <Link
+                          href={runbackHref(s.slug)}
+                          target="_blank"
+                          prefetch={false}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-[#a6a89e] hover:text-[#f0c020] transition"
+                        >
+                          <span>Open Runback</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>

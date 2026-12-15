@@ -1042,9 +1042,6 @@ export function RankrRunbackCard({
                           style={serifFontStyle}
                           className="text-[10.5px] italic text-[#c4d6c9] leading-snug text-center px-1.5 pt-1 border-t border-white/10 truncate"
                         >
-                          <span className="not-italic font-bold text-[#e2ece5] mr-1">
-                            Big Game:
-                          </span>
                           {card.bestGame.roundLabel} vs.{" "}
                           {card.bestGame.opponentTeam} {"\u2014"}{" "}
                           {card.bestGame.kills}/{card.bestGame.deaths}/

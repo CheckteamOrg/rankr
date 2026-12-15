@@ -1301,6 +1301,12 @@ export function AdminDashboard({
 
   async function handleToggleSeasonRunback(season: Season) {
     const nextEnabled = !Boolean(season.runback_enabled);
+    const confirmMsg = nextEnabled
+      ? `Publish Rankr Runback for "${season.name}"? This will make Runback banners, links, and cards publicly visible to everyone for this season.`
+      : `Unpublish Rankr Runback for "${season.name}"? This will hide Runback banners and cards from the public until republished or archived.`;
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
     setBusy(true);
     try {
       const { error } = await supabase

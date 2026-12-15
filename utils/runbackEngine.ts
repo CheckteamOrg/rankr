@@ -53,6 +53,7 @@ export interface RunbackBestGame {
   win: boolean;
   roundLabel: string;
   opponentTeam: string;
+  opponentTeamLogoUrl?: string | null;
   highlightLabel: string;
   isPopOffWorthy?: boolean;
 }
@@ -130,6 +131,8 @@ export interface TeamRunbackSignatureGame {
   seriesKey: string;
   roundLabel: string;
   opponentTeam: string;
+  opponentTeamLogoUrl?: string | null;
+  champions?: string[];
   scoreline: string;
   durationText: string;
   tag: string;
@@ -178,6 +181,7 @@ export interface DivisionSeasonRecords {
     durationText: string;
     teamA: string;
     teamB: string;
+    winner?: string | null;
     roundLabel: string;
     seriesKey: string;
     dragons: number;
@@ -522,7 +526,8 @@ function pickBestGame(
   seriesMetaByGameId: Map<
     string,
     { seriesKey: string; roundLabel: string; blueTeam: string; redTeam: string }
-  >
+  >,
+  teamLogoByName: Map<string, string | null>
 ): RunbackBestGame | null {
   if (p.matches.length === 0) return null;
   const isSupport = p.role === "support";
@@ -551,7 +556,6 @@ function pickBestGame(
     if (typeof m.pentaKills === "number") score += m.pentaKills * 28;
     if (typeof m.quadraKills === "number") score += m.quadraKills * 14;
     if (typeof m.tripleKills === "number") score += m.tripleKills * 6;
-    if (typeof m.objectivesStolen === "number") score += m.objectivesStolen * 12;
 
     if (!best || score > best.score) {
       best = { match: m, score };
@@ -581,13 +585,12 @@ function pickBestGame(
     m.deaths > 0 ? (m.kills + m.assists) / m.deaths : m.kills + m.assists;
   const takedowns = m.kills + m.assists;
 
-  let highlightLabel = m.deaths === 0 ? "Deathless" : `${kda.toFixed(1)} KDA`;
+  let highlightLabel = `${kda.toFixed(1)} KDA`;
   if ((m.pentaKills ?? 0) > 0) highlightLabel = "Pentakill";
   else if ((m.quadraKills ?? 0) > 0) highlightLabel = "Quadra Kill";
-  else if ((m.objectivesStolen ?? 0) > 0) highlightLabel = "Objective Steal";
-  else if ((m.soloKills ?? 0) >= 3) highlightLabel = `${m.soloKills} Solo Kills`;
   else if ((m.tripleKills ?? 0) >= 1 && kda >= 2.5) highlightLabel = "Triple Kill";
-  else if (m.deaths === 0 && takedowns >= 8) highlightLabel = "Deathless";
+  else if (m.deaths === 0) highlightLabel = "Deathless";
+  else if ((m.soloKills ?? 0) >= 3) highlightLabel = `${m.soloKills} Solo Kills`;
   else if (isSupport && m.assists >= 15 && m.deaths <= 3)
     highlightLabel = `${m.assists} Assists`;
   else if (!isSupport && dmgShare >= 35) highlightLabel = `${dmgShare}% Team Dmg`;
@@ -597,7 +600,6 @@ function pickBestGame(
   const hasMultikillOrLandmark =
     (m.pentaKills ?? 0) > 0 ||
     (m.quadraKills ?? 0) > 0 ||
-    (m.objectivesStolen ?? 0) > 0 ||
     (m.soloKills ?? 0) >= 3 ||
     ((m.tripleKills ?? 0) >= 1 && kda >= 2.5);
 
@@ -625,6 +627,7 @@ function pickBestGame(
     win: m.win,
     roundLabel,
     opponentTeam,
+    opponentTeamLogoUrl: teamLogoByName.get(opponentTeam.trim().toLowerCase()) ?? null,
     highlightLabel,
     isPopOffWorthy,
   };
@@ -653,7 +656,40 @@ export function buildSeasonRunback(
   const seasonName = ctx.seasonName || "Season";
   const seasonSlug = ctx.seasonSlug ?? null;
 
-  // Map gameId -> series metadata for opponent names, round labels, and draft bans
+  const teamLogoByName = new Map<string, string | null>();
+  for (const t of ctx.teams) {
+    if (t.teamName) {
+      teamLogoByName.set(t.teamName.trim().toLowerCase(), t.logoUrl ?? null);
+    }
+  }
+  for (const t of sheetSummary.teams) {
+    if (t.teamName && !teamLogoByName.has(t.teamName.trim().toLowerCase())) {
+      teamLogoByName.set(t.teamName.trim().toLowerCase(), t.logoUrl ?? null);
+    }
+  }
+
+  const CLOCKWISE_ROLES = ["top", "mid", "support", "bot", "jungle"] as const;
+  const orderChampsClockwise = (
+    players: { role?: string | null; champion?: string | null }[]
+  ): string[] => {
+    const remaining = players.filter((p) => Boolean(p.champion));
+    const ordered: string[] = [];
+    for (const roleKey of CLOCKWISE_ROLES) {
+      const idx = remaining.findIndex(
+        (p) => (p.role ?? "").toLowerCase() === roleKey
+      );
+      if (idx !== -1) {
+        const picked = remaining.splice(idx, 1)[0];
+        if (picked.champion) ordered.push(picked.champion);
+      }
+    }
+    for (const leftover of remaining) {
+      if (ordered.length < 5 && leftover.champion) ordered.push(leftover.champion);
+    }
+    return ordered.slice(0, 5);
+  };
+
+  // Map gameId -> series metadata for opponent names, round labels, draft bans, and per-side champions
   const seriesMetaByGameId = new Map<
     string,
     {
@@ -671,10 +707,14 @@ export function buildSeasonRunback(
       winnerTeam: string;
       blueBans: string[];
       redBans: string[];
+      blueChamps: string[];
+      redChamps: string[];
     }
   >();
   for (const s of allSeries) {
     for (const g of s.games) {
+      const bluePlayers = (g.players ?? []).filter((p) => p.side === "Blue");
+      const redPlayers = (g.players ?? []).filter((p) => p.side === "Red");
       seriesMetaByGameId.set(g.gameId, {
         seriesKey: s.seriesKey,
         roundLabel: g.roundLabel || s.roundLabel || "Season",
@@ -690,6 +730,8 @@ export function buildSeasonRunback(
         winnerTeam: g.winnerTeam,
         blueBans: g.draft?.blueBans ?? [],
         redBans: g.draft?.redBans ?? [],
+        blueChamps: orderChampsClockwise(bluePlayers),
+        redChamps: orderChampsClockwise(redPlayers),
       });
     }
   }
@@ -1832,7 +1874,7 @@ export function buildSeasonRunback(
         category: "fallback",
       };
 
-      const bestGame = pickBestGame(combPlayer, seriesMetaByGameId);
+      const bestGame = pickBestGame(combPlayer, seriesMetaByGameId, teamLogoByName);
 
       // Collect up to 3 distinct secondary season superlatives (Pop-Off renders in the bottom italic slot)
       const seenSupIds = new Set<string>([primarySup.id]);
@@ -1997,6 +2039,7 @@ export function buildSeasonRunback(
             durationText: formatClock(g.gameDuration),
             teamA: g.blueTeam,
             teamB: g.redTeam,
+            winner: g.winnerTeam ?? null,
             roundLabel: g.roundLabel || s.roundLabel,
             seriesKey: s.seriesKey,
             dragons: gDragons,
@@ -2074,8 +2117,19 @@ export function buildSeasonRunback(
     const getTeamRecordCallout = (teamName: string): string | null => {
       const lower = teamName.trim().toLowerCase();
       if (!lower) return null;
+      if (
+        bloodiestBrawl &&
+        (bloodiestBrawl.teamA.toLowerCase() === lower ||
+          bloodiestBrawl.teamB.toLowerCase() === lower)
+      ) {
+        const opp =
+          bloodiestBrawl.teamA.toLowerCase() === lower
+            ? bloodiestBrawl.teamB
+            : bloodiestBrawl.teamA;
+        return `Bloodiest Brawl — Division Record (${bloodiestBrawl.totalKills} combined kills vs. ${opp})`;
+      }
       if (fastestWin && fastestWin.winner.toLowerCase() === lower) {
-        return `Division Fastest Win (${fastestWin.durationText} vs. ${fastestWin.loser})`;
+        return `Speedrun Victory — Division Record (${fastestWin.durationText} vs. ${fastestWin.loser})`;
       }
       if (
         longestGame &&
@@ -2086,18 +2140,10 @@ export function buildSeasonRunback(
           longestGame.teamA.toLowerCase() === lower
             ? longestGame.teamB
             : longestGame.teamA;
+        if (longestGame.winner && longestGame.winner.toLowerCase() === lower) {
+          return `Thrilling Victory — Division Record (${longestGame.durationText} vs. ${opp})`;
+        }
         return `Division Longest Game (${longestGame.durationText} vs. ${opp})`;
-      }
-      if (
-        bloodiestBrawl &&
-        (bloodiestBrawl.teamA.toLowerCase() === lower ||
-          bloodiestBrawl.teamB.toLowerCase() === lower)
-      ) {
-        const opp =
-          bloodiestBrawl.teamA.toLowerCase() === lower
-            ? bloodiestBrawl.teamB
-            : bloodiestBrawl.teamA;
-        return `Season Bloodiest Brawl (${bloodiestBrawl.totalKills} combined kills vs. ${opp})`;
       }
       return null;
     };
@@ -2249,32 +2295,39 @@ export function buildSeasonRunback(
           const opp = isBlue ? sMeta.redTeam : sMeta.blueTeam;
           const myK = isBlue ? sMeta.blueKills : sMeta.redKills;
           const oppK = isBlue ? sMeta.redKills : sMeta.blueKills;
+          const isChampionTeam = !isRegularOnly && t.teamId === championTeamId;
+          const isRunnerUpTeam = !isRegularOnly && t.teamId === runnerUpTeamId;
           const isFinals =
             /\bfinal/i.test(sMeta.roundLabel) && !/semi/i.test(sMeta.roundLabel);
+          const isSemis = /\bsemi/i.test(sMeta.roundLabel);
           const isFastest = fastestWin && dur <= fastestWin.durationSec;
           const isLongest = longestGame && dur >= longestGame.durationSec;
           const isBloodiest =
             bloodiestBrawl && gBlueKills + gRedKills >= bloodiestBrawl.totalKills;
 
-          let winScore = (myK - oppK) + (isFinals ? 100 : 0);
+          let winScore = myK - oppK;
           let tag = "Decisive Win";
-          if (isFinals) {
-            tag = "Championship Clincher";
-          } else if (isFastest) {
-            winScore += 45;
-            tag = "Division Fastest Win";
-          } else if (isLongest) {
-            winScore += 40;
-            tag = "Marathon Win";
+          if (isChampionTeam && isFinals) {
+            winScore += 120;
+            tag = "Championship Clinched";
+          } else if (isRunnerUpTeam && isSemis) {
+            winScore += 100;
+            tag = "Finals Clinched";
           } else if (isBloodiest) {
-            winScore += 35;
-            tag = "Bloodiest Brawl Win";
+            winScore += 65;
+            tag = "Bloodiest Brawl";
+          } else if (isFastest) {
+            winScore += 55;
+            tag = "Speedrun Victory";
+          } else if (isLongest) {
+            winScore += 45;
+            tag = "Thrilling Victory";
           } else if (dur <= 24 * 60) {
-            winScore += 20;
-            tag = "Speedrun Win";
+            winScore += 25;
+            tag = "Quick Win";
           } else if (dur >= 38 * 60) {
-            winScore += 18;
-            tag = "Late Game Thriller";
+            winScore += 20;
+            tag = "Marathon Win";
           }
 
           if (!bestTeamWin || winScore > bestTeamWin.score) {
@@ -2284,6 +2337,9 @@ export function buildSeasonRunback(
                 seriesKey: sMeta.seriesKey,
                 roundLabel: sMeta.roundLabel,
                 opponentTeam: opp,
+                opponentTeamLogoUrl:
+                  teamLogoByName.get(opp.trim().toLowerCase()) ?? null,
+                champions: isBlue ? sMeta.blueChamps : sMeta.redChamps,
                 scoreline: `${myK}-${oppK} Kills`,
                 durationText: formatClock(dur),
                 tag,

@@ -1084,14 +1084,6 @@ export function StatsDashboard({
         />
       )}
 
-      {!isAdminView && !isSeasonArchived && runbackEnabled && (
-        <RunbackAnnouncementBanner
-          leagueName={leagueName}
-          seasonName={seasonName}
-          seasonSlug={seasonSlug}
-        />
-      )}
-
       {/* Modern Consensus-Style League, Division & Quick Search Row */}
       <div
         ref={selectorContainerRef}
@@ -1466,6 +1458,14 @@ export function StatsDashboard({
           </button>
         ))}
       </div>
+
+      {!isAdminView && !isSeasonArchived && runbackEnabled && (
+        <RunbackAnnouncementBanner
+          leagueName={leagueName}
+          seasonName={seasonName}
+          seasonSlug={seasonSlug}
+        />
+      )}
 
       {/* Stats Notice Broadcast (pinned below section tabs so it never shifts across Players / Teams / General) */}
       {statsNotice && (

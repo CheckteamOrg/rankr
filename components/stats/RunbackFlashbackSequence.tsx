@@ -1,14 +1,33 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { FastForward, Sparkles, Trophy } from "lucide-react";
+import {
+  Award,
+  Clock,
+  Coins,
+  Eye,
+  FastForward,
+  Flame,
+  Medal,
+  Shield,
+  Sparkles,
+  Swords,
+  TrendingUp,
+  Trophy,
+  Users,
+  Zap,
+} from "lucide-react";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
-import { usePreloadCardAssets } from "@/components/stats/RankrRunbackCard";
+import {
+  SuperlativeIcon,
+  usePreloadCardAssets,
+} from "@/components/stats/RankrRunbackCard";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import type {
   PlayerRunbackCardData,
   TeamRunbackCardData,
+  TeamRunbackStarter,
 } from "@/utils/runbackEngine";
 
 interface PlayerFlashbackProps {
@@ -29,15 +48,272 @@ type RunbackFlashbackSequenceProps = PlayerFlashbackProps | TeamFlashbackProps;
 interface FlashbackBeat {
   id: string;
   durationMs: number;
-  backdropUrl?: string | null;
+  backdrop?: React.ReactNode;
+  ambientWords?: string[];
   content: React.ReactNode;
+}
+
+const CLOCKWISE_ROLE_ORDER = ["top", "mid", "support", "bot", "jungle"] as const;
+
+const MOSAIC_SLOTS: {
+  clipPath: string;
+  imgBoxStyle: React.CSSProperties;
+  imgObjPos: string;
+}[] = [
+  {
+    clipPath: "polygon(50% 50%, 14% 0%, 86% 0%)",
+    imgBoxStyle: { left: "14%", top: "0%", width: "72%", height: "54%" },
+    imgObjPos: "50% 22%",
+  },
+  {
+    clipPath: "polygon(50% 50%, 86% 0%, 100% 0%, 100% 64%)",
+    imgBoxStyle: { left: "54%", top: "4%", width: "48%", height: "60%" },
+    imgObjPos: "50% 28%",
+  },
+  {
+    clipPath: "polygon(50% 50%, 100% 64%, 100% 100%, 50% 100%)",
+    imgBoxStyle: { left: "50%", top: "48%", width: "50%", height: "54%" },
+    imgObjPos: "50% 22%",
+  },
+  {
+    clipPath: "polygon(50% 50%, 50% 100%, 0% 100%, 0% 64%)",
+    imgBoxStyle: { left: "0%", top: "52%", width: "50%", height: "50%" },
+    imgObjPos: "50% 30%",
+  },
+  {
+    clipPath: "polygon(50% 50%, 0% 64%, 0% 0%, 14% 0%)",
+    imgBoxStyle: { left: "-2%", top: "6%", width: "48%", height: "60%" },
+    imgObjPos: "50% 28%",
+  },
+];
+
+function getStarterMosaicChamps(starters: TeamRunbackStarter[]): string[] {
+  const remaining = [...starters];
+  const ordered: string[] = [];
+  for (const roleKey of CLOCKWISE_ROLE_ORDER) {
+    const idx = remaining.findIndex((s) => s.role.toLowerCase() === roleKey);
+    if (idx !== -1) {
+      const picked = remaining.splice(idx, 1)[0];
+      if (picked.signatureChampionName) ordered.push(picked.signatureChampionName);
+    }
+  }
+  for (const leftover of remaining) {
+    if (ordered.length < 5 && leftover.signatureChampionName) {
+      ordered.push(leftover.signatureChampionName);
+    }
+  }
+  return ordered.slice(0, 5);
+}
+
+function DuoChampionBackdrop({
+  primary,
+  secondary,
+}: {
+  primary?: string | null;
+  secondary?: string | null;
+}) {
+  if (!primary) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      <div className="absolute inset-0 opacity-45">
+        {secondary ? (
+          <>
+            <div className="absolute inset-y-0 left-0 w-[56%] overflow-hidden">
+              <img
+                src={getChampionCenteredSplashUrl(primary)}
+                alt=""
+                className="w-full h-full object-cover object-[50%_20%] brightness-105"
+              />
+            </div>
+            <div
+              className="absolute inset-y-0 right-0 w-[56%] overflow-hidden"
+              style={{
+                maskImage:
+                  "linear-gradient(to right, transparent 0%, black 22%)",
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0%, black 22%)",
+              }}
+            >
+              <img
+                src={getChampionCenteredSplashUrl(secondary)}
+                alt=""
+                className="w-full h-full object-cover object-[50%_20%] brightness-105"
+              />
+            </div>
+          </>
+        ) : (
+          <img
+            src={getChampionCenteredSplashUrl(primary)}
+            alt=""
+            className="w-full h-full object-cover object-[50%_20%] brightness-105"
+          />
+        )}
+      </div>
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.45) 0%, rgba(9,18,13,0.78) 65%, rgba(9,18,13,0.94) 100%)",
+        }}
+      />
+    </div>
+  );
+}
+
+function SingleChampionBackdrop({ champion }: { champion?: string | null }) {
+  if (!champion) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      <img
+        src={getChampionCenteredSplashUrl(champion)}
+        alt=""
+        className="w-full h-full object-cover object-[50%_20%] opacity-45 brightness-105"
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.38) 0%, rgba(9,18,13,0.74) 65%, rgba(9,18,13,0.94) 100%)",
+        }}
+      />
+    </div>
+  );
+}
+
+function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
+  const valid = champions.filter(Boolean).slice(0, 5);
+  if (valid.length === 0) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    >
+      <div className="absolute inset-0 opacity-45">
+        {valid.map((champ, idx) => {
+          const slotCfg = MOSAIC_SLOTS[idx] ?? MOSAIC_SLOTS[0];
+          return (
+            <div
+              key={`${champ}-${idx}`}
+              style={{ clipPath: slotCfg.clipPath }}
+              className="absolute inset-0 overflow-hidden"
+            >
+              <div
+                style={slotCfg.imgBoxStyle}
+                className="absolute overflow-hidden"
+              >
+                <img
+                  src={getChampionCenteredSplashUrl(champ)}
+                  alt=""
+                  style={{ objectPosition: slotCfg.imgObjPos }}
+                  className="w-full h-full object-cover brightness-105"
+                />
+              </div>
+            </div>
+          );
+        })}
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full"
+        >
+          <g
+            stroke="#08140d"
+            strokeLinecap="round"
+            strokeWidth="4.2"
+            strokeOpacity="0.34"
+          >
+            <line x1="50" y1="50" x2="14" y2="0" />
+            <line x1="50" y1="50" x2="86" y2="0" />
+            <line x1="50" y1="50" x2="100" y2="64" />
+            <line x1="50" y1="50" x2="50" y2="100" />
+            <line x1="50" y1="50" x2="0" y2="64" />
+          </g>
+        </svg>
+      </div>
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.44) 0%, rgba(9,18,13,0.78) 65%, rgba(9,18,13,0.95) 100%)",
+        }}
+      />
+    </div>
+  );
+}
+
+const AMBIENT_POSITIONS = [
+  "top-14 left-5 sm:left-8 text-xs sm:text-sm",
+  "top-16 right-5 sm:right-8 text-xs sm:text-sm",
+  "bottom-14 left-6 sm:left-10 text-xs sm:text-sm",
+  "bottom-16 right-6 sm:right-10 text-xs sm:text-sm",
+];
+
+function AmbientKeywordCloud({ words }: { words?: string[] }) {
+  if (!words || words.length === 0) return null;
+  const visible = words.filter(Boolean).slice(0, 4);
+  if (visible.length === 0) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden z-[2]"
+    >
+      {visible.map((w, i) => (
+        <span
+          key={`${w}-${i}`}
+          style={{ animationDelay: `${i * 1100}ms` }}
+          className={`runback-ambient-drift absolute font-extrabold uppercase tracking-[0.26em] text-[#f0c020] select-none hidden sm:inline-block ${
+            AMBIENT_POSITIONS[i] ?? AMBIENT_POSITIONS[0]
+          }`}
+        >
+          {w}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function getStatIcon(label: string) {
+  const lower = label.toLowerCase();
+  const cls = "w-3.5 h-3.5 text-[#f0c020] shrink-0";
+  if (lower.includes("kda") || lower.includes("solo") || lower.includes("kill")) {
+    return <Swords className={cls} />;
+  }
+  if (lower.includes("part") || lower.includes("pool") || lower.includes("champ")) {
+    return <Users className={cls} />;
+  }
+  if (lower.includes("signature")) return <Sparkles className={cls} />;
+  if (lower.includes("vision") || lower.includes("vis") || lower.includes("ward")) {
+    return <Eye className={cls} />;
+  }
+  if (lower.includes("dmg") || lower.includes("dpm") || lower.includes("dragon")) {
+    return <Flame className={cls} />;
+  }
+  if (lower.includes("gd") || lower.includes("gold") || lower.includes("cs")) {
+    return <Coins className={cls} />;
+  }
+  if (lower.includes("first blood") || lower.includes("turret") || lower.includes("plate")) {
+    return <Zap className={cls} />;
+  }
+  if (lower.includes("game") || lower.includes("time") || lower.includes("avg")) {
+    return <Clock className={cls} />;
+  }
+  if (lower.includes("win")) return <Trophy className={cls} />;
+  if (lower.includes("mit") || lower.includes("cc")) return <Shield className={cls} />;
+  if (lower.includes("rank")) return <TrendingUp className={cls} />;
+  return <Award className={cls} />;
 }
 
 export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
   const { onComplete } = props;
   const [beatIndex, setBeatIndex] = useState(0);
 
-  // Preload all front-face splashes, logos, and icons while the flashback plays
+  // Preload all front-face splashes, logos, opponent logos, and game mosaic splashes
   const preloadUrls = useMemo(() => {
     const urls: (string | null | undefined)[] = [];
     if (props.mode === "player") {
@@ -48,6 +324,10 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         player.divisionLogoUrl,
         player.teamLogoUrl,
         roleMeta.icon,
+        player.bestGame?.opponentTeamLogoUrl,
+        player.bestGame?.champion
+          ? getChampionCenteredSplashUrl(player.bestGame.champion)
+          : null,
         player.signatureChampion.name
           ? getChampionCenteredSplashUrl(player.signatureChampion.name)
           : null,
@@ -56,7 +336,10 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           : null
       );
       if (team) {
-        urls.push(team.logoUrl);
+        urls.push(team.logoUrl, team.signatureGame?.opponentTeamLogoUrl);
+        for (const c of team.signatureGame?.champions ?? []) {
+          urls.push(getChampionCenteredSplashUrl(c));
+        }
         for (const st of team.starters.slice(0, 5)) {
           if (st.signatureChampionName) {
             urls.push(getChampionCenteredSplashUrl(st.signatureChampionName));
@@ -66,7 +349,15 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       }
     } else {
       const { team } = props;
-      urls.push(team.leagueLogoUrl, team.divisionLogoUrl, team.logoUrl);
+      urls.push(
+        team.leagueLogoUrl,
+        team.divisionLogoUrl,
+        team.logoUrl,
+        team.signatureGame?.opponentTeamLogoUrl
+      );
+      for (const c of team.signatureGame?.champions ?? []) {
+        urls.push(getChampionCenteredSplashUrl(c));
+      }
       for (const st of team.starters.slice(0, 5)) {
         if (st.signatureChampionName) {
           urls.push(getChampionCenteredSplashUrl(st.signatureChampionName));
@@ -94,54 +385,83 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           : player.bestRoleStage === "regular"
           ? "Regular Season"
           : player.scopeLabel;
+      const isChampion = player.edition === "champion";
+      const isRunnerUp = player.edition === "runner_up";
 
       // Beat 1: Season Curtain
       out.push({
         id: "curtain",
         durationMs: 8500,
+        ambientWords: [
+          player.divisionName,
+          player.seasonName,
+          team?.placementLine ?? player.editionLabel,
+          "Rankr Runback",
+        ],
         content: (
-          <div className="space-y-4">
-            <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#a6a89e]">
-              {player.leagueLogoUrl && (
-                <img
-                  src={player.leagueLogoUrl}
-                  alt={player.leagueName}
-                  className="w-5 h-5 object-contain shrink-0"
-                />
-              )}
-              <span>
-                {player.leagueName} {player.seasonName} {"\u2022"}{" "}
-                {player.divisionName}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <img
-                src={roleMeta.icon}
-                alt={roleMeta.label}
-                className="w-8 h-8 object-contain shrink-0"
-              />
-              <div className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
-                {player.displayName}
-              </div>
-            </div>
-            {player.teamName && (
-              <div className="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-bold text-[#e8e5d8]">
-                {player.teamLogoUrl && (
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+                {player.leagueLogoUrl && (
                   <img
-                    src={player.teamLogoUrl}
-                    alt={player.teamName}
-                    className="w-5 h-5 object-contain shrink-0"
+                    src={player.leagueLogoUrl}
+                    alt={player.leagueName}
+                    className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
                   />
                 )}
-                <span>{player.teamName}</span>
+                <span>{player.leagueName}</span>
+              </div>
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] text-[#a6a89e]">
+                {player.seasonName} {"\u2022"} {player.divisionName}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <div className="inline-flex items-center gap-2.5">
+                <img
+                  src={roleMeta.icon}
+                  alt={roleMeta.label}
+                  className="w-9 h-9 sm:w-11 sm:h-11 object-contain shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]"
+                />
+                <span className="wow-heading text-3xl sm:text-5xl font-extrabold text-white">
+                  {player.displayName}
+                </span>
+              </div>
+              {player.teamName && (
+                <>
+                  <span className="text-2xl sm:text-3xl text-[#5a6c60] font-bold">
+                    {"\u2022"}
+                  </span>
+                  <div className="inline-flex items-center gap-2.5">
+                    {player.teamLogoUrl && (
+                      <img
+                        src={player.teamLogoUrl}
+                        alt={player.teamName}
+                        className="w-9 h-9 sm:w-11 sm:h-11 object-contain shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]"
+                      />
+                    )}
+                    <span className="wow-heading text-3xl sm:text-5xl font-extrabold text-[#f5f2e6]">
+                      {player.teamName}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {team && (
+              <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-black/45 text-base sm:text-lg font-extrabold text-[#e8e5d8] tabular-nums">
+                {isChampion && (
+                  <Trophy className="w-5 h-5 text-[#f0c020] shrink-0" />
+                )}
+                {isRunnerUp && (
+                  <Medal className="w-5 h-5 text-[#cbd5e1] shrink-0" />
+                )}
+                <span>
+                  {team.placementLine ?? team.finalPlacementLabel} {"\u2022"}{" "}
+                  {team.seriesWins}W-{team.seriesLosses}L
+                </span>
               </div>
             )}
-            <div className="text-xs sm:text-sm font-bold text-[#c7d6cb] tabular-nums">
-              {player.games} games {"\u2022"} {player.wins}W-{player.losses}L
-              {team?.placementLine
-                ? ` \u2022 ${team.placementLine} (${team.seriesWins}W-${team.seriesLosses}L series)`
-                : ""}
-            </div>
           </div>
         ),
       });
@@ -179,26 +499,46 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       out.push({
         id: "stats",
         durationMs: 9500,
+        backdrop: (
+          <DuoChampionBackdrop
+            primary={player.signatureChampion.name}
+            secondary={player.secondarySignatureChampion?.name}
+          />
+        ),
+        ambientWords: [
+          player.signatureChampion.name,
+          player.secondarySignatureChampion?.name ?? "",
+          player.superlative.title,
+          player.secondarySuperlatives?.[0]?.title ?? "",
+        ],
         content: (
-          <div className="space-y-4 w-full max-w-xl mx-auto">
-            <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
-              #{displayRoleRank} {roleMeta.label} ({stageLabel})
+          <div className="space-y-5 w-full max-w-2xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2.5 text-base sm:text-xl font-extrabold uppercase tracking-[0.16em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+              <img
+                src={roleMeta.icon}
+                alt={roleMeta.label}
+                className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
+              />
+              <span>
+                #{displayRoleRank} {roleMeta.label} ({stageLabel})
+              </span>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
               {statChips.map((chip, i) => (
                 <div
                   key={chip.label}
                   style={{ animationDelay: `${i * 180}ms` }}
-                  className="runback-chip-stagger rounded-xl border border-white/12 bg-[#121d17]/90 px-3.5 py-3 text-center"
+                  className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/82 px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
                 >
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#9db0a3]">
-                    {chip.label}
+                  <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#b7c9bd]">
+                    {getStatIcon(chip.label)}
+                    <span>{chip.label}</span>
                   </div>
-                  <div className="wow-heading text-base sm:text-lg font-extrabold text-white mt-0.5 truncate">
+                  <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white mt-1 truncate">
                     {chip.value}
                   </div>
                   {chip.sub && (
-                    <div className="text-[11px] text-[#c7d6cb] mt-0.5 truncate">
+                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 truncate">
                       {chip.sub}
                     </div>
                   )}
@@ -215,26 +555,39 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         out.push({
           id: "popoff",
           durationMs: 9000,
-          backdropUrl: bg.champion
-            ? getChampionCenteredSplashUrl(bg.champion)
-            : null,
+          backdrop: <SingleChampionBackdrop champion={bg.champion} />,
+          ambientWords: [
+            bg.champion,
+            bg.highlightLabel,
+            bg.roundLabel,
+            bg.opponentTeam,
+          ],
           content: (
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#f0c020]/50 bg-black/50 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
-                <Sparkles className="w-3 h-3" />
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
+                <Sparkles className="w-3.5 h-3.5" />
                 <span>Standout Game</span>
               </div>
-              <div className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#c7d6cb]">
-                {bg.roundLabel} vs. {bg.opponentTeam}
+              <div className="flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-extrabold text-[#e8e5d8]">
+                <span>{bg.roundLabel} vs.</span>
+                {bg.opponentTeamLogoUrl && (
+                  <img
+                    src={bg.opponentTeamLogoUrl}
+                    alt={bg.opponentTeam}
+                    className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+                  />
+                )}
+                <span className="text-white">{bg.opponentTeam}</span>
               </div>
-              <div className="wow-heading text-3xl sm:text-4xl font-extrabold text-white tabular-nums">
+              <div className="wow-heading text-4xl sm:text-6xl font-extrabold text-white tabular-nums drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
                 {bg.kills} / {bg.deaths} / {bg.assists}{" "}
-                <span className="text-xl sm:text-2xl text-[#f0c020]">
+                <span className="text-2xl sm:text-4xl text-[#f0c020]">
                   ({bg.win ? "W" : "L"})
                 </span>
               </div>
-              <div className="text-sm sm:text-base font-bold text-[#e8e5d8]">
-                {bg.champion} {"\u2022"} {bg.highlightLabel}
+              <div className="text-base sm:text-xl font-bold text-[#f5f2e6]">
+                {bg.champion} {"\u2022"}{" "}
+                <span className="text-[#f0c020]">{bg.highlightLabel}</span>
               </div>
             </div>
           ),
@@ -243,15 +596,30 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         out.push({
           id: "superlative",
           durationMs: 8500,
+          backdrop: (
+            <DuoChampionBackdrop
+              primary={player.signatureChampion.name}
+              secondary={player.secondarySignatureChampion?.name}
+            />
+          ),
+          ambientWords: [
+            player.superlative.title,
+            player.signatureChampion.name,
+            player.divisionName,
+          ],
           content: (
-            <div className="space-y-3 max-w-lg mx-auto">
-              <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
-                Season Identity
+            <div className="space-y-4 max-w-xl mx-auto">
+              <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
+                <SuperlativeIcon
+                  iconKey={player.superlative.iconKey}
+                  className="w-4 h-4"
+                />
+                <span>Season Identity</span>
               </div>
-              <div className="wow-heading text-2xl sm:text-3xl font-extrabold text-white">
+              <div className="wow-heading text-3xl sm:text-5xl font-extrabold text-white">
                 {player.superlative.title}
               </div>
-              <div className="text-sm sm:text-base text-[#d5e3d9]">
+              <div className="text-base sm:text-xl text-[#e2ece5] font-semibold">
                 {player.superlative.proof}
               </div>
             </div>
@@ -263,36 +631,57 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       const sigGame = team?.signatureGame ?? null;
       const recordCallout = player.flashback?.recordCallout ?? null;
       if (sigGame || recordCallout) {
+        const gameChamps =
+          sigGame?.champions && sigGame.champions.length > 0
+            ? sigGame.champions
+            : team
+            ? getStarterMosaicChamps(team.starters)
+            : [];
         out.push({
           id: "team_moment",
           durationMs: 8500,
+          backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
+          ambientWords: [
+            sigGame?.tag ?? "",
+            team?.superlative.title ?? "",
+            gameChamps[0] ?? "",
+            gameChamps[1] ?? "",
+          ],
           content: (
-            <div className="space-y-3 max-w-lg mx-auto">
-              <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#f0c020]">
+            <div className="space-y-4 max-w-xl mx-auto">
+              <div className="inline-flex items-center justify-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
                 {player.teamLogoUrl ? (
                   <img
                     src={player.teamLogoUrl}
                     alt={player.teamName}
-                    className="w-5 h-5 object-contain shrink-0"
+                    className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
                   />
                 ) : (
-                  <Trophy className="w-4 h-4" />
+                  <Trophy className="w-5 h-5" />
                 )}
-                <span>{player.teamName} Highlight</span>
+                <span>{player.teamName} Team Highlight</span>
               </div>
               {sigGame && (
                 <>
-                  <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white">
-                    {sigGame.roundLabel} vs. {sigGame.opponentTeam}
+                  <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
+                    <span>{sigGame.roundLabel} vs.</span>
+                    {sigGame.opponentTeamLogoUrl && (
+                      <img
+                        src={sigGame.opponentTeamLogoUrl}
+                        alt={sigGame.opponentTeam}
+                        className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
+                      />
+                    )}
+                    <span>{sigGame.opponentTeam}</span>
                   </div>
-                  <div className="text-sm sm:text-base font-bold text-[#d5e3d9] tabular-nums">
+                  <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
                     {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
                     <span className="text-[#f0c020]">{sigGame.tag}</span>
                   </div>
                 </>
               )}
               {recordCallout && (
-                <div className="inline-block px-3 py-1 rounded-full border border-white/15 bg-black/45 text-xs font-bold text-[#e8e5d8]">
+                <div className="inline-block px-4 py-1.5 rounded-full border border-white/20 bg-black/55 text-xs sm:text-sm font-bold text-[#e8e5d8]">
                   {recordCallout}
                 </div>
               )}
@@ -304,15 +693,12 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       // Final Beat: Reveal Cue
       out.push({
         id: "reveal_cue",
-        durationMs: 3800,
+        durationMs: 2600,
         content: (
-          <div className="space-y-3">
-            <RankrLogoIcon className="w-12 h-10 text-[#f0c020] mx-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]" />
-            <div className="wow-heading text-2xl sm:text-3xl font-extrabold text-white">
-              Your {player.seasonName} Runback Cards are ready
-            </div>
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#a6a89e]">
-              Click each card to reveal
+          <div className="space-y-4">
+            <RankrLogoIcon className="w-14 h-12 text-[#f0c020] mx-auto drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]" />
+            <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white">
+              Loading your finished Runback cards...
             </div>
           </div>
         ),
@@ -320,41 +706,61 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
     } else {
       const { team } = props;
       const placement = team.placementLine ?? team.finalPlacementLabel;
+      const isChampion = team.edition === "champion";
+      const isRunnerUp = team.edition === "runner_up";
+      const starterChamps = getStarterMosaicChamps(team.starters);
 
       // Beat 1: Team Season Curtain
       out.push({
         id: "team_curtain",
         durationMs: 8500,
+        ambientWords: [
+          team.divisionName,
+          team.seasonName,
+          placement,
+          "Rankr Runback",
+        ],
         content: (
-          <div className="space-y-4">
-            <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#a6a89e]">
-              {team.leagueLogoUrl && (
-                <img
-                  src={team.leagueLogoUrl}
-                  alt={team.leagueName}
-                  className="w-5 h-5 object-contain shrink-0"
-                />
-              )}
-              <span>
-                {team.leagueName} {team.seasonName} {"\u2022"}{" "}
-                {team.divisionName}
-              </span>
+          <div className="space-y-6">
+            <div className="space-y-1.5">
+              <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+                {team.leagueLogoUrl && (
+                  <img
+                    src={team.leagueLogoUrl}
+                    alt={team.leagueName}
+                    className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+                  />
+                )}
+                <span>{team.leagueName}</span>
+              </div>
+              <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] text-[#a6a89e]">
+                {team.seasonName} {"\u2022"} {team.divisionName}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+
+            <div className="flex flex-wrap items-center justify-center gap-3.5">
               {team.logoUrl && (
                 <img
                   src={team.logoUrl}
                   alt={team.teamName}
-                  className="w-10 h-10 object-contain shrink-0"
+                  className="w-12 h-12 sm:w-14 sm:h-14 object-contain shrink-0 drop-shadow-[0_3px_12px_rgba(0,0,0,0.9)]"
                 />
               )}
-              <div className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
+              <div className="wow-heading text-3xl sm:text-5xl font-extrabold text-white">
                 {team.teamName}
               </div>
             </div>
-            <div className="text-sm font-bold text-[#c7d6cb] tabular-nums">
-              {placement} {"\u2022"} {team.seriesWins}W-{team.seriesLosses}L
-              series ({team.wins}W-{team.losses}L games)
+
+            <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-black/45 text-base sm:text-lg font-extrabold text-[#e8e5d8] tabular-nums">
+              {isChampion && (
+                <Trophy className="w-5 h-5 text-[#f0c020] shrink-0" />
+              )}
+              {isRunnerUp && (
+                <Medal className="w-5 h-5 text-[#cbd5e1] shrink-0" />
+              )}
+              <span>
+                {placement} {"\u2022"} {team.seriesWins}W-{team.seriesLosses}L
+              </span>
             </div>
           </div>
         ),
@@ -376,26 +782,38 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       out.push({
         id: "team_stats",
         durationMs: 9500,
+        backdrop: <FiveChampionMosaicBackdrop champions={starterChamps} />,
+        ambientWords: [
+          team.superlative.title,
+          team.secondarySuperlatives?.[0]?.title ?? "",
+          starterChamps[0] ?? "",
+          starterChamps[1] ?? "",
+        ],
         content: (
-          <div className="space-y-4 w-full max-w-xl mx-auto">
-            <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
-              {team.superlative.title}
+          <div className="space-y-5 w-full max-w-2xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 text-base sm:text-xl font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+              <SuperlativeIcon
+                iconKey={team.superlative.iconKey}
+                className="w-5 h-5"
+              />
+              <span>{team.superlative.title}</span>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
               {teamChips.map((chip, i) => (
                 <div
                   key={chip.label}
                   style={{ animationDelay: `${i * 180}ms` }}
-                  className="runback-chip-stagger rounded-xl border border-white/12 bg-[#121d17]/90 px-3.5 py-3 text-center"
+                  className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/82 px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
                 >
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#9db0a3]">
-                    {chip.label}
+                  <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#b7c9bd]">
+                    {getStatIcon(chip.label)}
+                    <span>{chip.label}</span>
                   </div>
-                  <div className="wow-heading text-base sm:text-lg font-extrabold text-white mt-0.5 truncate">
+                  <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white mt-1 truncate">
                     {chip.value}
                   </div>
                   {chip.sub && (
-                    <div className="text-[11px] text-[#c7d6cb] mt-0.5 truncate">
+                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 truncate">
                       {chip.sub}
                     </div>
                   )}
@@ -410,28 +828,47 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       const sigGame = team.signatureGame;
       const recordCallout = team.flashback?.recordCallout ?? null;
       if (sigGame || recordCallout) {
+        const gameChamps =
+          sigGame?.champions && sigGame.champions.length > 0
+            ? sigGame.champions
+            : starterChamps;
         out.push({
           id: "team_sig",
           durationMs: 9000,
+          backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
+          ambientWords: [
+            sigGame?.tag ?? "",
+            sigGame?.roundLabel ?? "",
+            gameChamps[0] ?? "",
+            gameChamps[2] ?? "",
+          ],
           content: (
-            <div className="space-y-3 max-w-lg mx-auto">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#f0c020]/50 bg-black/50 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
-                <Trophy className="w-3 h-3" />
-                <span>Signature Moment</span>
+            <div className="space-y-4 max-w-xl mx-auto">
+              <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>{team.teamName} Team Highlight</span>
               </div>
               {sigGame && (
                 <>
-                  <div className="wow-heading text-2xl sm:text-3xl font-extrabold text-white">
-                    {sigGame.roundLabel} vs. {sigGame.opponentTeam}
+                  <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
+                    <span>{sigGame.roundLabel} vs.</span>
+                    {sigGame.opponentTeamLogoUrl && (
+                      <img
+                        src={sigGame.opponentTeamLogoUrl}
+                        alt={sigGame.opponentTeam}
+                        className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
+                      />
+                    )}
+                    <span>{sigGame.opponentTeam}</span>
                   </div>
-                  <div className="text-sm sm:text-base font-bold text-[#d5e3d9] tabular-nums">
+                  <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
                     {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
                     <span className="text-[#f0c020]">{sigGame.tag}</span>
                   </div>
                 </>
               )}
               {recordCallout && (
-                <div className="inline-block px-3 py-1 rounded-full border border-white/15 bg-black/45 text-xs font-bold text-[#e8e5d8]">
+                <div className="inline-block px-4 py-1.5 rounded-full border border-white/20 bg-black/55 text-xs sm:text-sm font-bold text-[#e8e5d8]">
                   {recordCallout}
                 </div>
               )}
@@ -443,15 +880,12 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       // Final Beat: Reveal Cue
       out.push({
         id: "team_reveal_cue",
-        durationMs: 3800,
+        durationMs: 2600,
         content: (
-          <div className="space-y-3">
-            <RankrLogoIcon className="w-12 h-10 text-[#f0c020] mx-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]" />
-            <div className="wow-heading text-2xl sm:text-3xl font-extrabold text-white">
-              {team.teamName}&apos;s Runback Card is ready
-            </div>
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#a6a89e]">
-              Click the card to reveal
+          <div className="space-y-4">
+            <RankrLogoIcon className="w-14 h-12 text-[#f0c020] mx-auto drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]" />
+            <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white">
+              Loading your finished Runback cards...
             </div>
           </div>
         ),
@@ -489,12 +923,15 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
     return () => window.clearTimeout(timer);
   }, [beatIndex, beats.length, currentBeat, onComplete]);
 
-  // Keyboard navigation (Space / Enter / ArrowRight advances, Escape skips)
+  // Keyboard navigation (Space / Enter / ArrowRight advances, ArrowLeft goes back, Escape skips)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
         onComplete();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setBeatIndex((i) => Math.max(0, i - 1));
       } else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
         e.preventDefault();
         if (beatIndex + 1 >= beats.length) {
@@ -523,41 +960,40 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       role="region"
       aria-label="Season Runback Flashback"
       onClick={handleAdvance}
-      className="relative min-h-[440px] sm:min-h-[480px] px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl"
+      className="relative min-h-[460px] sm:min-h-[520px] px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl"
     >
-      {/* Optional softly dimmed champion backdrop (no mix-blend-mode for mobile 60fps) */}
-      {currentBeat.backdropUrl && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <img
-            src={currentBeat.backdropUrl}
-            alt=""
-            className="w-full h-full object-cover object-top opacity-20"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0d1412]/80 via-[#0d1412]/65 to-[#0d1412]/95" />
-        </div>
-      )}
+      {/* Dynamic Backdrop (Single / Duo / 5-Champ Mosaic) */}
+      {currentBeat.backdrop}
 
-      {/* Top Progress Pills + Skip Button */}
+      {/* Subtle Perimeter Ambient Keyword Cloud */}
+      <AmbientKeywordCloud words={currentBeat.ambientWords} />
+
+      {/* Top Interactive Progress Pills + Skip Button */}
       <div className="relative z-10 flex items-center gap-3">
         <div className="flex-1 flex items-center gap-1.5">
           {beats.map((b, i) => (
-            <div
+            <button
               key={b.id}
-              className="h-1 flex-1 rounded-full bg-white/15 overflow-hidden"
+              type="button"
+              aria-label={`Go to step ${i + 1}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setBeatIndex(i);
+              }}
+              className="flex-1 py-2 -my-2 group cursor-pointer focus:outline-none"
             >
-              {i < beatIndex ? (
-                <div className="h-full w-full bg-[#f0c020]" />
-              ) : i === beatIndex ? (
-                <div
-                  key={`${b.id}-${beatIndex}`}
-                  style={{ animationDuration: `${b.durationMs}ms` }}
-                  className="runback-progress-fill h-full w-full bg-[#f0c020]"
-                />
-              ) : null}
-            </div>
+              <div className="h-1.5 w-full rounded-full bg-white/15 group-hover:bg-white/30 overflow-hidden transition">
+                {i < beatIndex ? (
+                  <div className="h-full w-full bg-[#f0c020]" />
+                ) : i === beatIndex ? (
+                  <div
+                    key={`${b.id}-${beatIndex}`}
+                    style={{ animationDuration: `${b.durationMs}ms` }}
+                    className="runback-progress-fill h-full w-full bg-[#f0c020]"
+                  />
+                ) : null}
+              </div>
+            </button>
           ))}
         </div>
 
@@ -575,7 +1011,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       </div>
 
       {/* Centered Disappearing Beat Stage */}
-      <div className="relative z-10 flex-1 flex items-center justify-center py-10 text-center">
+      <div className="relative z-10 flex-1 flex items-center justify-center py-8 sm:py-10 text-center">
         <div
           key={`${currentBeat.id}-${beatIndex}`}
           style={{ animationDuration: `${currentBeat.durationMs}ms` }}
@@ -586,8 +1022,8 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       </div>
 
       {/* Subtle Bottom Hint */}
-      <div className="relative z-10 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#7e8781]">
-        Tap anywhere to continue
+      <div className="relative z-10 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a948e]">
+        Tap to continue {"\u2022"} Left arrow or bar to go back
       </div>
     </div>
   );

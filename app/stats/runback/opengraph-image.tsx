@@ -5,7 +5,7 @@ import {
   resolveOgImageSrc,
 } from "@/utils/ogFonts";
 
-export const alt = "Rankr Runback — Season Recap Cards";
+export const alt = "Rankr Runback — Season Runback Cards";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -97,7 +97,7 @@ export default async function RunbackHubOpenGraphImage() {
               lineHeight: 1.3,
             }}
           >
-            Claim your season recap cards
+            Claim your season Runback cards
           </div>
         </div>
 

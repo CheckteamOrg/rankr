@@ -12,26 +12,26 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Rankr Runback | Rankr",
   description:
-    "Claim your Rankr Runback season recap cards for every qualifying player and team.",
+    "Claim your Rankr Runback cards for every qualifying player and team.",
   alternates: { canonical: "/stats/runback" },
   openGraph: {
     type: "website",
     siteName: "Rankr",
     title: "Rankr Runback",
-    description: "Claim your season recap cards on Rankr.",
+    description: "Claim your season Runback cards on Rankr.",
     images: [
       {
         url: "/stats/runback/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Rankr Runback — Season Recap Cards",
+        alt: "Rankr Runback — Season Runback Cards",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Rankr Runback",
-    description: "Claim your season recap cards on Rankr.",
+    description: "Claim your season Runback cards on Rankr.",
     images: ["/stats/runback/opengraph-image"],
   },
 };
