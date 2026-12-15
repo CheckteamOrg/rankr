@@ -758,33 +758,28 @@ export function buildSeasonRunback(
     }
   }
 
-  // Combine rostered players + subs that belong to a team/division
-  const allCandidatePlayers: AggregatedPlayerStats[] = [
+  // Rostered players only (subs excluded by default — matching default /stats toggle off)
+  const allRosterPlayers: AggregatedPlayerStats[] = sheetSummary.players;
+
+  // Include team-assigned subs strictly for 5-player team match aggregation & division game totals
+  const allTeamParticipantPlayers: AggregatedPlayerStats[] = [
     ...sheetSummary.players,
     ...(sheetSummary.subPlayers ?? []).filter((s) => s.teamId && s.divisionId),
   ];
 
-  // League-wide regular & playoff rostered pools for exact Stats Dashboard parity
+  // League-wide regular & playoff rostered pools for exact default /stats parity
   const allRegularRoster = filterPlayersByStage(
-    sheetSummary.players,
+    allRosterPlayers,
     "regular"
   ).filter((p) => p.games > 0);
   const allPlayoffRoster = filterPlayersByStage(
-    sheetSummary.players,
-    "playoffs"
-  ).filter((p) => p.games > 0);
-  const allRegularWithSubs = filterPlayersByStage(
-    allCandidatePlayers,
-    "regular"
-  ).filter((p) => p.games > 0);
-  const allPlayoffWithSubs = filterPlayersByStage(
-    allCandidatePlayers,
+    allRosterPlayers,
     "playoffs"
   ).filter((p) => p.games > 0);
 
   // Track season completion signal
   let maxRegularRound = 0;
-  for (const p of allCandidatePlayers) {
+  for (const p of allTeamParticipantPlayers) {
     for (const m of p.matches) {
       if (!isMatchPlayoff(m)) {
         const rn = extractRoundNumber(m.matchLabel);
@@ -798,7 +793,10 @@ export function buildSeasonRunback(
 
   for (const div of ctx.divisions) {
     const divTeamsRaw = sheetSummary.teams.filter((t) => t.divisionId === div.id);
-    const divPlayersRaw = allCandidatePlayers.filter((p) => p.divisionId === div.id);
+    const divPlayersRaw = allRosterPlayers.filter((p) => p.divisionId === div.id);
+    const divTeamParticipantsRaw = allTeamParticipantPlayers.filter(
+      (p) => p.divisionId === div.id
+    );
     if (divTeamsRaw.length === 0 && divPlayersRaw.length === 0) continue;
 
     // 1. Determine Top-2 Editions (Champion Gold & Runner-Up Silver)
@@ -867,7 +865,7 @@ export function buildSeasonRunback(
     const teamHasPlayoffs = new Map<string, boolean>();
     const teamApplicableRoundsById = new Map<string, Set<string>>();
 
-    for (const p of divPlayersRaw) {
+    for (const p of divTeamParticipantsRaw) {
       if (!p.teamId) continue;
       const list = teamMatchesById.get(p.teamId) ?? [];
       for (const m of p.matches) {
@@ -941,18 +939,12 @@ export function buildSeasonRunback(
     const qualifiedWorking = workingPlayers.filter((w) => w.qualified);
     const ineligibleWorking = workingPlayers.filter((w) => !w.qualified);
 
-    // 4. Compute Fair Ratings matching Stats Dashboard exactly (full division pools + proper anchors)
+    // 4. Compute Fair Ratings matching default /stats (subs off) exactly
     const qualifiedApplicable = qualifiedWorking.map((w) => w.applicable);
     const divRegularRoster = allRegularRoster.filter(
       (p) => p.divisionId === div.id
     );
     const divPlayoffRoster = allPlayoffRoster.filter(
-      (p) => p.divisionId === div.id
-    );
-    const divRegularWithSubs = allRegularWithSubs.filter(
-      (p) => p.divisionId === div.id
-    );
-    const divPlayoffWithSubs = allPlayoffWithSubs.filter(
       (p) => p.divisionId === div.id
     );
 
@@ -977,6 +969,7 @@ export function buildSeasonRunback(
         anchorPool: allRegularRoster,
         anchorMeanWeight: 0.25,
         anchorSdWeight: 0.35,
+        isEliminationOrShortBucket: seasonStructure === "bracket_only",
       });
 
     const poRatedRoster =
@@ -988,53 +981,18 @@ export function buildSeasonRunback(
         isEliminationOrShortBucket: true,
       });
 
-    // Also compute sub-inclusive ratings strictly as fallback for qualified subs not in the starter pool
-    const regRatedSubs =
-      applyFrozenRatings(
-        divRegularWithSubs,
-        sheetSummary.frozenRatings,
-        div.id,
-        "regular",
-        true
-      ) ??
-      computeRoleNormalizedRatings(divRegularWithSubs, {
-        anchorPool: allRegularWithSubs,
-        anchorMeanWeight: 0.25,
-        anchorSdWeight: 0.35,
-      });
-    const poRatedSubs =
-      applyFrozenRatings(
-        divPlayoffWithSubs,
-        sheetSummary.frozenRatings,
-        div.id,
-        "playoffs",
-        true
-      ) ??
-      computeRoleNormalizedRatings(divPlayoffWithSubs, {
-        anchorPool: divRegularWithSubs,
-        anchorMeanWeight: 0.6,
-        anchorSdWeight: 0.6,
-        isEliminationOrShortBucket: true,
-      });
-
     const regByKey = new Map<string, AggregatedPlayerStats>(
       regRatedRoster.map((p) => [p.playerKey, p])
     );
-    for (const sp of regRatedSubs) {
-      if (!regByKey.has(sp.playerKey)) regByKey.set(sp.playerKey, sp);
-    }
-
     const poByKey = new Map<string, AggregatedPlayerStats>(
       poRatedRoster.map((p) => [p.playerKey, p])
     );
-    for (const sp of poRatedSubs) {
-      if (!poByKey.has(sp.playerKey)) poByKey.set(sp.playerKey, sp);
-    }
 
     const liveCombinedRated = computeRoleNormalizedRatings(qualifiedApplicable, {
       anchorPool: allRegularRoster,
       anchorMeanWeight: 0.25,
       anchorSdWeight: 0.35,
+      isEliminationOrShortBucket: seasonStructure === "bracket_only",
     });
     const liveCombinedByKey = new Map(
       liveCombinedRated.map((p) => [p.playerKey, p])
@@ -1060,20 +1018,27 @@ export function buildSeasonRunback(
     });
     const combinedByKey = new Map(combinedRated.map((p) => [p.playerKey, p]));
 
-    // Identify Regular Season MVP & All-Pro, Playoffs MVP & All-Pro directly from full division pools
-    // so Runback MVP/All-Pro honors always agree 100% with the Stats Dashboard leaderboards.
+    // Exact /stats leaderboard comparator (Rating -> Games -> KDA -> Name)
+    const sortByRatingDesc = (
+      a: AggregatedPlayerStats,
+      b: AggregatedPlayerStats
+    ) =>
+      b.leagueRating - a.leagueRating ||
+      b.games - a.games ||
+      b.kda - a.kda ||
+      a.displayName.localeCompare(b.displayName);
+
+    // Identify Regular Season MVP & All-Pro, Playoffs MVP & All-Pro directly from default /stats pools (rostered, games >= 2)
     const regEligibleForAwards = regRatedRoster.filter((p) => p.games >= 2);
     const regAwardPool =
       regEligibleForAwards.length >= 5 ? regEligibleForAwards : regRatedRoster;
     const poAwardPool = poRatedRoster.filter((p) => p.games >= 2);
 
     const regMvpKey =
-      [...regAwardPool].sort((a, b) => b.leagueRating - a.leagueRating)[0]
-        ?.playerKey ?? null;
+      [...regAwardPool].sort(sortByRatingDesc)[0]?.playerKey ?? null;
     const poMvpKey =
       poAwardPool.length >= 5
-        ? [...poAwardPool].sort((a, b) => b.leagueRating - a.leagueRating)[0]
-            ?.playerKey ?? null
+        ? [...poAwardPool].sort(sortByRatingDesc)[0]?.playerKey ?? null
         : null;
 
     const regAllProByRole = new Map<string, string>();
@@ -1081,18 +1046,18 @@ export function buildSeasonRunback(
     for (const roleDef of LEAGUE_ROLES) {
       const topReg = regAwardPool
         .filter((p) => p.role === roleDef.key)
-        .sort((a, b) => b.leagueRating - a.leagueRating)[0];
+        .sort(sortByRatingDesc)[0];
       if (topReg) regAllProByRole.set(roleDef.key, topReg.playerKey);
 
       if (poAwardPool.length >= 5) {
         const topPo = poAwardPool
           .filter((p) => p.role === roleDef.key)
-          .sort((a, b) => b.leagueRating - a.leagueRating)[0];
+          .sort(sortByRatingDesc)[0];
         if (topPo) poAllProByRole.set(roleDef.key, topPo.playerKey);
       }
     }
 
-    // Role rank maps on combined, regular-only, and playoffs-only ratings
+    // Role rank maps directly aligned with default /stats role leaderboards & All-Pro pools (rostered only, no subs)
     const roleRankMap = new Map<string, { rank: number; total: number }>();
     const regRoleRankMap = new Map<
       string,
@@ -1105,14 +1070,14 @@ export function buildSeasonRunback(
     for (const roleDef of LEAGUE_ROLES) {
       const list = combinedRated
         .filter((p) => p.role === roleDef.key)
-        .sort((a, b) => b.leagueRating - a.leagueRating);
+        .sort(sortByRatingDesc);
       list.forEach((p, idx) => {
         roleRankMap.set(p.playerKey, { rank: idx + 1, total: list.length });
       });
 
-      const regList = [...regByKey.values()]
-        .filter((p) => p.role === roleDef.key && p.games > 0)
-        .sort((a, b) => b.leagueRating - a.leagueRating);
+      const regList = regAwardPool
+        .filter((p) => p.role === roleDef.key)
+        .sort(sortByRatingDesc);
       regList.forEach((p, idx) => {
         regRoleRankMap.set(p.playerKey, {
           rank: idx + 1,
@@ -1121,9 +1086,9 @@ export function buildSeasonRunback(
         });
       });
 
-      const poList = [...poByKey.values()]
-        .filter((p) => p.role === roleDef.key && p.games >= 2)
-        .sort((a, b) => b.leagueRating - a.leagueRating);
+      const poList = poAwardPool
+        .filter((p) => p.role === roleDef.key)
+        .sort(sortByRatingDesc);
       poList.forEach((p, idx) => {
         poRoleRankMap.set(p.playerKey, {
           rank: idx + 1,
@@ -2217,7 +2182,7 @@ export function buildSeasonRunback(
     let dFlashWins = 0;
     let fFlashGames = 0;
     let fFlashWins = 0;
-    for (const p of divPlayersRaw) {
+    for (const p of divTeamParticipantsRaw) {
       for (const m of p.matches) {
         totalPentakills += m.pentaKills ?? 0;
         totalSteals += m.objectivesStolen ?? 0;
@@ -2565,11 +2530,20 @@ export function buildSeasonRunback(
       score: number;
     }
     const teamCandidates: ScoredTeamSup[] = [];
-    const teamMoneyballMap = new Map<string, RunbackMoneyballStat>();
+    const teamMoneyballCandsMap = new Map<
+      string,
+      { family: string; stat: RunbackMoneyballStat }[]
+    >();
 
     for (const tm of teamMetricsList) {
       const tid = tm.team.teamId;
-      const mbCands: { label: string; value: string; deltaText: string; z: number }[] = [];
+      const mbCands: {
+        family: string;
+        label: string;
+        value: string;
+        deltaText: string;
+        z: number;
+      }[] = [];
 
       if (tm.avgWinMin !== null && tm.wins >= 2) {
         const z = zScore(tm.avgWinMin, distWinMin.mean, distWinMin.std, true);
@@ -2617,6 +2591,7 @@ export function buildSeasonRunback(
           score: zKills,
         });
         mbCands.push({
+          family: "team_kills",
           label: "Kills / Min",
           value: tm.killsPerMin.toFixed(2),
           deltaText: formatDeltaPct(tm.killsPerMin, distKillsMin.mean),
@@ -2639,6 +2614,7 @@ export function buildSeasonRunback(
             score: zGd,
           });
           mbCands.push({
+            family: "gd15",
             label: "Team GD@15",
             value: formatSignedInt(tm.avgTeamGd15),
             deltaText: `${formatSignedInt(tm.avgTeamGd15 - distGd15.mean)} vs avg`,
@@ -2663,6 +2639,7 @@ export function buildSeasonRunback(
           score: zChamps,
         });
         mbCands.push({
+          family: "champ_pool",
           label: "Champ Pool",
           value: `${tm.uniqueChamps} champs`,
           deltaText: `+${delta} vs avg`,
@@ -2684,6 +2661,7 @@ export function buildSeasonRunback(
           score: zObj,
         });
         mbCands.push({
+          family: "objectives",
           label: "Dragons / g",
           value: tm.dragonsPerGame.toFixed(1),
           deltaText: formatDeltaPct(tm.objectivesPerGame, distObj.mean),
@@ -2705,6 +2683,7 @@ export function buildSeasonRunback(
           score: zVis,
         });
         mbCands.push({
+          family: "vision",
           label: "Team Vis/m",
           value: tm.visionPerMin.toFixed(1),
           deltaText: formatDeltaPct(tm.visionPerMin, distVis.mean),
@@ -2726,6 +2705,7 @@ export function buildSeasonRunback(
           score: zTur,
         });
         mbCands.push({
+          family: "turret_dpm",
           label: "Turret DPM",
           value: `${Math.round(tm.turretDpm)}`,
           deltaText: formatDeltaPct(tm.turretDpm, distTur.mean),
@@ -2777,19 +2757,16 @@ export function buildSeasonRunback(
       }
 
       mbCands.sort((a, b) => b.z - a.z);
-      teamMoneyballMap.set(
+      teamMoneyballCandsMap.set(
         tid,
-        mbCands[0]
-          ? {
-              label: mbCands[0].label,
-              value: mbCands[0].value,
-              deltaText: mbCands[0].deltaText,
-            }
-          : {
-              label: "Champ Pool",
-              value: `${tm.uniqueChamps} champs`,
-              deltaText: `${tm.games} games`,
-            }
+        mbCands.map((c) => ({
+          family: c.family,
+          stat: {
+            label: c.label,
+            value: c.value,
+            deltaText: c.deltaText,
+          },
+        }))
       );
     }
 
@@ -2985,34 +2962,154 @@ export function buildSeasonRunback(
           if (secondaryTeamSups.length >= 3) break;
         }
 
-        const teamFirstStat: RunbackStatTile =
-          tm.winRate >= 50
-            ? {
-                label: "Win Rate",
-                value: `${Math.round(tm.winRate)}%`,
-                subtext: `${tm.games} games`,
-              }
-            : {
-                label: "Champ Pool",
-                value: `${tm.uniqueChamps} champs`,
-                subtext: `${tm.games} games`,
-              };
+        // Avoid duplicating the primary fallback superlative's metric inside coreStats or moneyballStat
+        const primaryFallbackFamilies = new Set<string>();
+        if (primaryTeamSup.id === "deep_draft_bag") {
+          primaryFallbackFamilies.add("champ_pool");
+        } else if (primaryTeamSup.id === "action_packed") {
+          primaryFallbackFamilies.add("team_kills");
+        } else if (primaryTeamSup.id === "objective_hunters") {
+          primaryFallbackFamilies.add("objectives");
+        } else if (primaryTeamSup.id === "map_watchers") {
+          primaryFallbackFamilies.add("vision");
+        } else if (primaryTeamSup.id === "making_the_dream_work") {
+          primaryFallbackFamilies.add("team_kills");
+          primaryFallbackFamilies.add("champ_pool");
+        }
 
-        const teamSecondStat: RunbackStatTile =
-          tm.teamKda >= 2.5
-            ? {
-                label: "Team KDA",
-                value: tm.teamKda.toFixed(1),
-                subtext:
-                  tm.seriesWins >= tm.seriesLosses
-                    ? `${tm.seriesWins}-${tm.seriesLosses} series`
-                    : `${tm.totalKills} team kills`,
-              }
-            : {
-                label: "Team Kills",
-                value: `${tm.totalKills}`,
-                subtext: `${(tm.totalKills / Math.max(1, tm.games)).toFixed(1)}/game`,
+        const positiveTilePool: { family: string; tile: RunbackStatTile }[] = [];
+        if (tm.winRate >= 50) {
+          positiveTilePool.push({
+            family: "win_rate",
+            tile: {
+              label: "Win Rate",
+              value: `${Math.round(tm.winRate)}%`,
+              subtext: `${tm.games} games`,
+            },
+          });
+        }
+        if (tm.teamKda >= 2.5) {
+          positiveTilePool.push({
+            family: "team_kda",
+            tile: {
+              label: "Team KDA",
+              value: tm.teamKda.toFixed(1),
+              subtext:
+                tm.seriesWins >= tm.seriesLosses
+                  ? `${tm.seriesWins}-${tm.seriesLosses} series`
+                  : `${tm.totalKills} team kills`,
+            },
+          });
+        }
+        if (tm.uniqueChamps > 0) {
+          positiveTilePool.push({
+            family: "champ_pool",
+            tile: {
+              label: "Champ Pool",
+              value: `${tm.uniqueChamps} champs`,
+              subtext: `${tm.games} games`,
+            },
+          });
+        }
+        if (tm.totalKills > 0) {
+          positiveTilePool.push({
+            family: "team_kills",
+            tile: {
+              label: "Team Kills",
+              value: `${tm.totalKills}`,
+              subtext: `${(tm.totalKills / Math.max(1, tm.games)).toFixed(1)}/game`,
+            },
+          });
+        }
+        if (tm.totalDragons + tm.totalBarons > 0) {
+          positiveTilePool.push({
+            family: "objectives",
+            tile: {
+              label: "Objectives",
+              value: `${tm.totalDragons + tm.totalBarons}`,
+              subtext: `${tm.totalDragons}D • ${tm.totalBarons}B`,
+            },
+          });
+        }
+        if (tm.visionPerMin > 0) {
+          positiveTilePool.push({
+            family: "vision",
+            tile: {
+              label: "Team Vis/m",
+              value: tm.visionPerMin.toFixed(1),
+              subtext: `${tm.games} games`,
+            },
+          });
+        }
+        if (tm.turretDpm > 0) {
+          positiveTilePool.push({
+            family: "turret_dpm",
+            tile: {
+              label: "Turret DPM",
+              value: `${Math.round(tm.turretDpm)}`,
+              subtext: `${tm.games} games`,
+            },
+          });
+        }
+
+        const pickedCoreEntries: { family: string; tile: RunbackStatTile }[] = [];
+        const usedFamilies = new Set<string>(primaryFallbackFamilies);
+        for (const entry of positiveTilePool) {
+          if (pickedCoreEntries.length >= 2) break;
+          if (usedFamilies.has(entry.family)) continue;
+          usedFamilies.add(entry.family);
+          pickedCoreEntries.push(entry);
+        }
+        // Safety fallback if fewer than 2 non-overlapping tiles exist
+        for (const entry of positiveTilePool) {
+          if (pickedCoreEntries.length >= 2) break;
+          if (pickedCoreEntries.some((x) => x.family === entry.family)) continue;
+          usedFamilies.add(entry.family);
+          pickedCoreEntries.push(entry);
+        }
+
+        const avgGameTile: RunbackStatTile = {
+          label: "Avg Game",
+          value: formatClock(tm.avgGameMin * 60),
+          subtext: gameMinDeltaText,
+        };
+        const teamCoreStats: RunbackStatTile[] = [
+          ...pickedCoreEntries.map((x) => x.tile),
+          avgGameTile,
+        ];
+
+        const coreLabelsLower = new Set(
+          teamCoreStats.map((t) => t.label.toLowerCase())
+        );
+        const mbPool = teamMoneyballCandsMap.get(tid) ?? [];
+        const pickedMoneyball =
+          mbPool.find(
+            (c) =>
+              !usedFamilies.has(c.family) &&
+              !coreLabelsLower.has(c.stat.label.toLowerCase())
+          )?.stat ??
+          mbPool.find(
+            (c) => !coreLabelsLower.has(c.stat.label.toLowerCase())
+          )?.stat ??
+          (() => {
+            const unusedTile = positiveTilePool.find(
+              (x) =>
+                !usedFamilies.has(x.family) &&
+                !coreLabelsLower.has(x.tile.label.toLowerCase())
+            );
+            if (unusedTile) {
+              return {
+                label: unusedTile.tile.label,
+                value: unusedTile.tile.value,
+                deltaText: unusedTile.tile.subtext ?? `${tm.games} games`,
               };
+            }
+            return {
+              label: "Games Played",
+              value: `${tm.games}`,
+              deltaText: `${tm.uniqueChamps} champs`,
+            };
+          })();
 
         return {
           teamId: tid,
@@ -3049,20 +3146,8 @@ export function buildSeasonRunback(
           topChampions: tm.topChampions,
           superlative: primaryTeamSup,
           secondarySuperlatives: secondaryTeamSups,
-          coreStats: [
-            teamFirstStat,
-            teamSecondStat,
-            {
-              label: "Avg Game",
-              value: formatClock(tm.avgGameMin * 60),
-              subtext: gameMinDeltaText,
-            },
-          ],
-          moneyballStat: teamMoneyballMap.get(tid) ?? {
-            label: "Champ Pool",
-            value: `${tm.uniqueChamps} champs`,
-            deltaText: `${tm.games} games`,
-          },
+          coreStats: teamCoreStats,
+          moneyballStat: pickedMoneyball,
           signatureGame: tm.signatureGame,
           flashback: {
             recordCallout: getTeamRecordCallout(tm.team.teamName),

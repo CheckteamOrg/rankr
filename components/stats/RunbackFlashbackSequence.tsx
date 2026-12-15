@@ -60,39 +60,39 @@ const MOSAIC_SLOTS: {
   imgObjPos: string;
 }[] = [
   {
-    // 0: Top (12 o'clock — pre-3bf47ac center 50%, 27%)
+    // 0: Top (12 o'clock — lowered anchor so head sits centered in wedge)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
-    imgBoxStyle: { left: "6%", top: "0%", width: "88%", height: "54%" },
-    imgObjPos: "50% 22%",
+    imgBoxStyle: { left: "2%", top: "0%", width: "96%", height: "56%" },
+    imgObjPos: "50% 10%",
   },
   {
-    // 1: Mid (2 o'clock — pre-3bf47ac center 78%, 34%)
+    // 1: Mid (2 o'clock — top aligned to 0% with full widescreen fade coverage)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
-    imgBoxStyle: { left: "50%", top: "-8%", width: "56%", height: "84%" },
-    imgObjPos: "50% 28%",
+    imgBoxStyle: { left: "49%", top: "0%", width: "57%", height: "84%" },
+    imgObjPos: "50% 18%",
   },
   {
-    // 2: Support (4-5 o'clock — pre-3bf47ac center 75%, 75%)
+    // 2: Support (4-5 o'clock — lowered slightly to center head in lower wedge)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
-    imgBoxStyle: { left: "45%", top: "48%", width: "60%", height: "54%" },
-    imgObjPos: "50% 22%",
+    imgBoxStyle: { left: "45%", top: "50%", width: "60%", height: "54%" },
+    imgObjPos: "50% 15%",
   },
   {
-    // 3: ADC / Bot (7-8 o'clock — pre-3bf47ac center 25%, 77%)
+    // 3: ADC / Bot (7-8 o'clock — lowered slightly to center head in lower wedge)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
-    imgBoxStyle: { left: "-5%", top: "49%", width: "60%", height: "56%" },
-    imgObjPos: "50% 30%",
+    imgBoxStyle: { left: "-5%", top: "50%", width: "60%", height: "54%" },
+    imgObjPos: "50% 18%",
   },
   {
-    // 4: Jungle (10 o'clock — pre-3bf47ac center 22%, 36%)
+    // 4: Jungle (10 o'clock — top aligned to 0% with full widescreen fade coverage)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 252deg, black 268deg 303deg, transparent 319deg)",
-    imgBoxStyle: { left: "-6%", top: "-4%", width: "56%", height: "80%" },
-    imgObjPos: "50% 28%",
+    imgBoxStyle: { left: "-6%", top: "0%", width: "57%", height: "84%" },
+    imgObjPos: "50% 18%",
   },
 ];
 

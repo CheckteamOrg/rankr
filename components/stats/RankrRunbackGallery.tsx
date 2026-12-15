@@ -840,7 +840,7 @@ export function RankrRunbackGallery({
                                       ) : (
                                         <TeamGroupIcon className="w-4 h-4 text-[#a6a89e] shrink-0" />
                                       )}
-                                      <span className="font-bold text-white truncate">
+                                      <span className="font-bold text-white whitespace-nowrap shrink-0">
                                         {t.teamName}
                                       </span>
                                       <span className="text-xs text-[#a6a89e] truncate ml-auto">
