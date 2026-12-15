@@ -1,5 +1,8 @@
 name: Weekly Supabase Database Backup
 
+permissions:
+  contents: read
+
 on:
   schedule:
     # Runs every Monday at 08:00 UTC

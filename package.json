@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
     "audit:visual": "node scripts/visual-audit.mjs",
     "audit:functional": "node scripts/functional-audit.mjs",
     "audit:perf": "node scripts/perf-audit.mjs",
@@ -37,6 +38,7 @@
     "playwright-core": "^1.65.1",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.1.6",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
   }
 }

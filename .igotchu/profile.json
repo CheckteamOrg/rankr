@@ -1,0 +1,859 @@
+{
+  "tool": "igotchu",
+  "tool_version": "0.1.0",
+  "generated_at": "2026-12-15T14:39:13+00:00",
+  "root": "D:\\Rankr",
+  "git": {
+    "is_git": true,
+    "commit": "404109707b640598ec378f8fa26feead5083d578",
+    "dirty": true,
+    "branch": "main"
+  },
+  "file_count": 579,
+  "units": [
+    {
+      "path": ".",
+      "name": "rankr",
+      "manifests": [
+        "package.json"
+      ],
+      "lockfiles": [
+        "package-lock.json"
+      ],
+      "languages": {
+        "TypeScript": 259,
+        "SQL": 58,
+        "JavaScript": 11,
+        "Python": 8,
+        "CSS": 1
+      },
+      "package_managers": [
+        "npm"
+      ],
+      "technologies": {
+        "auth": [
+          {
+            "name": "@supabase/ssr",
+            "label": "Supabase SSR auth",
+            "version": "^0.6.1",
+            "strength": "strong",
+            "evidence": "utils/supabase/client.ts:1"
+          }
+        ],
+        "database_driver": [
+          {
+            "name": "@supabase/supabase-js",
+            "label": "Supabase",
+            "version": "^2.49.4",
+            "strength": "strong",
+            "evidence": "app/api/auth/discord/callback/route.ts:2"
+          }
+        ],
+        "fullstack_framework": [
+          {
+            "name": "next",
+            "label": "Next.js",
+            "version": "^15.3.2",
+            "strength": "strong",
+            "evidence": "middleware.ts:1"
+          }
+        ],
+        "frontend_framework": [
+          {
+            "name": "react",
+            "label": "React",
+            "version": "^19.1.0",
+            "strength": "strong",
+            "evidence": "app/layout.tsx:11"
+          },
+          {
+            "name": "react-dom",
+            "label": "React DOM",
+            "version": "^19.1.0",
+            "strength": "strong",
+            "evidence": "components/ChampionPoolEditor.tsx:4"
+          }
+        ],
+        "lint": [
+          {
+            "name": "eslint",
+            "label": "ESLint",
+            "version": "^9.26.0",
+            "strength": "strong",
+            "evidence": "package.json:1"
+          }
+        ],
+        "types": [
+          {
+            "name": "typescript",
+            "label": "TypeScript",
+            "version": "^5.8.3",
+            "strength": "strong",
+            "evidence": "package.json:1"
+          }
+        ]
+      },
+      "dependency_count": 23,
+      "source_files": 278,
+      "test_files": 0,
+      "signals": {
+        "auth": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "Supabase SSR auth (@supabase/ssr ^0.6.1) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "utils/supabase/client.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "auth indicator in code",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/auth/discord/route.ts:17",
+              "excerpt": "const { data, error } = await supabase.auth.signInWithOAuth({"
+            },
+            {
+              "kind": "file",
+              "note": "auth indicator in code",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/auth/discord/callback/route.ts:212",
+              "excerpt": "const { data: verified, error: verifyErr } = await supabase.auth.verifyOtp({"
+            },
+            {
+              "kind": "file",
+              "note": "auth indicator in code",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/auth/signout/route.ts:6",
+              "excerpt": "await supabase.auth.signOut();"
+            }
+          ]
+        },
+        "database": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "Supabase (@supabase/supabase-js ^2.49.4) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "app/api/auth/discord/callback/route.ts:2"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/001_initial_schema.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/002_seed_season_4_5.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/003_add_leagues.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/004_league_short_name.sql:1"
+            }
+          ]
+        },
+        "frontend_web": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "Next.js (next ^15.3.2) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "middleware.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "React (react ^19.1.0) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "app/layout.tsx:11"
+            },
+            {
+              "kind": "file",
+              "note": "React DOM (react-dom ^19.1.0) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "components/ChampionPoolEditor.tsx:4"
+            },
+            {
+              "kind": "file",
+              "note": "UI component file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/layout.tsx:1"
+            },
+            {
+              "kind": "file",
+              "note": "UI component file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/opengraph-image.tsx:1"
+            }
+          ]
+        },
+        "http_server": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "Next.js (next ^15.3.2) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "middleware.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "framework route handler file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/admin/delete-entity/route.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "framework route handler file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/admin/import-drafts/route.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "framework route handler file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/admin/import-matches/route.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "framework route handler file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/api/admin/ingest-riot-match/route.ts:1"
+            }
+          ]
+        },
+        "spa": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "Next.js (next ^15.3.2) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "middleware.ts:1"
+            },
+            {
+              "kind": "file",
+              "note": "React (react ^19.1.0) imported/used",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "app/layout.tsx:11"
+            }
+          ]
+        },
+        "llm": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "llm indicator in code",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "utils/contentModerationServer.ts:169",
+              "excerpt": "const res = await fetch(\"https://api.openai.com/v1/moderations\", {"
+            },
+            {
+              "kind": "file",
+              "note": "llm env-var name only",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "utils/contentModerationServer.ts:165"
+            },
+            {
+              "kind": "file",
+              "note": "llm env-var name only",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": ".env.local:11"
+            }
+          ]
+        },
+        "webhooks": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "webhooks indicator in code",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "app/api/webhooks/riot-tournament/route.ts:15",
+              "excerpt": "* Expects `x-rankr-webhook-secret` header (or `Authorization: Bearer <secret>`)."
+            },
+            {
+              "kind": "file",
+              "note": "webhooks indicator in code",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:15+00:00",
+              "ref": "app/api/webhooks/riot-tournament/route.ts:24",
+              "excerpt": "req.headers.get(\"x-rankr-webhook-secret\")?.trim() || bearerSecret;"
+            }
+          ]
+        },
+        "migrations": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/001_initial_schema.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/002_seed_season_4_5.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/003_add_leagues.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/004_league_short_name.sql:1"
+            },
+            {
+              "kind": "file",
+              "note": "migration file",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "supabase/migrations/005_preserve_ballots_on_delete.sql:1"
+            }
+          ]
+        },
+        "service": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "discovery",
+              "note": "HTTP server or worker detected",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00"
+            }
+          ]
+        },
+        "code": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "discovery",
+              "note": "278 source files",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00"
+            }
+          ]
+        },
+        "content_site": {
+          "strength": "strong",
+          "evidence": [
+            {
+              "kind": "file",
+              "note": "SEO artifacts (robots/sitemap/meta description)",
+              "source": "discover",
+              "collected_at": "2026-12-15T14:39:16+00:00",
+              "ref": "app/robots.ts:1"
+            }
+          ]
+        }
+      },
+      "commands": {
+        "lint": "npm run lint",
+        "build": "npm run build"
+      },
+      "kind": "full-stack-app"
+    }
+  ],
+  "repo_signals": {
+    "deploy_config": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "deployment config vercel.json",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "vercel.json:1"
+        }
+      ]
+    },
+    "ci": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/riot-deep-sync.yml:1"
+        },
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/supabase-backup.yml:1"
+        }
+      ]
+    },
+    "github_actions": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/riot-deep-sync.yml:1"
+        },
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/supabase-backup.yml:1"
+        }
+      ]
+    }
+  },
+  "signals": {
+    "auth": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "Supabase SSR auth (@supabase/ssr ^0.6.1) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "utils/supabase/client.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "auth indicator in code",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/auth/discord/route.ts:17",
+          "excerpt": "const { data, error } = await supabase.auth.signInWithOAuth({"
+        },
+        {
+          "kind": "file",
+          "note": "auth indicator in code",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/auth/discord/callback/route.ts:212",
+          "excerpt": "const { data: verified, error: verifyErr } = await supabase.auth.verifyOtp({"
+        },
+        {
+          "kind": "file",
+          "note": "auth indicator in code",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/auth/signout/route.ts:6",
+          "excerpt": "await supabase.auth.signOut();"
+        }
+      ]
+    },
+    "database": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "Supabase (@supabase/supabase-js ^2.49.4) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "app/api/auth/discord/callback/route.ts:2"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/001_initial_schema.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/002_seed_season_4_5.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/003_add_leagues.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/004_league_short_name.sql:1"
+        }
+      ]
+    },
+    "frontend_web": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "Next.js (next ^15.3.2) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "middleware.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "React (react ^19.1.0) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "app/layout.tsx:11"
+        },
+        {
+          "kind": "file",
+          "note": "React DOM (react-dom ^19.1.0) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "components/ChampionPoolEditor.tsx:4"
+        },
+        {
+          "kind": "file",
+          "note": "UI component file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/layout.tsx:1"
+        },
+        {
+          "kind": "file",
+          "note": "UI component file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/opengraph-image.tsx:1"
+        }
+      ]
+    },
+    "http_server": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "Next.js (next ^15.3.2) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "middleware.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "framework route handler file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/admin/delete-entity/route.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "framework route handler file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/admin/import-drafts/route.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "framework route handler file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/admin/import-matches/route.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "framework route handler file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/api/admin/ingest-riot-match/route.ts:1"
+        }
+      ]
+    },
+    "spa": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "Next.js (next ^15.3.2) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "middleware.ts:1"
+        },
+        {
+          "kind": "file",
+          "note": "React (react ^19.1.0) imported/used",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "app/layout.tsx:11"
+        }
+      ]
+    },
+    "llm": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "llm indicator in code",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "utils/contentModerationServer.ts:169",
+          "excerpt": "const res = await fetch(\"https://api.openai.com/v1/moderations\", {"
+        },
+        {
+          "kind": "file",
+          "note": "llm env-var name only",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "utils/contentModerationServer.ts:165"
+        },
+        {
+          "kind": "file",
+          "note": "llm env-var name only",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".env.local:11"
+        }
+      ]
+    },
+    "webhooks": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "webhooks indicator in code",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "app/api/webhooks/riot-tournament/route.ts:15",
+          "excerpt": "* Expects `x-rankr-webhook-secret` header (or `Authorization: Bearer <secret>`)."
+        },
+        {
+          "kind": "file",
+          "note": "webhooks indicator in code",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:15+00:00",
+          "ref": "app/api/webhooks/riot-tournament/route.ts:24",
+          "excerpt": "req.headers.get(\"x-rankr-webhook-secret\")?.trim() || bearerSecret;"
+        }
+      ]
+    },
+    "migrations": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/001_initial_schema.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/002_seed_season_4_5.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/003_add_leagues.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/004_league_short_name.sql:1"
+        },
+        {
+          "kind": "file",
+          "note": "migration file",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "supabase/migrations/005_preserve_ballots_on_delete.sql:1"
+        }
+      ]
+    },
+    "service": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "discovery",
+          "note": "HTTP server or worker detected",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00"
+        }
+      ]
+    },
+    "code": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "discovery",
+          "note": "278 source files",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00"
+        }
+      ]
+    },
+    "content_site": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "SEO artifacts (robots/sitemap/meta description)",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "app/robots.ts:1"
+        }
+      ]
+    },
+    "deploy_config": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "deployment config vercel.json",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": "vercel.json:1"
+        }
+      ]
+    },
+    "ci": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/riot-deep-sync.yml:1"
+        },
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/supabase-backup.yml:1"
+        }
+      ]
+    },
+    "github_actions": {
+      "strength": "strong",
+      "evidence": [
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/riot-deep-sync.yml:1"
+        },
+        {
+          "kind": "file",
+          "note": "GitHub Actions",
+          "source": "discover",
+          "collected_at": "2026-12-15T14:39:16+00:00",
+          "ref": ".github/workflows/supabase-backup.yml:1"
+        }
+      ]
+    }
+  },
+  "signals_not_found": {
+    "payments": "payment SDK dependencies (stripe, razorpay, paypal, braintree, adyen, square, paddle, mollie, lemonsqueezy), provider API hosts in source, provider env-var names",
+    "background_jobs": "queue/scheduler dependencies (bull, bullmq, celery, rq, sidekiq, kafka, sqs, rabbitmq, inngest, cron libs), worker entry points",
+    "cache": "cache client dependencies (redis, ioredis, memcached, lru-cache), cache decorators",
+    "file_upload": "upload middleware (multer, formidable, busboy, python-multipart, UploadFile), object storage SDKs, presigned URL calls",
+    "rag": "vector database clients (pinecone, chroma, qdrant, weaviate, pgvector, faiss), embeddings calls",
+    "llm_tools": "tool/function-calling usage (tools=, tool_choice, bind_tools, @tool, MCP SDK)",
+    "ml": "ML training libraries (torch, tensorflow, scikit-learn, xgboost, transformers), training scripts, notebooks",
+    "mobile": "react-native/expo/flutter/capacitor dependencies, AndroidManifest.xml, *.xcodeproj, Info.plist, pubspec.yaml",
+    "docker": "Dockerfile/Containerfile, docker-compose files",
+    "kubernetes": "YAML manifests with apiVersion+kind (Deployment, StatefulSet, Pod, Job, CronJob, DaemonSet), Helm charts, kustomization.yaml",
+    "terraform": "*.tf files, Terraform lock files",
+    "data_pipeline": "Airflow/Dagster/Prefect/dbt/Spark dependencies, dags/ folders, dbt_project.yml",
+    "multitenant": "tenant/org/workspace identifiers in schemas, models and queries (tenant_id, organization_id, workspace_id)",
+    "pii": "personal-data fields in schemas/models (email, phone, address, date_of_birth, national id numbers)",
+    "cookies_session": "session middleware, Set-Cookie calls (res.cookie, set_cookie, cookies().set)",
+    "jwt": "JWT libraries and sign/verify/decode calls",
+    "password_auth": "password hashing libraries, password fields in models",
+    "library": "a package published for reuse (package.json exports/main without an app framework, Python build backend without app framework)",
+    "has_tests": "test files and test framework dependencies",
+    "e2e_tests": "Playwright/Cypress/Selenium dependencies or e2e directories"
+  },
+  "monorepo": {
+    "is_monorepo": false,
+    "markers": [],
+    "units": [
+      "."
+    ]
+  },
+  "conventions": {
+    "library_conflicts": [],
+    "naming": {
+      "file_name_styles": {
+        "lowercase": 33,
+        "kebab-case": 21,
+        "PascalCase": 88,
+        "camelCase": 56,
+        "snake_case": 6
+      }
+    }
+  },
+  "ci": [
+    "GitHub Actions"
+  ],
+  "instruction_files": [
+    "AGENTS.md"
+  ],
+  "docs": [
+    "ARCHITECTURE.md",
+    "README.md",
+    "docs/RANKR_RATING_V1_SNAPSHOT.md",
+    "docs/RIOT_TOURNAMENT_V5_SETUP.md"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "exclude": [],
+  "hooks": {
+    "risk_reminders": false
+  },
+  "release_policy": {
+    "block_on": [
+      "blocker"
+    ],
+    "require_independent_verification": [
+      "blocker"
+    ]
+  }
+}

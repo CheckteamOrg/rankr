@@ -1,5 +1,8 @@
 name: Riot Deep SoloQ Sync
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
     inputs:
