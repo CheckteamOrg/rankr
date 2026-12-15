@@ -75,7 +75,78 @@ export function normalizeChampionKey(name: string): string {
   const k = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (k === "wukong") return "monkeyking";
   if (k === "renataglasc") return "renata";
+  if (k === "nunuwillump") return "nunu";
   return k;
+}
+
+const CHAMPION_DISPLAY_NAME_BY_KEY: Record<string, string> = {
+  aurelionsol: "Aurelion Sol",
+  belveth: "Bel'Veth",
+  chogath: "Cho'Gath",
+  drmundo: "Dr. Mundo",
+  fiddlesticks: "Fiddlesticks",
+  jarvaniv: "Jarvan IV",
+  kaisa: "Kai'Sa",
+  khazix: "Kha'Zix",
+  kogmaw: "Kog'Maw",
+  ksante: "K'Sante",
+  leblanc: "LeBlanc",
+  leesin: "Lee Sin",
+  masteryi: "Master Yi",
+  missfortune: "Miss Fortune",
+  monkeyking: "Wukong",
+  nunu: "Nunu & Willump",
+  reksai: "Rek'Sai",
+  renata: "Renata Glasc",
+  tahmkench: "Tahm Kench",
+  twistedfate: "Twisted Fate",
+  velkoz: "Vel'Koz",
+  xinzhao: "Xin Zhao",
+};
+
+const DDRAGON_CHAMPION_ID_BY_KEY: Record<string, string> = {
+  aurelionsol: "AurelionSol",
+  belveth: "Belveth",
+  chogath: "Chogath",
+  drmundo: "DrMundo",
+  fiddlesticks: "Fiddlesticks",
+  jarvaniv: "JarvanIV",
+  kaisa: "Kaisa",
+  khazix: "Khazix",
+  kogmaw: "KogMaw",
+  ksante: "KSante",
+  leblanc: "Leblanc",
+  leesin: "LeeSin",
+  masteryi: "MasterYi",
+  missfortune: "MissFortune",
+  monkeyking: "MonkeyKing",
+  nunu: "Nunu",
+  reksai: "RekSai",
+  renata: "Renata",
+  tahmkench: "TahmKench",
+  twistedfate: "TwistedFate",
+  velkoz: "Velkoz",
+  xinzhao: "XinZhao",
+};
+
+/**
+ * Formats a Data Dragon champion ID or variant into its official in-game display name.
+ */
+export function formatChampionDisplayName(raw: string): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return "";
+  const key = normalizeChampionKey(trimmed);
+  return CHAMPION_DISPLAY_NAME_BY_KEY[key] ?? trimmed;
+}
+
+/**
+ * Resolves any champion display name or variant into its canonical Data Dragon asset ID.
+ */
+export function toDDragonChampionId(raw: string): string {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return "";
+  const key = normalizeChampionKey(trimmed);
+  return DDRAGON_CHAMPION_ID_BY_KEY[key] ?? trimmed;
 }
 
 /** Single-game KDA: "Perfect" for 0-death games. Combined stats stay numeric. */

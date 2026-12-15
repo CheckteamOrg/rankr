@@ -10,6 +10,10 @@ import {
   Trophy,
   X,
 } from "lucide-react";
+import {
+  formatChampionDisplayName,
+  normalizeChampionKey,
+} from "@/utils/formatters";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
@@ -111,13 +115,23 @@ export function StatsQuickSearch({
 
   // Build deduplicated champion index from active players
   const champions = useMemo(() => {
-    const map = new Map<string, { name: string; games: number; wins: number }>();
+    const map = new Map<
+      string,
+      { name: string; rawName: string; games: number; wins: number }
+    >();
     for (const p of players) {
       for (const c of p.topChampions) {
-        const cur = map.get(c.name) ?? { name: c.name, games: 0, wins: 0 };
+        const key = normalizeChampionKey(c.name);
+        const displayName = formatChampionDisplayName(c.name);
+        const cur = map.get(key) ?? {
+          name: displayName,
+          rawName: c.name,
+          games: 0,
+          wins: 0,
+        };
         cur.games += c.games;
         cur.wins += c.wins;
-        map.set(c.name, cur);
+        map.set(key, cur);
       }
     }
     return [...map.values()].sort((a, b) => b.games - a.games);
@@ -250,7 +264,7 @@ export function StatsQuickSearch({
     const champScored = champions
       .map((c) => ({
         c,
-        score: scoreMatch(c.name),
+        score: scoreMatch(c.name, c.rawName),
       }))
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)

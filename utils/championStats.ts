@@ -1,6 +1,9 @@
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
 import type { ScdlGameDetail, ScdlSeriesDetail } from "@/utils/leagueStats";
-import { normalizeChampionKey } from "@/utils/formatters";
+import {
+  formatChampionDisplayName,
+  normalizeChampionKey,
+} from "@/utils/formatters";
 
 export interface ChampionRoleStat {
   role: string;
@@ -344,7 +347,7 @@ export function computeChampionStats(
   recent.sort((a, b) => b.order - a.order);
 
   return {
-    championName,
+    championName: formatChampionDisplayName(championName),
     totalLeagueGames,
     games,
     wins,

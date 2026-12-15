@@ -29,7 +29,7 @@
   src: url("/fonts/PTSerif-Bold.ttf") format("truetype");
   font-weight: 400 700;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 :root {

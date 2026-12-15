@@ -4,6 +4,7 @@ import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { computeChampionStats, type ChampionStatsPayload } from "@/utils/championStats";
 import { fetchAllScdlSeries } from "@/utils/leagueStats";
 import { safeDecodeParam } from "@/utils/ogFonts";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,8 @@ export async function generateMetadata({
     params,
     searchParams,
   ]);
-  const championName = safeDecodeParam(name) ?? name;
+  const rawChampionName = safeDecodeParam(name) ?? name;
+  const championName = formatChampionDisplayName(rawChampionName);
   const encodedName = encodeURIComponent(championName);
   const ogTitle = `${championName} Stats`;
   const title = `${ogTitle} | Rankr`;
@@ -72,7 +74,8 @@ export default async function PublicChampionStatsPage({
     params,
     searchParams,
   ]);
-  const championName = safeDecodeParam(name) ?? name;
+  const rawChampionName = safeDecodeParam(name) ?? name;
+  const championName = formatChampionDisplayName(rawChampionName);
   const effectiveSeason = await getFocusedSeasonSlug(season);
   const ctx = await loadPublicStatsContext(effectiveSeason, {
     includeRiotStats: false,

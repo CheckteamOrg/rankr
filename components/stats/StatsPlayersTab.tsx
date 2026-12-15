@@ -2,7 +2,10 @@
 
 import React from "react";
 import { Download, User } from "lucide-react";
-import { formatSigned } from "@/utils/formatters";
+import {
+  formatChampionDisplayName,
+  formatSigned,
+} from "@/utils/formatters";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, LEAGUE_ROLES, type LeagueRole } from "@/utils/roles";
 import {
@@ -447,17 +450,20 @@ export function StatsPlayersTab({
                     })}
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1">
-                        {p.topChampions.slice(0, 3).map((c) => (
-                          <img
-                            key={c.name}
-                            src={getChampionIconUrl(c.name, ddVersion)}
-                            alt={c.name}
-                            title={`${c.name} (${c.games}G)`}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-5 h-5 rounded border border-white/20 object-cover"
-                          />
-                        ))}
+                        {p.topChampions.slice(0, 3).map((c) => {
+                          const displayName = formatChampionDisplayName(c.name);
+                          return (
+                            <img
+                              key={c.name}
+                              src={getChampionIconUrl(c.name, ddVersion)}
+                              alt={displayName}
+                              title={`${displayName} (${c.games} ${c.games === 1 ? "game" : "games"})`}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-5 h-5 rounded border border-white/20 object-cover"
+                            />
+                          );
+                        })}
                       </div>
                     </td>
                   </tr>

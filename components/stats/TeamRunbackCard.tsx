@@ -65,44 +65,49 @@ function ManaOrb({
 const CLOCKWISE_ROLE_ORDER = ["top", "mid", "support", "bot", "jungle"] as const;
 
 const CLOCKWISE_MOSAIC_SLOTS: {
-  clipPath: string;
+  maskImage: string;
   imgBoxStyle: React.CSSProperties;
   imgObjPos: string;
   labelPosClass: string;
 }[] = [
   {
-    // 0: Top (12 o'clock)
-    clipPath: "polygon(50% 50%, 14% 0%, 86% 0%)",
-    imgBoxStyle: { left: "14%", top: "0%", width: "72%", height: "54%" },
-    imgObjPos: "50% 22%",
+    // 0: Top (12 o'clock, bottom layer)
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
+    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "54%" },
+    imgObjPos: "50% 24%",
     labelPosClass: "top-1.5 left-1/2 -translate-x-1/2",
   },
   {
     // 1: Mid (2 o'clock)
-    clipPath: "polygon(50% 50%, 86% 0%, 100% 0%, 100% 64%)",
-    imgBoxStyle: { left: "54%", top: "4%", width: "48%", height: "60%" },
-    imgObjPos: "50% 28%",
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
+    imgBoxStyle: { left: "44%", top: "0%", width: "56%", height: "82%" },
+    imgObjPos: "52% 20%",
     labelPosClass: "top-2 right-2",
   },
   {
     // 2: Support (4-5 o'clock)
-    clipPath: "polygon(50% 50%, 100% 64%, 100% 100%, 50% 100%)",
-    imgBoxStyle: { left: "50%", top: "48%", width: "50%", height: "54%" },
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
+    imgBoxStyle: { left: "40%", top: "44%", width: "60%", height: "56%" },
     imgObjPos: "50% 22%",
     labelPosClass: "bottom-2 right-2",
   },
   {
     // 3: ADC / Bot (7-8 o'clock)
-    clipPath: "polygon(50% 50%, 50% 100%, 0% 100%, 0% 64%)",
-    imgBoxStyle: { left: "0%", top: "52%", width: "50%", height: "50%" },
-    imgObjPos: "50% 30%",
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
+    imgBoxStyle: { left: "0%", top: "44%", width: "60%", height: "56%" },
+    imgObjPos: "50% 26%",
     labelPosClass: "bottom-2 left-2",
   },
   {
-    // 4: Jungle (10 o'clock)
-    clipPath: "polygon(50% 50%, 0% 64%, 0% 0%, 14% 0%)",
-    imgBoxStyle: { left: "-2%", top: "6%", width: "48%", height: "60%" },
-    imgObjPos: "50% 28%",
+    // 4: Jungle (10 o'clock, topmost layer — cross-fades over Bot and Top)
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 252deg, black 268deg 303deg, transparent 319deg)",
+    imgBoxStyle: { left: "0%", top: "0%", width: "56%", height: "82%" },
+    imgObjPos: "48% 20%",
     labelPosClass: "top-2 left-2",
   },
 ];
@@ -369,7 +374,7 @@ export function TeamRunbackCard({
 
                     {/* 1. Classic TCG Nameplate */}
                     <div
-                      className="relative z-10 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
+                      className="relative z-10 px-3 py-1.5 min-h-[45px] flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
                       style={{
                         background:
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
@@ -377,14 +382,16 @@ export function TeamRunbackCard({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {card.logoUrl ? (
-                          <img
-                            src={card.logoUrl}
-                            alt={card.teamName}
-                            crossOrigin="anonymous"
-                            loading="eager"
-                            decoding="sync"
-                            className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
-                          />
+                          <span className="w-7 h-7 inline-flex items-center justify-center shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+                            <img
+                              src={card.logoUrl}
+                              alt={card.teamName}
+                              crossOrigin="anonymous"
+                              loading="eager"
+                              decoding="sync"
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
                         ) : (
                           <span
                             style={{
@@ -431,7 +438,10 @@ export function TeamRunbackCard({
                           return (
                             <div
                               key={st.playerKey}
-                              style={{ clipPath: slotCfg.clipPath }}
+                              style={{
+                                maskImage: slotCfg.maskImage,
+                                WebkitMaskImage: slotCfg.maskImage,
+                              }}
                               className="absolute inset-0 overflow-hidden"
                             >
                               <div
@@ -467,39 +477,6 @@ export function TeamRunbackCard({
                             </div>
                           );
                         })}
-
-                        {/* Soft Feathered Seam Blending Across the 5 Mosaic Rays (60fps & PNG-safe) */}
-                        <svg
-                          viewBox="0 0 100 100"
-                          preserveAspectRatio="none"
-                          aria-hidden="true"
-                          className="absolute inset-0 w-full h-full pointer-events-none z-[5]"
-                        >
-                          <g
-                            stroke="#08140d"
-                            strokeLinecap="round"
-                            strokeWidth="4.8"
-                            strokeOpacity="0.32"
-                          >
-                            <line x1="50" y1="50" x2="14" y2="0" />
-                            <line x1="50" y1="50" x2="86" y2="0" />
-                            <line x1="50" y1="50" x2="100" y2="64" />
-                            <line x1="50" y1="50" x2="50" y2="100" />
-                            <line x1="50" y1="50" x2="0" y2="64" />
-                          </g>
-                          <g
-                            stroke="#08140d"
-                            strokeLinecap="round"
-                            strokeWidth="2"
-                            strokeOpacity="0.48"
-                          >
-                            <line x1="50" y1="50" x2="14" y2="0" />
-                            <line x1="50" y1="50" x2="86" y2="0" />
-                            <line x1="50" y1="50" x2="100" y2="64" />
-                            <line x1="50" y1="50" x2="50" y2="100" />
-                            <line x1="50" y1="50" x2="0" y2="64" />
-                          </g>
-                        </svg>
 
                         <div
                           className="absolute inset-0 pointer-events-none"
@@ -637,8 +614,11 @@ export function TeamRunbackCard({
               {/* BACK FACE */}
               <div className="runback-card-face runback-card-back">
                 <RunbackCardBack
-                  outerFrameStyle={outerFrameStyle}
-                  edition={card.edition}
+                  outerFrameStyle={{
+                    background: `linear-gradient(145deg, ${divTheme.primary_color} 0%, #193624 48%, ${divTheme.secondary_color} 100%)`,
+                    boxShadow:
+                      "0 24px 50px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7)",
+                  }}
                   serifFontStyle={serifFontStyle}
                 />
               </div>

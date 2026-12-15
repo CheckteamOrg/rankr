@@ -1,3 +1,4 @@
+import { toDDragonChampionId } from "@/utils/formatters";
 import { computeSoloTopPrioByRole } from "@/utils/riotStatsAggregation";
 
 export interface CompactRiotMatch {
@@ -163,17 +164,14 @@ export function getChampionIconUrl(
   championName: string,
   ddVersion: string
 ): string {
-  // Riot match-v5 returns "FiddleSticks" in some patches whereas ddragon uses "Fiddlesticks"
-  const normalized =
-    championName === "FiddleSticks" ? "Fiddlesticks" : championName;
+  const normalized = toDDragonChampionId(championName);
   return `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${encodeURIComponent(
     normalized
   )}.png`;
 }
 
 export function getChampionCenteredSplashUrl(championName: string): string {
-  const normalized =
-    championName === "FiddleSticks" ? "Fiddlesticks" : championName;
+  const normalized = toDDragonChampionId(championName);
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (supabaseUrl) {
     return `${supabaseUrl}/storage/v1/object/public/champion-splashes/${encodeURIComponent(

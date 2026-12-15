@@ -13,7 +13,10 @@ import {
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
-import { formatSigned } from "@/utils/formatters";
+import {
+  formatChampionDisplayName,
+  formatSigned,
+} from "@/utils/formatters";
 import {
   championStatsHref,
   matchupStatsHref,
@@ -177,7 +180,7 @@ function SideBoxScore({
                       >
                         <img
                           src={getChampionIconUrl(p.champion, ddVersion)}
-                          alt={p.champion}
+                          alt={formatChampionDisplayName(p.champion)}
                           className="w-8 h-8 rounded border border-[#3a3e37] shrink-0 object-cover"
                         />
                       </Link>
@@ -200,7 +203,7 @@ function SideBoxScore({
                           prefetch={false}
                           className="text-xs text-[#9aa092] hover:text-[#f0c020] transition-colors block truncate"
                         >
-                          {p.champion}
+                          {formatChampionDisplayName(p.champion)}
                         </Link>
                       </div>
                     </div>

@@ -56,34 +56,39 @@ interface FlashbackBeat {
 const CLOCKWISE_ROLE_ORDER = ["top", "mid", "support", "bot", "jungle"] as const;
 
 const MOSAIC_SLOTS: {
-  clipPath: string;
+  maskImage: string;
   imgBoxStyle: React.CSSProperties;
   imgObjPos: string;
 }[] = [
   {
-    clipPath: "polygon(50% 50%, 14% 0%, 86% 0%)",
-    imgBoxStyle: { left: "14%", top: "0%", width: "72%", height: "54%" },
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
+    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "54%" },
+    imgObjPos: "50% 24%",
+  },
+  {
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
+    imgBoxStyle: { left: "44%", top: "0%", width: "56%", height: "86%" },
+    imgObjPos: "52% 20%",
+  },
+  {
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
+    imgBoxStyle: { left: "40%", top: "44%", width: "60%", height: "56%" },
     imgObjPos: "50% 22%",
   },
   {
-    clipPath: "polygon(50% 50%, 86% 0%, 100% 0%, 100% 64%)",
-    imgBoxStyle: { left: "54%", top: "4%", width: "48%", height: "60%" },
-    imgObjPos: "50% 28%",
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
+    imgBoxStyle: { left: "0%", top: "44%", width: "60%", height: "56%" },
+    imgObjPos: "50% 26%",
   },
   {
-    clipPath: "polygon(50% 50%, 100% 64%, 100% 100%, 50% 100%)",
-    imgBoxStyle: { left: "50%", top: "48%", width: "50%", height: "54%" },
-    imgObjPos: "50% 22%",
-  },
-  {
-    clipPath: "polygon(50% 50%, 50% 100%, 0% 100%, 0% 64%)",
-    imgBoxStyle: { left: "0%", top: "52%", width: "50%", height: "50%" },
-    imgObjPos: "50% 30%",
-  },
-  {
-    clipPath: "polygon(50% 50%, 0% 64%, 0% 0%, 14% 0%)",
-    imgBoxStyle: { left: "-2%", top: "6%", width: "48%", height: "60%" },
-    imgObjPos: "50% 28%",
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 252deg, black 268deg 303deg, transparent 319deg)",
+    imgBoxStyle: { left: "0%", top: "0%", width: "56%", height: "86%" },
+    imgObjPos: "48% 20%",
   },
 ];
 
@@ -200,7 +205,10 @@ function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
           return (
             <div
               key={`${champ}-${idx}`}
-              style={{ clipPath: slotCfg.clipPath }}
+              style={{
+                maskImage: slotCfg.maskImage,
+                WebkitMaskImage: slotCfg.maskImage,
+              }}
               className="absolute inset-0 overflow-hidden"
             >
               <div
@@ -217,24 +225,6 @@ function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
             </div>
           );
         })}
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute inset-0 w-full h-full"
-        >
-          <g
-            stroke="#08140d"
-            strokeLinecap="round"
-            strokeWidth="4.2"
-            strokeOpacity="0.34"
-          >
-            <line x1="50" y1="50" x2="14" y2="0" />
-            <line x1="50" y1="50" x2="86" y2="0" />
-            <line x1="50" y1="50" x2="100" y2="64" />
-            <line x1="50" y1="50" x2="50" y2="100" />
-            <line x1="50" y1="50" x2="0" y2="64" />
-          </g>
-        </svg>
       </div>
       <div
         className="absolute inset-0"
@@ -416,7 +406,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
               <div className="inline-flex items-center gap-2.5">
                 <img
                   src={roleMeta.icon}
@@ -429,7 +419,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               </div>
               {player.teamName && (
                 <>
-                  <span className="text-2xl sm:text-3xl text-[#5a6c60] font-bold">
+                  <span className="hidden sm:inline text-2xl sm:text-3xl text-[#5a6c60] font-bold">
                     {"\u2022"}
                   </span>
                   <div className="inline-flex items-center gap-2.5">
@@ -534,11 +524,17 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                     {getStatIcon(chip.label)}
                     <span>{chip.label}</span>
                   </div>
-                  <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white mt-1 truncate">
+                  <div
+                    className={`wow-heading font-extrabold text-white mt-1 leading-snug break-words ${
+                      chip.value.length > 10
+                        ? "text-base sm:text-2xl"
+                        : "text-xl sm:text-2xl"
+                    }`}
+                  >
                     {chip.value}
                   </div>
                   {chip.sub && (
-                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 truncate">
+                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 leading-snug">
                       {chip.sub}
                     </div>
                   )}
@@ -809,11 +805,17 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                     {getStatIcon(chip.label)}
                     <span>{chip.label}</span>
                   </div>
-                  <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white mt-1 truncate">
+                  <div
+                    className={`wow-heading font-extrabold text-white mt-1 leading-snug break-words ${
+                      chip.value.length > 10
+                        ? "text-base sm:text-2xl"
+                        : "text-xl sm:text-2xl"
+                    }`}
+                  >
                     {chip.value}
                   </div>
                   {chip.sub && (
-                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 truncate">
+                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 leading-snug">
                       {chip.sub}
                     </div>
                   )}
@@ -1022,8 +1024,10 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       </div>
 
       {/* Subtle Bottom Hint */}
-      <div className="relative z-10 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a948e]">
-        Tap to continue {"\u2022"} Left arrow or bar to go back
+      <div className="relative z-10 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a948e] leading-relaxed">
+        <span className="block sm:inline">Tap to continue</span>
+        <span className="hidden sm:inline"> {"\u2022"} </span>
+        <span className="block sm:inline">Left arrow or bar to go back</span>
       </div>
     </div>
   );

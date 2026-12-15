@@ -444,13 +444,7 @@ export function RankrRunbackGallery({
                     Rankr
                   </span>
                 </div>
-                <span
-                  style={{
-                    fontFamily:
-                      "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
-                  }}
-                  className="text-sm sm:text-base font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
-                >
+                <span className="wow-heading text-sm sm:text-base font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
                   RUNBACK
                 </span>
               </div>
@@ -745,13 +739,7 @@ export function RankrRunbackGallery({
                     Rankr
                   </span>
                 </div>
-                <span
-                  style={{
-                    fontFamily:
-                      "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
-                  }}
-                  className="text-lg sm:text-xl font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
-                >
+                <span className="wow-heading text-lg sm:text-xl font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
                   RUNBACK
                 </span>
               </div>

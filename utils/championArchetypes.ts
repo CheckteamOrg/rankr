@@ -1,6 +1,8 @@
 // Auto-generated from Riot Data Dragon 16.24.1 champion.json
 // To refresh when Riot releases a new champion, regenerate CHAMPION_CLASSES from Data Dragon.
 
+import { normalizeChampionKey } from "@/utils/formatters";
+
 export type ChampionClass =
   | "Assassin"
   | "Fighter"
@@ -188,15 +190,11 @@ export const CHAMPION_CLASSES: Record<string, readonly ChampionClass[]> = {
   zyra: ["Mage", "Support"],
 };
 
-function normChampKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
 export function getChampionClasses(
   championName?: string | null
 ): readonly ChampionClass[] {
   if (!championName) return [];
-  return CHAMPION_CLASSES[normChampKey(championName)] ?? [];
+  return CHAMPION_CLASSES[normalizeChampionKey(championName)] ?? [];
 }
 
 /**

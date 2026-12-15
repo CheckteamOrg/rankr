@@ -130,6 +130,13 @@ export default async function RootLayout({
           href="https://cdn.discordapp.com"
           crossOrigin="anonymous"
         />
+        <link
+          rel="preload"
+          href="/fonts/PTSerif-Bold.ttf"
+          as="font"
+          type="font/ttf"
+          crossOrigin="anonymous"
+        />
       </head>
       <body className="min-h-screen flex flex-col antialiased">
         <Navbar

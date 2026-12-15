@@ -17,6 +17,7 @@ import type {
   SheetSyncSummary,
 } from "@/utils/leagueStats";
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import { sortTeamsForStandings } from "@/utils/statsOverview";
 import { LEAGUE_ROLES, getRoleMeta, type LeagueRole } from "@/utils/roles";
 import type { SeasonStructure } from "@/types/database";
@@ -620,7 +621,7 @@ function pickBestGame(
   return {
     matchId: m.matchId,
     seriesKey,
-    champion: m.championName,
+    champion: formatChampionDisplayName(m.championName),
     kills: m.kills,
     deaths: m.deaths,
     assists: m.assists,
@@ -680,11 +681,13 @@ export function buildSeasonRunback(
       );
       if (idx !== -1) {
         const picked = remaining.splice(idx, 1)[0];
-        if (picked.champion) ordered.push(picked.champion);
+        if (picked.champion) ordered.push(formatChampionDisplayName(picked.champion));
       }
     }
     for (const leftover of remaining) {
-      if (ordered.length < 5 && leftover.champion) ordered.push(leftover.champion);
+      if (ordered.length < 5 && leftover.champion) {
+        ordered.push(formatChampionDisplayName(leftover.champion));
+      }
     }
     return ordered.slice(0, 5);
   };
@@ -709,10 +712,23 @@ export function buildSeasonRunback(
       redBans: string[];
       blueChamps: string[];
       redChamps: string[];
+      clincherTeamLower: string | null;
     }
   >();
   for (const s of allSeries) {
-    for (const g of s.games) {
+    const orderedGames = [...s.games].sort((a, b) => {
+      const nA = Number(a.gameId);
+      const nB = Number(b.gameId);
+      if (Number.isFinite(nA) && Number.isFinite(nB) && nA > 0 && nB > 0) {
+        return nA - nB;
+      }
+      return 0;
+    });
+    const clincherGame = orderedGames[orderedGames.length - 1] ?? null;
+    const clincherWinnerLower =
+      clincherGame?.winnerTeam?.trim().toLowerCase() || null;
+
+    for (const g of orderedGames) {
       const bluePlayers = (g.players ?? []).filter((p) => p.side === "Blue");
       const redPlayers = (g.players ?? []).filter((p) => p.side === "Red");
       seriesMetaByGameId.set(g.gameId, {
@@ -732,6 +748,10 @@ export function buildSeasonRunback(
         redBans: g.draft?.redBans ?? [],
         blueChamps: orderChampsClockwise(bluePlayers),
         redChamps: orderChampsClockwise(redPlayers),
+        clincherTeamLower:
+          clincherGame && g.gameId === clincherGame.gameId
+            ? clincherWinnerLower
+            : null,
       });
     }
   }
@@ -1631,7 +1651,7 @@ export function buildSeasonRunback(
         addCand(
           "signature_pick",
           "Signature Pick",
-          `${comb.topChampGames} games on ${comb.topChampName} (${Math.round(comb.topChampWr)}% WR)`,
+          `${comb.topChampGames} games on ${formatChampionDisplayName(comb.topChampName)} (${Math.round(comb.topChampWr)}% WR)`,
           "star",
           "draft",
           1.1 + comb.topChampShare
@@ -1644,7 +1664,7 @@ export function buildSeasonRunback(
         addCand(
           "pocket_pick",
           "Pocket Pick",
-          `Undefeated ${comb.undefeatedChamp.wins}-0 on ${comb.undefeatedChamp.name}`,
+          `Undefeated ${comb.undefeatedChamp.wins}-0 on ${formatChampionDisplayName(comb.undefeatedChamp.name)}`,
           "star",
           "draft",
           1.4 + comb.undefeatedChamp.wins * 0.25
@@ -1968,7 +1988,7 @@ export function buildSeasonRunback(
           };
         })(),
         signatureChampion: {
-          name: firstChamp.name,
+          name: formatChampionDisplayName(firstChamp.name),
           games: firstChamp.games,
           wins: firstChamp.wins,
           winRate:
@@ -1976,7 +1996,7 @@ export function buildSeasonRunback(
         },
         secondarySignatureChampion: secondChamp
           ? {
-              name: secondChamp.name,
+              name: formatChampionDisplayName(secondChamp.name),
               games: secondChamp.games,
               wins: secondChamp.wins,
               winRate:
@@ -2300,6 +2320,8 @@ export function buildSeasonRunback(
           const isFinals =
             /\bfinal/i.test(sMeta.roundLabel) && !/semi/i.test(sMeta.roundLabel);
           const isSemis = /\bsemi/i.test(sMeta.roundLabel);
+          const isClincherGame =
+            sMeta.clincherTeamLower === t.teamName.trim().toLowerCase();
           const isFastest = fastestWin && dur <= fastestWin.durationSec;
           const isLongest = longestGame && dur >= longestGame.durationSec;
           const isBloodiest =
@@ -2307,11 +2329,11 @@ export function buildSeasonRunback(
 
           let winScore = myK - oppK;
           let tag = "Decisive Win";
-          if (isChampionTeam && isFinals) {
-            winScore += 120;
+          if (isChampionTeam && isFinals && isClincherGame) {
+            winScore += 200;
             tag = "Championship Clinched";
-          } else if (isRunnerUpTeam && isSemis) {
-            winScore += 100;
+          } else if (isRunnerUpTeam && isSemis && isClincherGame) {
+            winScore += 180;
             tag = "Finals Clinched";
           } else if (isBloodiest) {
             winScore += 65;
@@ -2393,7 +2415,7 @@ export function buildSeasonRunback(
         redWins,
         cleanSweeps,
         topChampions: [...champMap.entries()]
-          .map(([name, val]) => ({ name, ...val }))
+          .map(([name, val]) => ({ name: formatChampionDisplayName(name), ...val }))
           .sort((a, b) => b.games - a.games || b.wins - a.wins)
           .slice(0, 5),
         signatureGame: bestTeamWin?.sig ?? null,

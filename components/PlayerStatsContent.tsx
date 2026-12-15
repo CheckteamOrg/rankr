@@ -11,6 +11,7 @@ import {
   type PlayerStageStatsSnapshot,
 } from "@/components/stats/PlayerStageStatsSection";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
@@ -722,11 +723,11 @@ export async function PlayerStatsContent({
                       <div className="flex items-center gap-2 min-w-0">
                         <img
                           src={getChampionIconUrl(c.name, ctx.ddVersion)}
-                          alt={c.name}
+                          alt={formatChampionDisplayName(c.name)}
                           className="w-6 h-6 rounded object-cover shrink-0"
                         />
                         <span className="font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                          {c.name}
+                          {formatChampionDisplayName(c.name)}
                         </span>
                       </div>
                       <span className="tabular-nums font-bold text-[#7cd438] shrink-0">
@@ -771,11 +772,11 @@ export async function PlayerStatsContent({
                       <div className="flex items-center gap-2 min-w-0">
                         <img
                           src={getChampionIconUrl(c.name, ctx.ddVersion)}
-                          alt={c.name}
+                          alt={formatChampionDisplayName(c.name)}
                           className="w-6 h-6 rounded object-cover shrink-0"
                         />
                         <span className="font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                          {c.name}
+                          {formatChampionDisplayName(c.name)}
                         </span>
                       </div>
                       <span className="inline-flex items-center text-xs shrink-0 tabular-nums">
@@ -816,12 +817,12 @@ export async function PlayerStatsContent({
                     key={m.championName}
                     href={champHref(m.championName)}
                     prefetch={false}
-                    title={`${m.championName} • ${m.championPoints.toLocaleString()} pts`}
+                    title={`${formatChampionDisplayName(m.championName)} • ${m.championPoints.toLocaleString()} pts`}
                     className="bg-black/40 border border-white/10 hover:border-[#f0c020]/70 transition rounded overflow-hidden text-center block"
                   >
                     <img
                       src={getChampionIconUrl(m.championName, ctx.ddVersion)}
-                      alt={m.championName}
+                      alt={formatChampionDisplayName(m.championName)}
                       className="w-full aspect-square object-cover block"
                     />
                     <div className="text-xs font-bold text-[#f0c020] py-1">
@@ -883,12 +884,12 @@ export async function PlayerStatsContent({
                       />
                       <img
                         src={getChampionIconUrl(g.row.champion, ctx.ddVersion)}
-                        alt={g.row.champion}
+                        alt={formatChampionDisplayName(g.row.champion)}
                         className="w-11 h-11 rounded border border-white/20 object-cover shrink-0"
                       />
                       <div>
                         <div className="flex items-center gap-2 font-bold text-[#f0ede0] text-sm sm:text-[15px]">
-                          <span>{g.row.champion}</span>
+                          <span>{formatChampionDisplayName(g.row.champion)}</span>
                           {g.pickSlot && (
                             <span
                               className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded ${
@@ -904,7 +905,7 @@ export async function PlayerStatsContent({
                             <span className="text-xs sm:text-[13px] font-normal text-[#a6a89e]">
                               vs{" "}
                               <strong className="text-[#ff857a]">
-                                {g.oppRow.champion}
+                                {formatChampionDisplayName(g.oppRow.champion)}
                               </strong>
                             </span>
                           )}

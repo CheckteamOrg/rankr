@@ -16,7 +16,10 @@ import {
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import { championStatsHref } from "@/utils/statsLinks";
-import { normalizeChampionKey } from "@/utils/formatters";
+import {
+  formatChampionDisplayName,
+  normalizeChampionKey,
+} from "@/utils/formatters";
 
 export interface DivisionPlayerKpiLeader {
   name: string;
@@ -526,19 +529,21 @@ export function StatsDivisionTab({
           </div>
           <div className="p-3">
             <div className="grid grid-cols-6 sm:grid-cols-9 md:grid-cols-12 gap-1.5">
-              {overview.champs.slice(0, 36).map((c) => (
+              {overview.champs.slice(0, 36).map((c) => {
+                const displayName = formatChampionDisplayName(c.name);
+                return (
                 <Link
                   key={c.name}
-                  href={champHref(c.name)}
+                  href={champHref(displayName)}
                   prefetch={false}
-                  title={`${c.name}: ${c.games} games (${c.winRate.toFixed(
+                  title={`${displayName}: ${c.games} games (${c.winRate.toFixed(
                     0
                   )}% WR)`}
                   className="rounded border border-white/15 bg-[#121615] hover:border-[#f0c020]/70 transition overflow-hidden flex flex-col"
                 >
                   <img
                     src={getChampionIconUrl(c.name, ddVersion)}
-                    alt={c.name}
+                    alt={displayName}
                     className="w-full aspect-square object-cover block"
                   />
                   <div className="px-1 py-1 border-t border-white/10 flex items-center justify-between text-[11px] font-bold leading-none tabular-nums">
@@ -552,7 +557,8 @@ export function StatsDivisionTab({
                     </span>
                   </div>
                 </Link>
-              ))}
+                );
+              })}
             </div>
             {overview.bannedChamps.length > 0 && (
               <div className="mt-4 pt-3 border-t border-white/10">

@@ -19,7 +19,10 @@ import {
 } from "@/utils/riotStatsAggregation";
 import type { ScdlSeriesDetail } from "@/utils/leagueStats";
 import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
-import { deriveLeaguePrefix } from "@/utils/formatters";
+import {
+  deriveLeaguePrefix,
+  formatChampionDisplayName,
+} from "@/utils/formatters";
 import {
   championStatsHref,
   matchStatsHref,
@@ -528,13 +531,13 @@ export function TeamScoutingView({
                               <div className="flex items-center gap-2 min-w-0">
                                 <img
                                   src={getChampionIconUrl(c.name, ddVersion)}
-                                  alt={c.name}
+                                  alt={formatChampionDisplayName(c.name)}
                                   loading="lazy"
                                   decoding="async"
                                   className="w-6 h-6 rounded object-cover shrink-0"
                                 />
                                 <span className="font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                                  {c.name}
+                                  {formatChampionDisplayName(c.name)}
                                 </span>
                               </div>
                               <span
@@ -640,7 +643,7 @@ export function TeamScoutingView({
                           <Link
                             key={m.championName}
                             prefetch={false} href={champHref(m.championName)}
-                            title={`${m.championName} — M${
+                            title={`${formatChampionDisplayName(m.championName)} — M${
                               m.championLevel
                             } (${m.championPoints.toLocaleString()} pts)`}
                             className="bg-black/40 border border-white/10 hover:border-[#f0c020]/70 transition rounded overflow-hidden text-center block"
@@ -650,7 +653,7 @@ export function TeamScoutingView({
                                 m.championName,
                                 ddVersion
                               )}
-                              alt={m.championName}
+                              alt={formatChampionDisplayName(m.championName)}
                               loading="lazy"
                               decoding="async"
                               className="w-full aspect-square object-cover block"
@@ -852,7 +855,7 @@ export function TeamScoutingView({
                                       ddVersion
                                     )}
                                     alt={p.vsChamp}
-                                    title={`Counterpicked into ${p.vsChamp}`}
+                                    title={`Counterpicked into ${formatChampionDisplayName(p.vsChamp)}`}
                                     className="w-5 h-5 rounded object-cover shrink-0"
                                   />
                                   <span className="text-xs text-[#ff857a] group-hover:text-[#f0c020] transition-colors font-semibold">
@@ -1224,8 +1227,8 @@ export function TeamScoutingView({
                                     <img
                                       key={`lb-${b}-${i}`}
                                       src={getChampionIconUrl(b, ddVersion)}
-                                      alt={b}
-                                      title={`${leftIsBlue ? "Blue" : "Red"} Ban: ${b}`}
+                                      alt={formatChampionDisplayName(b)}
+                                      title={`${leftIsBlue ? "Blue" : "Red"} Ban: ${formatChampionDisplayName(b)}`}
                                       className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-white/15 grayscale opacity-60 object-cover"
                                     />
                                   ))}
@@ -1261,8 +1264,8 @@ export function TeamScoutingView({
                                     <img
                                       key={`rb-${b}-${i}`}
                                       src={getChampionIconUrl(b, ddVersion)}
-                                      alt={b}
-                                      title={`${leftIsBlue ? "Red" : "Blue"} Ban: ${b}`}
+                                      alt={formatChampionDisplayName(b)}
+                                      title={`${leftIsBlue ? "Red" : "Blue"} Ban: ${formatChampionDisplayName(b)}`}
                                       className="w-8 h-8 lg:w-7 lg:h-7 xl:w-9 xl:h-9 rounded border border-white/15 grayscale opacity-60 object-cover"
                                     />
                                   ))}

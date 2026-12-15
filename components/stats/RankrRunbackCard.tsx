@@ -337,22 +337,13 @@ export function SuperlativeAbilityRow({
 
 export function RunbackCardBack({
   outerFrameStyle,
-  edition = "standard",
   serifFontStyle,
 }: {
   outerFrameStyle: React.CSSProperties;
   edition?: RunbackEdition;
   serifFontStyle: React.CSSProperties;
 }) {
-  const isChampion = edition === "champion";
-  const isRunnerUp = edition === "runner_up";
-
-  const filigreeColor = isChampion
-    ? "#f0c020"
-    : isRunnerUp
-    ? "#cbd5e1"
-    : "#68a880";
-
+  const filigreeColor = "#68a880";
   const logoColor = "#f0c020";
   const subtitleColor = "#f5f2e6";
 
@@ -657,6 +648,12 @@ export function RankrRunbackCard({
   const isChampion = card.edition === "champion";
   const isRunnerUp = card.edition === "runner_up";
 
+  const backFrameStyle: React.CSSProperties = {
+    background: `linear-gradient(145deg, ${divTheme.primary_color} 0%, #193624 48%, ${divTheme.secondary_color} 100%)`,
+    boxShadow:
+      "0 24px 50px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7)",
+  };
+
   const outerFrameStyle: React.CSSProperties = isChampion
     ? {
         background:
@@ -671,11 +668,7 @@ export function RankrRunbackCard({
         boxShadow:
           "0 24px 52px rgba(0, 0, 0, 0.85), 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 22px rgba(203, 213, 225, 0.18)",
       }
-    : {
-        background: `linear-gradient(145deg, ${divTheme.primary_color} 0%, #193624 48%, ${divTheme.secondary_color} 100%)`,
-        boxShadow:
-          "0 24px 50px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7)",
-      };
+    : backFrameStyle;
 
   const orbAccentColor = isChampion
     ? "#f0c020"
@@ -825,7 +818,7 @@ export function RankrRunbackCard({
 
                     {/* 1. Classic TCG Nameplate */}
                     <div
-                      className="relative z-10 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
+                      className="relative z-10 px-3 py-1.5 min-h-[45px] flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
                       style={{
                         background:
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
@@ -833,14 +826,16 @@ export function RankrRunbackCard({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {card.teamLogoUrl ? (
-                          <img
-                            src={card.teamLogoUrl}
-                            alt={card.teamName}
-                            crossOrigin="anonymous"
-                            loading="eager"
-                            decoding="sync"
-                            className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
-                          />
+                          <span className="w-7 h-7 inline-flex items-center justify-center shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+                            <img
+                              src={card.teamLogoUrl}
+                              alt={card.teamName}
+                              crossOrigin="anonymous"
+                              loading="eager"
+                              decoding="sync"
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
                         ) : (
                           <span
                             style={{ borderColor: headerIconRingColor }}
@@ -855,12 +850,12 @@ export function RankrRunbackCard({
                         <div className="min-w-0 flex flex-col">
                           <div
                             style={serifFontStyle}
-                            className="text-[19px] font-bold text-[#fffdf7] leading-none truncate"
+                            className="text-[19px] font-bold text-[#fffdf7] leading-[1.2] pb-[1px] truncate"
                           >
                             {card.displayName}
                           </div>
                           {card.teamName && (
-                            <div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0.5 truncate">
+                            <div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0 truncate">
                               {card.teamName}
                             </div>
                           )}
@@ -1070,8 +1065,7 @@ export function RankrRunbackCard({
               {/* BACK FACE */}
               <div className="runback-card-face runback-card-back">
                 <RunbackCardBack
-                  outerFrameStyle={outerFrameStyle}
-                  edition={card.edition}
+                  outerFrameStyle={backFrameStyle}
                   serifFontStyle={serifFontStyle}
                 />
               </div>
