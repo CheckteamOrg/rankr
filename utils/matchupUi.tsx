@@ -6,10 +6,14 @@ import {
   Eye,
   Flame,
   Shield,
+  Sparkles,
   Sword,
   Swords,
+  Target,
+  Zap,
 } from "lucide-react";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
+import { TowerIcon } from "@/components/TowerIcon";
 import type { LeagueRole } from "@/utils/roles";
 import type { MatchupContestedPick } from "@/utils/matchupAnalysis";
 
@@ -297,7 +301,7 @@ export function renderStatIcons(
         </>
       );
     case "assistsPerGame":
-      return <Shield className={cls} />;
+      return <Sparkles className={cls} />;
     case "dmgPerGold":
       return (
         <>
@@ -316,13 +320,29 @@ export function renderStatIcons(
       return (
         <>
           <Flame className={cls} />
-          <Shield className={cls} />
+          <Target className={cls} />
         </>
       );
+    case "turretDpm":
+      return (
+        <>
+          <TowerIcon className={cls} />
+          <Sword className={cls} />
+        </>
+      );
+    case "ccPerMin":
+      return (
+        <>
+          <Zap className={cls} />
+          <Clock className={cls} />
+        </>
+      );
+    case "mitigatedPerDeath":
+      return <Shield className={cls} />;
     case "assistsPerMin":
       return (
         <>
-          <Shield className={cls} />
+          <Sparkles className={cls} />
           <Clock className={cls} />
         </>
       );

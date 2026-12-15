@@ -23,16 +23,20 @@ import {
   RefreshCw,
   Shield,
   Skull,
+  Sparkles,
   Sword,
   Swords,
+  Target,
   Trophy,
   User,
   Users,
   X,
+  Zap,
 } from "lucide-react";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
+import { TowerIcon } from "@/components/TowerIcon";
 import type { RefreshSyncReport } from "@/components/stats/StatsAdminControls";
 const StatsAdminControls = dynamic(
   () =>
@@ -1813,7 +1817,7 @@ export function StatsDashboard({
               icons: (
                 <>
                   <Flame className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Target className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),
               rows: topObjDpm,
@@ -1823,7 +1827,7 @@ export function StatsDashboard({
               title: "Turret DPM",
               icons: (
                 <>
-                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <TowerIcon className="w-3.5 h-3.5 text-[#f0c020]" />
                   <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),
@@ -1834,7 +1838,7 @@ export function StatsDashboard({
               title: "CC / Min",
               icons: (
                 <>
-                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Zap className="w-3.5 h-3.5 text-[#f0c020]" />
                   <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),
@@ -1870,7 +1874,7 @@ export function StatsDashboard({
               title: "Assists / Min",
               icons: (
                 <>
-                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#f0c020]" />
                   <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),

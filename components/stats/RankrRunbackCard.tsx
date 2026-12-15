@@ -31,6 +31,7 @@ import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
+import { TowerIcon } from "@/components/TowerIcon";
 import type { DivisionTheme } from "@/types/database";
 import type {
   PlayerRunbackCardData,
@@ -466,25 +467,7 @@ export function SuperlativeIcon({
     case "arrow_right":
       return <ArrowRight className={className} />;
     case "tower":
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={className}
-          aria-hidden="true"
-        >
-          <path d="M6 3v4h12V3" />
-          <path d="M6 3h2.5v2h2V3h3v2h2V3H18" />
-          <path d="M8 7l-1.5 11h11L16 7" />
-          <path d="M10.5 18v-3a1.5 1.5 0 0 1 3 0v3" />
-          <path d="M4.5 21h15" />
-          <path d="M6 18h12v3H6z" />
-        </svg>
-      );
+      return <TowerIcon className={className} />;
     default:
       return <Award className={className} />;
   }
