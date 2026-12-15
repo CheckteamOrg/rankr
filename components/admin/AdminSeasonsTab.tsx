@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import {
   ExternalLink,
+  Eye,
   Flame,
   Plus,
   Save,
@@ -44,6 +45,7 @@ interface AdminSeasonsTabProps {
     action: "freeze" | "unfreeze"
   ) => void;
   onToggleRunback?: (season: Season) => void;
+  onPreviewRunbackLiveSite?: (season: Season) => void;
   onDeleteSeason: (season: Season) => void;
 }
 
@@ -71,6 +73,7 @@ export function AdminSeasonsTab({
   onSetSeasonStatus,
   onToggleSeasonStatsFreeze,
   onToggleRunback,
+  onPreviewRunbackLiveSite,
   onDeleteSeason,
 }: AdminSeasonsTabProps) {
   const leagueSeasons = newSeasonLeagueId
@@ -375,6 +378,20 @@ export function AdminSeasonsTab({
                             </span>
                           </button>
                         )}
+                        {status === "active" &&
+                          !s.runback_enabled &&
+                          onPreviewRunbackLiveSite && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => onPreviewRunbackLiveSite(s)}
+                              className="xp-btn text-[10px] px-2 py-0.5 font-bold"
+                              title="Preview live Runback banners & links across Home, Stats, and Player/Team pages (visible only to you)"
+                            >
+                              <Eye className="w-3 h-3 text-[#f0c020]" />
+                              <span>Preview Live Site</span>
+                            </button>
+                          )}
                         {status === "archived" && (
                           <span className="text-[10px] font-bold text-[#7cd438]">
                             Runback Live (Archived)

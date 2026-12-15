@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { PlayerStatsContent } from "@/components/PlayerStatsContent";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import {
+  getActiveRunbackPreview,
+  isRunbackPreviewForSeason,
+} from "@/utils/runbackPreviewServer";
 
 export const dynamic = "force-dynamic";
 
@@ -59,10 +63,16 @@ export default async function PublicPlayerStatsPage({
 }) {
   const [{ playerKey }, { season }] = await Promise.all([params, searchParams]);
   const decodedKey = decodeURIComponent(playerKey).toLowerCase();
-  const effectiveSeason = await getFocusedSeasonSlug(season);
-  const ctx = await loadPublicStatsContext(effectiveSeason, {
+  const [effectiveSeason, runbackPreview] = await Promise.all([
+    getFocusedSeasonSlug(season),
+    getActiveRunbackPreview(),
+  ]);
+  const rawCtx = await loadPublicStatsContext(effectiveSeason, {
     playerKeyFilter: decodedKey,
   });
+  const ctx = isRunbackPreviewForSeason(runbackPreview, rawCtx.seasonSlug)
+    ? { ...rawCtx, runbackEnabled: true, isRunbackLive: true }
+    : rawCtx;
 
   return (
     <PlayerStatsContent ctx={ctx} decodedKey={decodedKey} basePath="/stats" />

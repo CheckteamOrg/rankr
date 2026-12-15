@@ -1328,6 +1328,27 @@ export function AdminDashboard({
     }
   }
 
+  async function handlePreviewRunbackLiveSite(season: Season) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/runback-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "enable", seasonId: season.id }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setStatusMsg(
+          `Failed to start Runback Live Preview: ${json.error || res.status}`
+        );
+        return;
+      }
+      window.location.href = `/?season=${encodeURIComponent(season.slug)}`;
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   async function handleAddDivision(e: React.FormEvent) {
     e.preventDefault();
@@ -3075,6 +3096,9 @@ export function AdminDashboard({
             void handleToggleSeasonStatsFreeze(s, action)
           }
           onToggleRunback={(s) => void handleToggleSeasonRunback(s)}
+          onPreviewRunbackLiveSite={(s) =>
+            void handlePreviewRunbackLiveSite(s)
+          }
           onDeleteSeason={handleDeleteSeason}
         />
       )}

@@ -581,15 +581,18 @@ function pickBestGame(
     m.deaths > 0 ? (m.kills + m.assists) / m.deaths : m.kills + m.assists;
   const takedowns = m.kills + m.assists;
 
-  let highlightLabel = `${kda.toFixed(1)} KDA`;
+  let highlightLabel = m.deaths === 0 ? "Deathless" : `${kda.toFixed(1)} KDA`;
   if ((m.pentaKills ?? 0) > 0) highlightLabel = "Pentakill";
   else if ((m.quadraKills ?? 0) > 0) highlightLabel = "Quadra Kill";
   else if ((m.objectivesStolen ?? 0) > 0) highlightLabel = "Objective Steal";
   else if ((m.soloKills ?? 0) >= 3) highlightLabel = `${m.soloKills} Solo Kills`;
-  else if ((m.tripleKills ?? 0) >= 1) highlightLabel = "Triple Kill";
-  else if (m.deaths === 0) highlightLabel = "Deathless";
+  else if ((m.tripleKills ?? 0) >= 1 && kda >= 2.5) highlightLabel = "Triple Kill";
+  else if (m.deaths === 0 && takedowns >= 8) highlightLabel = "Deathless";
+  else if (isSupport && m.assists >= 15 && m.deaths <= 3)
+    highlightLabel = `${m.assists} Assists`;
   else if (!isSupport && dmgShare >= 35) highlightLabel = `${dmgShare}% Team Dmg`;
-  else if (kp >= 80) highlightLabel = `${kp}% KP`;
+  else if (kp >= 85 && takedowns >= 12 && m.deaths <= 3)
+    highlightLabel = `${kp}% KP`;
 
   const hasMultikillOrLandmark =
     (m.pentaKills ?? 0) > 0 ||
@@ -602,16 +605,15 @@ function pickBestGame(
     (hasMultikillOrLandmark && kda >= 1.5) ||
     (m.win &&
       m.deaths <= 5 &&
-      ((m.deaths === 0 && takedowns >= 5) ||
-        (takedowns >= 8 &&
-          (kda >= 4.0 ||
-            (!isSupport && m.kills >= 8 && kda >= 3.0) ||
-            (isSupport && m.assists >= 14 && kda >= 3.5))))) ||
+      ((m.deaths === 0 && takedowns >= 8) ||
+        (takedowns >= 10 && kda >= 4.5) ||
+        (!isSupport && m.kills >= 8 && kda >= 3.5) ||
+        (isSupport && m.assists >= 15 && m.deaths <= 3 && kda >= 4.0))) ||
     (!m.win &&
       m.deaths <= 4 &&
       kda >= 5.0 &&
-      takedowns >= 10 &&
-      (m.kills >= 8 || kp >= 80));
+      takedowns >= 12 &&
+      (m.kills >= 8 || kp >= 85));
 
   return {
     matchId: m.matchId,
@@ -2257,7 +2259,7 @@ export function buildSeasonRunback(
           let winScore = (myK - oppK) + (isFinals ? 100 : 0);
           let tag = "Decisive Win";
           if (isFinals) {
-            tag = "Finals Victory";
+            tag = "Championship Clincher";
           } else if (isFastest) {
             winScore += 45;
             tag = "Division Fastest Win";

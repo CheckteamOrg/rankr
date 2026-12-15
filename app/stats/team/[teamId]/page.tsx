@@ -6,6 +6,10 @@ import {
   loadTeamScoutingData,
 } from "@/utils/riotStatsServer";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
+import {
+  getActiveRunbackPreview,
+  isRunbackPreviewForSeason,
+} from "@/utils/runbackPreviewServer";
 import { createPublicClient } from "@/utils/supabase/server";
 
 import type { Metadata } from "next";
@@ -75,12 +79,19 @@ export default async function PublicTeamStatsPage({
 }) {
   const [{ teamId }, { season }] = await Promise.all([params, searchParams]);
   const decodedId = decodeURIComponent(teamId);
-  const seasonFocus = await getFocusedSeasonContext(season);
+  const [seasonFocus, runbackPreview] = await Promise.all([
+    getFocusedSeasonContext(season),
+    getActiveRunbackPreview(),
+  ]);
   const ctx = await loadPublicStatsContext(
     seasonFocus.isExplicit ? seasonFocus.slug : undefined,
     {
       teamIdFilter: decodedId,
     }
+  );
+  const previewLive = isRunbackPreviewForSeason(
+    runbackPreview,
+    ctx.seasonSlug
   );
 
   const scouting = await loadTeamScoutingData(ctx, decodedId);
@@ -115,7 +126,7 @@ export default async function PublicTeamStatsPage({
       soloChampsByPlayerKey={scouting.soloChampsByPlayerKey}
       statsStageBucket={scouting.statsStageBucket}
       basePath="/stats"
-      isRunbackLive={ctx.isRunbackLive}
+      isRunbackLive={Boolean(ctx.isRunbackLive) || previewLive}
     />
   );
 }

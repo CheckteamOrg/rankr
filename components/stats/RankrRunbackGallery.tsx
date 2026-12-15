@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Info,
@@ -24,7 +23,6 @@ import {
   playerRunbackHref,
   playerStatsHref,
   runbackHref,
-  statsHref,
   teamRunbackHref,
   teamStatsHref,
 } from "@/utils/statsLinks";
@@ -330,64 +328,57 @@ export function RankrRunbackGallery({
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={statsHref("/stats", data.seasonSlug)}
-            prefetch={false}
-            className="xp-btn text-xs"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Stats Dashboard</span>
-          </Link>
+      {((phase === "reveal" && selection) || liveOrArchivedSeasons.length > 1) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {phase === "reveal" && selection && (
+              <>
+                <button
+                  type="button"
+                  onClick={returnToSearch}
+                  className="xp-btn text-xs"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Search Another</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={replayFlashback}
+                  className="xp-btn text-xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Replay Flashback</span>
+                </button>
+              </>
+            )}
+          </div>
 
-          {phase === "reveal" && selection && (
-            <>
-              <button
-                type="button"
-                onClick={returnToSearch}
-                className="xp-btn text-xs"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>Search Another</span>
-              </button>
-              <button
-                type="button"
-                onClick={replayFlashback}
-                className="xp-btn text-xs"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Replay Flashback</span>
-              </button>
-            </>
+          {liveOrArchivedSeasons.length > 1 && (
+            <select
+              aria-label="Select season"
+              value={data.seasonSlug ?? ""}
+              onChange={(e) => {
+                const slug = e.target.value;
+                if (slug) {
+                  router.push(runbackHref(slug));
+                }
+              }}
+              className="xp-inset px-2.5 py-1 text-xs font-bold ml-auto"
+            >
+              {liveOrArchivedSeasons.map((s) => (
+                <option key={s.id} value={s.slug}>
+                  {s.leagueShortName} {s.name}
+                  {s.isArchived
+                    ? " (Archived)"
+                    : !s.runbackEnabled
+                    ? " (Preview)"
+                    : ""}
+                </option>
+              ))}
+            </select>
           )}
         </div>
-
-        {liveOrArchivedSeasons.length > 1 && (
-          <select
-            aria-label="Select season"
-            value={data.seasonSlug ?? ""}
-            onChange={(e) => {
-              const slug = e.target.value;
-              if (slug) {
-                router.push(runbackHref(slug));
-              }
-            }}
-            className="xp-inset px-2.5 py-1 text-xs font-bold"
-          >
-            {liveOrArchivedSeasons.map((s) => (
-              <option key={s.id} value={s.slug}>
-                {s.leagueShortName} {s.name}
-                {s.isArchived
-                  ? " (Archived)"
-                  : !s.runbackEnabled
-                  ? " (Preview)"
-                  : ""}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      )}
 
       {isStaffPreview && !data.isRunbackLive && (
         <div className="xp-panel border border-[#f0c020]/70 bg-[#2a2210]/90 px-3.5 py-2 text-xs font-bold text-[#f0c020] flex items-center gap-2">
@@ -682,10 +673,15 @@ export function RankrRunbackGallery({
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 justify-items-center pt-2">
                         {teamRosterCards.map((card, idx) => {
                           const rm = getRoleMeta(card.role as LeagueRole);
+                          const isCenteredLast =
+                            teamRosterCards.length % 2 === 1 &&
+                            idx === teamRosterCards.length - 1;
                           return (
                             <div
                               key={card.playerKey}
-                              className="w-full flex flex-col items-center gap-7"
+                              className={`w-full flex flex-col items-center gap-7 ${
+                                isCenteredLast ? "lg:col-span-2" : ""
+                              }`}
                             >
                               <Link
                                 href={playerStatsHref(
@@ -760,8 +756,7 @@ export function RankrRunbackGallery({
                   </div>
                 </div>
                 <p className="text-sm sm:text-base text-[#c7c5b8]">
-                  Search your summoner name or team to claim your Runback cards
-                  for this season.
+                  Search your summoner or team name.
                 </p>
               </div>
 

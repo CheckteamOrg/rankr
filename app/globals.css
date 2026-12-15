@@ -661,9 +661,37 @@ body.rankr-overlay-body::before {
 }
 
 .runback-card-flipper.is-unrevealed .runback-card-front .runback-holo-art,
-.runback-card-flipper.is-unrevealed .runback-card-front .runback-holo-cardstock,
-.runback-card-flipper.is-revealed .runback-card-back .runback-holo-cardstock {
+.runback-card-flipper.is-unrevealed .runback-card-front .runback-holo-cardstock {
   display: none;
+}
+
+.runback-holo-back {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(var(--holo-opacity) * 0.45);
+  transition: opacity 260ms ease;
+  background-image:
+    linear-gradient(
+      118deg,
+      transparent 16%,
+      rgba(124, 212, 56, 0.14) 34%,
+      rgba(240, 192, 32, 0.18) 48%,
+      rgba(96, 165, 250, 0.14) 60%,
+      transparent 84%
+    ),
+    radial-gradient(
+      circle 240px at var(--holo-x) var(--holo-y),
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.04) 45%,
+      transparent 75%
+    );
+  background-size: 240% 240%, 100% 100%;
+  background-position: var(--holo-bg-x) var(--holo-bg-y), center;
+}
+
+.runback-card-flipper.is-revealed .runback-card-back .runback-holo-back {
+  opacity: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -687,7 +715,8 @@ body.rankr-overlay-body::before {
 @media (hover: none), (pointer: coarse) {
   .runback-card-noise,
   .runback-holo-art,
-  .runback-holo-cardstock {
+  .runback-holo-cardstock,
+  .runback-holo-back {
     display: none !important;
   }
 
@@ -785,11 +814,11 @@ body.rankr-overlay-body::before {
     opacity: 0;
     transform: translate3d(0, 14px, 0);
   }
-  16% {
+  6% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
-  84% {
+  93% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }

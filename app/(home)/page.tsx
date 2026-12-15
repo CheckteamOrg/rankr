@@ -7,6 +7,10 @@ export const metadata: Metadata = {
 };
 import { loadHomeData } from "@/utils/homeData";
 import { getHomeFocusContext } from "@/utils/focusedSeasonServer";
+import {
+  getActiveRunbackPreview,
+  isRunbackPreviewForSeason,
+} from "@/utils/runbackPreviewServer";
 import { ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +21,19 @@ export default async function HomePage({
   searchParams: Promise<{ season?: string }>;
 }) {
   const params = await searchParams;
-  const focusCtx = await getHomeFocusContext(params.season);
-  const data = await loadHomeData(focusCtx.slug, focusCtx.isExplicit);
+  const [focusCtx, runbackPreview] = await Promise.all([
+    getHomeFocusContext(params.season),
+    getActiveRunbackPreview(),
+  ]);
+  const rawData = await loadHomeData(focusCtx.slug, focusCtx.isExplicit);
+  const data =
+    rawData.focusedSeason &&
+    isRunbackPreviewForSeason(runbackPreview, rawData.focusedSeason.slug)
+      ? {
+          ...rawData,
+          focusedSeason: { ...rawData.focusedSeason, runbackEnabled: true },
+        }
+      : rawData;
 
   if (data.allSeasons.length === 0) {
     return (

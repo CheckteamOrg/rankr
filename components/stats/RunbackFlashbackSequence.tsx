@@ -98,7 +98,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       // Beat 1: Season Curtain
       out.push({
         id: "curtain",
-        durationMs: 2500,
+        durationMs: 8500,
         content: (
           <div className="space-y-4">
             <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#a6a89e]">
@@ -178,17 +178,17 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
 
       out.push({
         id: "stats",
-        durationMs: 2800,
+        durationMs: 9500,
         content: (
           <div className="space-y-4 w-full max-w-xl mx-auto">
             <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
-              #{displayRoleRank} {roleMeta.label} {"\u2022"} {stageLabel}
+              #{displayRoleRank} {roleMeta.label} ({stageLabel})
             </div>
             <div className="grid grid-cols-2 gap-3">
               {statChips.map((chip, i) => (
                 <div
                   key={chip.label}
-                  style={{ animationDelay: `${i * 110}ms` }}
+                  style={{ animationDelay: `${i * 180}ms` }}
                   className="runback-chip-stagger rounded-xl border border-white/12 bg-[#121d17]/90 px-3.5 py-3 text-center"
                 >
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#9db0a3]">
@@ -214,7 +214,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         const bg = player.bestGame;
         out.push({
           id: "popoff",
-          durationMs: 2700,
+          durationMs: 9000,
           backdropUrl: bg.champion
             ? getChampionCenteredSplashUrl(bg.champion)
             : null,
@@ -242,7 +242,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       } else {
         out.push({
           id: "superlative",
-          durationMs: 2500,
+          durationMs: 8500,
           content: (
             <div className="space-y-3 max-w-lg mx-auto">
               <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
@@ -265,7 +265,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       if (sigGame || recordCallout) {
         out.push({
           id: "team_moment",
-          durationMs: 2600,
+          durationMs: 8500,
           content: (
             <div className="space-y-3 max-w-lg mx-auto">
               <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#f0c020]">
@@ -304,7 +304,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       // Final Beat: Reveal Cue
       out.push({
         id: "reveal_cue",
-        durationMs: 1650,
+        durationMs: 3800,
         content: (
           <div className="space-y-3">
             <RankrLogoIcon className="w-12 h-10 text-[#f0c020] mx-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]" />
@@ -324,7 +324,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       // Beat 1: Team Season Curtain
       out.push({
         id: "team_curtain",
-        durationMs: 2500,
+        durationMs: 8500,
         content: (
           <div className="space-y-4">
             <div className="inline-flex items-center justify-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#a6a89e]">
@@ -375,7 +375,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       ];
       out.push({
         id: "team_stats",
-        durationMs: 2700,
+        durationMs: 9500,
         content: (
           <div className="space-y-4 w-full max-w-xl mx-auto">
             <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
@@ -385,7 +385,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               {teamChips.map((chip, i) => (
                 <div
                   key={chip.label}
-                  style={{ animationDelay: `${i * 110}ms` }}
+                  style={{ animationDelay: `${i * 180}ms` }}
                   className="runback-chip-stagger rounded-xl border border-white/12 bg-[#121d17]/90 px-3.5 py-3 text-center"
                 >
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#9db0a3]">
@@ -412,7 +412,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       if (sigGame || recordCallout) {
         out.push({
           id: "team_sig",
-          durationMs: 2600,
+          durationMs: 9000,
           content: (
             <div className="space-y-3 max-w-lg mx-auto">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[#f0c020]/50 bg-black/50 text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
@@ -443,7 +443,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       // Final Beat: Reveal Cue
       out.push({
         id: "team_reveal_cue",
-        durationMs: 1650,
+        durationMs: 3800,
         content: (
           <div className="space-y-3">
             <RankrLogoIcon className="w-12 h-10 text-[#f0c020] mx-auto drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]" />

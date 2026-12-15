@@ -42,6 +42,60 @@ import type {
 export const RUNBACK_CARD_DIMENSIONS_CLASS = "w-full max-w-[404px] h-[590px]";
 
 /**
+ * Keeps the 404x590 TCG card locked to its exact aspect ratio on narrow
+ * viewports (< 404px inner width) while leaving desktop (>= 404px) completely
+ * untransformed for razor-sharp text.
+ */
+export function RunbackCardScaleFrame({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = outerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) {
+        setScale(w < 404 ? w / 404 : 1);
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const scaledHeight = Math.round(590 * scale);
+  const isScaled = scale < 0.999;
+
+  return (
+    <div
+      ref={outerRef}
+      className="w-full max-w-[404px] mx-auto"
+      style={{ height: `${scaledHeight}px` }}
+    >
+      <div
+        className="w-[404px] h-[590px] runback-card-scene"
+        style={
+          isScaled
+            ? {
+                transform: `scale(${scale})`,
+                transformOrigin: "top left",
+              }
+            : undefined
+        }
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Eagerly downloads & decodes all front-face card images on mount so nothing
  * pops in or decodes late when the user clicks to flip the card.
  */
@@ -230,11 +284,11 @@ export function SuperlativeAbilityRow({
       className={`flex items-center gap-2.5 ${
         isPrimary
           ? compact
-            ? "px-3 py-2 bg-[#091810]/55"
-            : "px-3 py-2.5 bg-[#091810]/55"
+            ? "px-3 py-1.5 bg-[#091810]/55"
+            : "px-3 py-2 bg-[#091810]/55"
           : compact
-          ? "px-3 py-1.5"
-          : "px-3 py-2"
+          ? "px-3 py-1"
+          : "px-3 py-1.5"
       }`}
     >
       <span
@@ -252,23 +306,31 @@ export function SuperlativeAbilityRow({
           className={isPrimary ? "w-4 h-4" : "w-3.5 h-3.5"}
         />
       </span>
-      <p
-        className={`min-w-0 flex-1 ${
-          isPrimary
-            ? "text-[12px] leading-[1.35] text-[#edf4ef]"
-            : "text-[11px] leading-[1.34] text-[#d5e3d9]"
-        }`}
-      >
-        <span
+      <div className="min-w-0 flex-1 flex flex-col">
+        <div
           style={{ color, ...serifFontStyle }}
-          className={`font-bold tracking-wide mr-1.5 ${
-            isPrimary ? "text-[14.5px]" : "text-[12.5px]"
+          className={`font-bold tracking-wide leading-tight truncate ${
+            isPrimary
+              ? compact
+                ? "text-[13.5px]"
+                : "text-[14px]"
+              : compact
+              ? "text-[11.5px]"
+              : "text-[12px]"
           }`}
         >
           {sup.title}
-        </span>
-        <span>{sup.proof}</span>
-      </p>
+        </div>
+        <div
+          className={`leading-[1.26] ${
+            isPrimary
+              ? "text-[11px] text-[#edf4ef]"
+              : "text-[10.5px] text-[#d5e3d9]"
+          }`}
+        >
+          {sup.proof}
+        </div>
+      </div>
     </div>
   );
 }
@@ -319,8 +381,8 @@ export function RunbackCardBack({
             backgroundRepeat: "repeat",
           }}
         />
-        {/* Subtle Foil Sheen on Card Back */}
-        <div className="runback-holo-cardstock" aria-hidden="true" />
+        {/* Subtle Foil Sheen on Card Back (normal blend so 2nd-click flip stays pre-composited) */}
+        <div className="runback-holo-back" aria-hidden="true" />
 
         {/* Classic TCG Ornate Double Border */}
         <div
@@ -691,7 +753,7 @@ export function RankrRunbackCard({
 
   return (
     <div className="w-full max-w-[404px] mx-auto flex flex-col items-center gap-6">
-      <div className={`${RUNBACK_CARD_DIMENSIONS_CLASS} runback-card-scene`}>
+      <RunbackCardScaleFrame>
         <div
           ref={hoverWrapRef}
           role="button"
@@ -763,27 +825,45 @@ export function RankrRunbackCard({
 
                     {/* 1. Classic TCG Nameplate */}
                     <div
-                      className="relative z-10 px-3 py-2 flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
+                      className="relative z-10 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
                       style={{
                         background:
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
                       }}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          style={{ borderColor: headerIconRingColor }}
-                          className="w-5 h-5 rounded-full bg-[#0b1911] border flex items-center justify-center shrink-0"
-                        >
-                          <User
-                            style={{ color: headerIconColor }}
-                            className="w-3 h-3"
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {card.teamLogoUrl ? (
+                          <img
+                            src={card.teamLogoUrl}
+                            alt={card.teamName}
+                            crossOrigin="anonymous"
+                            loading="eager"
+                            decoding="sync"
+                            className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
                           />
-                        </span>
-                        <div
-                          style={serifFontStyle}
-                          className="text-[20px] font-bold text-[#fffdf7] leading-tight truncate"
-                        >
-                          {card.displayName}
+                        ) : (
+                          <span
+                            style={{ borderColor: headerIconRingColor }}
+                            className="w-6 h-6 rounded-full bg-[#0b1911] border flex items-center justify-center shrink-0"
+                          >
+                            <User
+                              style={{ color: headerIconColor }}
+                              className="w-3.5 h-3.5"
+                            />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex flex-col">
+                          <div
+                            style={serifFontStyle}
+                            className="text-[19px] font-bold text-[#fffdf7] leading-none truncate"
+                          >
+                            {card.displayName}
+                          </div>
+                          {card.teamName && (
+                            <div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0.5 truncate">
+                              {card.teamName}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -807,8 +887,8 @@ export function RankrRunbackCard({
                     <div className="relative z-10 px-3 pt-2.5 pb-1.5 shrink-0">
                       <div className="relative h-[230px] w-full rounded-[4px] overflow-hidden border border-[#07110b] bg-[#0a140e]">
                         {rightChamp ? (
-                          <div className="absolute inset-0 grid grid-cols-2">
-                            <div className="relative overflow-hidden border-r border-black/50">
+                          <div className="absolute inset-0">
+                            <div className="absolute inset-y-0 left-0 w-[56%] overflow-hidden">
                               {leftChamp.name && (
                                 <img
                                   src={getChampionCenteredSplashUrl(
@@ -822,7 +902,15 @@ export function RankrRunbackCard({
                                 />
                               )}
                             </div>
-                            <div className="relative overflow-hidden">
+                            <div
+                              className="absolute inset-y-0 right-0 w-[56%] overflow-hidden"
+                              style={{
+                                maskImage:
+                                  "linear-gradient(to right, transparent 0%, black 22%)",
+                                WebkitMaskImage:
+                                  "linear-gradient(to right, transparent 0%, black 22%)",
+                              }}
+                            >
                               <img
                                 src={getChampionCenteredSplashUrl(
                                   rightChamp.name
@@ -861,27 +949,6 @@ export function RankrRunbackCard({
                             className="runback-holo-art"
                             aria-hidden="true"
                           />
-                        )}
-
-                        {/* Top-Left Team Pill */}
-                        {card.teamName && (
-                          <div className="absolute top-2 left-2 z-20 max-w-[65%]">
-                            <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full">
-                              {card.teamLogoUrl && (
-                                <img
-                                  src={card.teamLogoUrl}
-                                  alt={card.teamName}
-                                  crossOrigin="anonymous"
-                                  loading="eager"
-                                  decoding="sync"
-                                  className="w-3.5 h-3.5 object-contain shrink-0"
-                                />
-                              )}
-                              <span className="text-[10px] font-extrabold text-white leading-tight truncate">
-                                {card.teamName}
-                              </span>
-                            </div>
-                          </div>
                         )}
 
                         {/* Centered Role Icon */}
@@ -925,7 +992,7 @@ export function RankrRunbackCard({
                       <ScrollRibbon edition={card.edition}>
                         <span className="text-[10px] font-bold tracking-wide text-white truncate tabular-nums">
                           {card.divisionName} {"\u2022"} #{displayRoleRank}{" "}
-                          {roleMeta.label} {"\u2022"} {displayRoleStageLabel}
+                          {roleMeta.label} ({displayRoleStageLabel})
                         </span>
                       </ScrollRibbon>
                     </div>
@@ -975,6 +1042,9 @@ export function RankrRunbackCard({
                           style={serifFontStyle}
                           className="text-[10.5px] italic text-[#c4d6c9] leading-snug text-center px-1.5 pt-1 border-t border-white/10 truncate"
                         >
+                          <span className="not-italic font-bold text-[#e2ece5] mr-1">
+                            Big Game:
+                          </span>
                           {card.bestGame.roundLabel} vs.{" "}
                           {card.bestGame.opponentTeam} {"\u2014"}{" "}
                           {card.bestGame.kills}/{card.bestGame.deaths}/
@@ -1011,7 +1081,7 @@ export function RankrRunbackCard({
             </div>
           </div>
         </div>
-      </div>
+      </RunbackCardScaleFrame>
 
       <div className="w-full flex items-center justify-center">
         <button

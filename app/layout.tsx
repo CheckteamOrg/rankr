@@ -13,8 +13,10 @@ import { unstable_cache } from "next/cache";
 import { Navbar } from "@/components/Navbar";
 import { AuthNoticeBanner } from "@/components/AuthNoticeBanner";
 import { ViewAsBanner } from "@/components/ViewAsBanner";
+import { RunbackPreviewBanner } from "@/components/RunbackPreviewBanner";
 import { createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import { getActiveRunbackPreview } from "@/utils/runbackPreviewServer";
 import { RetroWindow } from "@/components/RetroWindow";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { ShieldAlert } from "lucide-react";
@@ -99,9 +101,10 @@ export default async function RootLayout({
     );
   }
 
-  const [settings, auth] = await Promise.all([
+  const [settings, auth, runbackPreview] = await Promise.all([
     loadCachedAppSettings(),
     getServerAuthContext(),
+    getActiveRunbackPreview(),
   ]);
 
   const profile = auth.profile;
@@ -156,6 +159,7 @@ export default async function RootLayout({
         {auth.realIsAdmin && auth.viewAs && (
           <ViewAsBanner viewAs={auth.viewAs} />
         )}
+        {runbackPreview && <RunbackPreviewBanner preview={runbackPreview} />}
         {maintenanceMode && auth.realIsAdmin && (
           <div className="bg-[#7a1616] border-b border-[#ff857a] text-white text-xs font-bold px-4 py-2 text-center">
             KILL SWITCH ACTIVE — Rankr is currently offline for non-admin users.{" "}

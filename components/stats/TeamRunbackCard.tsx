@@ -13,8 +13,8 @@ import {
   RANKR_CARDSTOCK_BG_STYLE,
   RANKR_CARDSTOCK_NOISE_DATA_URI,
   resetHoloVars,
-  RUNBACK_CARD_DIMENSIONS_CLASS,
   RunbackCardBack,
+  RunbackCardScaleFrame,
   ScrollRibbon,
   SuperlativeAbilityRow,
   updateHoloVars,
@@ -297,7 +297,7 @@ export function TeamRunbackCard({
 
   return (
     <div className="w-full max-w-[404px] mx-auto flex flex-col items-center gap-6">
-      <div className={`${RUNBACK_CARD_DIMENSIONS_CLASS} runback-card-scene`}>
+      <RunbackCardScaleFrame>
         <div
           ref={hoverWrapRef}
           role="button"
@@ -369,22 +369,33 @@ export function TeamRunbackCard({
 
                     {/* 1. Classic TCG Nameplate */}
                     <div
-                      className="relative z-10 px-3 py-2 flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
+                      className="relative z-10 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
                       style={{
                         background:
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
                       }}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          style={{
-                            borderColor: headerIconRingColor,
-                            color: headerIconColor,
-                          }}
-                          className="w-5 h-5 rounded-full bg-[#0b1911] border flex items-center justify-center shrink-0"
-                        >
-                          <TeamGroupIcon className="w-3 h-3" />
-                        </span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {card.logoUrl ? (
+                          <img
+                            src={card.logoUrl}
+                            alt={card.teamName}
+                            crossOrigin="anonymous"
+                            loading="eager"
+                            decoding="sync"
+                            className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]"
+                          />
+                        ) : (
+                          <span
+                            style={{
+                              borderColor: headerIconRingColor,
+                              color: headerIconColor,
+                            }}
+                            className="w-6 h-6 rounded-full bg-[#0b1911] border flex items-center justify-center shrink-0"
+                          >
+                            <TeamGroupIcon className="w-3.5 h-3.5" />
+                          </span>
+                        )}
                         <div
                           style={serifFontStyle}
                           className="text-[20px] font-bold text-[#fffdf7] leading-tight truncate"
@@ -456,6 +467,39 @@ export function TeamRunbackCard({
                             </div>
                           );
                         })}
+
+                        {/* Soft Feathered Seam Blending Across the 5 Mosaic Rays (60fps & PNG-safe) */}
+                        <svg
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          aria-hidden="true"
+                          className="absolute inset-0 w-full h-full pointer-events-none z-[5]"
+                        >
+                          <g
+                            stroke="#08140d"
+                            strokeLinecap="round"
+                            strokeWidth="4.8"
+                            strokeOpacity="0.32"
+                          >
+                            <line x1="50" y1="50" x2="14" y2="0" />
+                            <line x1="50" y1="50" x2="86" y2="0" />
+                            <line x1="50" y1="50" x2="100" y2="64" />
+                            <line x1="50" y1="50" x2="50" y2="100" />
+                            <line x1="50" y1="50" x2="0" y2="64" />
+                          </g>
+                          <g
+                            stroke="#08140d"
+                            strokeLinecap="round"
+                            strokeWidth="2"
+                            strokeOpacity="0.48"
+                          >
+                            <line x1="50" y1="50" x2="14" y2="0" />
+                            <line x1="50" y1="50" x2="86" y2="0" />
+                            <line x1="50" y1="50" x2="100" y2="64" />
+                            <line x1="50" y1="50" x2="50" y2="100" />
+                            <line x1="50" y1="50" x2="0" y2="64" />
+                          </g>
+                        </svg>
 
                         <div
                           className="absolute inset-0 pointer-events-none"
@@ -601,7 +645,7 @@ export function TeamRunbackCard({
             </div>
           </div>
         </div>
-      </div>
+      </RunbackCardScaleFrame>
 
       <div className="w-full flex items-center justify-center">
         <button

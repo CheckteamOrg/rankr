@@ -11,6 +11,10 @@ import {
   getPreferredDivisionSlug,
 } from "@/utils/focusedSeasonServer";
 import {
+  getActiveRunbackPreview,
+  isRunbackPreviewForSeason,
+} from "@/utils/runbackPreviewServer";
+import {
   computeRoleNormalizedRatings,
   filterPlayersByStage,
 } from "@/utils/riotStatsAggregation";
@@ -233,13 +237,18 @@ export default async function PublicStatsPage({
     params.tab === "division"
       ? params.tab
       : undefined;
-  const [seasonFocus, effectiveDivision] = await Promise.all([
+  const [seasonFocus, effectiveDivision, runbackPreview] = await Promise.all([
     getFocusedSeasonContext(params.season),
     getPreferredDivisionSlug(params.division),
+    getActiveRunbackPreview(),
   ]);
   const data = await loadCachedPublicStatsDashboard(
     seasonFocus.slug ?? "",
     seasonFocus.isExplicit
+  );
+  const previewLive = isRunbackPreviewForSeason(
+    runbackPreview,
+    data.seasonSlug
   );
 
   return (
@@ -254,8 +263,8 @@ export default async function PublicStatsPage({
       seasonId={data.seasonId}
       seasonSlug={data.seasonSlug}
       isSeasonArchived={data.isSeasonArchived}
-      runbackEnabled={data.runbackEnabled}
-      isRunbackLive={data.isRunbackLive}
+      runbackEnabled={data.runbackEnabled || previewLive}
+      isRunbackLive={data.isRunbackLive || previewLive}
       quickSearchSeries={data.quickSearchSeries}
       quickSearchMatchups={data.quickSearchMatchups}
       allSeasons={data.allSeasons}
