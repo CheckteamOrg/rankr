@@ -708,8 +708,8 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           backdrop: <SingleChampionBackdrop champion={bg.champion} />,
           content: (
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
-                <Sparkles className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+                <Sparkles className="w-4 h-4" />
                 <span>Standout Game</span>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-extrabold text-[#e8e5d8]">
