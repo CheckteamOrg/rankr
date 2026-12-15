@@ -155,6 +155,13 @@ export interface MatchupH2H {
 export interface MajorKeyAlert {
   tag: string;
   text: string;
+  playerKeys?: string[];
+}
+
+export interface ScoredMajorKeyAlert {
+  category: string;
+  score: number;
+  alert: MajorKeyAlert;
 }
 
 export type MatchupSideMode = "bo1" | "game1" | "neutral";
@@ -166,6 +173,7 @@ export interface MatchupBreakdown {
   lanes: MatchupLanePairing[];
   draftIntel: MatchupDraftIntel;
   majorKeyAlerts: MajorKeyAlert[];
+  majorKeyAlertPool?: ScoredMajorKeyAlert[];
   isPreMatchSnapshot: boolean;
   snapshotLabel: string | null;
   beforeSeriesKey: string | null;
@@ -684,6 +692,7 @@ export function buildMatchupBreakdown(params: {
   bestOf?: number | null;
   sideMode?: MatchupSideMode;
   statsStage?: "regular" | "playoffs";
+  seasonStructure?: string | null;
   frozenRatings?: FrozenRatingsMatrix;
 }): MatchupBreakdown {
   const {
@@ -698,6 +707,7 @@ export function buildMatchupBreakdown(params: {
     bestOf = null,
     sideMode = "bo1",
     statsStage,
+    seasonStructure = null,
     frozenRatings,
   } = params;
 
@@ -790,6 +800,7 @@ export function buildMatchupBreakdown(params: {
           anchorPool: allRegularPlayers.filter((p) => p.games > 0),
           anchorMeanWeight: 0.25,
           anchorSdWeight: 0.35,
+          isEliminationOrShortBucket: seasonStructure === "bracket_only",
         }));
 
   const leaguePlayerByKey = new Map(
@@ -1097,23 +1108,23 @@ export function buildMatchupBreakdown(params: {
         (a.playerA!.leagueRating + a.playerB!.leagueRating)
       );
     });
-  if (topHalfLanes[0]) {
-    const hl = topHalfLanes[0];
+  topHalfLanes.forEach((hl, idx) => {
     const pA = hl.playerA!;
     const pB = hl.playerB!;
     const rankStrA = pA.roleRank ? `#${pA.roleRank} ` : "";
     const rankStrB = pB.roleRank ? `#${pB.roleRank} ` : "";
     candidates.push({
       category: "headliner",
-      score: 100,
+      score: 100 - idx * 2,
       alert: {
         tag: "Headliner",
         text: `${hl.roleLabel} Lane Clash: ${rankStrA}${pA.displayName} (${pA.leagueRating.toFixed(
           1
         )}) vs ${rankStrB}${pB.displayName} (${pB.leagueRating.toFixed(1)}).`,
+        playerKeys: [pA.playerKey, pB.playerKey],
       },
     });
-  }
+  });
 
   // 2. Rematch (prior H2H)
   if (h2hSeries.length > 0) {
@@ -1452,9 +1463,10 @@ export function buildMatchupBreakdown(params: {
     });
   }
 
+  const sortedCandidates = [...candidates].sort((a, b) => b.score - a.score);
   const majorKeyAlerts: MajorKeyAlert[] = [];
   const usedCats = new Set<string>();
-  for (const cand of candidates.sort((a, b) => b.score - a.score)) {
+  for (const cand of sortedCandidates) {
     if (usedCats.has(cand.category)) continue;
     usedCats.add(cand.category);
     majorKeyAlerts.push(cand.alert);
@@ -1480,6 +1492,7 @@ export function buildMatchupBreakdown(params: {
       teamBFlexPicks,
     },
     majorKeyAlerts,
+    majorKeyAlertPool: sortedCandidates,
     isPreMatchSnapshot,
     snapshotLabel,
     beforeSeriesKey,
@@ -1489,4 +1502,34 @@ export function buildMatchupBreakdown(params: {
     statsStage: resolvedStage,
     hasPlayoffStats,
   };
+}
+
+/**
+ * Resolves up to 4 active Major Key Alerts for broadcast overlays, filtering
+ * out any player-specific alert (e.g. Headliner lane clash) involving a
+ * subbed-out starter and promoting the next-best active candidate.
+ */
+export function resolveActiveKeyAlerts(
+  matchup: MatchupBreakdown,
+  subbedOutKeys: string[]
+): MajorKeyAlert[] {
+  if (!subbedOutKeys || subbedOutKeys.length === 0) {
+    return matchup.majorKeyAlerts;
+  }
+  const pool = matchup.majorKeyAlertPool;
+  if (!pool || pool.length === 0) {
+    return matchup.majorKeyAlerts;
+  }
+  const subSet = new Set(subbedOutKeys);
+  const out: MajorKeyAlert[] = [];
+  const usedCats = new Set<string>();
+  for (const cand of pool) {
+    if (usedCats.has(cand.category)) continue;
+    const keys = cand.alert.playerKeys;
+    if (keys && keys.some((k) => subSet.has(k))) continue;
+    usedCats.add(cand.category);
+    out.push(cand.alert);
+    if (out.length >= 4) break;
+  }
+  return out;
 }

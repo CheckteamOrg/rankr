@@ -10,6 +10,7 @@ import {
 } from "@/utils/riotApi";
 import { getRoleMeta } from "@/utils/roles";
 import { deriveLeaguePrefix } from "@/utils/formatters";
+import { resolveActiveKeyAlerts } from "@/utils/matchupAnalysis";
 import { getThemeGradients } from "@/utils/themes";
 import {
   ALERT_TAG_STYLE,
@@ -1194,32 +1195,38 @@ export function LiveOverlayCanvas({
                     <KeyRound className="w-5 h-5" />
                     <span>Major Key Alerts</span>
                   </div>
-                  {matchup.majorKeyAlerts.length === 0 ? (
-                    <div className="text-[17px] text-[#a6a89e]">
-                      No prior league games recorded yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {matchup.majorKeyAlerts.map((a, idx) => {
-                        const badgeCls =
-                          ALERT_TAG_STYLE[a.tag] ??
-                          "bg-[#2a2210] border-[#c89b3c]/50 text-[#f0c020]";
-                        return (
-                          <div
-                            key={idx}
-                            className="px-3.5 py-2.5 rounded-lg bg-[#19201d] border border-white/15 text-[18px] leading-snug text-[#f0ede0]"
-                          >
-                            <span
-                              className={`inline-block mr-2 px-2 py-0.5 rounded border text-[12px] font-black uppercase align-middle ${badgeCls}`}
+                  {(() => {
+                    const activeKeyAlerts = resolveActiveKeyAlerts(
+                      matchup,
+                      channel.scene_config?.subbedOut ?? []
+                    );
+                    return activeKeyAlerts.length === 0 ? (
+                      <div className="text-[17px] text-[#a6a89e]">
+                        No prior league games recorded yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {activeKeyAlerts.map((a, idx) => {
+                          const badgeCls =
+                            ALERT_TAG_STYLE[a.tag] ??
+                            "bg-[#2a2210] border-[#c89b3c]/50 text-[#f0c020]";
+                          return (
+                            <div
+                              key={idx}
+                              className="px-3.5 py-2.5 rounded-lg bg-[#19201d] border border-white/15 text-[18px] leading-snug text-[#f0ede0]"
                             >
-                              {a.tag}
-                            </span>
-                            <span>{a.text}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                              <span
+                                className={`inline-block mr-2 px-2 py-0.5 rounded border text-[12px] font-black uppercase align-middle ${badgeCls}`}
+                              >
+                                {a.tag}
+                              </span>
+                              <span>{a.text}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 

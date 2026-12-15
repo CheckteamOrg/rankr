@@ -75,7 +75,7 @@ export function HomeView({ data }: { data: HomeData }) {
         !data.focusedSeason.isArchived &&
         data.focusedSeason.runbackEnabled && (
           <RunbackAnnouncementBanner
-            leagueName={data.focusedSeason.leagueShortName}
+            leagueName={data.focusedSeason.leagueName}
             seasonName={data.focusedSeason.name}
             seasonSlug={data.focusedSeason.slug}
           />

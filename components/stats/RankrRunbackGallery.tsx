@@ -9,8 +9,17 @@ import {
   Info,
   RotateCcw,
   Search,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
+import {
+  getRunbackMuted,
+  playCardArriveSfx,
+  setRunbackMuted,
+  startRunbackMusic,
+  stopRunbackMusic,
+} from "@/utils/runbackAudio";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
@@ -44,10 +53,6 @@ type RunbackSelection =
 
 type RunbackPhase = "search" | "flashback" | "reveal";
 
-const RUNBACK_SERIF_FONT_STYLE: React.CSSProperties = {
-  fontFamily: "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
-};
-
 function RunbackStackedHeader({
   leagueName,
   leagueLogoUrl,
@@ -66,10 +71,7 @@ function RunbackStackedHeader({
             Rankr
           </span>
         </div>
-        <span
-          style={RUNBACK_SERIF_FONT_STYLE}
-          className="text-base sm:text-lg font-bold tracking-[0.36em] pl-[0.36em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
-        >
+        <span className="wow-heading text-base sm:text-lg font-bold tracking-[0.36em] pl-[0.36em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
           RUNBACK
         </span>
       </div>
@@ -188,6 +190,24 @@ export function RankrRunbackGallery({
   );
   const [rosterExpanded, setRosterExpanded] = useState(false);
   const [flashbackRunId, setFlashbackRunId] = useState(0);
+  const [exitingFlashback, setExitingFlashback] = useState(false);
+  const [animateHubMount, setAnimateHubMount] = useState(true);
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    setMuted(getRunbackMuted());
+    return () => {
+      stopRunbackMusic(300);
+    };
+  }, []);
+
+  function handleToggleMute() {
+    setMuted((prev) => {
+      const next = !prev;
+      setRunbackMuted(next);
+      return next;
+    });
+  }
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -329,9 +349,12 @@ export function RankrRunbackGallery({
   function selectPlayerInline(playerKey: string) {
     setSearchOpen(false);
     setRosterExpanded(false);
+    setAnimateHubMount(false);
+    setExitingFlashback(false);
     setSelection({ type: "player", playerKey });
     setFlashbackRunId((n) => n + 1);
     setPhase("flashback");
+    void startRunbackMusic();
     if (typeof window !== "undefined") {
       window.history.pushState(
         null,
@@ -344,9 +367,12 @@ export function RankrRunbackGallery({
   function selectTeamInline(teamId: string) {
     setSearchOpen(false);
     setRosterExpanded(false);
+    setAnimateHubMount(false);
+    setExitingFlashback(false);
     setSelection({ type: "team", teamId });
     setFlashbackRunId((n) => n + 1);
     setPhase("flashback");
+    void startRunbackMusic();
     if (typeof window !== "undefined") {
       window.history.pushState(
         null,
@@ -359,8 +385,11 @@ export function RankrRunbackGallery({
   function returnToSearch() {
     setSelection(null);
     setPhase("search");
+    setExitingFlashback(false);
+    setAnimateHubMount(false);
     setRosterExpanded(false);
     setSearchQuery("");
+    stopRunbackMusic(700);
     if (typeof window !== "undefined") {
       window.history.pushState(null, "", runbackHref(data.seasonSlug));
     }
@@ -368,12 +397,19 @@ export function RankrRunbackGallery({
   }
 
   function replayFlashback() {
+    setExitingFlashback(false);
     setFlashbackRunId((n) => n + 1);
     setPhase("flashback");
+    void startRunbackMusic();
   }
 
   const handleFlashbackComplete = useCallback(() => {
-    setPhase("reveal");
+    setExitingFlashback(true);
+    window.setTimeout(() => {
+      setExitingFlashback(false);
+      setPhase("reveal");
+      playCardArriveSfx();
+    }, 560);
   }, []);
 
   // Determine active division subtitle for the unified stacked header
@@ -452,6 +488,9 @@ export function RankrRunbackGallery({
               mode="player"
               player={selectedPlayer}
               team={selectedTeam}
+              exiting={exitingFlashback}
+              muted={muted}
+              onToggleMute={handleToggleMute}
               onComplete={handleFlashbackComplete}
             />
           ) : selection.type === "team" && selectedTeam ? (
@@ -459,6 +498,9 @@ export function RankrRunbackGallery({
               key={`fb-t-${selectedTeam.teamId}-${flashbackRunId}`}
               mode="team"
               team={selectedTeam}
+              exiting={exitingFlashback}
+              muted={muted}
+              onToggleMute={handleToggleMute}
               onComplete={handleFlashbackComplete}
             />
           ) : null
@@ -474,14 +516,29 @@ export function RankrRunbackGallery({
                 <Search className="w-3.5 h-3.5" />
                 <span>Search Another</span>
               </button>
-              <button
-                type="button"
-                onClick={replayFlashback}
-                className="xp-btn text-xs"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Replay Flashback</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  aria-label={muted ? "Unmute Runback audio" : "Mute Runback audio"}
+                  title={muted ? "Unmute audio" : "Mute audio"}
+                  className="xp-btn text-xs px-2"
+                >
+                  {muted ? (
+                    <VolumeX className="w-3.5 h-3.5 text-[#a6a89e]" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5 text-[#f0c020]" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={replayFlashback}
+                  className="xp-btn text-xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Replay Flashback</span>
+                </button>
+              </div>
             </div>
             {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
             <RunbackStackedHeader
@@ -532,6 +589,7 @@ export function RankrRunbackGallery({
                         divisionThemes={data.divisionThemes}
                         ddVersion={data.ddVersion}
                         floatDelayMs={0}
+                        arriveDelayMs={0}
                       />
                     </div>
 
@@ -565,6 +623,7 @@ export function RankrRunbackGallery({
                           divisionThemes={data.divisionThemes}
                           ddVersion={data.ddVersion}
                           floatDelayMs={650}
+                          arriveDelayMs={180}
                         />
                       </div>
                     )}
@@ -756,15 +815,22 @@ export function RankrRunbackGallery({
           <div className="relative z-10 min-h-[420px] py-16 px-4 sm:px-8 flex flex-col items-center justify-center text-center">
             <div className="w-full max-w-3xl space-y-6">
               {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
-              <RunbackStackedHeader
-                leagueName={data.leagueName}
-                leagueLogoUrl={data.leagueLogoUrl}
-                seasonDivisionLine={seasonDivisionLine}
-              />
+              <div
+                className={animateHubMount ? "runback-hub-enter" : undefined}
+              >
+                <RunbackStackedHeader
+                  leagueName={data.leagueName}
+                  leagueLogoUrl={data.leagueLogoUrl}
+                  seasonDivisionLine={seasonDivisionLine}
+                />
+              </div>
 
               <div
                 ref={searchBoxRef}
-                className="relative w-full max-w-xl mx-auto"
+                style={animateHubMount ? { animationDelay: "180ms" } : undefined}
+                className={`${
+                  animateHubMount ? "runback-hub-enter" : ""
+                } relative w-full max-w-xl mx-auto`}
               >
                 <div className="relative flex items-center">
                   <Search className="w-5 h-5 text-[#a6a89e] absolute left-4 pointer-events-none" />
@@ -839,7 +905,7 @@ export function RankrRunbackGallery({
                                       ) : (
                                         <TeamGroupIcon className="w-4 h-4 text-[#a6a89e] shrink-0" />
                                       )}
-                                      <span className="font-bold text-white whitespace-nowrap shrink-0">
+                                      <span className="font-bold text-white truncate">
                                         {t.teamName}
                                       </span>
                                       <span className="text-xs text-[#a6a89e] truncate ml-auto">
@@ -873,10 +939,10 @@ export function RankrRunbackGallery({
                                         alt={rm.label}
                                         className="w-4 h-4 object-contain shrink-0"
                                       />
-                                      <span className="font-bold text-white whitespace-nowrap shrink-0">
+                                      <span className="font-bold text-white truncate">
                                         {p.displayName}
                                       </span>
-                                      <span className="inline-flex items-center gap-1.5 text-xs text-[#a6a89e] min-w-0 ml-auto">
+                                      <span className="inline-flex items-center gap-1.5 text-xs text-[#a6a89e] min-w-0 ml-auto shrink-0 max-w-[55%]">
                                         {p.teamLogoUrl && (
                                           <img
                                             src={p.teamLogoUrl}

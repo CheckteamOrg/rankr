@@ -335,9 +335,12 @@ export async function renderBallotOpenGraphImage(id: string) {
         10,
         1
       );
+      const rawBadge = (tier.label || "Tier").trim();
+      const badgeTitle =
+        rawBadge.length > 20 ? `${rawBadge.slice(0, 19).trimEnd()}…` : rawBadge;
       playerPreviewRows.push({
         key: tier.id,
-        badgeTitle: tier.label || "Tier",
+        badgeTitle,
         color: tier.color || "#ef4444",
         players,
         extraCount,

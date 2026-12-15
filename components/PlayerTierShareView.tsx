@@ -4,6 +4,11 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { exportElementToPng } from "@/utils/exportImage";
+import {
+  fitTierLabelPx,
+  hyphenateOversizedWords,
+  tierLabelLines,
+} from "@/utils/tierLabelFit";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
   Check,
@@ -445,7 +450,13 @@ export function PlayerTierShareView({
     return max;
   }, [visibleSections, hideEmptyTiers]);
   const tierColPx =
-    maxTierLabelLen <= 2 ? 64 : maxTierLabelLen <= 6 ? 96 : 136;
+    maxTierLabelLen <= 2
+      ? 64
+      : maxTierLabelLen <= 6
+      ? 96
+      : maxTierLabelLen <= 14
+      ? 136
+      : 156;
   const tierGridStyle = hasAnyCommentary
     ? { gridTemplateColumns: `${tierColPx}px 1fr 390px` }
     : { gridTemplateColumns: `${tierColPx}px 1fr` };
@@ -963,7 +974,26 @@ export function PlayerTierShareView({
                     <div className="divide-y divide-white/10">
                       {renderedTiers.map((tier) => {
                         const contrastText = getTierContrastText(tier.color);
-                        const isShortTierLabel = tier.label.trim().length <= 3;
+                        const tLen = tier.label.trim().length;
+                        const innerWidth = Math.max(44, tierColPx - 26);
+                        const labelFontPx = fitTierLabelPx(tier.label, {
+                          maxPx: isMultiRoleCompact
+                            ? tLen <= 3
+                              ? 18
+                              : 14
+                            : tLen <= 3
+                            ? 22
+                            : 16,
+                          width: innerWidth,
+                          maxLines: isMultiRoleCompact
+                            ? 2
+                            : tierLabelLines(tier.label),
+                        });
+                        const renderedLabel = hyphenateOversizedWords(
+                          tier.label,
+                          labelFontPx,
+                          innerWidth
+                        );
                         return (
                           <div
                             key={tier.id}
@@ -978,24 +1008,22 @@ export function PlayerTierShareView({
                             }`}
                           >
                             {/* Tier Label Cell */}
-                            <div className="flex items-center justify-center">
+                            <div className="flex items-center justify-center min-w-0">
                               <span
+                                lang="en"
                                 style={{
                                   backgroundColor: `${tier.color}cc`,
                                   borderColor: tier.color,
                                   color: contrastText,
+                                  fontSize: labelFontPx,
                                 }}
-                                className={`w-fit max-w-full rounded-xl border font-black text-center flex items-center justify-center shadow-sm leading-tight whitespace-nowrap ${
+                                className={`w-fit max-w-full rounded-xl border font-black text-center flex items-center justify-center shadow-sm leading-tight whitespace-pre-wrap break-words hyphens-auto ${
                                   isMultiRoleCompact
-                                    ? isShortTierLabel
-                                      ? "min-w-[46px] px-3 py-1 text-lg min-h-[36px]"
-                                      : "min-w-[46px] px-3 py-1 text-[13px] min-h-[36px]"
-                                    : isShortTierLabel
-                                    ? "min-w-[50px] px-3.5 py-1.5 text-xl min-h-[44px]"
-                                    : "min-w-[50px] px-3.5 py-1.5 text-[14px] min-h-[44px]"
+                                    ? "min-w-[46px] px-2.5 py-1 min-h-[36px]"
+                                    : "min-w-[50px] px-3 py-1.5 min-h-[44px]"
                                 }`}
                               >
-                                {tier.label}
+                                {renderedLabel}
                               </span>
                             </div>
 

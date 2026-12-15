@@ -26,6 +26,7 @@ import {
   Zap,
 } from "lucide-react";
 import { exportElementToPng } from "@/utils/exportImage";
+import { playCardFlipSfx } from "@/utils/runbackAudio";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { resolveDivisionTheme } from "@/utils/themes";
@@ -568,12 +569,14 @@ interface RankrRunbackCardProps {
   linkToDetail?: boolean;
   compactActions?: boolean;
   floatDelayMs?: number;
+  arriveDelayMs?: number;
 }
 
 export function RankrRunbackCard({
   card,
   divisionThemes = [],
   floatDelayMs = 0,
+  arriveDelayMs = 0,
 }: RankrRunbackCardProps) {
   const exportRef = useRef<HTMLDivElement>(null);
   const hoverWrapRef = useRef<HTMLDivElement>(null);
@@ -601,7 +604,10 @@ export function RankrRunbackCard({
   function handleFlipToggle() {
     setRevealed((prev) => {
       const next = !prev;
-      if (next) triggerFirstRevealGlimmer();
+      if (next) {
+        triggerFirstRevealGlimmer();
+        playCardFlipSfx(card.edition);
+      }
       return next;
     });
   }
@@ -725,9 +731,15 @@ export function RankrRunbackCard({
   const secondarySuperlatives = (card.secondarySuperlatives ?? []).slice(0, 3);
   const compactAbilities =
     secondarySuperlatives.length >= 3 && Boolean(card.bestGame?.isPopOffWorthy);
+  const isFallbackPlayerSup =
+    card.superlative.category === "fallback" ||
+    card.superlative.id === "born_fighter" ||
+    card.superlative.id === "im_helping" ||
+    card.superlative.id === "map_awareness" ||
+    card.superlative.id === "versatile" ||
+    card.superlative.id === "snowballer";
   const useNumericFallback =
-    card.superlative.category === "fallback" &&
-    secondarySuperlatives.length === 0;
+    isFallbackPlayerSup && secondarySuperlatives.length === 0;
 
   async function handleDownloadPng() {
     if (!exportRef.current || exporting) return;
@@ -771,6 +783,14 @@ export function RankrRunbackCard({
     <div className="w-full max-w-[404px] mx-auto flex flex-col items-center gap-6">
       <RunbackCardScaleFrame>
         <div
+          className="runback-card-arrive w-full h-full"
+          style={
+            arriveDelayMs
+              ? { animationDelay: `${arriveDelayMs}ms` }
+              : undefined
+          }
+        >
+        <div
           ref={hoverWrapRef}
           role="button"
           tabIndex={0}
@@ -793,11 +813,9 @@ export function RankrRunbackCard({
         >
           <div
             className="runback-card-float"
-            style={
-              floatDelayMs
-                ? { animationDelay: `${floatDelayMs}ms` }
-                : undefined
-            }
+            style={{
+              animationDelay: `${860 + arriveDelayMs + floatDelayMs}ms`,
+            }}
           >
             <div
               className={`runback-card-flipper ${
@@ -873,13 +891,13 @@ export function RankrRunbackCard({
                         <div className="min-w-0 flex flex-col">
                           <div
                             style={serifFontStyle}
-                            className={`${playerNameSizeClass} font-bold text-[#fffdf7] leading-[1.2] pb-[1px] whitespace-nowrap`}
+                            className={`${playerNameSizeClass} font-bold text-[#fffdf7] leading-[1.2] pb-[1px] truncate`}
                           >
                             {card.displayName}
                           </div>
                           {card.teamName && (
                             <div
-                              className={`${teamSubSizeClass} font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0 whitespace-nowrap`}
+                              className={`${teamSubSizeClass} font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0 truncate`}
                             >
                               {card.teamName}
                             </div>
@@ -1097,6 +1115,7 @@ export function RankrRunbackCard({
               </div>
             </div>
           </div>
+        </div>
         </div>
       </RunbackCardScaleFrame>
 

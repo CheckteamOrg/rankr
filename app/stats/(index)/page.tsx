@@ -157,6 +157,8 @@ const loadCachedPublicStatsDashboard = unstable_cache(
                   anchorPool: allRegularPlayers,
                   anchorMeanWeight: 0.25,
                   anchorSdWeight: 0.35,
+                  isEliminationOrShortBucket:
+                    ctx.seasonStructure === "bracket_only",
                 }))
           ).filter((p) => p.games > 0);
           for (const roleDef of LEAGUE_ROLES) {
@@ -222,7 +224,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       initialSheetData: compactSheet,
     };
   },
-  ["public-stats-dashboard-v6"],
+  ["public-stats-dashboard-v7"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

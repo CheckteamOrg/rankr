@@ -238,6 +238,8 @@ export async function PlayerStatsContent({
             anchorPool: allRegularPlayers.filter((p) => p.games > 0),
             anchorMeanWeight: 0.25,
             anchorSdWeight: 0.35,
+            isEliminationOrShortBucket:
+              ctx.seasonStructure === "bracket_only",
           }));
 
     const stagePlayer =
@@ -247,7 +249,13 @@ export async function PlayerStatsContent({
 
     const sameRoleDiv = ratedDivPlayers
       .filter((p) => p.role === targetPlayer.role)
-      .sort((a, b) => b.leagueRating - a.leagueRating);
+      .sort(
+        (a, b) =>
+          b.leagueRating - a.leagueRating ||
+          b.games - a.games ||
+          b.kda - a.kda ||
+          a.displayName.localeCompare(b.displayName)
+      );
     const roleRankIdx = sameRoleDiv.findIndex(
       (p) => p.playerKey === targetPlayer.playerKey
     );

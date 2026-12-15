@@ -184,6 +184,8 @@ const loadCachedHomeStatsBlock = unstable_cache(
           anchorPool: stagePlayers,
           anchorMeanWeight: 0.25,
           anchorSdWeight: 0.35,
+          isEliminationOrShortBucket:
+            statsCtx.seasonStructure === "bracket_only",
         });
 
       const teamLogoByName = new Map(
@@ -249,6 +251,8 @@ const loadCachedHomeStatsBlock = unstable_cache(
             anchorPool: stagePlayers,
             anchorMeanWeight: 0.25,
             anchorSdWeight: 0.35,
+            isEliminationOrShortBucket:
+              statsCtx.seasonStructure === "bracket_only",
           });
         const topDivPlayers = divRated
           .filter((p) => p.games > 0)
@@ -325,7 +329,7 @@ const loadCachedHomeStatsBlock = unstable_cache(
       recentMatches,
     };
   },
-  ["home-stats-block-v4"],
+  ["home-stats-block-v5"],
   { revalidate: 3600, tags: ["public-stats", "home-stats"] }
 );
 

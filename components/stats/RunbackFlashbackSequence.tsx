@@ -15,6 +15,8 @@ import {
   TrendingUp,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   Zap,
 } from "lucide-react";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
@@ -23,6 +25,7 @@ import {
   usePreloadCardAssets,
 } from "@/components/stats/RankrRunbackCard";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
+import { playBeatTickSfx } from "@/utils/runbackAudio";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import type {
   PlayerRunbackCardData,
@@ -34,12 +37,18 @@ interface PlayerFlashbackProps {
   mode: "player";
   player: PlayerRunbackCardData;
   team: TeamRunbackCardData | null;
+  exiting?: boolean;
+  muted?: boolean;
+  onToggleMute?: () => void;
   onComplete: () => void;
 }
 
 interface TeamFlashbackProps {
   mode: "team";
   team: TeamRunbackCardData;
+  exiting?: boolean;
+  muted?: boolean;
+  onToggleMute?: () => void;
   onComplete: () => void;
 }
 
@@ -63,7 +72,7 @@ const MOSAIC_SLOTS: {
     // 0: Top (12 o'clock — lowered anchor so head sits centered in wedge)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
-    imgBoxStyle: { left: "2%", top: "0%", width: "96%", height: "56%" },
+    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "56%" },
     imgObjPos: "50% 10%",
   },
   {
@@ -77,14 +86,14 @@ const MOSAIC_SLOTS: {
     // 2: Support (4-5 o'clock — lowered slightly to center head in lower wedge)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
-    imgBoxStyle: { left: "45%", top: "50%", width: "60%", height: "54%" },
+    imgBoxStyle: { left: "39%", top: "50%", width: "66%", height: "54%" },
     imgObjPos: "50% 15%",
   },
   {
     // 3: ADC / Bot (7-8 o'clock — lowered slightly to center head in lower wedge)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
-    imgBoxStyle: { left: "-5%", top: "50%", width: "60%", height: "54%" },
+    imgBoxStyle: { left: "-5%", top: "50%", width: "66%", height: "54%" },
     imgObjPos: "50% 18%",
   },
   {
@@ -451,13 +460,30 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
 
       // Beat 2: Disappearing Stat Cascade
       const sigChamp = player.signatureChampion;
-      const sigChampsText = player.secondarySignatureChampion
-        ? `${sigChamp.name} & ${player.secondarySignatureChampion.name}`
+      const secChamp = player.secondarySignatureChampion ?? null;
+      const sigChampsText = secChamp
+        ? `${sigChamp.name} & ${secChamp.name}`
         : sigChamp.name;
+      const combinedSigGames = sigChamp.games + (secChamp?.games ?? 0);
+      const combinedSigWins = sigChamp.wins + (secChamp?.wins ?? 0);
+      const combinedSigLosses = Math.max(0, combinedSigGames - combinedSigWins);
       const sigChampSubtext =
-        sigChamp.winRate >= 50
+        secChamp && combinedSigWins >= combinedSigLosses
+          ? `${combinedSigWins}W-${combinedSigLosses}L combined`
+          : sigChamp.winRate >= 50
           ? `${sigChamp.wins}W-${Math.max(0, sigChamp.games - sigChamp.wins)}L on ${sigChamp.name}`
-          : `${sigChamp.games} ${sigChamp.games === 1 ? "game" : "games"} on ${sigChamp.name}`;
+          : `Played in ${combinedSigGames} of ${player.games} games`;
+
+      const mbLabelLower = player.moneyballStat.label.toLowerCase();
+      const roleTile =
+        player.coreStats[2] &&
+        player.coreStats[2].label.toLowerCase() !== mbLabelLower
+          ? player.coreStats[2]
+          : player.coreStats[1] &&
+            player.coreStats[1].label.toLowerCase() !== mbLabelLower
+          ? player.coreStats[1]
+          : player.coreStats[2] ?? player.coreStats[1];
+
       const statChips = [
         {
           label: player.coreStats[0]?.label ?? "KDA",
@@ -465,12 +491,9 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           sub: player.coreStats[0]?.subtext,
         },
         {
-          label: player.coreStats[1]?.label ?? "Kill Part.",
-          value: player.coreStats[1]?.value ?? "—",
-          sub:
-            player.winRate >= 50
-              ? `${Math.round(player.winRate)}% Win Rate`
-              : `${player.games} Games Played`,
+          label: roleTile?.label ?? "Kill Part.",
+          value: roleTile?.value ?? "—",
+          sub: roleTile?.subtext,
         },
         {
           label: "Signature Picks",
@@ -606,10 +629,21 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         });
       }
 
-      // Beat 4: Team & Series Spotlight (conditional)
+      // Beat 4: Team Highlights (Signature Game + Distinct Division Record)
       const sigGame = team?.signatureGame ?? null;
-      const recordCallout = player.flashback?.recordCallout ?? null;
-      if (sigGame || recordCallout) {
+      const recordDetail = player.flashback?.recordCalloutDetail ?? null;
+      const isDuplicateRecord = Boolean(
+        sigGame &&
+          recordDetail &&
+          sigGame.seriesKey === recordDetail.seriesKey &&
+          (sigGame.tag === "Bloodiest Brawl" ||
+            sigGame.tag === "Speedrun Victory" ||
+            sigGame.tag === "Thrilling Victory")
+      );
+      const showSecondaryRecord = Boolean(recordDetail && !isDuplicateRecord);
+      const primarySigTag =
+        isDuplicateRecord && recordDetail ? recordDetail.title : sigGame?.tag;
+      if (sigGame || recordDetail) {
         const gameChamps =
           sigGame?.champions && sigGame.champions.length > 0
             ? sigGame.champions
@@ -632,7 +666,12 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 ) : (
                   <Trophy className="w-5 h-5" />
                 )}
-                <span>{player.teamName} Team Highlight</span>
+                <span>
+                  {player.teamName}{" "}
+                  {sigGame && showSecondaryRecord
+                    ? "Team Highlights"
+                    : "Team Highlight"}
+                </span>
               </div>
               {sigGame && (
                 <>
@@ -649,13 +688,37 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                   </div>
                   <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
                     {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
-                    <span className="text-[#f0c020]">{sigGame.tag}</span>
+                    <span className="text-[#f0c020]">{primarySigTag}</span>
                   </div>
                 </>
               )}
-              {recordCallout && (
-                <div className="inline-block px-4 py-1.5 rounded-full border border-white/20 bg-black/55 text-xs sm:text-sm font-bold text-[#e8e5d8]">
-                  {recordCallout}
+              {showSecondaryRecord && recordDetail && (
+                <div className="pt-2">
+                  <div className="rounded-xl border border-[#f0c020]/35 bg-[#0b1711]/82 px-5 py-3 max-w-md mx-auto space-y-1 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                    <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#f0c020]">
+                      {recordDetail.kind === "bloodiest" ? (
+                        <Flame className="w-3.5 h-3.5 shrink-0" />
+                      ) : recordDetail.kind === "fastest" ? (
+                        <Zap className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{recordDetail.title}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base font-bold text-[#e8e5d8]">
+                      <span>{recordDetail.metricText} vs.</span>
+                      {recordDetail.opponentTeamLogoUrl && (
+                        <img
+                          src={recordDetail.opponentTeamLogoUrl}
+                          alt={recordDetail.opponentTeam}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="text-white">
+                        {recordDetail.opponentTeam}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -788,10 +851,21 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         ),
       });
 
-      // Beat 3: Signature Moment / Division Record
+      // Beat 3: Team Highlights (Signature Moment + Distinct Division Record)
       const sigGame = team.signatureGame;
-      const recordCallout = team.flashback?.recordCallout ?? null;
-      if (sigGame || recordCallout) {
+      const recordDetail = team.flashback?.recordCalloutDetail ?? null;
+      const isDuplicateRecord = Boolean(
+        sigGame &&
+          recordDetail &&
+          sigGame.seriesKey === recordDetail.seriesKey &&
+          (sigGame.tag === "Bloodiest Brawl" ||
+            sigGame.tag === "Speedrun Victory" ||
+            sigGame.tag === "Thrilling Victory")
+      );
+      const showSecondaryRecord = Boolean(recordDetail && !isDuplicateRecord);
+      const primarySigTag =
+        isDuplicateRecord && recordDetail ? recordDetail.title : sigGame?.tag;
+      if (sigGame || recordDetail) {
         const gameChamps =
           sigGame?.champions && sigGame.champions.length > 0
             ? sigGame.champions
@@ -804,7 +878,12 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
             <div className="space-y-4 max-w-xl mx-auto">
               <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
                 <Trophy className="w-3.5 h-3.5" />
-                <span>{team.teamName} Team Highlight</span>
+                <span>
+                  {team.teamName}{" "}
+                  {sigGame && showSecondaryRecord
+                    ? "Team Highlights"
+                    : "Team Highlight"}
+                </span>
               </div>
               {sigGame && (
                 <>
@@ -821,13 +900,37 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                   </div>
                   <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
                     {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
-                    <span className="text-[#f0c020]">{sigGame.tag}</span>
+                    <span className="text-[#f0c020]">{primarySigTag}</span>
                   </div>
                 </>
               )}
-              {recordCallout && (
-                <div className="inline-block px-4 py-1.5 rounded-full border border-white/20 bg-black/55 text-xs sm:text-sm font-bold text-[#e8e5d8]">
-                  {recordCallout}
+              {showSecondaryRecord && recordDetail && (
+                <div className="pt-2">
+                  <div className="rounded-xl border border-[#f0c020]/35 bg-[#0b1711]/82 px-5 py-3 max-w-md mx-auto space-y-1 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                    <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#f0c020]">
+                      {recordDetail.kind === "bloodiest" ? (
+                        <Flame className="w-3.5 h-3.5 shrink-0" />
+                      ) : recordDetail.kind === "fastest" ? (
+                        <Zap className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{recordDetail.title}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base font-bold text-[#e8e5d8]">
+                      <span>{recordDetail.metricText} vs.</span>
+                      {recordDetail.opponentTeamLogoUrl && (
+                        <img
+                          src={recordDetail.opponentTeamLogoUrl}
+                          alt={recordDetail.opponentTeam}
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="text-white">
+                        {recordDetail.opponentTeam}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -907,6 +1010,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
     if (beatIndex + 1 >= beats.length) {
       onComplete();
     } else {
+      playBeatTickSfx();
       setBeatIndex((i) => i + 1);
     }
   }
@@ -918,7 +1022,9 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       role="region"
       aria-label="Season Runback Flashback"
       onClick={handleAdvance}
-      className="relative min-h-[460px] sm:min-h-[520px] px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl"
+      className={`${
+        props.exiting ? "runback-flashback-exit" : "runback-flashback-enter"
+      } relative min-h-[460px] sm:min-h-[520px] px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
     >
       {/* Dynamic Backdrop (Single / Duo / 5-Champ Mosaic) */}
       {currentBeat.backdrop}
@@ -951,6 +1057,24 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
             </button>
           ))}
         </div>
+
+        {props.onToggleMute && (
+          <button
+            type="button"
+            aria-label={props.muted ? "Unmute audio" : "Mute audio"}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onToggleMute?.();
+            }}
+            className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/15 bg-black/45 hover:bg-black/70 hover:border-[#f0c020]/60 text-[#d5e3d9] hover:text-[#f0c020] transition shrink-0"
+          >
+            {props.muted ? (
+              <VolumeX className="w-3.5 h-3.5 text-[#a6a89e]" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 text-[#f0c020]" />
+            )}
+          </button>
+        )}
 
         <button
           type="button"

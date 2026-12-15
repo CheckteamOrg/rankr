@@ -1392,11 +1392,11 @@ export function BroadcastStudioClient({
                         />
                         {demoMode
                           ? isOnAir
-                            ? `DEMO • ${activeSceneLabel}`
-                            : "DEMO • HIDDEN"
+                            ? "DEMO"
+                            : "OFF AIR"
                           : isOnAir
-                          ? `ON AIR • ${activeSceneLabel}`
-                          : "OFF AIR • HIDDEN"}
+                          ? "ON AIR"
+                          : "OFF AIR"}
                       </span>
                     </div>
 

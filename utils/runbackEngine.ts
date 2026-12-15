@@ -59,8 +59,18 @@ export interface RunbackBestGame {
   isPopOffWorthy?: boolean;
 }
 
+export interface RunbackRecordCalloutDetail {
+  title: string;
+  metricText: string;
+  opponentTeam: string;
+  opponentTeamLogoUrl?: string | null;
+  seriesKey: string;
+  kind: "bloodiest" | "fastest" | "longest";
+}
+
 export interface RunbackFlashbackMeta {
   recordCallout?: string | null;
+  recordCalloutDetail?: RunbackRecordCalloutDetail | null;
   bestSeriesSummary?: string | null;
 }
 
@@ -1464,12 +1474,12 @@ export function buildSeasonRunback(
         });
       }
 
-      // You Can See Everything
+      // I Can See Everything
       const vis = evalMetric((d) => d.visionPerMin);
       if (vis.val !== null && vis.z > 0.45) {
         addCand(
           "vision_all",
-          "You Can See Everything",
+          "I Can See Everything",
           `${vis.val.toFixed(2)} vision/min (${formatDeltaPct(vis.val, vis.mean)})`,
           "eye",
           "vision",
@@ -1479,7 +1489,7 @@ export function buildSeasonRunback(
           moneyballCandidates.push({
             label: "Vision / Min",
             value: vis.val.toFixed(2),
-            deltaText: formatDeltaPct(vis.val, vis.mean),
+            deltaText: `${formatDeltaPct(vis.val, vis.mean).replace("vs avg", "vs role avg")}`,
             z: vis.z,
           });
         }
@@ -1826,7 +1836,7 @@ export function buildSeasonRunback(
       usedInDiv.set(cand.superlative.id, (usedInDiv.get(cand.superlative.id) ?? 0) + 1);
     }
 
-    // Fallback: Consistency is Key (positive framing — never highlight low KDA)
+    // Positive volume/style fallbacks for players with 0 standard superlatives
     const getPlayerTakedowns = (p?: AggregatedPlayerStats | null): number =>
       p
         ? p.matches.length > 0
@@ -1834,24 +1844,120 @@ export function buildSeasonRunback(
           : Math.round((p.killsPerGame + p.assistsPerGame) * p.games)
         : 0;
 
+    const usedFallbackPlayerSupIds = new Map<string, number>();
     for (const pk of remainingPlayers) {
       const comb = derivedCombByKey.get(pk)!;
       const wp = qualifiedWorking.find((w) => w.base.playerKey === pk);
       const combP = combinedByKey.get(pk) ?? wp?.applicable;
+      const role = wp?.base.role ?? "mid";
       const takedowns = getPlayerTakedowns(combP);
-      const proof =
-        comb.kda >= 2.5
-          ? `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${comb.games} games`
-          : takedowns > 0
-          ? `${takedowns} takedowns • ${comb.uniqueChamps} champs across ${comb.games} games`
-          : `${Math.round(comb.kpPct)}% KP • ${comb.uniqueChamps} champs across ${comb.games} games`;
-      assignedSuperlative.set(pk, {
-        id: "consistency_is_key",
-        title: "Consistency is Key",
-        proof,
-        iconKey: "award",
-        category: "fallback",
-      });
+
+      const fallbackOpts: { sup: RunbackSuperlative; score: number }[] = [];
+      if (takedowns > 0) {
+        const tdPerGame = takedowns / Math.max(1, comb.games);
+        fallbackOpts.push({
+          sup: {
+            id: "born_fighter",
+            title: "Born Fighter",
+            proof: `${takedowns} takedowns across ${comb.games} games (${tdPerGame.toFixed(1)}/game)`,
+            iconKey: "swords",
+            category: "carry",
+          },
+          score: tdPerGame / 10,
+        });
+      }
+      if (role !== "support" && comb.dpm > 0) {
+        fallbackOpts.push({
+          sup: {
+            id: "im_helping",
+            title: "I'm Helping",
+            proof: `${Math.round(comb.dpm)} DPM across ${comb.games} games`,
+            iconKey: "flame",
+            category: "carry",
+          },
+          score: comb.dpm / 600,
+        });
+      } else if (role === "support" && comb.kpPct >= 50) {
+        fallbackOpts.push({
+          sup: {
+            id: "im_helping",
+            title: "I'm Helping",
+            proof: `${Math.round(comb.kpPct)}% kill participation across ${comb.games} games`,
+            iconKey: "flame",
+            category: "carry",
+          },
+          score: comb.kpPct / 75,
+        });
+      }
+      if (comb.visionPerMin > 0) {
+        fallbackOpts.push({
+          sup: {
+            id: "map_awareness",
+            title: "Map Awareness",
+            proof: `${comb.visionPerMin.toFixed(2)} vision/min across ${comb.games} games`,
+            iconKey: "eye",
+            category: "vision",
+          },
+          score: role === "support" ? comb.visionPerMin / 2.0 : comb.visionPerMin / 1.1,
+        });
+      }
+      if (comb.uniqueChamps >= 3) {
+        fallbackOpts.push({
+          sup: {
+            id: "versatile",
+            title: "Versatile",
+            proof: `${comb.uniqueChamps} unique champions across ${comb.games} games`,
+            iconKey: "users",
+            category: "draft",
+          },
+          score: comb.champDiversity,
+        });
+      }
+      const fbPct = comb.firstBloodPct ?? 0;
+      if (fbPct >= 15 || comb.soloKills >= 1) {
+        fallbackOpts.push({
+          sup: {
+            id: "snowballer",
+            title: "Snowballer",
+            proof:
+              fbPct >= 15
+                ? `First blood in ${Math.round(fbPct)}% of games`
+                : `${comb.soloKills} solo ${comb.soloKills === 1 ? "kill" : "kills"} across ${comb.games} games`,
+            iconKey: "zap",
+            category: "laning",
+          },
+          score: fbPct >= 15 ? fbPct / 30 : comb.soloKills * 0.35,
+        });
+      }
+
+      fallbackOpts.sort(
+        (a, b) =>
+          b.score -
+          (usedFallbackPlayerSupIds.get(b.sup.id) ?? 0) * 0.75 -
+          (a.score - (usedFallbackPlayerSupIds.get(a.sup.id) ?? 0) * 0.75)
+      );
+
+      if (fallbackOpts[0]) {
+        assignedSuperlative.set(pk, fallbackOpts[0].sup);
+        usedFallbackPlayerSupIds.set(
+          fallbackOpts[0].sup.id,
+          (usedFallbackPlayerSupIds.get(fallbackOpts[0].sup.id) ?? 0) + 1
+        );
+      } else {
+        const proof =
+          comb.kda >= 2.5
+            ? `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${comb.games} games`
+            : takedowns > 0
+            ? `${takedowns} takedowns • ${comb.uniqueChamps} champs across ${comb.games} games`
+            : `${Math.round(comb.kpPct)}% KP • ${comb.uniqueChamps} champs across ${comb.games} games`;
+        assignedSuperlative.set(pk, {
+          id: "consistency_is_key",
+          title: "Consistency is Key",
+          proof,
+          iconKey: "award",
+          category: "fallback",
+        });
+      }
     }
 
     // 8. Build Final PlayerRunbackCardData objects
@@ -1877,31 +1983,31 @@ export function buildSeasonRunback(
               label: "Vision / Min",
               value: comb.visionPerMin.toFixed(2),
               subtext: comb.hasControlWardsData
-                ? `${comb.controlWardsPerGame.toFixed(1)} pinks/g`
-                : undefined,
+                ? `${comb.controlWardsPerGame.toFixed(1)} control wards / game`
+                : "vision score / min",
             }
           : w.base.role === "jungle"
           ? {
               label: "Obj. DPM",
               value: `${Math.round(comb.objectiveDpm)}`,
-              subtext: `${comb.visionPerMin.toFixed(1)} vis/m`,
+              subtext: "objective damage / min",
             }
           : w.base.role === "top"
           ? comb.avgGoldDiff15 !== null && comb.avgGoldDiff15 >= 0
             ? {
                 label: "Avg GD@15",
                 value: formatSignedInt(comb.avgGoldDiff15),
-                subtext: `${comb.csPerMin.toFixed(1)} CS/m`,
+                subtext: "avg gold lead @ 15 min",
               }
             : {
                 label: "CS / Min",
                 value: comb.csPerMin.toFixed(1),
-                subtext: `${Math.round(comb.dpm)} DPM`,
+                subtext: "avg creep score / min",
               }
           : {
               label: "DPM",
               value: `${Math.round(comb.dpm)}`,
-              subtext: `${Math.round(comb.damageSharePct)}% dmg`,
+              subtext: `${Math.round(comb.damageSharePct)}% of team damage`,
             };
 
       const totalTakedowns = getPlayerTakedowns(combPlayer);
@@ -1910,23 +2016,40 @@ export function buildSeasonRunback(
           ? {
               label: "KDA",
               value: comb.kda.toFixed(1),
-              subtext: `${combPlayer.killsPerGame.toFixed(1)}/${combPlayer.deathsPerGame.toFixed(1)}/${combPlayer.assistsPerGame.toFixed(1)}`,
+              subtext: `${combPlayer.killsPerGame.toFixed(1)} / ${combPlayer.deathsPerGame.toFixed(1)} / ${combPlayer.assistsPerGame.toFixed(1)} avg`,
             }
           : {
               label: "Takedowns",
               value: `${totalTakedowns}`,
-              subtext: `${(totalTakedowns / Math.max(1, comb.games)).toFixed(1)}/g`,
+              subtext: `${(totalTakedowns / Math.max(1, comb.games)).toFixed(1)} kills & assists / game`,
             };
 
-      const coreStats: RunbackStatTile[] = [
-        firstStat,
-        {
-          label: "Kill Part.",
-          value: `${Math.round(comb.kpPct)}%`,
-          subtext: `${comb.games} games`,
-        },
-        thirdStat,
-      ];
+      const secondStat: RunbackStatTile =
+        comb.kpPct >= 50
+          ? {
+              label: "Kill Part.",
+              value: `${Math.round(comb.kpPct)}%`,
+              subtext: `of team kills (${comb.games} games)`,
+            }
+          : w.base.role !== "support" && comb.turretDpm >= 120 && thirdStat.label !== "Turret DPM"
+          ? {
+              label: "Turret DPM",
+              value: `${Math.round(comb.turretDpm)}`,
+              subtext: "avg turret damage / min",
+            }
+          : w.base.role !== "support" && thirdStat.label !== "CS / Min"
+          ? {
+              label: "CS / Min",
+              value: comb.csPerMin.toFixed(1),
+              subtext: "avg creep score / min",
+            }
+          : {
+              label: "Vision / Min",
+              value: comb.visionPerMin.toFixed(2),
+              subtext: "vision score / min",
+            };
+
+      const coreStats: RunbackStatTile[] = [firstStat, secondStat, thirdStat];
 
       // Resolve #1 and #2 signature champions using the same All-Pro priority pick logic
       const leagueChamps = combPlayer.topChampions.map((c) => ({
@@ -2213,7 +2336,9 @@ export function buildSeasonRunback(
       },
     };
 
-    const getTeamRecordCallout = (teamName: string): string | null => {
+    const getTeamRecordCalloutDetail = (
+      teamName: string
+    ): RunbackRecordCalloutDetail | null => {
       const lower = teamName.trim().toLowerCase();
       if (!lower) return null;
       if (
@@ -2225,10 +2350,26 @@ export function buildSeasonRunback(
           bloodiestBrawl.teamA.toLowerCase() === lower
             ? bloodiestBrawl.teamB
             : bloodiestBrawl.teamA;
-        return `Bloodiest Brawl — Division Record (${bloodiestBrawl.totalKills} combined kills vs. ${opp})`;
+        return {
+          title: "Bloodiest Brawl of the Season",
+          metricText: `${bloodiestBrawl.totalKills} combined kills`,
+          opponentTeam: opp,
+          opponentTeamLogoUrl:
+            teamLogoByName.get(opp.trim().toLowerCase()) ?? null,
+          seriesKey: bloodiestBrawl.seriesKey,
+          kind: "bloodiest",
+        };
       }
       if (fastestWin && fastestWin.winner.toLowerCase() === lower) {
-        return `Speedrun Victory — Division Record (${fastestWin.durationText} vs. ${fastestWin.loser})`;
+        return {
+          title: "Speedrun Game of the Season",
+          metricText: `${fastestWin.durationText} win`,
+          opponentTeam: fastestWin.loser,
+          opponentTeamLogoUrl:
+            teamLogoByName.get(fastestWin.loser.trim().toLowerCase()) ?? null,
+          seriesKey: fastestWin.seriesKey,
+          kind: "fastest",
+        };
       }
       if (
         longestGame &&
@@ -2239,12 +2380,30 @@ export function buildSeasonRunback(
           longestGame.teamA.toLowerCase() === lower
             ? longestGame.teamB
             : longestGame.teamA;
-        if (longestGame.winner && longestGame.winner.toLowerCase() === lower) {
-          return `Thrilling Victory — Division Record (${longestGame.durationText} vs. ${opp})`;
-        }
-        return `Division Longest Game (${longestGame.durationText} vs. ${opp})`;
+        const wonLongest = Boolean(
+          longestGame.winner && longestGame.winner.toLowerCase() === lower
+        );
+        return {
+          title: wonLongest
+            ? "Most Thrilling Win of the Season"
+            : "Longest Game of the Season",
+          metricText: wonLongest
+            ? `${longestGame.durationText} thriller`
+            : `${longestGame.durationText} battle`,
+          opponentTeam: opp,
+          opponentTeamLogoUrl:
+            teamLogoByName.get(opp.trim().toLowerCase()) ?? null,
+          seriesKey: longestGame.seriesKey,
+          kind: "longest",
+        };
       }
       return null;
+    };
+
+    const getTeamRecordCallout = (teamName: string): string | null => {
+      const detail = getTeamRecordCalloutDetail(teamName);
+      if (!detail) return null;
+      return `${detail.title} — ${detail.metricText} vs. ${detail.opponentTeam}`;
     };
 
     // 10. Build Team Runback Cards (Scale-Invariant Team Superlatives vs Division Teams)
@@ -2642,7 +2801,7 @@ export function buildSeasonRunback(
           family: "champ_pool",
           label: "Champ Pool",
           value: `${tm.uniqueChamps} champs`,
-          deltaText: `+${delta} vs avg`,
+          deltaText: delta > 0 ? `+${delta} vs div avg` : `across ${tm.games} games`,
           z: zChamps,
         });
       }
@@ -2662,9 +2821,9 @@ export function buildSeasonRunback(
         });
         mbCands.push({
           family: "objectives",
-          label: "Dragons / g",
+          label: "Dragons / Game",
           value: tm.dragonsPerGame.toFixed(1),
-          deltaText: formatDeltaPct(tm.objectivesPerGame, distObj.mean),
+          deltaText: formatDeltaPct(tm.objectivesPerGame, distObj.mean).replace("vs avg", "vs div avg"),
           z: zObj,
         });
       }
@@ -2684,9 +2843,9 @@ export function buildSeasonRunback(
         });
         mbCands.push({
           family: "vision",
-          label: "Team Vis/m",
+          label: "Vision / Min",
           value: tm.visionPerMin.toFixed(1),
-          deltaText: formatDeltaPct(tm.visionPerMin, distVis.mean),
+          deltaText: formatDeltaPct(tm.visionPerMin, distVis.mean).replace("vs avg", "vs div avg"),
           z: zVis,
         });
       }
@@ -2802,7 +2961,7 @@ export function buildSeasonRunback(
         fallbackOptions.push({
           sup: {
             id: "deep_draft_bag",
-            title: "Deep Draft Bag",
+            title: "Wide Pools",
             proof: `${tm.uniqueChamps} unique champions played across ${tm.games} games`,
             iconKey: "users",
             category: "draft",
@@ -2838,7 +2997,7 @@ export function buildSeasonRunback(
         fallbackOptions.push({
           sup: {
             id: "map_watchers",
-            title: "Map Watchers",
+            title: "We Can See Everything",
             proof: `${tm.visionPerMin.toFixed(1)} team vision/min across ${tm.games} games`,
             iconKey: "eye",
             category: "vision",
@@ -2938,10 +3097,10 @@ export function buildSeasonRunback(
         const gameMinDeltaSec = Math.round((tm.avgGameMin - distGameMin.mean) * 60);
         const gameMinDeltaText =
           Math.abs(gameMinDeltaSec) < 15
-            ? "league avg"
+            ? "right on division avg"
             : gameMinDeltaSec < 0
-            ? `${formatClock(Math.abs(gameMinDeltaSec))} faster`
-            : `${formatClock(gameMinDeltaSec)} longer`;
+            ? `${formatClock(Math.abs(gameMinDeltaSec))} faster than avg`
+            : `${formatClock(gameMinDeltaSec)} longer than avg`;
 
         const primaryTeamSup: RunbackSuperlative = assignedTeamSup.get(tid) ?? {
           id: "making_the_dream_work",
@@ -2984,7 +3143,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Win Rate",
               value: `${Math.round(tm.winRate)}%`,
-              subtext: `${tm.games} games`,
+              subtext: `${tm.wins}W-${Math.max(0, tm.games - tm.wins)}L across ${tm.games} games`,
             },
           });
         }
@@ -2994,10 +3153,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Team KDA",
               value: tm.teamKda.toFixed(1),
-              subtext:
-                tm.seriesWins >= tm.seriesLosses
-                  ? `${tm.seriesWins}-${tm.seriesLosses} series`
-                  : `${tm.totalKills} team kills`,
+              subtext: `${(tm.totalKills / Math.max(1, tm.games)).toFixed(1)} kills / game`,
             },
           });
         }
@@ -3007,7 +3163,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Champ Pool",
               value: `${tm.uniqueChamps} champs`,
-              subtext: `${tm.games} games`,
+              subtext: `${(tm.uniqueChamps / Math.max(1, tm.games)).toFixed(1)} unique / game`,
             },
           });
         }
@@ -3017,7 +3173,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Team Kills",
               value: `${tm.totalKills}`,
-              subtext: `${(tm.totalKills / Math.max(1, tm.games)).toFixed(1)}/game`,
+              subtext: `${(tm.totalKills / Math.max(1, tm.games)).toFixed(1)} kills / game`,
             },
           });
         }
@@ -3027,7 +3183,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Objectives",
               value: `${tm.totalDragons + tm.totalBarons}`,
-              subtext: `${tm.totalDragons}D • ${tm.totalBarons}B`,
+              subtext: `${tm.totalDragons} dragons • ${tm.totalBarons} barons`,
             },
           });
         }
@@ -3035,9 +3191,9 @@ export function buildSeasonRunback(
           positiveTilePool.push({
             family: "vision",
             tile: {
-              label: "Team Vis/m",
+              label: "Vision / Min",
               value: tm.visionPerMin.toFixed(1),
-              subtext: `${tm.games} games`,
+              subtext: "team vision score / min",
             },
           });
         }
@@ -3047,7 +3203,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Turret DPM",
               value: `${Math.round(tm.turretDpm)}`,
-              subtext: `${tm.games} games`,
+              subtext: "team turret damage / min",
             },
           });
         }
@@ -3151,10 +3307,23 @@ export function buildSeasonRunback(
           signatureGame: tm.signatureGame,
           flashback: {
             recordCallout: getTeamRecordCallout(tm.team.teamName),
-            bestSeriesSummary:
-              tm.seriesWins >= tm.seriesLosses
-                ? `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`
-                : `${placementLine} • ${tm.games} Games`,
+            recordCalloutDetail: getTeamRecordCalloutDetail(tm.team.teamName),
+            bestSeriesSummary: (() => {
+              const showPlacement =
+                tm.scope === "regular_and_playoffs" ||
+                ed.edition === "champion" ||
+                ed.edition === "runner_up" ||
+                (seed !== null && seed <= Math.ceil(divisionTeamCount / 2));
+              if (!showPlacement && tm.winRate < 50) {
+                return `${div.name} • ${tm.games} Games Played`;
+              }
+              if (tm.seriesWins >= tm.seriesLosses) {
+                return `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`;
+              }
+              return showPlacement
+                ? placementLine
+                : `${div.name} • ${tm.games} Games Played`;
+            })(),
           },
         };
       })

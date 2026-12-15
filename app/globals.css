@@ -812,19 +812,19 @@ body.rankr-overlay-body::before {
 @keyframes runbackBeatStage {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translate3d(0, 16px, 0);
   }
-  6% {
+  12% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
-  93% {
+  88% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -10px, 0);
+    transform: translate3d(0, -12px, 0);
   }
 }
 
@@ -878,11 +878,75 @@ body.rankr-overlay-body::before {
 }
 
 .runback-cards-enter {
-  animation: runbackCardsEnter 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: runbackCardsEnter 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes runbackHubEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.runback-hub-enter {
+  animation: runbackHubEnter 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes runbackFlashbackEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes runbackFlashbackExit {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+.runback-flashback-enter {
+  animation: runbackFlashbackEnter 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.runback-flashback-exit {
+  animation: runbackFlashbackExit 580ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes runbackCardArrive {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 44px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.runback-card-arrive {
+  animation: runbackCardArrive 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .runback-cards-enter {
+  .runback-cards-enter,
+  .runback-hub-enter,
+  .runback-flashback-enter,
+  .runback-flashback-exit,
+  .runback-card-arrive {
     animation: none;
     opacity: 1;
     transform: none;

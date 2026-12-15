@@ -939,6 +939,7 @@ export async function loadTeamScoutingData(
           anchorPool: allRegularPlayers.filter((p) => p.games > 0),
           anchorMeanWeight: 0.25,
           anchorSdWeight: 0.35,
+          isEliminationOrShortBucket: ctx.seasonStructure === "bracket_only",
         }));
 
   // Keep full-season team scouting data (champions played, flex picks, and full Series/Games record),

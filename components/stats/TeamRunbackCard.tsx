@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Trophy } from "lucide-react";
 import { exportElementToPng } from "@/utils/exportImage";
+import { playCardFlipSfx } from "@/utils/runbackAudio";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { resolveDivisionTheme } from "@/utils/themes";
@@ -74,7 +75,7 @@ const CLOCKWISE_MOSAIC_SLOTS: {
     // 0: Top (12 o'clock, bottom layer — lowered anchor so head clears top pill)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
-    imgBoxStyle: { left: "2%", top: "0%", width: "96%", height: "55%" },
+    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "55%" },
     imgObjPos: "50% 10%",
     labelPosClass: "top-1.5 left-1/2 -translate-x-1/2",
   },
@@ -154,12 +155,14 @@ interface TeamRunbackCardProps {
   linkToDetail?: boolean;
   compactActions?: boolean;
   floatDelayMs?: number;
+  arriveDelayMs?: number;
 }
 
 export function TeamRunbackCard({
   card,
   divisionThemes = [],
   floatDelayMs = 650,
+  arriveDelayMs = 0,
 }: TeamRunbackCardProps) {
   const exportRef = useRef<HTMLDivElement>(null);
   const hoverWrapRef = useRef<HTMLDivElement>(null);
@@ -187,7 +190,10 @@ export function TeamRunbackCard({
   function handleFlipToggle() {
     setRevealed((prev) => {
       const next = !prev;
-      if (next) triggerFirstRevealGlimmer();
+      if (next) {
+        triggerFirstRevealGlimmer();
+        playCardFlipSfx(card.edition);
+      }
       return next;
     });
   }
@@ -344,6 +350,14 @@ export function TeamRunbackCard({
     <div className="w-full max-w-[404px] mx-auto flex flex-col items-center gap-6">
       <RunbackCardScaleFrame>
         <div
+          className="runback-card-arrive w-full h-full"
+          style={
+            arriveDelayMs
+              ? { animationDelay: `${arriveDelayMs}ms` }
+              : undefined
+          }
+        >
+        <div
           ref={hoverWrapRef}
           role="button"
           tabIndex={0}
@@ -366,11 +380,9 @@ export function TeamRunbackCard({
         >
           <div
             className="runback-card-float"
-            style={
-              floatDelayMs
-                ? { animationDelay: `${floatDelayMs}ms` }
-                : undefined
-            }
+            style={{
+              animationDelay: `${860 + arriveDelayMs + floatDelayMs}ms`,
+            }}
           >
             <div
               className={`runback-card-flipper ${
@@ -447,7 +459,7 @@ export function TeamRunbackCard({
                           style={serifFontStyle}
                           className={`${getTeamNameplateClass(
                             card.teamName
-                          )} font-bold text-[#fffdf7] whitespace-nowrap`}
+                          )} font-bold text-[#fffdf7] truncate`}
                         >
                           {card.teamName}
                         </div>
@@ -549,7 +561,7 @@ export function TeamRunbackCard({
                           return (
                             <div
                               key={`pill-${st.playerKey}`}
-                              className={`absolute ${slotCfg.labelPosClass} z-20 inline-flex items-center ${pillPadClass} rounded bg-[#09150e]/92 border border-white/35 shadow-[0_2px_6px_rgba(0,0,0,0.85)]`}
+                              className={`absolute ${slotCfg.labelPosClass} z-20 inline-flex items-center ${pillPadClass} rounded bg-[#09150e]/92 border border-white/35 max-w-[132px] shadow-[0_2px_6px_rgba(0,0,0,0.85)]`}
                             >
                               <img
                                 src={rm.icon}
@@ -559,7 +571,7 @@ export function TeamRunbackCard({
                                 className="w-3 h-3 object-contain shrink-0 brightness-110"
                               />
                               <span
-                                className={`${pillTextClass} font-extrabold text-white whitespace-nowrap leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]`}
+                                className={`${pillTextClass} font-extrabold text-white truncate leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]`}
                               >
                                 {st.displayName}
                               </span>
@@ -673,6 +685,7 @@ export function TeamRunbackCard({
               </div>
             </div>
           </div>
+        </div>
         </div>
       </RunbackCardScaleFrame>
 

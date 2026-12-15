@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { fitTierLabelPx, tierLabelLines } from "@/utils/tierLabelFit";
 import {
   closestCorners,
   DndContext,
@@ -432,17 +433,11 @@ function DroppableTierRow({
 
   const contrastText = getTierContrastText(tier.color);
   const labelLen = (tier.label || "").trim().length;
-  const labelSizeClass = !showControls
-    ? labelLen <= 3
-      ? "text-3xl"
-      : labelLen <= 8
-      ? "text-lg"
-      : "text-sm"
-    : labelLen <= 3
-    ? "text-xl"
-    : labelLen <= 8
-    ? "text-sm"
-    : "text-xs";
+  const labelFontPx = fitTierLabelPx(tier.label, {
+    maxPx: !showControls ? (labelLen <= 4 ? 36 : 26) : labelLen <= 4 ? 24 : 20,
+    width: 106,
+    maxLines: tierLabelLines(tier.label),
+  });
 
   return (
     <div
@@ -468,17 +463,22 @@ function DroppableTierRow({
             <div className="inline-grid items-center justify-items-center max-w-full">
               <span
                 aria-hidden="true"
-                className={`col-start-1 row-start-1 invisible whitespace-pre px-2 py-1 font-black ${labelSizeClass} leading-tight min-w-[2ch]`}
+                lang="en"
+                className="col-start-1 row-start-1 invisible whitespace-pre-wrap break-words hyphens-auto px-2 py-1 font-black leading-tight text-center min-w-[2ch] max-w-[132px]"
+                style={{ fontSize: labelFontPx }}
               >
-                {tier.label || "Tier..."}
+                {(tier.label || "Tier...") + "\u200b"}
               </span>
-              <input
-                type="text"
-                size={1}
+              <textarea
+                rows={1}
+                cols={1}
+                lang="en"
                 disabled={disabled}
                 value={tier.label}
-                maxLength={13}
-                onChange={(e) => onLabelChange(e.target.value)}
+                maxLength={40}
+                onChange={(e) =>
+                  onLabelChange(e.target.value.replace(/\r?\n/g, " "))
+                }
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -486,8 +486,9 @@ function DroppableTierRow({
                   }
                 }}
                 placeholder="Tier..."
-                style={{ color: contrastText }}
-                className={`col-start-1 row-start-1 w-full min-w-0 bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black ${labelSizeClass} leading-tight focus:outline-none placeholder:text-white/50 disabled:opacity-75 transition-colors`}
+                aria-label="Tier label"
+                style={{ color: contrastText, fontSize: labelFontPx }}
+                className="col-start-1 row-start-1 w-full h-full min-w-0 resize-none overflow-hidden bg-transparent focus:bg-black/30 focus:ring-1 focus:ring-white/30 rounded px-2 py-1 text-center font-black leading-tight break-words hyphens-auto focus:outline-none placeholder:text-white/50 disabled:opacity-75 transition-colors"
               />
             </div>
           </div>
