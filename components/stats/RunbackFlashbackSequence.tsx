@@ -9,6 +9,8 @@ import {
   FastForward,
   Flame,
   Medal,
+  Pause,
+  Play,
   Shield,
   Sparkles,
   Swords,
@@ -109,7 +111,10 @@ const MOSAIC_SLOTS: {
   },
 ];
 
-function formatTeamCurtainSummary(team: TeamRunbackCardData): string {
+function formatTeamCurtainSummary(
+  team: TeamRunbackCardData,
+  playerGames?: number
+): string {
   const placement = team.placementLine ?? team.finalPlacementLabel;
   const hasWinningOrEvenSeries = team.seriesWins >= team.seriesLosses;
   const isPlayoffOrMedal =
@@ -122,16 +127,17 @@ function formatTeamCurtainSummary(team: TeamRunbackCardData): string {
       ? team.seed <= Math.ceil(team.divisionTeamCount / 2)
       : true);
   const showPlacement = isPlayoffOrMedal || isTopHalfRegular;
+  const gamesCount = playerGames ?? team.games;
+  const gamesText =
+    gamesCount === 1 ? "1 Game Played" : `${gamesCount} Games Played`;
 
   if (!showPlacement && team.winRate < 50) {
-    return `${team.divisionName} \u2022 ${team.games} Games Played`;
+    return `${team.divisionName} \u2022 ${gamesText}`;
   }
   if (hasWinningOrEvenSeries) {
     return `${placement} \u2022 ${team.seriesWins}W-${team.seriesLosses}L`;
   }
-  return showPlacement
-    ? placement
-    : `${team.divisionName} \u2022 ${team.games} Games Played`;
+  return showPlacement ? placement : `${team.divisionName} \u2022 ${gamesText}`;
 }
 
 function getStarterMosaicChamps(starters: TeamRunbackStarter[]): string[] {
@@ -431,6 +437,11 @@ function buildTeamHighlightsBeat(params: {
 export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
   const { onComplete } = props;
   const [beatIndex, setBeatIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [beatEnteredWhilePaused, setBeatEnteredWhilePaused] = useState(false);
+  const remainingMsRef = useRef<number>(0);
+  const beatStartedAtRef = useRef<number>(0);
+  const timedBeatIndexRef = useRef<number>(-1);
 
   // Preload all front-face splashes, logos, opponent logos, and game mosaic splashes
   const preloadUrls = useMemo(() => {
@@ -497,9 +508,11 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       const roleMeta = getRoleMeta(player.role as LeagueRole);
       const displayRoleRank = player.bestRoleRank ?? player.roleRank;
       const displayRoleTotal = player.bestRoleTotal ?? player.roleTotal;
-      const showRoleRank =
-        displayRoleTotal > 0 &&
-        displayRoleRank <= Math.ceil(displayRoleTotal / 2);
+      const showRoleRank = Boolean(
+        player.qualified &&
+          displayRoleTotal > 0 &&
+          displayRoleRank <= Math.ceil(displayRoleTotal / 2)
+      );
       const stageLabel =
         player.bestRoleStage === "both"
           ? "Season + Playoffs"
@@ -575,7 +588,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 {isRunnerUp && (
                   <Medal className="w-5 h-5 text-[#cbd5e1] shrink-0" />
                 )}
-                <span>{formatTeamCurtainSummary(team)}</span>
+                <span>{formatTeamCurtainSummary(team, player.games)}</span>
               </div>
             )}
           </div>
@@ -931,9 +944,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                   const rm = getRoleMeta(st.role as LeagueRole);
                   const p = playerByKey.get(st.playerKey);
                   const hasCuratedSuperlative = Boolean(
-                    p &&
-                      p.qualified &&
-                      p.superlative.id !== "consistency_is_key"
+                    p && p.superlative.id !== "consistency_is_key"
                   );
 
                   let badgeTitle: string;
@@ -1067,48 +1078,80 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
     }
   }, [beatIndex]);
 
-  // Auto-advance timer
+  // Auto-advance timer (pauses cleanly while preserving remaining beat duration)
   useEffect(() => {
     if (!currentBeat) {
       onComplete();
       return;
     }
+    if (timedBeatIndexRef.current !== beatIndex) {
+      remainingMsRef.current = currentBeat.durationMs;
+      timedBeatIndexRef.current = beatIndex;
+    }
+    if (paused) return;
+
+    beatStartedAtRef.current = Date.now();
+    const waitMs = Math.max(50, remainingMsRef.current);
     const timer = window.setTimeout(() => {
       if (beatIndex + 1 >= beats.length) {
         onComplete();
       } else {
         setBeatIndex((i) => i + 1);
       }
-    }, currentBeat.durationMs);
-    return () => window.clearTimeout(timer);
-  }, [beatIndex, beats.length, currentBeat, onComplete]);
+    }, waitMs);
+    return () => {
+      window.clearTimeout(timer);
+      const elapsed = Date.now() - beatStartedAtRef.current;
+      remainingMsRef.current = Math.max(50, remainingMsRef.current - elapsed);
+    };
+  }, [beatIndex, beats.length, currentBeat, paused, onComplete]);
 
-  // Keyboard navigation (Space / Enter / ArrowRight advances, ArrowLeft goes back, Escape skips)
+  function togglePause() {
+    setPaused((prev) => {
+      const next = !prev;
+      if (!next) {
+        setBeatEnteredWhilePaused(false);
+      }
+      return next;
+    });
+  }
+
+  // Keyboard navigation (Space / Enter / ArrowRight advances, ArrowLeft goes back, P pauses, Escape skips)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
         onComplete();
+      } else if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPaused((prev) => {
+          const next = !prev;
+          if (!next) setBeatEnteredWhilePaused(false);
+          return next;
+        });
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
+        if (paused) setBeatEnteredWhilePaused(true);
         setBeatIndex((i) => Math.max(0, i - 1));
       } else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
         e.preventDefault();
         if (beatIndex + 1 >= beats.length) {
           onComplete();
         } else {
+          if (paused) setBeatEnteredWhilePaused(true);
           setBeatIndex((i) => i + 1);
         }
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [beatIndex, beats.length, onComplete]);
+  }, [beatIndex, beats.length, paused, onComplete]);
 
   function handleAdvance() {
     if (beatIndex + 1 >= beats.length) {
       onComplete();
     } else {
+      if (paused) setBeatEnteredWhilePaused(true);
       setBeatIndex((i) => i + 1);
     }
   }
@@ -1137,6 +1180,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               aria-label={`Go to step ${i + 1}`}
               onClick={(e) => {
                 e.stopPropagation();
+                if (paused) setBeatEnteredWhilePaused(true);
                 setBeatIndex(i);
               }}
               className="flex-1 py-2 -my-2 group cursor-pointer focus:outline-none"
@@ -1147,7 +1191,14 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 ) : i === beatIndex ? (
                   <div
                     key={`${b.id}-${beatIndex}`}
-                    style={{ animationDuration: `${b.durationMs}ms` }}
+                    style={
+                      beatEnteredWhilePaused
+                        ? { animation: "none", transform: "scaleX(0)" }
+                        : {
+                            animationDuration: `${b.durationMs}ms`,
+                            animationPlayState: paused ? "paused" : "running",
+                          }
+                    }
                     className="runback-progress-fill h-full w-full bg-[#f0c020]"
                   />
                 ) : null}
@@ -1176,6 +1227,24 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
 
         <button
           type="button"
+          aria-label={paused ? "Resume flashback" : "Pause flashback"}
+          aria-pressed={paused}
+          title={paused ? "Resume (P)" : "Pause (P)"}
+          onClick={(e) => {
+            e.stopPropagation();
+            togglePause();
+          }}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/15 bg-black/45 hover:bg-black/70 hover:border-[#f0c020]/60 text-[#d5e3d9] hover:text-[#f0c020] transition shrink-0"
+        >
+          {paused ? (
+            <Play className="w-3.5 h-3.5 text-[#f0c020]" />
+          ) : (
+            <Pause className="w-3.5 h-3.5" />
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onComplete();
@@ -1191,7 +1260,14 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       <div className="relative z-10 flex-1 flex items-center justify-center py-8 sm:py-10 text-center">
         <div
           key={`${currentBeat.id}-${beatIndex}`}
-          style={{ animationDuration: `${currentBeat.durationMs}ms` }}
+          style={
+            beatEnteredWhilePaused
+              ? { animation: "none", opacity: 1 }
+              : {
+                  animationDuration: `${currentBeat.durationMs}ms`,
+                  animationPlayState: paused ? "paused" : "running",
+                }
+          }
           className="runback-beat-stage w-full"
         >
           {currentBeat.content}

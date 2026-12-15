@@ -1845,22 +1845,20 @@ export function buildSeasonRunback(
           : Math.round((p.killsPerGame + p.assistsPerGame) * p.games)
         : 0;
 
-    const usedFallbackPlayerSupIds = new Map<string, number>();
-    for (const pk of remainingPlayers) {
-      const comb = derivedCombByKey.get(pk)!;
-      const wp = qualifiedWorking.find((w) => w.base.playerKey === pk);
-      const combP = combinedByKey.get(pk) ?? wp?.applicable;
-      const role = wp?.base.role ?? "mid";
-      const takedowns = getPlayerTakedowns(combP);
-
-      const fallbackOpts: { sup: RunbackSuperlative; score: number }[] = [];
+    const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+    const buildPersonalFallbackOptions = (
+      comb: PlayerDerivedMetrics,
+      role: string,
+      takedowns: number
+    ): { sup: RunbackSuperlative; score: number }[] => {
+      const opts: { sup: RunbackSuperlative; score: number }[] = [];
       if (takedowns > 0) {
         const tdPerGame = takedowns / Math.max(1, comb.games);
-        fallbackOpts.push({
+        opts.push({
           sup: {
             id: "born_fighter",
             title: "Born Fighter",
-            proof: `${takedowns} takedowns across ${comb.games} games (${tdPerGame.toFixed(1)}/game)`,
+            proof: `${takedowns} takedowns across ${gamesWord(comb.games)} (${tdPerGame.toFixed(1)}/game)`,
             iconKey: "swords",
             category: "carry",
           },
@@ -1868,22 +1866,22 @@ export function buildSeasonRunback(
         });
       }
       if (role !== "support" && comb.dpm > 0) {
-        fallbackOpts.push({
+        opts.push({
           sup: {
             id: "im_helping",
             title: "I'm Helping",
-            proof: `${Math.round(comb.dpm)} DPM across ${comb.games} games`,
+            proof: `${Math.round(comb.dpm)} DPM across ${gamesWord(comb.games)}`,
             iconKey: "flame",
             category: "carry",
           },
           score: comb.dpm / 600,
         });
       } else if (role === "support" && comb.kpPct >= 50) {
-        fallbackOpts.push({
+        opts.push({
           sup: {
             id: "im_helping",
             title: "I'm Helping",
-            proof: `${Math.round(comb.kpPct)}% kill participation across ${comb.games} games`,
+            proof: `${Math.round(comb.kpPct)}% kill participation across ${gamesWord(comb.games)}`,
             iconKey: "flame",
             category: "carry",
           },
@@ -1891,11 +1889,11 @@ export function buildSeasonRunback(
         });
       }
       if (comb.visionPerMin > 0) {
-        fallbackOpts.push({
+        opts.push({
           sup: {
             id: "map_awareness",
             title: "Map Awareness",
-            proof: `${comb.visionPerMin.toFixed(2)} vision/min across ${comb.games} games`,
+            proof: `${comb.visionPerMin.toFixed(2)} vision/min across ${gamesWord(comb.games)}`,
             iconKey: "eye",
             category: "vision",
           },
@@ -1903,11 +1901,11 @@ export function buildSeasonRunback(
         });
       }
       if (comb.uniqueChamps >= 3) {
-        fallbackOpts.push({
+        opts.push({
           sup: {
             id: "versatile",
             title: "Versatile",
-            proof: `${comb.uniqueChamps} unique champions across ${comb.games} games`,
+            proof: `${comb.uniqueChamps} unique champions across ${gamesWord(comb.games)}`,
             iconKey: "users",
             category: "draft",
           },
@@ -1916,21 +1914,32 @@ export function buildSeasonRunback(
       }
       const fbPct = comb.firstBloodPct ?? 0;
       if (fbPct >= 15 || comb.soloKills >= 1) {
-        fallbackOpts.push({
+        opts.push({
           sup: {
             id: "snowballer",
             title: "Snowballer",
             proof:
               fbPct >= 15
                 ? `First blood in ${Math.round(fbPct)}% of games`
-                : `${comb.soloKills} solo ${comb.soloKills === 1 ? "kill" : "kills"} across ${comb.games} games`,
+                : `${comb.soloKills} solo ${comb.soloKills === 1 ? "kill" : "kills"} across ${gamesWord(comb.games)}`,
             iconKey: "zap",
             category: "laning",
           },
           score: fbPct >= 15 ? fbPct / 30 : comb.soloKills * 0.35,
         });
       }
+      return opts;
+    };
 
+    const usedFallbackPlayerSupIds = new Map<string, number>();
+    for (const pk of remainingPlayers) {
+      const comb = derivedCombByKey.get(pk)!;
+      const wp = qualifiedWorking.find((w) => w.base.playerKey === pk);
+      const combP = combinedByKey.get(pk) ?? wp?.applicable;
+      const role = wp?.base.role ?? "mid";
+      const takedowns = getPlayerTakedowns(combP);
+
+      const fallbackOpts = buildPersonalFallbackOptions(comb, role, takedowns);
       fallbackOpts.sort(
         (a, b) =>
           b.score -
@@ -1947,10 +1956,10 @@ export function buildSeasonRunback(
       } else {
         const proof =
           comb.kda >= 2.5
-            ? `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${comb.games} games`
+            ? `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${gamesWord(comb.games)}`
             : takedowns > 0
-            ? `${takedowns} takedowns • ${comb.uniqueChamps} champs across ${comb.games} games`
-            : `${Math.round(comb.kpPct)}% KP • ${comb.uniqueChamps} champs across ${comb.games} games`;
+            ? `${takedowns} takedowns • ${comb.uniqueChamps} champs across ${gamesWord(comb.games)}`
+            : `${Math.round(comb.kpPct)}% KP • ${comb.uniqueChamps} champs across ${gamesWord(comb.games)}`;
         assignedSuperlative.set(pk, {
           id: "consistency_is_key",
           title: "Consistency is Key",
@@ -1958,6 +1967,49 @@ export function buildSeasonRunback(
           iconKey: "award",
           category: "fallback",
         });
+      }
+    }
+
+    // Give rostered starters with >= 1 game (who missed the 50% competitive threshold) personal fallback superlatives
+    const lowGamesRosterWorking = ineligibleWorking.filter(
+      (w) => !w.base.isSub && w.applicable.games >= 1
+    );
+    const zeroGamesRosterWorking = ineligibleWorking.filter(
+      (w) => !w.base.isSub && w.applicable.games === 0
+    );
+    const personalSecondarySupByKey = new Map<string, RunbackSuperlative[]>();
+    for (const w of lowGamesRosterWorking) {
+      const pk = w.base.playerKey;
+      const comb = computeDerivedMetrics(w.applicable);
+      const takedowns = getPlayerTakedowns(w.applicable);
+      const fallbackOpts = buildPersonalFallbackOptions(comb, w.base.role, takedowns);
+      fallbackOpts.sort((a, b) => b.score - a.score);
+      if (fallbackOpts[0]) {
+        assignedSuperlative.set(pk, fallbackOpts[0].sup);
+        if (fallbackOpts[1]) {
+          personalSecondarySupByKey.set(pk, [fallbackOpts[1].sup]);
+        }
+      }
+      if (!moneyballByPlayerKey.has(pk)) {
+        if (w.base.role !== "support" && comb.dpm > 0) {
+          moneyballByPlayerKey.set(pk, {
+            label: "DPM",
+            value: `${Math.round(comb.dpm)}`,
+            deltaText: gamesWord(comb.games),
+          });
+        } else if (w.base.role === "support" && comb.visionPerMin > 0) {
+          moneyballByPlayerKey.set(pk, {
+            label: "Vision / Min",
+            value: comb.visionPerMin.toFixed(2),
+            deltaText: gamesWord(comb.games),
+          });
+        } else {
+          moneyballByPlayerKey.set(pk, {
+            label: "Champ Pool",
+            value: `${comb.uniqueChamps} ${comb.uniqueChamps === 1 ? "champ" : "champs"}`,
+            deltaText: gamesWord(comb.games),
+          });
+        }
       }
     }
 
@@ -2105,6 +2157,13 @@ export function buildSeasonRunback(
         secondarySuperlatives.push(cand.superlative);
         if (secondarySuperlatives.length >= 3) break;
       }
+      if (secondarySuperlatives.length === 0) {
+        for (const sup of personalSecondarySupByKey.get(pk) ?? []) {
+          if (seenSupIds.has(sup.id)) continue;
+          seenSupIds.add(sup.id);
+          secondarySuperlatives.push(sup);
+        }
+      }
 
       return {
         playerKey: pk,
@@ -2225,11 +2284,17 @@ export function buildSeasonRunback(
       const rB = combinedByKey.get(b.base.playerKey)?.leagueRating ?? 0;
       return rB - rA;
     });
-    const playerCards = sortedQualified.map((w, i) =>
-      buildPlayerCard(w, i, sortedQualified.length)
+    const sortedLowGames = [...lowGamesRosterWorking].sort(
+      (a, b) =>
+        b.applicable.games - a.applicable.games ||
+        a.base.displayName.localeCompare(b.base.displayName)
     );
-    const ineligibleCards = ineligibleWorking.map((w, i) =>
-      buildPlayerCard(w, i, sortedQualified.length)
+    const allCardWorking = [...sortedQualified, ...sortedLowGames];
+    const playerCards = allCardWorking.map((w, i) =>
+      buildPlayerCard(w, i, allCardWorking.length)
+    );
+    const ineligibleCards = zeroGamesRosterWorking.map((w, i) =>
+      buildPlayerCard(w, i, allCardWorking.length)
     );
 
     // 9. Build Division Season Records (Longest Game, Fastest Win, Bloodiest Brawl, Season Totals)

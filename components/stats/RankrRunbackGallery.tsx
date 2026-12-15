@@ -185,8 +185,17 @@ export function RankrRunbackGallery({
   const [selection, setSelection] = useState<RunbackSelection | null>(
     initialSelection
   );
+  const hasInitialPlayerCard =
+    initialSelection?.type !== "player" ||
+    data.bundle.allPlayers.some(
+      (p) => p.playerKey === initialSelection.playerKey
+    );
   const [phase, setPhase] = useState<RunbackPhase>(
-    initialSelection ? (initialSkipFlashback ? "reveal" : "flashback") : "search"
+    initialSelection
+      ? initialSkipFlashback || !hasInitialPlayerCard
+        ? "reveal"
+        : "flashback"
+      : "search"
   );
   const [rosterExpanded, setRosterExpanded] = useState(false);
   const [flashbackRunId, setFlashbackRunId] = useState(0);
@@ -379,9 +388,16 @@ export function RankrRunbackGallery({
     setAnimateHubMount(false);
     setExitingFlashback(false);
     setSelection({ type: "player", playerKey });
-    setFlashbackRunId((n) => n + 1);
-    setPhase("flashback");
-    void startRunbackMusic();
+    const hasCard = data.bundle.allPlayers.some(
+      (p) => p.playerKey === playerKey
+    );
+    if (hasCard) {
+      setFlashbackRunId((n) => n + 1);
+      setPhase("flashback");
+      void startRunbackMusic();
+    } else {
+      setPhase("reveal");
+    }
     if (typeof window !== "undefined") {
       window.history.pushState(
         null,
@@ -753,7 +769,7 @@ export function RankrRunbackGallery({
                             <span>{selectedTeam.teamName}</span>
                           </Link>
                           <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
-                            Team Runback Card
+                            Your Team Card
                           </div>
                         </div>
                         <TeamRunbackCard
@@ -792,7 +808,7 @@ export function RankrRunbackGallery({
                       <span>{selectedTeam.teamName}</span>
                     </Link>
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
-                      Team Card
+                      Your Team Card
                     </div>
                   </div>
                   <TeamRunbackCard

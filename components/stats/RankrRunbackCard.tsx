@@ -645,9 +645,11 @@ export function RankrRunbackCard({
 
   const displayRoleRank = card.bestRoleRank ?? card.roleRank;
   const displayRoleTotal = card.bestRoleTotal ?? card.roleTotal;
-  const showRoleRank =
-    displayRoleTotal > 0 &&
-    displayRoleRank <= Math.ceil(displayRoleTotal / 2);
+  const showRoleRank = Boolean(
+    card.qualified &&
+      displayRoleTotal > 0 &&
+      displayRoleRank <= Math.ceil(displayRoleTotal / 2)
+  );
   const displayRoleStageLabel =
     card.bestRoleStage === "both"
       ? "Season + Playoffs"
