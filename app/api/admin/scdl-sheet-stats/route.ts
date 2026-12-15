@@ -61,7 +61,7 @@ export async function GET(req: Request) {
       ctx.seasonId
         ? supabase
             .from("season_matches")
-            .select("division_id, stage, round_number, round_label, scheduled_at")
+            .select("division_id, stage, round_number, round_label, scheduled_at, best_of")
             .eq("season_id", ctx.seasonId)
         : Promise.resolve({ data: [] }),
     ]);
@@ -71,6 +71,7 @@ export async function GET(req: Request) {
       round_number: number;
       round_label?: string | null;
       scheduled_at: string | null;
+      best_of?: number | null;
     }[];
     revalidateTag("public-stats");
     revalidateTag("home-stats");

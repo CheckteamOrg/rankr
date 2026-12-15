@@ -31,6 +31,7 @@ interface AllProSpotlightPanelProps {
   seasonName: string;
   statsStage: "regular" | "playoffs";
   isSeasonArchived?: boolean;
+  isPlayoffsComplete?: boolean;
   hasPlayoffStats?: boolean;
   latestRegularRound?: number | null;
   regularSeasonRounds?: number | null;
@@ -49,6 +50,7 @@ export function AllProSpotlightPanel({
   seasonName,
   statsStage,
   isSeasonArchived = false,
+  isPlayoffsComplete = false,
   hasPlayoffStats = false,
   latestRegularRound = null,
   regularSeasonRounds = null,
@@ -82,7 +84,8 @@ export function AllProSpotlightPanel({
     (regularSeasonRounds == null ||
       (latestRegularRound ?? 0) < regularSeasonRounds);
 
-  const isPlayoffsInProgress = statsStage === "playoffs" && !isSeasonArchived;
+  const isPlayoffsInProgress =
+    statsStage === "playoffs" && !isSeasonArchived && !isPlayoffsComplete;
 
   const isPreliminary =
     effectiveMode === "season_all_pro" &&

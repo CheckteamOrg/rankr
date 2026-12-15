@@ -16,6 +16,7 @@ export interface ScheduleRoundHint {
   round_number: number;
   round_label?: string | null;
   scheduled_at: string | null;
+  best_of?: number | null;
 }
 
 export function resolveWeekGroupsForDivision(
@@ -94,7 +95,7 @@ export interface WeeklySpotlightBucket {
 }
 
 function extractMatchRoundNumber(matchLabel?: string | null): number | null {
-  const raw = (matchLabel ?? "").trim();
+  const raw = (matchLabel ?? "").trim().replace(/_/g, " ");
   if (!raw) return null;
   // For playoff labels like "Semifinals Game 2", don't mistake "Game 2" for Round 2
   const m = isPlayoffLabel(raw)

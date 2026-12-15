@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { AdminAccessDenied } from "@/components/AdminAccessDenied";
 import { StatsDashboard } from "@/components/StatsDashboard";
-import { fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { compactSheetSummaryForDashboard } from "@/utils/statsOverview";
 import { createPublicClient } from "@/utils/supabase/server";
@@ -42,14 +42,15 @@ export default async function AdminStatsPage({
     );
   }
 
-  const [sheetSummary, scheduleRes] = await Promise.all([
+  const [sheetSummary, allSeries, scheduleRes] = await Promise.all([
     fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
+    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
     ctx.seasonId
       ? createPublicClient()
           .from("season_matches")
-          .select("division_id, stage, round_number, round_label, scheduled_at")
+          .select("division_id, stage, round_number, round_label, scheduled_at, best_of")
           .eq("season_id", ctx.seasonId)
       : Promise.resolve({ data: [] }),
   ]);
@@ -59,6 +60,7 @@ export default async function AdminStatsPage({
     round_number: number;
     round_label?: string | null;
     scheduled_at: string | null;
+    best_of?: number | null;
   }[];
 
   return (
@@ -91,6 +93,7 @@ export default async function AdminStatsPage({
           ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
               manualWeekGroups: ctx.statsWeekGroups,
               scheduleMatches,
+              allSeries,
             })
           : null
       }

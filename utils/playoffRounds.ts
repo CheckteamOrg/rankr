@@ -34,7 +34,7 @@ const PRESET_ORDER_MAP = new Map<PlayoffRoundKey, number>(
 export function parsePlayoffRoundKey(
   label?: string | null
 ): PlayoffRoundKey | null {
-  const raw = (label ?? "").trim().toLowerCase();
+  const raw = (label ?? "").trim().toLowerCase().replace(/_/g, " ");
   if (!raw) return null;
 
   // Check compound / specific names first before generic "final"
@@ -51,7 +51,7 @@ export function parsePlayoffRoundKey(
 }
 
 export function isPlayoffLabel(label?: string | null): boolean {
-  const raw = (label ?? "").trim();
+  const raw = (label ?? "").trim().replace(/_/g, " ");
   if (!raw) return false;
   if (parsePlayoffRoundKey(raw) !== null) return true;
   return /(playoff|bracket|\bpo\d*\b|\bub\d*\b|\blb\d*\b|winners|losers)/i.test(

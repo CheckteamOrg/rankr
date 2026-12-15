@@ -72,7 +72,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
         ? createPublicClient()
             .from("season_matches")
             .select(
-              "id, division_id, stage, round_number, round_label, scheduled_at, team_a_id, team_b_id, status"
+              "id, division_id, stage, round_number, round_label, scheduled_at, team_a_id, team_b_id, status, best_of"
             )
             .eq("season_id", ctx.seasonId)
         : Promise.resolve({ data: [] }),
@@ -87,12 +87,14 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       team_a_id: string | null;
       team_b_id: string | null;
       status?: string | null;
+      best_of?: number | null;
     }[];
 
     const compactSheet = sheetSummary
       ? compactSheetSummaryForDashboard(sheetSummary, ctx.divisions, {
           manualWeekGroups: ctx.statsWeekGroups,
           scheduleMatches,
+          allSeries,
         })
       : null;
 

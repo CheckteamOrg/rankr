@@ -1,8 +1,17 @@
 import type { DivisionOverviewStats } from "@/components/stats/StatsDivisionTab";
 import type { StatsWeekGroup } from "@/types/database";
-import type { PlayoffSeriesMatchup, SheetSyncSummary } from "@/utils/leagueStats";
+import type {
+  PlayoffSeriesMatchup,
+  ScdlSeriesDetail,
+  SheetSyncSummary,
+} from "@/utils/leagueStats";
 import type { FrozenRatingsMatrix, FrozenStageRatings } from "@/utils/frozenSeasonStats";
+import {
+  computeSeasonRecords,
+  type SeasonRecordsScopeResult,
+} from "@/utils/seasonRecords";
 import { LEAGUE_ROLES } from "@/utils/roles";
+import { parsePlayoffRoundKey } from "@/utils/playoffRounds";
 import {
   computeWeeklySpotlightsByDiv,
   type ScheduleRoundHint,
@@ -20,9 +29,13 @@ export interface PrecomputedSheetDashboardMeta {
   hasPlayoffStats: boolean;
   stageMatchCountsByDiv: Record<string, { regular: number; playoffs: number }>;
   latestRegularRoundByDiv: Record<string, number | null>;
+  playoffsCompleteByDiv?: Record<string, boolean>;
   overviewByDiv: Record<string, DivisionOverviewStats>;
   overviewByDivRegular?: Record<string, DivisionOverviewStats>;
   overviewByDivPlayoffs?: Record<string, DivisionOverviewStats>;
+  recordsByDiv?: Record<string, SeasonRecordsScopeResult>;
+  recordsByDivRegular?: Record<string, SeasonRecordsScopeResult>;
+  recordsByDivPlayoffs?: Record<string, SeasonRecordsScopeResult>;
   weeklySpotlightsByDiv?: Record<string, WeeklySpotlightBucket[]>;
   regularPlayers?: AggregatedPlayerStats[];
   regularSubPlayers?: AggregatedPlayerStats[];
@@ -548,21 +561,90 @@ const stripPlayerMatches = (
  * `/stats` and `/admin/stats` do not serialize large raw `player.matches[]`
  * arrays into initial SSR HTML.
  */
+export function computePlayoffsCompleteByDiv(
+  playoffSeries: PlayoffSeriesMatchup[],
+  divisions: { id: string }[],
+  opts?: {
+    scheduleMatches?: ScheduleRoundHint[] | null;
+    frozenAt?: string | null;
+  }
+): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (opts?.frozenAt) {
+    out["all"] = true;
+    for (const d of divisions) out[d.id] = true;
+    return out;
+  }
+
+  const sched = opts?.scheduleMatches ?? [];
+  for (const div of divisions) {
+    const finalsSeries = playoffSeries.find((ps) => {
+      if (ps.divisionId !== div.id) return false;
+      const pk =
+        parsePlayoffRoundKey(ps.roundLabel) ??
+        parsePlayoffRoundKey(ps.matchLabel);
+      return ps.roundOrder === 5 || pk === "finals" || pk === "grand_finals";
+    });
+
+    const divPlayoffSched = sched.filter(
+      (m) => m.stage === "playoffs" && (!m.division_id || m.division_id === div.id)
+    );
+    const finalsSched =
+      divPlayoffSched.find((m) => {
+        const pk = parsePlayoffRoundKey(m.round_label);
+        return pk === "finals" || pk === "grand_finals";
+      }) ??
+      [...divPlayoffSched].sort((a, b) => b.round_number - a.round_number)[0];
+
+    const bestOf =
+      finalsSched?.best_of && Number.isFinite(finalsSched.best_of) && finalsSched.best_of >= 1
+        ? finalsSched.best_of
+        : null;
+    const winsNeeded = bestOf ? Math.ceil(bestOf / 2) : 2;
+
+    out[div.id] = Boolean(
+      finalsSeries &&
+        finalsSeries.winnerTeamName &&
+        Math.max(finalsSeries.teamAWins, finalsSeries.teamBWins) >= winsNeeded
+    );
+  }
+
+  const participating = new Set<string>();
+  for (const ps of playoffSeries) {
+    if (ps.divisionId) participating.add(ps.divisionId);
+  }
+  for (const m of sched) {
+    if (m.stage === "playoffs" && m.division_id) participating.add(m.division_id);
+  }
+  const targetDivIds =
+    participating.size > 0
+      ? [...participating]
+      : divisions.map((d) => d.id);
+
+  out["all"] =
+    targetDivIds.length > 0 && targetDivIds.every((id) => Boolean(out[id]));
+
+  return out;
+}
+
 export function compactSheetSummaryForDashboard(
   sheetSummary: SheetSyncSummary,
   divisions: { id: string }[],
   weekOpts?: {
     manualWeekGroups?: StatsWeekGroup[] | null;
     scheduleMatches?: ScheduleRoundHint[] | null;
+    allSeries?: ScdlSeriesDetail[] | null;
   }
 ): CompactSheetDashboardData {
   const scopes = ["all", ...divisions.map((d) => d.id)];
+  const allSeries = weekOpts?.allSeries ?? [];
   const stageMatchCountsByDiv: Record<
     string,
     { regular: number; playoffs: number }
   > = {};
   const latestRegularRoundByDiv: Record<string, number | null> = {};
   const overviewByDiv: Record<string, DivisionOverviewStats> = {};
+  const recordsByDiv: Record<string, SeasonRecordsScopeResult> = {};
 
   for (const scope of scopes) {
     const scopedPlayers =
@@ -598,9 +680,24 @@ export function compactSheetSummaryForDashboard(
     };
     latestRegularRoundByDiv[scope] = maxRound > 0 ? maxRound : null;
     overviewByDiv[scope] = computeDivisionOverview(scopedPlayers);
+    recordsByDiv[scope] = computeSeasonRecords({
+      players: sheetSummary.players,
+      teams: sheetSummary.teams,
+      allSeries,
+      divisionId: scope,
+      stage: "all",
+    });
   }
 
   const hasPlayoffStats = (stageMatchCountsByDiv["all"]?.playoffs ?? 0) > 0;
+  const playoffsCompleteByDiv = computePlayoffsCompleteByDiv(
+    sheetSummary.playoffSeries ?? [],
+    divisions,
+    {
+      scheduleMatches: weekOpts?.scheduleMatches,
+      frozenAt: sheetSummary.frozenAt ?? null,
+    }
+  );
   const weeklySpotlightsByDiv =
     sheetSummary.frozenWeeklySpotlightsByDiv ??
     computeWeeklySpotlightsByDiv(sheetSummary.players, divisions, weekOpts);
@@ -615,7 +712,9 @@ export function compactSheetSummaryForDashboard(
     hasPlayoffStats,
     stageMatchCountsByDiv,
     latestRegularRoundByDiv,
+    playoffsCompleteByDiv,
     overviewByDiv,
+    recordsByDiv,
     weeklySpotlightsByDiv,
     frozenAt: sheetSummary.frozenAt ?? null,
     frozenRatingVersion: sheetSummary.frozenRatingVersion ?? null,
@@ -627,6 +726,8 @@ export function compactSheetSummaryForDashboard(
   if (hasPlayoffStats) {
     const overviewByDivRegular: Record<string, DivisionOverviewStats> = {};
     const overviewByDivPlayoffs: Record<string, DivisionOverviewStats> = {};
+    const recordsByDivRegular: Record<string, SeasonRecordsScopeResult> = {};
+    const recordsByDivPlayoffs: Record<string, SeasonRecordsScopeResult> = {};
     for (const scope of scopes) {
       const scopedPlayers =
         scope === "all"
@@ -638,9 +739,25 @@ export function compactSheetSummaryForDashboard(
       overviewByDivPlayoffs[scope] = computeDivisionOverview(
         filterPlayersByStage(scopedPlayers, "playoffs")
       );
+      recordsByDivRegular[scope] = computeSeasonRecords({
+        players: sheetSummary.players,
+        teams: sheetSummary.teams,
+        allSeries,
+        divisionId: scope,
+        stage: "regular",
+      });
+      recordsByDivPlayoffs[scope] = computeSeasonRecords({
+        players: sheetSummary.players,
+        teams: sheetSummary.teams,
+        allSeries,
+        divisionId: scope,
+        stage: "playoffs",
+      });
     }
     precomputed.overviewByDivRegular = overviewByDivRegular;
     precomputed.overviewByDivPlayoffs = overviewByDivPlayoffs;
+    precomputed.recordsByDivRegular = recordsByDivRegular;
+    precomputed.recordsByDivPlayoffs = recordsByDivPlayoffs;
     precomputed.regularPlayers = stripPlayerMatches(
       filterPlayersByStage(sheetSummary.players, "regular")
     );

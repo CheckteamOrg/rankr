@@ -6,6 +6,9 @@ import {
 } from "../formatters";
 import { sanitizeExternalUrl } from "../sanitizeUrl";
 import { ROLE_EXPORT_COLUMNS } from "../roleStatColumns";
+import { parsePlayoffRoundKey } from "../playoffRounds";
+import { computePlayoffsCompleteByDiv } from "../statsOverview";
+import type { PlayoffSeriesMatchup } from "../leagueStats";
 
 describe("formatters", () => {
   it("formats single-game KDA as Perfect when deaths === 0", () => {
@@ -65,5 +68,89 @@ describe("ROLE_EXPORT_COLUMNS", () => {
     for (const role of ["top", "jungle", "mid", "bot", "support"] as const) {
       expect(ROLE_EXPORT_COLUMNS[role]).toHaveLength(4);
     }
+  });
+});
+
+describe("playoff round parsing and completion", () => {
+  it("parses underscore-delimited playoff match labels", () => {
+    expect(parsePlayoffRoundKey("Finals_Checkmates_Ghoulblins")).toBe("finals");
+    expect(parsePlayoffRoundKey("Semifinals_Checkmates_Catboys")).toBe(
+      "semifinals"
+    );
+    expect(parsePlayoffRoundKey("QF1_TeamA_TeamB")).toBe("quarterfinals");
+    expect(parsePlayoffRoundKey("GF_TeamA_TeamB")).toBe("grand_finals");
+  });
+
+  it("detects per-division and all-division Bo5 playoff completion", () => {
+    const mkSeries = (
+      divisionId: string,
+      teamAWins: number,
+      teamBWins: number
+    ): PlayoffSeriesMatchup => ({
+      seriesKey: `Finals_${divisionId}`,
+      matchLabel: `Finals_${divisionId}`,
+      roundLabel: "Finals",
+      roundOrder: 5,
+      divisionId,
+      teamAId: "a",
+      teamAName: "Team A",
+      teamALogoUrl: null,
+      teamASeed: 1,
+      teamAWins,
+      teamBId: "b",
+      teamBName: "Team B",
+      teamBLogoUrl: null,
+      teamBSeed: 2,
+      teamBWins,
+      winnerTeamName: teamAWins > teamBWins ? "Team A" : null,
+      gamesCount: teamAWins + teamBWins,
+    });
+
+    const divs = [{ id: "baron" }, { id: "dragon" }];
+    const sched = [
+      {
+        division_id: "baron",
+        stage: "playoffs",
+        round_number: 2,
+        round_label: "Finals",
+        scheduled_at: null,
+        best_of: 5,
+      },
+      {
+        division_id: "dragon",
+        stage: "playoffs",
+        round_number: 2,
+        round_label: "Finals",
+        scheduled_at: null,
+        best_of: 5,
+      },
+    ];
+
+    // Baron finished 3-1, Dragon mid-series 1-0 -> Baron final, Dragon & All still in progress
+    const partial = computePlayoffsCompleteByDiv(
+      [mkSeries("baron", 3, 1), mkSeries("dragon", 1, 0)],
+      divs,
+      { scheduleMatches: sched }
+    );
+    expect(partial.baron).toBe(true);
+    expect(partial.dragon).toBe(false);
+    expect(partial.all).toBe(false);
+
+    // Both finished 3-1 and 3-0 -> all true
+    const done = computePlayoffsCompleteByDiv(
+      [mkSeries("baron", 3, 1), mkSeries("dragon", 3, 0)],
+      divs,
+      { scheduleMatches: sched }
+    );
+    expect(done.baron).toBe(true);
+    expect(done.dragon).toBe(true);
+    expect(done.all).toBe(true);
+
+    // Frozen season always marks all scopes complete
+    const frozen = computePlayoffsCompleteByDiv([], divs, {
+      frozenAt: "2026-12-15T00:00:00Z",
+    });
+    expect(frozen.all).toBe(true);
+    expect(frozen.baron).toBe(true);
   });
 });
