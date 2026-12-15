@@ -43,7 +43,10 @@ const StatsAdminControls = dynamic(
 );
 import { AllProSpotlightPanel } from "@/components/stats/AllProSpotlightPanel";
 import { StatsDivisionTab } from "@/components/stats/StatsDivisionTab";
-import { StatsPlayersTab } from "@/components/stats/StatsPlayersTab";
+import {
+  PLAYER_TABLE_COLUMNS,
+  StatsPlayersTab,
+} from "@/components/stats/StatsPlayersTab";
 import { StatsTeamsTab } from "@/components/stats/StatsTeamsTab";
 const StatsUnrosteredModal = dynamic(
   () =>
@@ -62,6 +65,7 @@ import {
   computeDivisionOverview,
   computePlayerLeaderboards,
   computeSortColors,
+  getPlayerSortValue,
   sortTeamsForStandings,
   type PlayerSortKey,
   type PrecomputedSheetDashboardMeta,
@@ -177,10 +181,10 @@ type SortKey = PlayerSortKey;
 const DEFAULT_SHAREABLE_CARD_KEYS: string[] = [
   "KDA",
   "Kill Participation",
-  "CS / Min",
-  "Vision / Min",
+  "Damage / Gold",
   "Gold Diff @15",
-  "Solo Kills",
+  "Post-15 GD / Min",
+  "Vision / Min",
 ];
 
 export function StatsDashboard({
@@ -957,6 +961,13 @@ export function StatsDashboard({
     topGoldDiff15,
     topSoloKills,
     topFirstBlood,
+    topDmgPerGold,
+    topPostLaneGd,
+    topObjDpm,
+    topTurretDpm,
+    topCcPerMin,
+    topMitPerDeath,
+    topAssistsPerMin,
   } = useMemo(
     () => computePlayerLeaderboards(leaderboardPlayers),
     [leaderboardPlayers]
@@ -973,8 +984,8 @@ export function StatsDashboard({
         : stageScoped.filter((p) => p.role === roleFilter);
 
     return [...roleFiltered].sort((a, b) => {
-      const av = (a[sortKey] as number | null) ?? -999999;
-      const bv = (b[sortKey] as number | null) ?? -999999;
+      const av = getPlayerSortValue(a, sortKey) ?? -999999;
+      const bv = getPlayerSortValue(b, sortKey) ?? -999999;
       return sortAsc ? av - bv : bv - av;
     });
   }, [filteredPlayers, stageBucket, roleFilter, sortKey, sortAsc]);
@@ -996,6 +1007,18 @@ export function StatsDashboard({
     () => computeSortColors(tablePlayers, sortKey),
     [tablePlayers, sortKey]
   );
+
+  function handleSelectRoleFilter(nextRole: LeagueRole | "all") {
+    setRoleFilter(nextRole);
+    if (
+      sortKey !== "leagueRating" &&
+      sortKey !== "games" &&
+      !PLAYER_TABLE_COLUMNS[nextRole].some((c) => c.key === sortKey)
+    ) {
+      setSortKey("leagueRating");
+      setSortAsc(false);
+    }
+  }
 
   function handleSort(nextKey: SortKey) {
     if (sortKey === nextKey) {
@@ -1681,52 +1704,29 @@ export function StatsDashboard({
           };
 
           const standardGridCards: LeaderboardCard[] = [
-            // Row 1 (per min): Gold/min, CS/min, Damage/min, Vision/min
+            // Row 1 (Universal & Macro): Kill Participation, Damage/Gold, Gold Diff @15, Post-15 GD/Min
             {
-              title: "Gold / Min",
+              title: "Kill Participation",
               icons: (
                 <>
-                  <Coins className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <TeamGroupIcon className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),
-              rows: topGpm,
-              fmt: (p) => Math.round(p.gpm).toString(),
+              rows: topKp,
+              fmt: (p) => `${p.kpPct.toFixed(1)}%`,
             },
             {
-              title: "CS / Min",
-              icons: (
-                <>
-                  <CreepScoreIcon className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
-                </>
-              ),
-              rows: topCs,
-              fmt: (p) => p.csPerMin.toFixed(1),
-            },
-            {
-              title: "Damage / Min",
+              title: "Damage / Gold",
               icons: (
                 <>
                   <Flame className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Coins className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),
-              rows: topDpm,
-              fmt: (p) => Math.round(p.dpm).toString(),
+              rows: topDmgPerGold,
+              fmt: (p) => (p.gpm > 0 ? (p.dpm / p.gpm).toFixed(2) : "—"),
             },
-            {
-              title: "Vision / Min",
-              icons: (
-                <>
-                  <Eye className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
-                </>
-              ),
-              rows: topVision,
-              fmt: (p) => p.visionPerMin.toFixed(2),
-            },
-            // Row 2: Gold Diff @15, First Blood %, Team Damage %, Kill Participation
             {
               title: "Gold Diff @15",
               icons: (
@@ -1742,11 +1742,118 @@ export function StatsDashboard({
               },
             },
             {
+              title: "Post-15 GD / Min",
+              icons: (
+                <>
+                  <Coins className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topPostLaneGd,
+              fmt: (p: AggregatedPlayerStats) => {
+                const val = Math.round(p.avgPostLaneGdPerMin ?? 0);
+                return val >= 0 ? `+${val}` : `${val}`;
+              },
+            },
+            // Row 2 (Carry & Laning): Damage/Min, CS/Min, Solo Kills, First Blood %
+            {
+              title: "Damage / Min",
+              icons: (
+                <>
+                  <Flame className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topDpm,
+              fmt: (p) => Math.round(p.dpm).toString(),
+            },
+            {
+              title: "CS / Min",
+              icons: (
+                <>
+                  <CreepScoreIcon className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topCs,
+              fmt: (p) => p.csPerMin.toFixed(1),
+            },
+            {
+              title: "Solo Kills",
+              icons: (
+                <>
+                  <User className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topSoloKills,
+              fmt: (p: AggregatedPlayerStats) => `${p.soloKills}`,
+            },
+            {
               title: "First Blood %",
               icons: <Droplet className="w-3.5 h-3.5 text-[#f0c020]" />,
               rows: topFirstBlood,
               fmt: (p: AggregatedPlayerStats) =>
                 `${(p.firstBloodPct ?? 0).toFixed(0)}%`,
+            },
+            // Row 3 (Map & Utility): Vision/Min, Objective DPM, Turret DPM, CC/Min
+            {
+              title: "Vision / Min",
+              icons: (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topVision,
+              fmt: (p) => p.visionPerMin.toFixed(2),
+            },
+            {
+              title: "Objective DPM",
+              icons: (
+                <>
+                  <Flame className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topObjDpm,
+              fmt: (p) => Math.round(p.objectiveDpm).toString(),
+            },
+            {
+              title: "Turret DPM",
+              icons: (
+                <>
+                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topTurretDpm,
+              fmt: (p) => Math.round(p.turretDpm).toString(),
+            },
+            {
+              title: "CC / Min",
+              icons: (
+                <>
+                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topCcPerMin,
+              fmt: (p) => p.ccPerMin.toFixed(2),
+            },
+          ];
+
+          const extraShareableCards: LeaderboardCard[] = [
+            {
+              title: "Gold / Min",
+              icons: (
+                <>
+                  <Coins className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
+                </>
+              ),
+              rows: topGpm,
+              fmt: (p) => Math.round(p.gpm).toString(),
             },
             {
               title: "Team Damage %",
@@ -1760,27 +1867,24 @@ export function StatsDashboard({
               fmt: (p) => `${p.damageSharePct.toFixed(1)}%`,
             },
             {
-              title: "Kill Participation",
+              title: "Assists / Min",
               icons: (
                 <>
-                  <TeamGroupIcon className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Shield className="w-3.5 h-3.5 text-[#f0c020]" />
+                  <Clock className="w-3.5 h-3.5 text-[#f0c020]" />
                 </>
               ),
-              rows: topKp,
-              fmt: (p) => `${p.kpPct.toFixed(1)}%`,
+              rows: topAssistsPerMin,
+              fmt: (p) =>
+                p.avgGameMinutes > 0
+                  ? (p.assistsPerGame / p.avgGameMinutes).toFixed(2)
+                  : "—",
             },
-            // Row 3: Solo Kills, Kills/Game, Deaths/Game, Assists/Game
             {
-              title: "Solo Kills",
-              icons: (
-                <>
-                  <User className="w-3.5 h-3.5 text-[#f0c020]" />
-                  <Sword className="w-3.5 h-3.5 text-[#f0c020]" />
-                </>
-              ),
-              rows: topSoloKills,
-              fmt: (p: AggregatedPlayerStats) => `${p.soloKills}`,
+              title: "Mitigated / Death",
+              icons: <Shield className="w-3.5 h-3.5 text-[#f0c020]" />,
+              rows: topMitPerDeath,
+              fmt: (p) => `${(p.mitigatedPerDeath / 1000).toFixed(1)}k`,
             },
             {
               title: "Kills / Game",
@@ -1805,6 +1909,7 @@ export function StatsDashboard({
           const allGridCards: LeaderboardCard[] = [
             kdaCard,
             ...standardGridCards,
+            ...extraShareableCards,
           ];
 
           const selectedShareableCards = shareableCardKeys
@@ -2546,7 +2651,7 @@ export function StatsDashboard({
             ddVersion={ddVersion}
             selectedDivisionTheme={selectedDivisionTheme}
             roleFilter={roleFilter}
-            onSelectRoleFilter={setRoleFilter}
+            onSelectRoleFilter={handleSelectRoleFilter}
             sortKey={sortKey}
             onSort={handleSort}
             tablePlayers={tablePlayers}

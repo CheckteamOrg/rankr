@@ -54,15 +54,56 @@ export interface CompactSheetDashboardData {
 
 export type PlayerSortKey =
   | "leagueRating"
-  | "avgGoldDiff15"
+  | "games"
   | "kda"
+  | "kpPct"
   | "dpm"
+  | "dmgPerGold"
   | "gpm"
   | "csPerMin"
-  | "kpPct"
   | "damageSharePct"
   | "visionPerMin"
-  | "games";
+  | "avgGoldDiff15"
+  | "avgPostLaneGdPerMin"
+  | "objectiveDpm"
+  | "turretDpm"
+  | "soloKills"
+  | "assistsPerMin"
+  | "ccPerMin"
+  | "mitigatedPerDeath"
+  | "firstBloodPct";
+
+export function getPlayerSortValue(
+  p: AggregatedPlayerStats,
+  sortKey: PlayerSortKey
+): number | null {
+  if (sortKey === "games") return p.games;
+  if (p.games <= 0) return null;
+  switch (sortKey) {
+    case "dmgPerGold":
+      return p.gpm > 0 ? p.dpm / p.gpm : null;
+    case "assistsPerMin":
+      return p.avgGameMinutes > 0 ? p.assistsPerGame / p.avgGameMinutes : null;
+    case "soloKills":
+      return p.hasSoloKillsData ? p.soloKills : null;
+    case "objectiveDpm":
+      return p.objectiveDpm > 0 ? p.objectiveDpm : null;
+    case "turretDpm":
+      return p.turretDpm > 0 ? p.turretDpm : null;
+    case "ccPerMin":
+      return p.ccPerMin > 0 ? p.ccPerMin : null;
+    case "mitigatedPerDeath":
+      return p.mitigatedPerDeath > 0 ? p.mitigatedPerDeath : null;
+    case "avgGoldDiff15":
+      return p.avgGoldDiff15 ?? null;
+    case "avgPostLaneGdPerMin":
+      return p.avgPostLaneGdPerMin ?? null;
+    case "firstBloodPct":
+      return p.firstBloodPct ?? null;
+    default:
+      return p[sortKey];
+  }
+}
 
 export function sortTeamsForStandings(
   teams: AggregatedTeamStats[],
@@ -417,6 +458,40 @@ export function computePlayerLeaderboards(
       .filter((p) => p.firstBloodPct !== null)
       .sort((a, b) => (b.firstBloodPct ?? 0) - (a.firstBloodPct ?? 0))
       .slice(0, 5),
+    topDmgPerGold: leaderboardPlayers
+      .filter((p) => p.gpm > 0)
+      .sort((a, b) => b.dpm / b.gpm - a.dpm / a.gpm)
+      .slice(0, 5),
+    topPostLaneGd: leaderboardPlayers
+      .filter((p) => p.avgPostLaneGdPerMin != null)
+      .sort(
+        (a, b) => (b.avgPostLaneGdPerMin ?? 0) - (a.avgPostLaneGdPerMin ?? 0)
+      )
+      .slice(0, 5),
+    topObjDpm: leaderboardPlayers
+      .filter((p) => p.objectiveDpm > 0)
+      .sort((a, b) => b.objectiveDpm - a.objectiveDpm)
+      .slice(0, 5),
+    topTurretDpm: leaderboardPlayers
+      .filter((p) => p.turretDpm > 0)
+      .sort((a, b) => b.turretDpm - a.turretDpm)
+      .slice(0, 5),
+    topCcPerMin: leaderboardPlayers
+      .filter((p) => p.ccPerMin > 0)
+      .sort((a, b) => b.ccPerMin - a.ccPerMin)
+      .slice(0, 5),
+    topMitPerDeath: leaderboardPlayers
+      .filter((p) => p.mitigatedPerDeath > 0)
+      .sort((a, b) => b.mitigatedPerDeath - a.mitigatedPerDeath)
+      .slice(0, 5),
+    topAssistsPerMin: leaderboardPlayers
+      .filter((p) => p.avgGameMinutes > 0)
+      .sort(
+        (a, b) =>
+          b.assistsPerGame / b.avgGameMinutes -
+          a.assistsPerGame / a.avgGameMinutes
+      )
+      .slice(0, 5),
   };
 }
 
@@ -429,7 +504,7 @@ export function computeSortColors(
     .filter((p) => p.games > 0)
     .map((p) => ({
       key: p.playerKey,
-      val: p[sortKey] as number | null | undefined,
+      val: getPlayerSortValue(p, sortKey),
     }))
     .filter(
       (x): x is { key: string; val: number } =>

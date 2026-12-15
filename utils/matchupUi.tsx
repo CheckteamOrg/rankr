@@ -186,6 +186,10 @@ export const STAT_NOTABLE_DELTA: Record<string, number> = {
   damageSharePct: 4,
   gpm: 30,
   assistsPerGame: 2.0,
+  dmgPerGold: 0.25,
+  avgPostLaneGdPerMin: 35,
+  objectiveDpm: 150,
+  assistsPerMin: 0.08,
 };
 
 export const TEAM_PROFILE_MIN_DELTA = {
@@ -294,6 +298,34 @@ export function renderStatIcons(
       );
     case "assistsPerGame":
       return <Shield className={cls} />;
+    case "dmgPerGold":
+      return (
+        <>
+          <Flame className={cls} />
+          <Coins className={cls} />
+        </>
+      );
+    case "avgPostLaneGdPerMin":
+      return (
+        <>
+          <Coins className={cls} />
+          <Diff className={cls} />
+        </>
+      );
+    case "objectiveDpm":
+      return (
+        <>
+          <Flame className={cls} />
+          <Shield className={cls} />
+        </>
+      );
+    case "assistsPerMin":
+      return (
+        <>
+          <Shield className={cls} />
+          <Clock className={cls} />
+        </>
+      );
     default:
       return null;
   }

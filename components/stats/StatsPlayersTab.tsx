@@ -5,9 +5,187 @@ import { Download, User } from "lucide-react";
 import { formatSigned } from "@/utils/formatters";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, LEAGUE_ROLES, type LeagueRole } from "@/utils/roles";
-import type { PlayerSortKey } from "@/utils/statsOverview";
+import {
+  getPlayerSortValue,
+  type PlayerSortKey,
+} from "@/utils/statsOverview";
 import type { AggregatedPlayerStats } from "@/utils/riotStatsAggregation";
 import type { DivisionTheme } from "@/types/database";
+
+export interface PlayerTableColDef {
+  key: PlayerSortKey;
+  label: string;
+  title: string;
+  format: (value: number) => string;
+}
+
+const COL: Record<
+  Exclude<PlayerSortKey, "leagueRating" | "games" | "damageSharePct">,
+  PlayerTableColDef
+> = {
+  kda: {
+    key: "kda",
+    label: "KDA",
+    title: "Kill / Death / Assist Ratio",
+    format: (v) => v.toFixed(2),
+  },
+  kpPct: {
+    key: "kpPct",
+    label: "KP%",
+    title: "Kill Participation %",
+    format: (v) => `${v.toFixed(0)}%`,
+  },
+  dpm: {
+    key: "dpm",
+    label: "DPM",
+    title: "Damage to Champions / Min",
+    format: (v) => Math.round(v).toString(),
+  },
+  dmgPerGold: {
+    key: "dmgPerGold",
+    label: "DMG/G",
+    title: "Damage Dealt to Champions per Gold Earned",
+    format: (v) => v.toFixed(2),
+  },
+  gpm: {
+    key: "gpm",
+    label: "GPM",
+    title: "Gold Earned / Min",
+    format: (v) => Math.round(v).toString(),
+  },
+  csPerMin: {
+    key: "csPerMin",
+    label: "CS/M",
+    title: "Creep Score / Min",
+    format: (v) => v.toFixed(1),
+  },
+  visionPerMin: {
+    key: "visionPerMin",
+    label: "VS/M",
+    title: "Vision Score / Min",
+    format: (v) => v.toFixed(2),
+  },
+  avgGoldDiff15: {
+    key: "avgGoldDiff15",
+    label: "GD@15",
+    title: "Average Gold Diff at 15 Minutes vs Lane Opponent",
+    format: (v) => formatSigned(v, { round: true }),
+  },
+  avgPostLaneGdPerMin: {
+    key: "avgPostLaneGdPerMin",
+    label: "P15 GD/m",
+    title: "Team-adjusted Post-15 Gold Diff / Min vs Lane Opponent",
+    format: (v) => formatSigned(v, { round: true }),
+  },
+  objectiveDpm: {
+    key: "objectiveDpm",
+    label: "OBJ DPM",
+    title: "Objective Damage / Min",
+    format: (v) => Math.round(v).toString(),
+  },
+  turretDpm: {
+    key: "turretDpm",
+    label: "TUR DPM",
+    title: "Turret Damage / Min",
+    format: (v) => Math.round(v).toString(),
+  },
+  soloKills: {
+    key: "soloKills",
+    label: "SOLO K",
+    title: "Total Solo Kills",
+    format: (v) => Math.round(v).toString(),
+  },
+  assistsPerMin: {
+    key: "assistsPerMin",
+    label: "AST/M",
+    title: "Assists / Min",
+    format: (v) => v.toFixed(2),
+  },
+  ccPerMin: {
+    key: "ccPerMin",
+    label: "CC/M",
+    title: "Crowd Control Score / Min",
+    format: (v) => v.toFixed(2),
+  },
+  mitigatedPerDeath: {
+    key: "mitigatedPerDeath",
+    label: "MIT/D",
+    title: "Damage Self-Mitigated per Death",
+    format: (v) => `${(v / 1000).toFixed(1)}k`,
+  },
+  firstBloodPct: {
+    key: "firstBloodPct",
+    label: "FB%",
+    title: "First Blood Participation %",
+    format: (v) => `${v.toFixed(0)}%`,
+  },
+};
+
+export const PLAYER_TABLE_COLUMNS: Record<
+  "all" | LeagueRole,
+  PlayerTableColDef[]
+> = {
+  all: [
+    COL.kda,
+    COL.kpPct,
+    COL.dpm,
+    COL.dmgPerGold,
+    COL.csPerMin,
+    COL.visionPerMin,
+    COL.avgGoldDiff15,
+    COL.avgPostLaneGdPerMin,
+  ],
+  top: [
+    COL.kda,
+    COL.kpPct,
+    COL.avgGoldDiff15,
+    COL.avgPostLaneGdPerMin,
+    COL.dmgPerGold,
+    COL.csPerMin,
+    COL.turretDpm,
+    COL.soloKills,
+  ],
+  jungle: [
+    COL.kda,
+    COL.kpPct,
+    COL.objectiveDpm,
+    COL.visionPerMin,
+    COL.avgGoldDiff15,
+    COL.avgPostLaneGdPerMin,
+    COL.csPerMin,
+    COL.assistsPerMin,
+  ],
+  mid: [
+    COL.kda,
+    COL.kpPct,
+    COL.dpm,
+    COL.dmgPerGold,
+    COL.csPerMin,
+    COL.avgGoldDiff15,
+    COL.avgPostLaneGdPerMin,
+    COL.soloKills,
+  ],
+  bot: [
+    COL.kda,
+    COL.kpPct,
+    COL.dpm,
+    COL.dmgPerGold,
+    COL.csPerMin,
+    COL.gpm,
+    COL.avgGoldDiff15,
+    COL.avgPostLaneGdPerMin,
+  ],
+  support: [
+    COL.kda,
+    COL.kpPct,
+    COL.visionPerMin,
+    COL.assistsPerMin,
+    COL.ccPerMin,
+    COL.mitigatedPerDeath,
+    COL.firstBloodPct,
+    COL.dmgPerGold,
+  ],
+};
 
 interface StatsPlayersTabProps {
   ddVersion: string;
@@ -161,78 +339,18 @@ export function StatsPlayersTab({
               >
                 Rating
               </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "kda" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("kda")}
-                title="Kill / Death / Assist Ratio"
-              >
-                KDA
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "dpm" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("dpm")}
-                title="Damage to Champions / Min"
-              >
-                DPM
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "gpm" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("gpm")}
-                title="Gold Earned / Min"
-              >
-                GPM
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "csPerMin" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("csPerMin")}
-                title="Creep Score / Min"
-              >
-                CS/m
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "kpPct" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("kpPct")}
-                title="Kill Participation %"
-              >
-                KP%
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "damageSharePct" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("damageSharePct")}
-                title="Team Damage Share %"
-              >
-                DMG%
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "visionPerMin" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("visionPerMin")}
-                title="Vision Score / Min"
-              >
-                VS/m
-              </th>
-              <th
-                className={`px-2 py-2 text-right cursor-pointer hover:text-white ${
-                  sortKey === "avgGoldDiff15" ? "text-[#f0c020]" : ""
-                }`}
-                onClick={() => onSort("avgGoldDiff15")}
-                title="Average Gold Diff at 15 Minutes vs Lane Opponent"
-              >
-                GD@15
-              </th>
+              {PLAYER_TABLE_COLUMNS[roleFilter].map((col) => (
+                <th
+                  key={col.key}
+                  className={`px-2 py-2 text-right whitespace-nowrap cursor-pointer hover:text-white ${
+                    sortKey === col.key ? "text-[#f0c020]" : ""
+                  }`}
+                  onClick={() => onSort(col.key)}
+                  title={col.title}
+                >
+                  {col.label}
+                </th>
+              ))}
               <th className="px-3 py-2" title="Most Played Champions">
                 Top Champs
               </th>
@@ -312,88 +430,21 @@ export function StatsPlayersTab({
                     >
                       {p.games > 0 ? p.leagueRating.toFixed(1) : "\u2014"}
                     </td>
-                    <td
-                      style={sortCellStyle("kda")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "kda" ? "font-bold" : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0 ? p.kda.toFixed(2) : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("dpm")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "dpm" ? "font-bold" : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0 ? Math.round(p.dpm) : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("gpm")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "gpm" ? "font-bold" : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0 ? Math.round(p.gpm) : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("csPerMin")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "csPerMin" ? "font-bold" : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0 ? p.csPerMin.toFixed(1) : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("kpPct")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "kpPct" ? "font-bold" : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0 ? `${p.kpPct.toFixed(0)}%` : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("damageSharePct")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "damageSharePct"
-                          ? "font-bold"
-                          : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0
-                        ? `${p.damageSharePct.toFixed(0)}%`
-                        : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("visionPerMin")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "visionPerMin"
-                          ? "font-bold"
-                          : "text-[#e8e5d8]"
-                      } ${p.games <= 0 ? "text-[#a6a89e]" : ""}`}
-                    >
-                      {p.games > 0 ? p.visionPerMin.toFixed(2) : "\u2014"}
-                    </td>
-                    <td
-                      style={sortCellStyle("avgGoldDiff15")}
-                      className={`px-2 py-2 text-right tabular-nums ${
-                        sortKey === "avgGoldDiff15"
-                          ? "font-bold"
-                          : "text-[#e8e5d8]"
-                      } ${
-                        p.avgGoldDiff15 === null ||
-                        p.avgGoldDiff15 === undefined ||
-                        p.games <= 0
-                          ? "text-[#a6a89e]"
-                          : ""
-                      }`}
-                    >
-                      {p.games > 0 &&
-                      p.avgGoldDiff15 !== null &&
-                      p.avgGoldDiff15 !== undefined
-                        ? formatSigned(p.avgGoldDiff15, { round: true })
-                        : "\u2014"}
-                    </td>
+                    {PLAYER_TABLE_COLUMNS[roleFilter].map((col) => {
+                      const val = getPlayerSortValue(p, col.key);
+                      const hasVal = val !== null && Number.isFinite(val);
+                      return (
+                        <td
+                          key={col.key}
+                          style={sortCellStyle(col.key)}
+                          className={`px-2 py-2 text-right tabular-nums whitespace-nowrap ${
+                            sortKey === col.key ? "font-bold" : "text-[#e8e5d8]"
+                          } ${!hasVal ? "text-[#a6a89e]" : ""}`}
+                        >
+                          {hasVal ? col.format(val) : "\u2014"}
+                        </td>
+                      );
+                    })}
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1">
                         {p.topChampions.slice(0, 3).map((c) => (
