@@ -1552,11 +1552,11 @@ export function StatsDashboard({
           ) : null;
 
           return (
-            <div className="w-full flex flex-col lg:flex-row lg:items-stretch gap-2.5 lg:gap-3">
+            <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-2.5 lg:gap-3 items-stretch">
               {showStageControls && (
                 <div
                   data-testid="competition-stage-bar"
-                  className="xp-panel w-full lg:w-[360px] lg:shrink-0 lg:h-[76px] px-3 py-2 flex flex-col justify-center gap-1.5"
+                  className="xp-panel w-full lg:h-[76px] px-3 py-2 flex flex-col justify-center gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2 shrink-0 min-h-[14px]">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] leading-none">
@@ -1643,7 +1643,7 @@ export function StatsDashboard({
                 <div
                   role="status"
                   data-testid="stats-notice-banner"
-                  className="w-full lg:flex-1 lg:h-[76px] rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 lg:px-4 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5 overflow-hidden"
+                  className="w-full lg:col-span-2 lg:h-[76px] rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 lg:px-4 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5 overflow-hidden"
                 >
                   <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
                   <span className="leading-[1.32] line-clamp-4">
