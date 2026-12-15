@@ -868,13 +868,20 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         durationMs: 9500,
         backdrop: <FiveChampionMosaicBackdrop champions={starterChamps} />,
         content: (
-          <div className="space-y-5 w-full max-w-2xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-2 text-base sm:text-xl font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-              <SuperlativeIcon
-                iconKey={team.superlative.iconKey}
-                className="w-5 h-5"
-              />
-              <span>{team.superlative.title}</span>
+          <div className="space-y-4 w-full max-w-2xl mx-auto">
+            <div className="space-y-1">
+              <div className="inline-flex items-center justify-center gap-2 text-base sm:text-xl font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+                <SuperlativeIcon
+                  iconKey={team.superlative.iconKey}
+                  className="w-5 h-5"
+                />
+                <span>{team.superlative.title}</span>
+              </div>
+              {team.superlative.proof && (
+                <div className="text-xs sm:text-sm font-semibold text-[#d5e3d9] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                  {team.superlative.proof}
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
               {teamChips.map((chip, i) => (
