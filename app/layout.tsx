@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, PT_Serif } from "next/font/google";
 import { headers } from "next/headers";
 import Link from "next/link";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+});
+
+const ptSerif = PT_Serif({
+  subsets: ["latin"],
+  weight: ["700"],
+  variable: "--font-pt-serif",
+  display: "block",
 });
 import "./globals.css";
 import { Suspense } from "react";
@@ -88,7 +95,7 @@ export default async function RootLayout({
   const hdrs = await headers();
   if (hdrs.get("x-rankr-overlay") === "1") {
     return (
-      <html lang="en" className={`${inter.variable} rankr-overlay-mode`}>
+      <html lang="en" className={`${inter.variable} ${ptSerif.variable} rankr-overlay-mode`}>
         <head>
           <link
             rel="preconnect"
@@ -118,7 +125,7 @@ export default async function RootLayout({
   const buildTimeIso = process.env.NEXT_PUBLIC_BUILD_TIME;
 
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${inter.variable} ${ptSerif.variable}`}>
       <head>
         <link
           rel="preconnect"
@@ -128,13 +135,6 @@ export default async function RootLayout({
         <link
           rel="preconnect"
           href="https://cdn.discordapp.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/PTSerif-Bold.ttf"
-          as="font"
-          type="font/ttf"
           crossOrigin="anonymous"
         />
       </head>

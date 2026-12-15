@@ -689,7 +689,10 @@ export function TeamRunbackCard({
         </div>
       </RunbackCardScaleFrame>
 
-      <div className="w-full flex items-center justify-center">
+      <div
+        style={{ animationDelay: `${arriveDelayMs + 220}ms` }}
+        className="runback-hub-enter w-full flex items-center justify-center"
+      >
         <button
           type="button"
           onClick={() => void handleDownloadPng()}

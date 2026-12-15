@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Award,
   Clock,
@@ -967,6 +967,14 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
   }, [onComplete]);
 
   const currentBeat = beats[beatIndex];
+  const prevBeatIndexRef = useRef(0);
+
+  useEffect(() => {
+    if (beatIndex !== prevBeatIndexRef.current) {
+      prevBeatIndexRef.current = beatIndex;
+      playBeatTickSfx();
+    }
+  }, [beatIndex]);
 
   // Auto-advance timer
   useEffect(() => {
@@ -1010,7 +1018,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
     if (beatIndex + 1 >= beats.length) {
       onComplete();
     } else {
-      playBeatTickSfx();
       setBeatIndex((i) => i + 1);
     }
   }

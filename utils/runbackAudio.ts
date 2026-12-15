@@ -17,6 +17,7 @@ let themeFetchAttempted = false;
 let isMusicDesired = false;
 let isMusicPlaying = false;
 let unlockListenerAttached = false;
+let stopFadeTimer: number | null = null;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -47,9 +48,30 @@ export function setRunbackMuted(muted: boolean): void {
     } catch {}
   }
   if (muted) {
-    stopRunbackMusic(320);
-  } else if (isMusicDesired) {
-    void startRunbackMusic();
+    fadeOutAndStopNodes(320);
+  } else {
+    if (stopFadeTimer !== null && typeof window !== "undefined") {
+      window.clearTimeout(stopFadeTimer);
+      stopFadeTimer = null;
+    }
+    if (isMusicDesired) {
+      if (isMusicPlaying && audioCtx && musicGain) {
+        if (audioCtx.state === "suspended") {
+          void audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        try {
+          musicGain.gain.cancelScheduledValues(now);
+          musicGain.gain.setValueAtTime(
+            Math.max(0.0001, musicGain.gain.value),
+            now
+          );
+          musicGain.gain.linearRampToValueAtTime(MUSIC_TARGET_GAIN, now + 0.45);
+        } catch {}
+      } else {
+        void startRunbackMusic();
+      }
+    }
   }
 }
 
@@ -154,6 +176,10 @@ function attachFirstInteractionUnlock() {
 
 export async function startRunbackMusic(): Promise<void> {
   isMusicDesired = true;
+  if (stopFadeTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(stopFadeTimer);
+    stopFadeTimer = null;
+  }
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
   if (!ctx) return;
@@ -198,8 +224,11 @@ export async function startRunbackMusic(): Promise<void> {
   }
 }
 
-export function stopRunbackMusic(fadeMs = 800): void {
-  isMusicDesired = false;
+function fadeOutAndStopNodes(fadeMs = 800): void {
+  if (stopFadeTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(stopFadeTimer);
+    stopFadeTimer = null;
+  }
   if (!audioCtx || !musicGain || !isMusicPlaying) {
     stopActiveMusicNodes();
     return;
@@ -214,8 +243,9 @@ export function stopRunbackMusic(fadeMs = 800): void {
     gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
   } catch {}
   if (typeof window !== "undefined") {
-    window.setTimeout(() => {
-      if (!isMusicDesired) {
+    stopFadeTimer = window.setTimeout(() => {
+      stopFadeTimer = null;
+      if (!isMusicDesired || getRunbackMuted()) {
         stopActiveMusicNodes();
         try {
           gain.disconnect();
@@ -228,13 +258,22 @@ export function stopRunbackMusic(fadeMs = 800): void {
   }
 }
 
+export function stopRunbackMusic(fadeMs = 800): void {
+  isMusicDesired = false;
+  fadeOutAndStopNodes(fadeMs);
+}
+
 // Palette C: Warm Analog (mellow sine voices, warm 0.84x pitch shift)
 const WARM_BASE = 0.84;
 
 export function playBeatTickSfx(): void {
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
-  if (!ctx || ctx.state !== "running") return;
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    void ctx.resume();
+  }
+  if (ctx.state !== "running") return;
   const now = ctx.currentTime;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -253,7 +292,11 @@ export function playBeatTickSfx(): void {
 export function playCardArriveSfx(): void {
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
-  if (!ctx || ctx.state !== "running") return;
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    void ctx.resume();
+  }
+  if (ctx.state !== "running") return;
   const now = ctx.currentTime;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -272,7 +315,11 @@ export function playCardArriveSfx(): void {
 export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
-  if (!ctx || ctx.state !== "running") return;
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    void ctx.resume();
+  }
+  if (ctx.state !== "running") return;
   const now = ctx.currentTime;
 
   // Soft muted pluck

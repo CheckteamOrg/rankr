@@ -71,7 +71,7 @@ function RunbackStackedHeader({
             Rankr
           </span>
         </div>
-        <span className="wow-heading text-base sm:text-lg font-bold tracking-[0.36em] pl-[0.36em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+        <span className="runback-serif text-base sm:text-lg font-bold tracking-[0.36em] pl-[0.36em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
           RUNBACK
         </span>
       </div>
@@ -87,7 +87,7 @@ function RunbackStackedHeader({
           )}
           <span>{leagueName}</span>
         </h1>
-        <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+        <div className="min-h-[20px] text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
           {seasonDivisionLine}
         </div>
       </div>
@@ -193,20 +193,37 @@ export function RankrRunbackGallery({
   const [exitingFlashback, setExitingFlashback] = useState(false);
   const [animateHubMount, setAnimateHubMount] = useState(true);
   const [muted, setMuted] = useState(false);
+  const revealTimersRef = useRef<number[]>([]);
+  const hasDualRevealRef = useRef(false);
+
+  const clearRevealTimers = useCallback(() => {
+    for (const id of revealTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    revealTimersRef.current = [];
+  }, []);
 
   useEffect(() => {
     setMuted(getRunbackMuted());
     return () => {
+      clearRevealTimers();
       stopRunbackMusic(300);
     };
-  }, []);
+  }, [clearRevealTimers]);
+
+  useEffect(() => {
+    if (phase === "flashback" || phase === "reveal") {
+      void startRunbackMusic();
+    }
+  }, [phase]);
 
   function handleToggleMute() {
-    setMuted((prev) => {
-      const next = !prev;
-      setRunbackMuted(next);
-      return next;
-    });
+    const next = !muted;
+    setMuted(next);
+    setRunbackMuted(next);
+    if (!next && (phase === "flashback" || phase === "reveal")) {
+      void startRunbackMusic();
+    }
   }
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -335,6 +352,10 @@ export function RankrRunbackGallery({
         null
       : null;
 
+  hasDualRevealRef.current = Boolean(
+    selection?.type === "player" && selectedQualifiedPlayer && selectedTeam
+  );
+
   const teamRosterCards = useMemo(() => {
     if (selection?.type !== "team" || !selectedTeam) return [];
     return data.bundle.allPlayers
@@ -347,6 +368,7 @@ export function RankrRunbackGallery({
   }, [selection, selectedTeam, data.bundle.allPlayers]);
 
   function selectPlayerInline(playerKey: string) {
+    clearRevealTimers();
     setSearchOpen(false);
     setRosterExpanded(false);
     setAnimateHubMount(false);
@@ -365,6 +387,7 @@ export function RankrRunbackGallery({
   }
 
   function selectTeamInline(teamId: string) {
+    clearRevealTimers();
     setSearchOpen(false);
     setRosterExpanded(false);
     setAnimateHubMount(false);
@@ -383,6 +406,7 @@ export function RankrRunbackGallery({
   }
 
   function returnToSearch() {
+    clearRevealTimers();
     setSelection(null);
     setPhase("search");
     setExitingFlashback(false);
@@ -397,6 +421,7 @@ export function RankrRunbackGallery({
   }
 
   function replayFlashback() {
+    clearRevealTimers();
     setExitingFlashback(false);
     setFlashbackRunId((n) => n + 1);
     setPhase("flashback");
@@ -404,13 +429,21 @@ export function RankrRunbackGallery({
   }
 
   const handleFlashbackComplete = useCallback(() => {
+    clearRevealTimers();
     setExitingFlashback(true);
-    window.setTimeout(() => {
+    const t1 = window.setTimeout(() => {
       setExitingFlashback(false);
       setPhase("reveal");
       playCardArriveSfx();
+      if (hasDualRevealRef.current) {
+        const t2 = window.setTimeout(() => {
+          playCardArriveSfx();
+        }, 500);
+        revealTimersRef.current.push(t2);
+      }
     }, 560);
-  }, []);
+    revealTimersRef.current.push(t1);
+  }, [clearRevealTimers]);
 
   // Determine active division subtitle for the unified stacked header
   const activeDivisionName =
@@ -504,48 +537,66 @@ export function RankrRunbackGallery({
               onComplete={handleFlashbackComplete}
             />
           ) : null
-        ) : phase === "reveal" && selection ? (
-          <div className="runback-cards-enter relative z-10 px-4 sm:px-8 py-6 sm:py-8 space-y-7">
-            {/* Inline Action Bar inside Spotlight Frame */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={returnToSearch}
-                className="xp-btn text-xs"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>Search Another</span>
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  aria-label={muted ? "Unmute Runback audio" : "Mute Runback audio"}
-                  title={muted ? "Unmute audio" : "Mute audio"}
-                  className="xp-btn text-xs px-2"
-                >
-                  {muted ? (
-                    <VolumeX className="w-3.5 h-3.5 text-[#a6a89e]" />
-                  ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-[#f0c020]" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={replayFlashback}
-                  className="xp-btn text-xs"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Replay Flashback</span>
-                </button>
-              </div>
+        ) : (
+          <div className="relative z-10 min-h-[440px] px-4 sm:px-8 py-6 sm:py-8 space-y-7">
+            {/* Fixed-height top action bar slot (prevents header shift between Search & Reveal) */}
+            <div className="h-[32px] flex flex-nowrap items-center justify-between gap-2">
+              {phase === "reveal" && selection ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={returnToSearch}
+                    className="xp-btn text-xs px-2 sm:px-3 whitespace-nowrap"
+                  >
+                    <Search className="w-3.5 h-3.5 shrink-0" />
+                    <span>Search Another</span>
+                  </button>
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleToggleMute}
+                      aria-label={
+                        muted ? "Unmute Runback audio" : "Mute Runback audio"
+                      }
+                      title={muted ? "Unmute audio" : "Mute audio"}
+                      className="xp-btn text-xs px-2"
+                    >
+                      {muted ? (
+                        <VolumeX className="w-3.5 h-3.5 text-[#a6a89e]" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5 text-[#f0c020]" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={replayFlashback}
+                      className="xp-btn text-xs px-2 sm:px-3 whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Replay Flashback</span>
+                    </button>
+                  </div>
+                </>
+              ) : null}
             </div>
-            {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
-            <RunbackStackedHeader
-              leagueName={data.leagueName}
-              leagueLogoUrl={data.leagueLogoUrl}
-              seasonDivisionLine={seasonDivisionLine}
-            />
+
+            {/* Unified Stacked Header — stationary across Search & Reveal */}
+            <div
+              className={
+                phase === "search" && animateHubMount
+                  ? "runback-hub-enter"
+                  : undefined
+              }
+            >
+              <RunbackStackedHeader
+                leagueName={data.leagueName}
+                leagueLogoUrl={data.leagueLogoUrl}
+                seasonDivisionLine={seasonDivisionLine}
+              />
+            </div>
+
+            {phase === "reveal" && selection ? (
+              <div className="runback-cards-enter space-y-7">
 
             {/* PLAYER INLINE REVEAL */}
             {selection.type === "player" && selectedPlayer && (
@@ -595,7 +646,10 @@ export function RankrRunbackGallery({
 
                     {selectedTeam && (
                       <div className="w-full flex flex-col items-center gap-7">
-                        <div className="flex flex-col items-center gap-1 text-center">
+                        <div
+                          style={{ animationDelay: "500ms" }}
+                          className="runback-hub-enter flex flex-col items-center gap-1 text-center"
+                        >
                           <Link
                             href={teamStatsHref(
                               selectedTeam.teamId,
@@ -623,7 +677,7 @@ export function RankrRunbackGallery({
                           divisionThemes={data.divisionThemes}
                           ddVersion={data.ddVersion}
                           floatDelayMs={650}
-                          arriveDelayMs={180}
+                          arriveDelayMs={500}
                         />
                       </div>
                     )}
@@ -809,29 +863,19 @@ export function RankrRunbackGallery({
                 )}
               </div>
             )}
-          </div>
-        ) : (
-          /* SEARCH HUB PHASE */
-          <div className="relative z-10 min-h-[420px] py-16 px-4 sm:px-8 flex flex-col items-center justify-center text-center">
-            <div className="w-full max-w-3xl space-y-6">
-              {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
-              <div
-                className={animateHubMount ? "runback-hub-enter" : undefined}
-              >
-                <RunbackStackedHeader
-                  leagueName={data.leagueName}
-                  leagueLogoUrl={data.leagueLogoUrl}
-                  seasonDivisionLine={seasonDivisionLine}
-                />
               </div>
-
-              <div
-                ref={searchBoxRef}
-                style={animateHubMount ? { animationDelay: "180ms" } : undefined}
-                className={`${
-                  animateHubMount ? "runback-hub-enter" : ""
-                } relative w-full max-w-xl mx-auto`}
-              >
+            ) : (
+              /* SEARCH HUB PHASE */
+              <div className="pt-2 pb-12 w-full max-w-3xl mx-auto text-center">
+                <div
+                  ref={searchBoxRef}
+                  style={
+                    animateHubMount ? { animationDelay: "180ms" } : undefined
+                  }
+                  className={`${
+                    animateHubMount ? "runback-hub-enter" : ""
+                  } relative w-full max-w-xl mx-auto`}
+                >
                 <div className="relative flex items-center">
                   <Search className="w-5 h-5 text-[#a6a89e] absolute left-4 pointer-events-none" />
                   <input
@@ -968,8 +1012,9 @@ export function RankrRunbackGallery({
                     )}
                   </div>
                 )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>
