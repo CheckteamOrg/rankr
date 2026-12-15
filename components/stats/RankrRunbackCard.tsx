@@ -654,8 +654,20 @@ export function RankrRunbackCard({
       : card.bestRoleStage === "playoffs"
       ? "Playoffs"
       : card.bestRoleStage === "regular"
-      ? "Regular Season"
-      : card.scopeLabel;
+      ? "Season"
+      : card.scope === "regular_and_playoffs"
+      ? "Season + Playoffs"
+      : "Season";
+  const playerRibbonParts: string[] = [card.divisionName];
+  if (card.teamPlacementLine) {
+    playerRibbonParts.push(card.teamPlacementLine);
+  }
+  playerRibbonParts.push(
+    showRoleRank
+      ? `#${displayRoleRank} ${roleMeta.label} (${displayRoleStageLabel})`
+      : roleMeta.label
+  );
+  const playerRibbonText = playerRibbonParts.join(" \u2022 ");
 
   const playerNameLen = card.displayName.trim().length;
   const playerNameSizeClass =
@@ -859,7 +871,7 @@ export function RankrRunbackCard({
 
                     {/* 1. Classic TCG Nameplate */}
                     <div
-                      className="relative z-10 px-3 py-1.5 min-h-[45px] flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
+                      className="relative z-10 px-3 py-1.5 h-[46px] flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
                       style={{
                         background:
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
@@ -867,14 +879,22 @@ export function RankrRunbackCard({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {card.teamLogoUrl ? (
-                          <span className="w-7 h-7 inline-flex items-center justify-center shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+                          <span className="relative w-7 h-7 inline-flex items-center justify-center shrink-0">
+                            <span
+                              aria-hidden="true"
+                              className="absolute -inset-1 rounded-full pointer-events-none"
+                              style={{
+                                background:
+                                  "radial-gradient(circle, rgba(0,0,0,0.45) 0%, transparent 72%)",
+                              }}
+                            />
                             <img
                               src={card.teamLogoUrl}
                               alt={card.teamName}
                               crossOrigin="anonymous"
                               loading="eager"
                               decoding="sync"
-                              className="w-full h-full object-contain"
+                              className="relative z-10 w-full h-full object-contain"
                             />
                           </span>
                         ) : (
@@ -1028,10 +1048,14 @@ export function RankrRunbackCard({
                       </div>
 
                       <ScrollRibbon edition={card.edition}>
-                        <span className="text-[10px] font-bold tracking-wide text-white truncate tabular-nums">
-                          {showRoleRank
-                            ? `${card.divisionName} \u2022 #${displayRoleRank} ${roleMeta.label} (${displayRoleStageLabel})`
-                            : `${card.divisionName} \u2022 ${roleMeta.label}`}
+                        <span
+                          className={`${
+                            playerRibbonText.length > 52
+                              ? "text-[9px]"
+                              : "text-[10px]"
+                          } font-bold tracking-wide text-white truncate tabular-nums`}
+                        >
+                          {playerRibbonText}
                         </span>
                       </ScrollRibbon>
                     </div>

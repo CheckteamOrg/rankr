@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import {
+  getSuperlativeColor,
   SuperlativeIcon,
   usePreloadCardAssets,
 } from "@/components/stats/RankrRunbackCard";
@@ -29,7 +30,9 @@ import { playBeatTickSfx } from "@/utils/runbackAudio";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import type {
   PlayerRunbackCardData,
+  RunbackRecordCalloutDetail,
   TeamRunbackCardData,
+  TeamRunbackSignatureGame,
   TeamRunbackStarter,
 } from "@/utils/runbackEngine";
 
@@ -46,6 +49,7 @@ interface PlayerFlashbackProps {
 interface TeamFlashbackProps {
   mode: "team";
   team: TeamRunbackCardData;
+  rosterPlayers?: PlayerRunbackCardData[];
   exiting?: boolean;
   muted?: boolean;
   onToggleMute?: () => void;
@@ -306,6 +310,124 @@ function getStatIcon(label: string) {
   return <Award className={cls} />;
 }
 
+const CANONICAL_ROLE_ORDER: Record<string, number> = {
+  top: 0,
+  jungle: 1,
+  mid: 2,
+  bot: 3,
+  support: 4,
+};
+
+function buildTeamHighlightsBeat(params: {
+  id: string;
+  teamName: string;
+  teamLogoUrl?: string | null;
+  sigGame: TeamRunbackSignatureGame | null;
+  recordDetail: RunbackRecordCalloutDetail | null;
+  fallbackChamps: string[];
+  durationMs?: number;
+}): FlashbackBeat | null {
+  const {
+    id,
+    teamName,
+    teamLogoUrl,
+    sigGame,
+    recordDetail,
+    fallbackChamps,
+    durationMs = 9000,
+  } = params;
+  if (!sigGame && !recordDetail) return null;
+
+  const isDuplicateRecord = Boolean(
+    sigGame &&
+      recordDetail &&
+      sigGame.seriesKey === recordDetail.seriesKey &&
+      (sigGame.tag === "Bloodiest Brawl" ||
+        sigGame.tag === "Speedrun Victory" ||
+        sigGame.tag === "Thrilling Victory")
+  );
+  const showSecondaryRecord = Boolean(recordDetail && !isDuplicateRecord);
+  const primarySigTag =
+    isDuplicateRecord && recordDetail ? recordDetail.title : sigGame?.tag;
+  const gameChamps =
+    sigGame?.champions && sigGame.champions.length > 0
+      ? sigGame.champions
+      : fallbackChamps;
+
+  return {
+    id,
+    durationMs,
+    backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
+    content: (
+      <div className="space-y-4 max-w-xl mx-auto">
+        <div className="inline-flex items-center justify-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
+          {teamLogoUrl ? (
+            <img
+              src={teamLogoUrl}
+              alt={teamName}
+              className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+            />
+          ) : (
+            <Trophy className="w-5 h-5" />
+          )}
+          <span>
+            {teamName}{" "}
+            {sigGame && showSecondaryRecord
+              ? "Team Highlights"
+              : "Team Highlight"}
+          </span>
+        </div>
+        {sigGame && (
+          <>
+            <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
+              <span>{sigGame.roundLabel} vs.</span>
+              {sigGame.opponentTeamLogoUrl && (
+                <img
+                  src={sigGame.opponentTeamLogoUrl}
+                  alt={sigGame.opponentTeam}
+                  className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
+                />
+              )}
+              <span>{sigGame.opponentTeam}</span>
+            </div>
+            <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
+              {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
+              <span className="text-[#f0c020]">{primarySigTag}</span>
+            </div>
+          </>
+        )}
+        {showSecondaryRecord && recordDetail && (
+          <div className="pt-2">
+            <div className="rounded-xl border border-[#f0c020]/35 bg-[#0b1711]/82 px-5 py-3 max-w-md mx-auto space-y-1 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+              <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#f0c020]">
+                {recordDetail.kind === "bloodiest" ? (
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                ) : recordDetail.kind === "fastest" ? (
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{recordDetail.title}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base font-bold text-[#e8e5d8]">
+                <span>{recordDetail.metricText} vs.</span>
+                {recordDetail.opponentTeamLogoUrl && (
+                  <img
+                    src={recordDetail.opponentTeamLogoUrl}
+                    alt={recordDetail.opponentTeam}
+                    className="w-5 h-5 object-contain shrink-0"
+                  />
+                )}
+                <span className="text-white">{recordDetail.opponentTeam}</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    ),
+  };
+}
+
 export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
   const { onComplete } = props;
   const [beatIndex, setBeatIndex] = useState(0);
@@ -384,8 +506,10 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           : player.bestRoleStage === "playoffs"
           ? "Playoffs"
           : player.bestRoleStage === "regular"
-          ? "Regular Season"
-          : player.scopeLabel;
+          ? "Season"
+          : player.scope === "regular_and_playoffs"
+          ? "Season + Playoffs"
+          : "Season";
       const isChampion = player.edition === "champion";
       const isRunnerUp = player.edition === "runner_up";
 
@@ -630,100 +754,20 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       }
 
       // Beat 4: Team Highlights (Signature Game + Distinct Division Record)
-      const sigGame = team?.signatureGame ?? null;
-      const recordDetail = player.flashback?.recordCalloutDetail ?? null;
-      const isDuplicateRecord = Boolean(
-        sigGame &&
-          recordDetail &&
-          sigGame.seriesKey === recordDetail.seriesKey &&
-          (sigGame.tag === "Bloodiest Brawl" ||
-            sigGame.tag === "Speedrun Victory" ||
-            sigGame.tag === "Thrilling Victory")
-      );
-      const showSecondaryRecord = Boolean(recordDetail && !isDuplicateRecord);
-      const primarySigTag =
-        isDuplicateRecord && recordDetail ? recordDetail.title : sigGame?.tag;
-      if (sigGame || recordDetail) {
-        const gameChamps =
-          sigGame?.champions && sigGame.champions.length > 0
-            ? sigGame.champions
-            : team
-            ? getStarterMosaicChamps(team.starters)
-            : [];
-        out.push({
-          id: "team_moment",
-          durationMs: 8500,
-          backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
-          content: (
-            <div className="space-y-4 max-w-xl mx-auto">
-              <div className="inline-flex items-center justify-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
-                {player.teamLogoUrl ? (
-                  <img
-                    src={player.teamLogoUrl}
-                    alt={player.teamName}
-                    className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
-                  />
-                ) : (
-                  <Trophy className="w-5 h-5" />
-                )}
-                <span>
-                  {player.teamName}{" "}
-                  {sigGame && showSecondaryRecord
-                    ? "Team Highlights"
-                    : "Team Highlight"}
-                </span>
-              </div>
-              {sigGame && (
-                <>
-                  <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
-                    <span>{sigGame.roundLabel} vs.</span>
-                    {sigGame.opponentTeamLogoUrl && (
-                      <img
-                        src={sigGame.opponentTeamLogoUrl}
-                        alt={sigGame.opponentTeam}
-                        className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
-                      />
-                    )}
-                    <span>{sigGame.opponentTeam}</span>
-                  </div>
-                  <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
-                    {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
-                    <span className="text-[#f0c020]">{primarySigTag}</span>
-                  </div>
-                </>
-              )}
-              {showSecondaryRecord && recordDetail && (
-                <div className="pt-2">
-                  <div className="rounded-xl border border-[#f0c020]/35 bg-[#0b1711]/82 px-5 py-3 max-w-md mx-auto space-y-1 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
-                    <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#f0c020]">
-                      {recordDetail.kind === "bloodiest" ? (
-                        <Flame className="w-3.5 h-3.5 shrink-0" />
-                      ) : recordDetail.kind === "fastest" ? (
-                        <Zap className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>{recordDetail.title}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base font-bold text-[#e8e5d8]">
-                      <span>{recordDetail.metricText} vs.</span>
-                      {recordDetail.opponentTeamLogoUrl && (
-                        <img
-                          src={recordDetail.opponentTeamLogoUrl}
-                          alt={recordDetail.opponentTeam}
-                          className="w-5 h-5 object-contain shrink-0"
-                        />
-                      )}
-                      <span className="text-white">
-                        {recordDetail.opponentTeam}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          ),
-        });
+      const playerTeamBeat = buildTeamHighlightsBeat({
+        id: "team_moment",
+        teamName: player.teamName,
+        teamLogoUrl: player.teamLogoUrl ?? team?.logoUrl ?? null,
+        sigGame: team?.signatureGame ?? null,
+        recordDetail:
+          player.flashback?.recordCalloutDetail ??
+          team?.flashback?.recordCalloutDetail ??
+          null,
+        fallbackChamps: team ? getStarterMosaicChamps(team.starters) : [],
+        durationMs: 9000,
+      });
+      if (playerTeamBeat) {
+        out.push(playerTeamBeat);
       }
 
       // Final Beat: Reveal Cue
@@ -851,91 +895,138 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         ),
       });
 
-      // Beat 3: Team Highlights (Signature Moment + Distinct Division Record)
-      const sigGame = team.signatureGame;
-      const recordDetail = team.flashback?.recordCalloutDetail ?? null;
-      const isDuplicateRecord = Boolean(
-        sigGame &&
-          recordDetail &&
-          sigGame.seriesKey === recordDetail.seriesKey &&
-          (sigGame.tag === "Bloodiest Brawl" ||
-            sigGame.tag === "Speedrun Victory" ||
-            sigGame.tag === "Thrilling Victory")
-      );
-      const showSecondaryRecord = Boolean(recordDetail && !isDuplicateRecord);
-      const primarySigTag =
-        isDuplicateRecord && recordDetail ? recordDetail.title : sigGame?.tag;
-      if (sigGame || recordDetail) {
-        const gameChamps =
-          sigGame?.champions && sigGame.champions.length > 0
-            ? sigGame.champions
-            : starterChamps;
+      // Beat 3: Roster Spotlight (Starting 5 with primary superlative or best fallback stat)
+      if (team.starters.length > 0) {
+        const playerByKey = new Map(
+          (props.rosterPlayers ?? []).map((p) => [p.playerKey, p])
+        );
+        const orderedStarters = [...team.starters]
+          .sort(
+            (a, b) =>
+              (CANONICAL_ROLE_ORDER[a.role.toLowerCase()] ?? 9) -
+              (CANONICAL_ROLE_ORDER[b.role.toLowerCase()] ?? 9)
+          )
+          .slice(0, 5);
+
         out.push({
-          id: "team_sig",
-          durationMs: 9000,
-          backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
+          id: "team_roster",
+          durationMs: 10000,
+          backdrop: <FiveChampionMosaicBackdrop champions={starterChamps} />,
           content: (
-            <div className="space-y-4 max-w-xl mx-auto">
-              <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
-                <Trophy className="w-3.5 h-3.5" />
-                <span>
-                  {team.teamName}{" "}
-                  {sigGame && showSecondaryRecord
-                    ? "Team Highlights"
-                    : "Team Highlight"}
-                </span>
+            <div className="space-y-4 w-full max-w-xl mx-auto">
+              <div className="inline-flex items-center justify-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
+                {team.logoUrl ? (
+                  <img
+                    src={team.logoUrl}
+                    alt={team.teamName}
+                    className="w-7 h-7 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+                  />
+                ) : (
+                  <Users className="w-5 h-5" />
+                )}
+                <span>{team.teamName} Roster</span>
               </div>
-              {sigGame && (
-                <>
-                  <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white flex flex-wrap items-center justify-center gap-2.5 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]">
-                    <span>{sigGame.roundLabel} vs.</span>
-                    {sigGame.opponentTeamLogoUrl && (
-                      <img
-                        src={sigGame.opponentTeamLogoUrl}
-                        alt={sigGame.opponentTeam}
-                        className="w-8 h-8 sm:w-9 sm:h-9 object-contain shrink-0"
+              <div className="space-y-2">
+                {orderedStarters.map((st, i) => {
+                  const rm = getRoleMeta(st.role as LeagueRole);
+                  const p = playerByKey.get(st.playerKey);
+                  const hasCuratedSuperlative = Boolean(
+                    p &&
+                      p.qualified &&
+                      p.superlative.id !== "consistency_is_key"
+                  );
+
+                  let badgeTitle: string;
+                  let badgeSub: string | null = null;
+                  let badgeColor = "#f0c020";
+                  let badgeIcon: React.ReactNode;
+
+                  if (hasCuratedSuperlative && p) {
+                    badgeTitle = p.superlative.title;
+                    badgeSub = p.superlative.proof;
+                    badgeColor = getSuperlativeColor(p.superlative);
+                    badgeIcon = (
+                      <SuperlativeIcon
+                        iconKey={p.superlative.iconKey}
+                        className="w-3.5 h-3.5 shrink-0"
                       />
-                    )}
-                    <span>{sigGame.opponentTeam}</span>
-                  </div>
-                  <div className="text-base sm:text-xl font-bold text-[#e8e5d8] tabular-nums">
-                    {sigGame.scoreline} ({sigGame.durationText}) {"\u2022"}{" "}
-                    <span className="text-[#f0c020]">{primarySigTag}</span>
-                  </div>
-                </>
-              )}
-              {showSecondaryRecord && recordDetail && (
-                <div className="pt-2">
-                  <div className="rounded-xl border border-[#f0c020]/35 bg-[#0b1711]/82 px-5 py-3 max-w-md mx-auto space-y-1 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
-                    <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.16em] text-[#f0c020]">
-                      {recordDetail.kind === "bloodiest" ? (
-                        <Flame className="w-3.5 h-3.5 shrink-0" />
-                      ) : recordDetail.kind === "fastest" ? (
-                        <Zap className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>{recordDetail.title}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-base font-bold text-[#e8e5d8]">
-                      <span>{recordDetail.metricText} vs.</span>
-                      {recordDetail.opponentTeamLogoUrl && (
+                    );
+                  } else if (p) {
+                    badgeTitle = `${p.moneyballStat.label}: ${p.moneyballStat.value}`;
+                    const kdaVal = p.coreStats[0]?.value;
+                    const sigName = p.signatureChampion?.name;
+                    const parts: string[] = [];
+                    if (
+                      kdaVal &&
+                      !p.moneyballStat.label.toLowerCase().includes("kda")
+                    ) {
+                      parts.push(`${kdaVal} KDA`);
+                    }
+                    if (sigName) {
+                      parts.push(sigName);
+                    }
+                    badgeSub =
+                      parts.length > 0
+                        ? parts.join(" \u2022 ")
+                        : p.moneyballStat.deltaText || null;
+                    badgeIcon = getStatIcon(p.moneyballStat.label);
+                  } else {
+                    badgeTitle = st.signatureChampionName ?? rm.label;
+                    badgeSub = st.signatureChampionName ? rm.label : null;
+                    badgeIcon = <Award className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />;
+                  }
+
+                  return (
+                    <div
+                      key={st.playerKey}
+                      style={{ animationDelay: `${i * 130}ms` }}
+                      className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/84 px-3.5 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 text-left shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 shrink-0">
                         <img
-                          src={recordDetail.opponentTeamLogoUrl}
-                          alt={recordDetail.opponentTeam}
+                          src={rm.icon}
+                          alt={rm.label}
                           className="w-5 h-5 object-contain shrink-0"
                         />
-                      )}
-                      <span className="text-white">
-                        {recordDetail.opponentTeam}
-                      </span>
+                        <span className="wow-heading text-sm sm:text-base font-extrabold text-white truncate">
+                          {st.displayName}
+                        </span>
+                      </div>
+                      <div className="sm:text-right min-w-0">
+                        <div
+                          style={{ color: badgeColor }}
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold leading-tight"
+                        >
+                          {badgeIcon}
+                          <span className="truncate">{badgeTitle}</span>
+                        </div>
+                        {badgeSub && (
+                          <div className="text-[11px] sm:text-xs text-[#d5e3d9] leading-snug truncate">
+                            {badgeSub}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </div>
           ),
         });
+      }
+
+      // Beat 4: Team Highlights (Signature Moment + Distinct Division Record)
+      const teamHighlightsBeat = buildTeamHighlightsBeat({
+        id: "team_sig",
+        teamName: team.teamName,
+        teamLogoUrl: team.logoUrl,
+        sigGame: team.signatureGame,
+        recordDetail: team.flashback?.recordCalloutDetail ?? null,
+        fallbackChamps: starterChamps,
+        durationMs: 9000,
+      });
+      if (teamHighlightsBeat) {
+        out.push(teamHighlightsBeat);
       }
 
       // Final Beat: Reveal Cue

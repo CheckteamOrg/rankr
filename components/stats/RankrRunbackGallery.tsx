@@ -356,6 +356,11 @@ export function RankrRunbackGallery({
     selection?.type === "player" && selectedQualifiedPlayer && selectedTeam
   );
 
+  const selectedTeamAllPlayers = useMemo(() => {
+    if (selection?.type !== "team" || !selectedTeam) return [];
+    return searchablePlayers.filter((p) => p.teamId === selectedTeam.teamId);
+  }, [selection, selectedTeam, searchablePlayers]);
+
   const teamRosterCards = useMemo(() => {
     if (selection?.type !== "team" || !selectedTeam) return [];
     return data.bundle.allPlayers
@@ -531,6 +536,7 @@ export function RankrRunbackGallery({
               key={`fb-t-${selectedTeam.teamId}-${flashbackRunId}`}
               mode="team"
               team={selectedTeam}
+              rosterPlayers={selectedTeamAllPlayers}
               exiting={exitingFlashback}
               muted={muted}
               onToggleMute={handleToggleMute}

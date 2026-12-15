@@ -82,6 +82,7 @@ export interface PlayerRunbackCardData {
   teamId: string | null;
   teamName: string;
   teamLogoUrl: string | null;
+  teamPlacementLine?: string | null;
   divisionId: string;
   divisionName: string;
   divisionLogoUrl?: string | null;
@@ -3337,18 +3338,29 @@ export function buildSeasonRunback(
         );
       });
 
-    const teamFlashbackById = new Map(
-      teamCards.map((tc) => [tc.teamId, tc.flashback])
-    );
+    const teamById = new Map(teamCards.map((tc) => [tc.teamId, tc]));
+    const attachTeamMeta = (pc: PlayerRunbackCardData) => {
+      if (!pc.teamId) return;
+      const tc = teamById.get(pc.teamId);
+      if (!tc) return;
+      pc.flashback = tc.flashback;
+      const showTeamPlacement =
+        tc.scope === "regular_and_playoffs" ||
+        tc.edition === "champion" ||
+        tc.edition === "runner_up" ||
+        (tc.seed !== null &&
+          (tc.divisionTeamCount
+            ? tc.seed <= Math.ceil(tc.divisionTeamCount / 2)
+            : true));
+      pc.teamPlacementLine = showTeamPlacement
+        ? tc.placementLine ?? tc.finalPlacementLabel
+        : null;
+    };
     for (const pc of playerCards) {
-      if (pc.teamId && teamFlashbackById.has(pc.teamId)) {
-        pc.flashback = teamFlashbackById.get(pc.teamId);
-      }
+      attachTeamMeta(pc);
     }
     for (const pc of ineligibleCards) {
-      if (pc.teamId && teamFlashbackById.has(pc.teamId)) {
-        pc.flashback = teamFlashbackById.get(pc.teamId);
-      }
+      attachTeamMeta(pc);
     }
 
     divisionBundles.push({

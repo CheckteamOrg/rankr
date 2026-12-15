@@ -426,7 +426,7 @@ export function TeamRunbackCard({
 
                     {/* 1. Classic TCG Nameplate */}
                     <div
-                      className="relative z-10 px-3 py-1.5 min-h-[45px] flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
+                      className="relative z-10 px-3 py-1.5 h-[46px] flex items-center justify-between gap-2 border-b border-[#0a1710] shrink-0"
                       style={{
                         background:
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
@@ -434,14 +434,22 @@ export function TeamRunbackCard({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {card.logoUrl ? (
-                          <span className="w-7 h-7 inline-flex items-center justify-center shrink-0 drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
+                          <span className="relative w-7 h-7 inline-flex items-center justify-center shrink-0">
+                            <span
+                              aria-hidden="true"
+                              className="absolute -inset-1 rounded-full pointer-events-none"
+                              style={{
+                                background:
+                                  "radial-gradient(circle, rgba(0,0,0,0.45) 0%, transparent 72%)",
+                              }}
+                            />
                             <img
                               src={card.logoUrl}
                               alt={card.teamName}
                               crossOrigin="anonymous"
                               loading="eager"
                               decoding="sync"
-                              className="w-full h-full object-contain"
+                              className="relative z-10 w-full h-full object-contain"
                             />
                           </span>
                         ) : (

@@ -312,7 +312,8 @@ export function playCardArriveSfx(): void {
   osc.stop(now + 0.38);
 }
 
-export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
+export function playCardFlipSfx(_edition: RunbackEdition = "standard"): void {
+  void _edition;
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
   if (!ctx) return;
@@ -336,13 +337,8 @@ export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
   snap.start(now);
   snap.stop(now + 0.15);
 
-  // Mellow warm bell overtone
-  const notes =
-    edition === "champion"
-      ? [587.33, 739.99, 880.0, 1174.66]
-      : edition === "runner_up"
-      ? [523.25, 659.25, 783.99]
-      : [523.25, 659.25];
+  // Mellow warm bell overtone (champion chord applied globally)
+  const notes = [587.33, 739.99, 880.0, 1174.66];
 
   notes.forEach((freq, idx) => {
     const osc = ctx.createOscillator();
@@ -351,10 +347,7 @@ export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq * WARM_BASE, start);
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(
-      edition === "champion" ? 0.075 : 0.055,
-      start + 0.03
-    );
+    g.gain.linearRampToValueAtTime(0.075, start + 0.03);
     g.gain.exponentialRampToValueAtTime(0.0001, start + 0.62);
     osc.connect(g);
     g.connect(ctx.destination);
