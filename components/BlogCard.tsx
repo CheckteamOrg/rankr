@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { getLeaguePrefix } from "@/components/ContentCard";
+import { UserAvatar } from "@/components/UserAvatar";
 
 type MaybeArray<T> = T | T[] | null | undefined;
 
@@ -96,19 +97,15 @@ export function BlogCard({
         {newBadge}
         <div className="flex items-center gap-3 min-w-0 lg:contents">
           <div className="w-36 sm:w-40 lg:w-full shrink-0 flex items-center gap-2 px-2 py-1.5 rounded bg-black/25 border border-white/10 min-w-0">
-            {profile?.avatar_url ? (
-              <img
-                src={profile.avatar_url}
-                alt={authorDisplay}
-                width={32}
-                height={32}
-                className="w-8 h-8 rounded-md object-cover border border-white/30 shrink-0"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-md bg-[#2563eb] text-white text-sm font-bold inline-flex items-center justify-center shrink-0">
-                {authorDisplay.slice(0, 1).toUpperCase()}
-              </span>
-            )}
+            <UserAvatar
+              src={profile?.avatar_url}
+              alt={authorDisplay}
+              sizeClass="w-8 h-8"
+              iconClass="w-4 h-4"
+              width={32}
+              height={32}
+              loading="lazy"
+            />
             <span className="text-sm font-bold text-[#f0c020] truncate">
               {authorDisplay}
             </span>
@@ -215,20 +212,15 @@ export function BlogCard({
 
       <div className="flex items-stretch gap-3 min-w-0">
         <div className="w-20 sm:w-24 shrink-0 flex flex-col items-center justify-center text-center gap-1.5 p-2 rounded bg-black/25 border border-white/10">
-          {profile?.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt={authorDisplay}
-              width={48}
-              height={48}
-              loading="lazy"
-              className="w-12 h-12 rounded-md object-cover border border-white/30 shrink-0"
-            />
-          ) : (
-            <span className="w-12 h-12 rounded-md bg-[#2563eb] text-white text-lg font-bold inline-flex items-center justify-center shrink-0">
-              {authorDisplay.slice(0, 1).toUpperCase()}
-            </span>
-          )}
+          <UserAvatar
+            src={profile?.avatar_url}
+            alt={authorDisplay}
+            sizeClass="w-12 h-12"
+            iconClass="w-6 h-6"
+            width={48}
+            height={48}
+            loading="lazy"
+          />
           <span className="text-xs font-bold text-[#f0c020] truncate w-full text-center">
             {authorDisplay}
           </span>

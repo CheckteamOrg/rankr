@@ -8,6 +8,7 @@ import { createClient } from "@/utils/supabase/client";
 import { cleanupBlogMedia } from "@/utils/blogMedia";
 import { unwrap } from "@/utils/formatters";
 import { RetroWindow } from "@/components/RetroWindow";
+import { UserAvatar } from "@/components/UserAvatar";
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import {
   PrivateDraftBanner,
@@ -244,10 +245,13 @@ export function BlogView({
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs text-[#a6a89e]">
               {profile?.avatar_url && (
-                <img
+                <UserAvatar
                   src={profile.avatar_url}
                   alt={authorDisplay}
-                  className="w-6 h-6 rounded-full border border-[#c89b3c]/50 object-cover"
+                  sizeClass="w-6 h-6"
+                  roundedClass="rounded-full"
+                  borderClass="border border-[#c89b3c]/50"
+                  iconClass="w-3.5 h-3.5"
                 />
               )}
               <span>

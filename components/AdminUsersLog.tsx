@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import type { AllowedDiscordUser, Profile } from "@/types/database";
 import { ArrowLeft, Ban, Check, Search, X } from "lucide-react";
+import { UserAvatar } from "@/components/UserAvatar";
 
 interface Props {
   currentUserId: string;
@@ -320,13 +321,14 @@ export function AdminUsersLog({
                 className="xp-inset px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  {p.avatar_url && (
-                    <img
-                      src={p.avatar_url}
-                      alt={p.username}
-                      className="w-7 h-7 rounded-xs object-cover shrink-0"
-                    />
-                  )}
+                  <UserAvatar
+                    src={p.avatar_url}
+                    alt={p.username}
+                    sizeClass="w-7 h-7"
+                    roundedClass="rounded-xs"
+                    borderClass=""
+                    iconClass="w-4 h-4"
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold text-[#f0ede0] truncate">

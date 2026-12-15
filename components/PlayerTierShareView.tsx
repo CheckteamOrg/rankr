@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { exportElementToPng } from "@/utils/exportImage";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   Check,
   Copy,
@@ -878,14 +879,14 @@ export function PlayerTierShareView({
                   title={`View all published rankings by ${profile.username}`}
                   className="flex items-center gap-2.5 bg-black/45 hover:bg-black/65 px-3.5 py-2 rounded-lg border border-white/20 hover:border-[#f0c020]/70 transition-colors shrink-0"
                 >
-                  {profile.avatar_url && (
-                    <img
-                      src={profile.avatar_url}
-                      alt={profile.username}
-                      crossOrigin="anonymous"
-                      className="w-9 h-9 rounded-md object-cover border border-white/50"
-                    />
-                  )}
+                  <UserAvatar
+                    src={profile.avatar_url}
+                    alt={profile.username}
+                    sizeClass="w-9 h-9"
+                    borderClass="border border-white/50"
+                    iconClass="w-5 h-5"
+                    crossOrigin="anonymous"
+                  />
                   <div className="text-base font-extrabold text-white tracking-wide">
                     {profile.username}
                   </div>

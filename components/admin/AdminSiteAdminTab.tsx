@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   Check,
   FileText,
@@ -122,13 +123,14 @@ export function AdminSiteAdminTab({
                 className="xp-inset p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                  {p.avatar_url && (
-                    <img
-                      src={p.avatar_url}
-                      alt={p.username}
-                      className="w-6 h-6 rounded-xs object-cover shrink-0"
-                    />
-                  )}
+                  <UserAvatar
+                    src={p.avatar_url}
+                    alt={p.username}
+                    sizeClass="w-6 h-6"
+                    roundedClass="rounded-xs"
+                    borderClass=""
+                    iconClass="w-3.5 h-3.5"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-bold text-[#f0ede0] truncate">

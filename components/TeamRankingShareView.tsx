@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { exportElementToPng } from "@/utils/exportImage";
+import { UserAvatar } from "@/components/UserAvatar";
 import {
   Check,
   Copy,
@@ -624,16 +625,14 @@ export function TeamRankingShareView({
                   isNarrowCard ? "px-3 py-1.5" : "px-4 py-2"
                 } rounded-lg border border-white/20 hover:border-[#f0c020]/70 transition-colors shrink-0`}
               >
-                {profile.avatar_url && (
-                  <img
-                    src={profile.avatar_url}
-                    alt={profile.username}
-                    crossOrigin="anonymous"
-                    className={`${
-                      isNarrowCard ? "w-8 h-8" : "w-10 h-10"
-                    } rounded-md object-cover border border-white/50`}
-                  />
-                )}
+                <UserAvatar
+                  src={profile.avatar_url}
+                  alt={profile.username}
+                  sizeClass={isNarrowCard ? "w-8 h-8" : "w-10 h-10"}
+                  borderClass="border border-white/50"
+                  iconClass={isNarrowCard ? "w-4 h-4" : "w-5 h-5"}
+                  crossOrigin="anonymous"
+                />
                 <div
                   className={`${
                     isNarrowCard ? "text-base" : "text-lg"

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Award, User } from "lucide-react";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
+import { UserAvatar } from "@/components/UserAvatar";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { getLeaguePrefix, unwrap, type MaybeArray } from "@/utils/formatters";
@@ -182,21 +183,15 @@ export function ContentCard({
         {/* Mobile/Tablet top row / Desktop Col 1 + Col 2 */}
         <div className="flex items-center gap-3 min-w-0 lg:contents">
           <div className="w-36 sm:w-40 lg:w-full shrink-0 flex items-center gap-2 px-2 py-1.5 rounded bg-black/25 border border-white/10 min-w-0">
-            {profile?.avatar_url ? (
-              <img
-                src={profile.avatar_url}
-                alt={profile.username}
-                width={32}
-                height={32}
-                loading="lazy"
-                decoding="async"
-                className="w-8 h-8 rounded-md object-cover border border-white/30 shrink-0"
-              />
-            ) : (
-              <span className="w-8 h-8 rounded-md bg-[#5865f2] text-white text-sm font-bold inline-flex items-center justify-center shrink-0">
-                {(profile?.username ?? "?").slice(0, 1).toUpperCase()}
-              </span>
-            )}
+            <UserAvatar
+              src={profile?.avatar_url}
+              alt={profile?.username ?? "Author"}
+              sizeClass="w-8 h-8"
+              iconClass="w-4 h-4"
+              width={32}
+              height={32}
+              loading="lazy"
+            />
             <span className="text-sm sm:text-[15px] font-bold text-[#f0c020] truncate">
               {profile?.username ?? "Unknown"}
             </span>
@@ -417,19 +412,15 @@ export function ContentCard({
 
       <div className="flex items-stretch gap-3 min-w-0">
         <div className="w-20 sm:w-24 shrink-0 flex flex-col items-center justify-center text-center gap-1.5 p-2 rounded bg-black/25 border border-white/10">
-          {profile?.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt={profile.username}
-              width={48}
-              height={48}
-              className="w-12 h-12 rounded-md object-cover border border-white/30 shrink-0"
-            />
-          ) : (
-            <span className="w-12 h-12 rounded-md bg-[#5865f2] text-white text-lg font-bold inline-flex items-center justify-center shrink-0">
-              {(profile?.username ?? "?").slice(0, 1).toUpperCase()}
-            </span>
-          )}
+          <UserAvatar
+            src={profile?.avatar_url}
+            alt={profile?.username ?? "Author"}
+            sizeClass="w-12 h-12"
+            iconClass="w-6 h-6"
+            width={48}
+            height={48}
+            loading="lazy"
+          />
           <span className="w-full text-xs font-bold text-[#f0c020] truncate">
             {profile?.username ?? "Unknown"}
           </span>
