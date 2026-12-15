@@ -926,7 +926,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           durationMs: 10000,
           backdrop: <FiveChampionMosaicBackdrop champions={starterChamps} />,
           content: (
-            <div className="space-y-4 w-full max-w-xl mx-auto">
+            <div className="space-y-3 w-full max-w-xl mx-auto">
               <div className="inline-flex items-center justify-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
                 {team.logoUrl ? (
                   <img
@@ -939,7 +939,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 )}
                 <span>{team.teamName} Roster</span>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {orderedStarters.map((st, i) => {
                   const rm = getRoleMeta(st.role as LeagueRole);
                   const p = playerByKey.get(st.playerKey);
@@ -991,7 +991,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                     <div
                       key={st.playerKey}
                       style={{ animationDelay: `${i * 130}ms` }}
-                      className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/84 px-3.5 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 text-left shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
+                      className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/84 px-3.5 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 text-left shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
                     >
                       <div className="flex items-center gap-2 min-w-0 shrink-0">
                         <img
@@ -1165,7 +1165,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       onClick={handleAdvance}
       className={`${
         props.exiting ? "runback-flashback-exit" : "runback-flashback-enter"
-      } relative min-h-[460px] sm:min-h-[520px] px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
+      } relative min-h-[460px] sm:h-[520px] sm:min-h-0 px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
     >
       {/* Dynamic Backdrop (Single / Duo / 5-Champ Mosaic) */}
       {currentBeat.backdrop}
@@ -1257,7 +1257,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       </div>
 
       {/* Centered Disappearing Beat Stage */}
-      <div className="relative z-10 flex-1 flex items-center justify-center py-8 sm:py-10 text-center">
+      <div className="relative z-10 flex-1 flex items-center justify-center py-6 sm:py-7 text-center">
         <div
           key={`${currentBeat.id}-${beatIndex}`}
           style={
