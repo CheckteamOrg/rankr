@@ -701,8 +701,7 @@ export function StatsAdminControls({
                       </div>
 
                       {/* 4. Temporary Manual Overrides (Google Sheet seasons) */}
-                      {(activeOverrides.length > 0 ||
-                        bouncedBackOverrides.length > 0) && (
+                      {activeOverrides.length > 0 && (
                         <div className="p-2 rounded border bg-[#2a2210]/60 border-[#c89b3c]/40 text-[11px] text-[#f0c020] space-y-1">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-bold">
