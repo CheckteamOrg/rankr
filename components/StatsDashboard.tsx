@@ -10,6 +10,7 @@ import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import {
   Award,
   BarChart3,
+  Calendar,
   ChevronDown,
   Clock,
   Coins,
@@ -904,8 +905,8 @@ export function StatsDashboard({
       setNoticeDraft(saved ?? "");
       setNoticeSuccess(
         saved
-          ? "Published live message to Stats Dashboard."
-          : "Cleared Stats Dashboard message."
+          ? "Published live notice to Stats Dashboard."
+          : "Cleared Stats Dashboard notice."
       );
     } catch (err) {
       setNoticeError(
@@ -1482,15 +1483,14 @@ export function StatsDashboard({
         />
       )}
 
-      {/* Stats Notice Broadcast (pinned below section tabs so it never shifts across Players / Teams / General) */}
-      {statsNotice && (
+      {!sheetData && statsNotice && (
         <div
           role="status"
           data-testid="stats-notice-banner"
-          className="w-full sm:w-fit sm:max-w-[85%] mx-auto rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5"
+          className="w-full lg:h-[76px] rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 lg:px-4 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5 overflow-hidden"
         >
           <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
-          <span className="leading-snug">{statsNotice}</span>
+          <span className="leading-[1.32] line-clamp-4">{statsNotice}</span>
         </div>
       )}
 
@@ -1505,7 +1505,7 @@ export function StatsDashboard({
           const showStageControls =
             seasonStructure === "regular_playoffs" ||
             (activeSection === "players" && stagedSubCount > 0);
-          if (!showStageControls) return null;
+          if (!showStageControls && !statsNotice) return null;
 
           const isGeneralTab = activeSection === "division";
           const activeStageForUi = isGeneralTab
@@ -1531,7 +1531,7 @@ export function StatsDashboard({
                   ? "No substitute players recorded in this stage"
                   : "Include unrostered substitute players in leaderboards and player table (separated by role)"
               }
-              className={`xp-seg-item border rounded-[5px] min-w-[96px] ${
+              className={`xp-seg-item border rounded-[5px] sm:w-[98px] sm:justify-center ${
                 subsActive
                   ? "xp-seg-active"
                   : "bg-[#0d110f] border-white/15 text-[#a6a89e] hover:text-[#f0ede0]"
@@ -1550,7 +1550,7 @@ export function StatsDashboard({
               aria-selected={generalStageBucket === "all"}
               onClick={() => setGeneralStageBucket("all")}
               title="Show combined Regular Season and Playoffs stats"
-              className={`xp-seg-item border rounded-[5px] min-w-[96px] ${
+              className={`xp-seg-item border rounded-[5px] sm:w-[98px] sm:justify-center ${
                 generalStageBucket === "all"
                   ? "xp-seg-active"
                   : "bg-[#0d110f] border-white/15 text-[#a6a89e] hover:text-[#f0ede0]"
@@ -1564,77 +1564,103 @@ export function StatsDashboard({
           ) : null;
 
           return (
-            <div
-              data-testid="competition-stage-bar"
-              className="xp-panel w-full sm:w-[548px] mx-auto sm:min-h-[48px] px-3 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-center gap-2 sm:gap-3"
-            >
-              <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0 min-h-[26px] sm:min-h-0">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                  {seasonStructure === "regular_playoffs"
-                    ? "Competition Stage"
-                    : "Player Filter"}
-                </div>
-                {seasonStructure === "regular_playoffs" && companionButton && (
-                  <div className="sm:hidden">{companionButton}</div>
-                )}
-              </div>
-
-              {seasonStructure === "regular_playoffs" && (
+            <div className="w-full flex flex-col lg:flex-row lg:items-stretch gap-2.5 lg:gap-3">
+              {showStageControls && (
                 <div
-                  className="xp-seg grid grid-cols-2 w-full sm:inline-flex sm:w-auto"
-                  role="tablist"
-                  aria-label="Competition stage"
+                  data-testid="competition-stage-bar"
+                  className="xp-panel w-full lg:w-[360px] lg:shrink-0 lg:h-[76px] px-3 py-2 flex flex-col justify-center gap-1.5"
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeStageForUi === "regular"}
-                    onClick={() =>
-                      isGeneralTab
-                        ? setGeneralStageBucket("regular")
-                        : setStageBucket("regular")
-                    }
-                    className={`xp-seg-item sm:min-w-[144px] ${
-                      activeStageForUi === "regular" ? "xp-seg-active" : ""
-                    }`}
-                  >
-                    <span className="sm:hidden">Season</span>
-                    <span className="hidden sm:inline">Regular Season</span>
-                    <span className="text-[10px] opacity-80 tabular-nums">
-                      ({stageMatchCounts.regular})
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeStageForUi === "playoffs"}
-                    onClick={() =>
-                      isGeneralTab
-                        ? setGeneralStageBucket("playoffs")
-                        : setStageBucket("playoffs")
-                    }
-                    className={`xp-seg-item sm:min-w-[114px] ${
-                      activeStageForUi === "playoffs" ? "xp-seg-active" : ""
-                    }`}
-                  >
-                    <Trophy className="w-3.5 h-3.5 shrink-0" />
-                    <span>Playoffs</span>
-                    <span className="text-[10px] opacity-80 tabular-nums">
-                      ({stageMatchCounts.playoffs})
-                    </span>
-                  </button>
+                  <div className="flex items-center justify-between gap-2 shrink-0 min-h-[14px]">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] leading-none">
+                      {seasonStructure === "regular_playoffs"
+                        ? "Stage"
+                        : "Players"}
+                    </div>
+                    {seasonStructure === "regular_playoffs" && companionButton && (
+                      <div className="sm:hidden">{companionButton}</div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {seasonStructure === "regular_playoffs" && (
+                      <div
+                        className="xp-seg grid grid-cols-2 w-full sm:inline-flex sm:w-auto"
+                        role="tablist"
+                        aria-label="Competition stage"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={activeStageForUi === "regular"}
+                          onClick={() =>
+                            isGeneralTab
+                              ? setGeneralStageBucket("regular")
+                              : setStageBucket("regular")
+                          }
+                          className={`xp-seg-item sm:w-[108px] sm:justify-center ${
+                            activeStageForUi === "regular" ? "xp-seg-active" : ""
+                          }`}
+                        >
+                          <Calendar className="w-3.5 h-3.5 shrink-0" />
+                          <span>Season</span>
+                          <span className="text-[10px] opacity-80 tabular-nums">
+                            ({stageMatchCounts.regular})
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={activeStageForUi === "playoffs"}
+                          onClick={() =>
+                            isGeneralTab
+                              ? setGeneralStageBucket("playoffs")
+                              : setStageBucket("playoffs")
+                          }
+                          className={`xp-seg-item sm:w-[114px] sm:justify-center ${
+                            activeStageForUi === "playoffs" ? "xp-seg-active" : ""
+                          }`}
+                        >
+                          <Trophy className="w-3.5 h-3.5 shrink-0" />
+                          <span>Playoffs</span>
+                          <span className="text-[10px] opacity-80 tabular-nums">
+                            ({stageMatchCounts.playoffs})
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
+                    {companionButton ? (
+                      <div
+                        className={`${
+                          seasonStructure === "regular_playoffs"
+                            ? "hidden sm:flex"
+                            : "flex"
+                        } items-center shrink-0`}
+                      >
+                        {companionButton}
+                      </div>
+                    ) : (
+                      seasonStructure === "regular_playoffs" && (
+                        <div
+                          className="hidden sm:block sm:w-[98px] shrink-0"
+                          aria-hidden="true"
+                        />
+                      )
+                    )}
+                  </div>
                 </div>
               )}
 
-              {companionButton && (
+              {statsNotice && (
                 <div
-                  className={`${
-                    seasonStructure === "regular_playoffs"
-                      ? "hidden sm:flex"
-                      : "flex"
-                  } items-center`}
+                  role="status"
+                  data-testid="stats-notice-banner"
+                  className="w-full lg:flex-1 lg:h-[76px] rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 lg:px-4 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5 overflow-hidden"
                 >
-                  {companionButton}
+                  <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
+                  <span className="leading-[1.32] line-clamp-4">
+                    {statsNotice}
+                  </span>
                 </div>
               )}
             </div>

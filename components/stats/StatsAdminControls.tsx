@@ -289,7 +289,7 @@ export function StatsAdminControls({
       id: "publish",
       step: "4",
       title: "Notices & Backups",
-      subtitle: statsNotice ? "● Message live" : "Message · Backups",
+      subtitle: statsNotice ? "● Notice live" : "Notice · Backups",
       tone: statsNotice ? "ok" : "neutral",
       Icon: ShieldCheck,
     },
@@ -963,7 +963,7 @@ export function StatsAdminControls({
                       Step 4 — Notices &amp; Backups
                     </div>
                     <p className="text-[11px] text-[#a6a89e]">
-                      Post a message on the Stats Dashboard or restore stats and
+                      Post a notice on the Stats Dashboard or restore stats and
                       drafts from a previous backup.
                     </p>
                   </div>
@@ -973,7 +973,7 @@ export function StatsAdminControls({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-[11px] font-bold text-[#f0ede0] flex items-center gap-1.5">
                         <Megaphone className="w-3.5 h-3.5 text-[#f0c020]" />
-                        <span>4A. Stats Dashboard Message</span>
+                        <span>4A. Stats Dashboard Notice</span>
                       </div>
                       <span
                         className={`text-[10px] font-bold ${
@@ -1002,7 +1002,7 @@ export function StatsAdminControls({
                           onClick={() => onSaveNotice(noticeDraft)}
                           className="xp-btn xp-btn-primary text-xs"
                         >
-                          {savingNotice ? "Publishing..." : "Publish Message"}
+                          {savingNotice ? "Publishing..." : "Publish Notice"}
                         </button>
                         {statsNotice && (
                           <button
