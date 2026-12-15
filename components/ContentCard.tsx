@@ -27,7 +27,11 @@ export interface ContentCardData {
   division_logo_snapshot?: string | null;
   division_theme_snapshot?: string | null;
   edition_name_snapshot?: string | null;
-  profiles?: MaybeArray<{ username: string; avatar_url: string | null }>;
+  profiles?: MaybeArray<{
+    username: string;
+    avatar_url: string | null;
+    backup_avatar_url?: string | null;
+  }>;
   seasons?: MaybeArray<{
     name: string;
     slug?: string;
@@ -185,6 +189,7 @@ export function ContentCard({
           <div className="w-36 sm:w-40 lg:w-full shrink-0 flex items-center gap-2 px-2 py-1.5 rounded bg-black/25 border border-white/10 min-w-0">
             <UserAvatar
               src={profile?.avatar_url}
+              backupSrc={profile?.backup_avatar_url}
               alt={profile?.username ?? "Author"}
               sizeClass="w-8 h-8"
               iconClass="w-4 h-4"
@@ -414,6 +419,7 @@ export function ContentCard({
         <div className="w-20 sm:w-24 shrink-0 flex flex-col items-center justify-center text-center gap-1.5 p-2 rounded bg-black/25 border border-white/10">
           <UserAvatar
             src={profile?.avatar_url}
+            backupSrc={profile?.backup_avatar_url}
             alt={profile?.username ?? "Author"}
             sizeClass="w-12 h-12"
             iconClass="w-6 h-6"

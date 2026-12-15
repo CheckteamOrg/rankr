@@ -4,6 +4,7 @@ export interface PublicProfileSummary {
   id: string;
   username: string;
   avatar_url: string | null;
+  backup_avatar_url?: string | null;
 }
 
 /**
@@ -22,7 +23,7 @@ export async function fetchPublicProfilesMap(
 
   const { data, error } = await supabase
     .from("public_profiles")
-    .select("id, username, avatar_url")
+    .select("id, username, avatar_url, backup_avatar_url")
     .in("id", uniqueIds);
 
   if (!error && Array.isArray(data)) {
@@ -31,6 +32,7 @@ export async function fetchPublicProfilesMap(
         id: String(row.id),
         username: String(row.username ?? "Discord User"),
         avatar_url: (row.avatar_url as string | null) ?? null,
+        backup_avatar_url: (row.backup_avatar_url as string | null) ?? null,
       });
     }
     return map;
@@ -59,7 +61,15 @@ export async function attachPublicProfiles<
 >(
   supabase: SupabaseClient,
   rows: T[]
-): Promise<(T & { profiles: { username: string; avatar_url: string | null } | null })[]> {
+): Promise<
+  (T & {
+    profiles: {
+      username: string;
+      avatar_url: string | null;
+      backup_avatar_url?: string | null;
+    } | null;
+  })[]
+> {
   if (rows.length === 0) return [];
   const profileMap = await fetchPublicProfilesMap(
     supabase,
@@ -70,7 +80,11 @@ export async function attachPublicProfiles<
     return {
       ...row,
       profiles: prof
-        ? { username: prof.username, avatar_url: prof.avatar_url }
+        ? {
+            username: prof.username,
+            avatar_url: prof.avatar_url,
+            backup_avatar_url: prof.backup_avatar_url ?? null,
+          }
         : null,
     };
   });

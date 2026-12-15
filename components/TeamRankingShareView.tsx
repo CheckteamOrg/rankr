@@ -627,6 +627,7 @@ export function TeamRankingShareView({
               >
                 <UserAvatar
                   src={profile.avatar_url}
+                  backupSrc={profile.backup_avatar_url}
                   alt={profile.username}
                   sizeClass={isNarrowCard ? "w-8 h-8" : "w-10 h-10"}
                   borderClass="border border-white/50"

@@ -323,6 +323,7 @@ export function AdminUsersLog({
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <UserAvatar
                     src={p.avatar_url}
+                    backupSrc={p.backup_avatar_url}
                     alt={p.username}
                     sizeClass="w-7 h-7"
                     roundedClass="rounded-xs"

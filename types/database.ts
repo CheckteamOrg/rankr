@@ -5,6 +5,7 @@ export interface Profile {
   discord_id: string | null;
   username: string;
   avatar_url: string | null;
+  backup_avatar_url?: string | null;
   is_admin: boolean;
   is_banned?: boolean;
   ban_reason?: string | null;
@@ -341,7 +342,7 @@ export interface Ranking {
   edition_name_snapshot?: string | null;
   created_at: string;
   updated_at: string;
-  profiles?: Pick<Profile, "id" | "username" | "avatar_url">;
+  profiles?: Pick<Profile, "id" | "username" | "avatar_url" | "backup_avatar_url">;
   seasons?: Pick<Season, "id" | "name" | "slug"> | null;
   divisions?: Pick<Division, "id" | "name" | "slug" | "logo_url" | "theme_key"> | null;
   editions?: Pick<Edition, "id" | "name" | "slug" | "sort_order" | "is_open"> | null;
@@ -377,7 +378,7 @@ export interface Blog {
   published_at: string | null;
   created_at: string;
   updated_at: string;
-  profiles?: Pick<Profile, "id" | "username" | "avatar_url"> | null;
+  profiles?: Pick<Profile, "id" | "username" | "avatar_url" | "backup_avatar_url"> | null;
   seasons?: Pick<Season, "id" | "name" | "slug" | "leagues"> | null;
 }
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { User } from "lucide-react";
 
 export function UserAvatar({
   src,
+  backupSrc,
   alt,
   sizeClass = "w-8 h-8",
   roundedClass = "rounded-md",
@@ -16,6 +17,7 @@ export function UserAvatar({
   crossOrigin,
 }: {
   src?: string | null;
+  backupSrc?: string | null;
   alt: string;
   sizeClass?: string;
   roundedClass?: string;
@@ -26,13 +28,26 @@ export function UserAvatar({
   loading?: "lazy" | "eager";
   crossOrigin?: "anonymous" | "use-credentials";
 }) {
-  const [failed, setFailed] = useState(false);
+  const candidates = [src, backupSrc].filter(
+    (u, idx, arr): u is string => Boolean(u && arr.indexOf(u) === idx)
+  );
+  const [idx, setIdx] = useState(0);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const activeSrc = candidates[idx] ?? null;
 
   useEffect(() => {
-    setFailed(false);
-  }, [src]);
+    setIdx(0);
+  }, [src, backupSrc]);
 
-  if (!src || failed) {
+  useEffect(() => {
+    const img = imgRef.current;
+    // Catch 404s that completed before React hydrated and attached onError
+    if (img && img.complete && img.naturalWidth === 0) {
+      setIdx((cur) => cur + 1);
+    }
+  }, [activeSrc]);
+
+  if (!activeSrc) {
     return (
       <span
         aria-label={alt}
@@ -45,14 +60,15 @@ export function UserAvatar({
 
   return (
     <img
-      src={src}
+      ref={imgRef}
+      src={activeSrc}
       alt={alt}
       width={width}
       height={height}
       loading={loading}
       decoding="async"
       crossOrigin={crossOrigin}
-      onError={() => setFailed(true)}
+      onError={() => setIdx((cur) => cur + 1)}
       className={`${sizeClass} ${roundedClass} object-cover ${borderClass} shrink-0`}
     />
   );

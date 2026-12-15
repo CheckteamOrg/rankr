@@ -881,6 +881,7 @@ export function PlayerTierShareView({
                 >
                   <UserAvatar
                     src={profile.avatar_url}
+                    backupSrc={profile.backup_avatar_url}
                     alt={profile.username}
                     sizeClass="w-9 h-9"
                     borderClass="border border-white/50"

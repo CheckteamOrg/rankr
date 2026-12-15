@@ -7,6 +7,7 @@ import {
   getRequestOrigin,
   sanitizeNextPath,
 } from "@/utils/auth-allowlist";
+import { mirrorUserAvatarBackup } from "@/utils/avatarBackup";
 import { checkRateLimit, getClientIp } from "@/utils/rateLimit";
 import { createClient } from "@/utils/supabase/server";
 
@@ -160,6 +161,7 @@ export async function GET(request: Request) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", existingProfile.id);
+    await mirrorUserAvatarBackup(supabaseAdmin, existingProfile.id, avatarUrl);
   } else {
     // 2. Create a new Supabase auth user keyed strictly by Discord ID synthetic email
     const { data: created, error: createErr } =
@@ -200,6 +202,9 @@ export async function GET(request: Request) {
         avatar_url: avatarUrl,
         updated_at: new Date().toISOString(),
       });
+      await mirrorUserAvatarBackup(supabaseAdmin, linkProbe.user.id, avatarUrl);
+    } else if (created?.user?.id) {
+      await mirrorUserAvatarBackup(supabaseAdmin, created.user.id, avatarUrl);
     }
   }
 
