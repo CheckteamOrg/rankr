@@ -338,16 +338,20 @@ interface PlayerDerivedMetrics {
   assistsPerGame: number;
   kpPct: number;
   dpm: number;
+  dmgPerGold: number | null;
   damageSharePct: number;
   csPerMin: number;
   visionPerMin: number;
   avgGoldDiff15: number | null;
+  avgPostLaneGdPerMin: number | null;
   soloKills: number;
   soloKillsPerGame: number;
   firstBloodPct: number | null;
   turretDpm: number;
   objectiveDpm: number;
   mitigatedPerMin: number;
+  mitigatedPerDeath: number;
+  assistsPerMin: number;
   controlWardsPerGame: number;
   hasControlWardsData: boolean;
   ccPerMin: number;
@@ -465,16 +469,20 @@ function computeDerivedMetrics(
     assistsPerGame: p.assistsPerGame,
     kpPct: p.kpPct,
     dpm: p.dpm,
+    dmgPerGold: p.gpm > 0 ? p.dpm / p.gpm : null,
     damageSharePct: p.damageSharePct,
     csPerMin: p.csPerMin,
     visionPerMin: p.visionPerMin,
     avgGoldDiff15: p.avgGoldDiff15,
+    avgPostLaneGdPerMin: p.avgPostLaneGdPerMin,
     soloKills: p.soloKills,
     soloKillsPerGame: games > 0 ? p.soloKills / games : 0,
     firstBloodPct: p.firstBloodPct,
     turretDpm: p.turretDpm,
     objectiveDpm: p.objectiveDpm,
     mitigatedPerMin: p.mitigatedPerMin,
+    mitigatedPerDeath: p.mitigatedPerDeath,
+    assistsPerMin: p.avgGameMinutes > 0 ? p.assistsPerGame / p.avgGameMinutes : 0,
     controlWardsPerGame: games > 0 ? controlWards / games : 0,
     hasControlWardsData,
     ccPerMin: totalMinutes > 0 ? ccTotal / totalMinutes : 0,
@@ -1422,15 +1430,70 @@ export function buildSeasonRunback(
         addCand("always_there", "Always There", `${Math.round(kp.val)}% kill participation`, "users", "teamfight", kp.z);
       }
 
-      // Setup Artist
-      const ast = evalMetric((d) => d.assistsPerGame);
+      // Setup Artist (assists/min — v2.2 tempo-normalized)
+      const ast = evalMetric((d) => d.assistsPerMin);
       if (ast.val !== null && ast.z > 0.45) {
-        addCand("setup_artist", "Setup Artist", `${ast.val.toFixed(1)} assists/game`, "sparkles", "teamfight", ast.z);
+        addCand(
+          "setup_artist",
+          "Setup Artist",
+          `${ast.val.toFixed(2)} assists/min (${comb.assistsPerGame.toFixed(1)}/g)`,
+          "sparkles",
+          "teamfight",
+          ast.z
+        );
         moneyballCandidates.push({
-          label: "Assists / Game",
-          value: ast.val.toFixed(1),
+          label: "Assists / Min",
+          value: ast.val.toFixed(2),
           deltaText: formatDeltaPct(ast.val, ast.mean),
           z: ast.z,
+        });
+      }
+
+      // Maximum Value (DMG/G — v2.2 damage efficiency)
+      const dmgG = evalMetric((d) => d.dmgPerGold);
+      if (
+        role !== "support" &&
+        dmgG.val !== null &&
+        dmgG.val >= 1.75 &&
+        dmgG.z > 0.5
+      ) {
+        addCand(
+          "maximum_value",
+          "Maximum Value",
+          `${dmgG.val.toFixed(2)} damage per gold`,
+          "flame",
+          "damage",
+          dmgG.z
+        );
+        moneyballCandidates.push({
+          label: "DMG / Gold",
+          value: dmgG.val.toFixed(2),
+          deltaText: formatDeltaPct(dmgG.val, dmgG.mean),
+          z: dmgG.z,
+        });
+      }
+
+      // Scaling Monster (Post-15 GD/m — v2.2 mid/late scaling)
+      const p15Gd = evalMetric((d) => d.avgPostLaneGdPerMin);
+      if (
+        role !== "support" &&
+        p15Gd.val !== null &&
+        p15Gd.val >= 25 &&
+        p15Gd.z > 0.5
+      ) {
+        addCand(
+          "scaling_monster",
+          "Scaling Monster",
+          `+${Math.round(p15Gd.val)} gold diff/min post-15`,
+          "trending_up",
+          "laning",
+          p15Gd.z
+        );
+        moneyballCandidates.push({
+          label: "Post-15 GD/m",
+          value: `+${Math.round(p15Gd.val)}`,
+          deltaText: `${p15Gd.mean !== null ? `${Math.round(p15Gd.val - p15Gd.mean) >= 0 ? "+" : ""}${Math.round(p15Gd.val - p15Gd.mean)} vs role avg` : "above role avg"}`,
+          z: p15Gd.z,
         });
       }
 
@@ -1446,13 +1509,20 @@ export function buildSeasonRunback(
         });
       }
 
-      // Brick Wall
-      const mit = evalMetric((d) => d.mitigatedPerMin);
-      if (mit.val !== null && mit.val > 400 && mit.z > 0.45) {
-        addCand("brick_wall", "Brick Wall", `${Math.round(mit.val)} dmg mitigated/min`, "shield", "teamfight", mit.z);
+      // Brick Wall (mitigated/death — v2.2 survivability-weighted tanking)
+      const mit = evalMetric((d) => d.mitigatedPerDeath);
+      if (mit.val !== null && mit.val > 2500 && mit.z > 0.45) {
+        addCand(
+          "brick_wall",
+          "Brick Wall",
+          `${(mit.val / 1000).toFixed(1)}k dmg mitigated/death`,
+          "shield",
+          "teamfight",
+          mit.z
+        );
         moneyballCandidates.push({
-          label: "Mitigated / Min",
-          value: `${Math.round(mit.val)}`,
+          label: "Mitigated / Death",
+          value: `${(mit.val / 1000).toFixed(1)}k`,
           deltaText: formatDeltaPct(mit.val, mit.mean),
           z: mit.z,
         });
@@ -1537,19 +1607,36 @@ export function buildSeasonRunback(
         );
       }
 
-      // Clutched Up (Playoff surge vs regular)
-      if (w.playoffOnly.games >= 2 && w.regularOnly.games >= 2 && w.regularOnly.kda > 0) {
-        const jumpPct = Math.round(
-          ((w.playoffOnly.kda - w.regularOnly.kda) / w.regularOnly.kda) * 100
-        );
-        if (jumpPct >= 18) {
+      // Clutched Up (Playoff surge vs regular — Rankr Rating or KDA jump)
+      if (w.playoffOnly.games >= 2 && w.regularOnly.games >= 2) {
+        const ratingJump =
+          poRating > 0 && regRating > 0 ? poRating - regRating : 0;
+        const kdaJumpPct =
+          w.regularOnly.kda > 0
+            ? Math.round(
+                ((w.playoffOnly.kda - w.regularOnly.kda) / w.regularOnly.kda) *
+                  100
+              )
+            : 0;
+        const ratingQualifies = ratingJump >= 6.0;
+        const kdaQualifies = kdaJumpPct >= 18;
+        if (ratingQualifies || kdaQualifies) {
+          const ratingZ = ratingQualifies
+            ? 1.25 + Math.min(2.0, ratingJump / 6.0)
+            : 0;
+          const kdaZ = kdaQualifies
+            ? 1.2 + Math.min(2.0, kdaJumpPct / 30)
+            : 0;
+          const useRating = ratingQualifies && ratingZ >= kdaZ;
           addCand(
             "clutched_up",
             "Clutched Up",
-            `+${jumpPct}% KDA jump in playoffs`,
+            useRating
+              ? `+${ratingJump.toFixed(1)} Rating jump in playoffs`
+              : `+${kdaJumpPct}% KDA jump in playoffs`,
             "trending_up",
             "clutch",
-            1.2 + Math.min(2.0, jumpPct / 30)
+            Math.max(ratingZ, kdaZ)
           );
         }
       }

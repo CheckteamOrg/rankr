@@ -264,6 +264,197 @@ export async function PlayerStatsContent({
         : undefined,
     });
 
+    const kdaCell = makeCell(
+      "KDA",
+      stagePlayer.kda.toFixed(2),
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.kda)
+    );
+    const kpCell = makeCell(
+      "KP%",
+      `${stagePlayer.kpPct.toFixed(0)}%`,
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.kpPct)
+    );
+    const dpmCell = makeCell(
+      "DPM",
+      `${Math.round(stagePlayer.dpm)}`,
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.dpm)
+    );
+    const gpmCell = makeCell(
+      "GPM",
+      `${Math.round(stagePlayer.gpm)}`,
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.gpm)
+    );
+    const csCell = makeCell(
+      "CS/m",
+      stagePlayer.csPerMin.toFixed(1),
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.csPerMin)
+    );
+    const dmgPctCell = makeCell(
+      "DMG%",
+      `${stagePlayer.damageSharePct.toFixed(0)}%`,
+      computeStatRank(
+        sameRoleDiv,
+        stagePlayer.playerKey,
+        (p) => p.damageSharePct
+      )
+    );
+    const dmgPerGoldVal =
+      stagePlayer.gpm > 0 ? stagePlayer.dpm / stagePlayer.gpm : null;
+    const dmgPerGoldCell = makeCell(
+      "DMG/G",
+      dmgPerGoldVal != null ? dmgPerGoldVal.toFixed(2) : "—",
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+        p.gpm > 0 ? p.dpm / p.gpm : null
+      )
+    );
+    const vsCell = makeCell(
+      "VS/m",
+      stagePlayer.visionPerMin.toFixed(2),
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.visionPerMin)
+    );
+    const gd15Cell = makeCell(
+      "GD@15",
+      formatSigned(stagePlayer.avgGoldDiff15),
+      computeStatRank(
+        sameRoleDiv,
+        stagePlayer.playerKey,
+        (p) => p.avgGoldDiff15
+      )
+    );
+    const p15GdCell = makeCell(
+      "P15 GD/m",
+      formatSigned(stagePlayer.avgPostLaneGdPerMin),
+      computeStatRank(
+        sameRoleDiv,
+        stagePlayer.playerKey,
+        (p) => p.avgPostLaneGdPerMin
+      )
+    );
+    const soloKillsCell = makeCell(
+      "Solo Kills",
+      stagePlayer.hasSoloKillsData ? `${stagePlayer.soloKills ?? 0}` : "—",
+      stagePlayer.hasSoloKillsData
+        ? computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+            p.hasSoloKillsData ? p.soloKills ?? 0 : null
+          )
+        : null
+    );
+    const fbCell = makeCell(
+      "FB%",
+      stagePlayer.firstBloodPct != null
+        ? `${stagePlayer.firstBloodPct.toFixed(0)}%`
+        : "—",
+      computeStatRank(
+        sameRoleDiv,
+        stagePlayer.playerKey,
+        (p) => p.firstBloodPct
+      )
+    );
+    const objDpmCell = makeCell(
+      "OBJ DPM",
+      stagePlayer.objectiveDpm > 0
+        ? `${Math.round(stagePlayer.objectiveDpm)}`
+        : "—",
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+        p.objectiveDpm > 0 ? p.objectiveDpm : null
+      )
+    );
+    const turDpmCell = makeCell(
+      "TUR DPM",
+      stagePlayer.turretDpm > 0 ? `${Math.round(stagePlayer.turretDpm)}` : "—",
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+        p.turretDpm > 0 ? p.turretDpm : null
+      )
+    );
+    const astPerMinVal =
+      stagePlayer.avgGameMinutes > 0
+        ? stagePlayer.assistsPerGame / stagePlayer.avgGameMinutes
+        : null;
+    const astPerMinCell = makeCell(
+      "AST/m",
+      astPerMinVal != null ? astPerMinVal.toFixed(2) : "—",
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+        p.avgGameMinutes > 0 ? p.assistsPerGame / p.avgGameMinutes : null
+      )
+    );
+    const ccPerMinCell = makeCell(
+      "CC/m",
+      stagePlayer.ccPerMin != null ? stagePlayer.ccPerMin.toFixed(2) : "—",
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.ccPerMin)
+    );
+    const mitPerDeathCell = makeCell(
+      "MIT/D",
+      stagePlayer.mitigatedPerDeath > 0
+        ? `${(stagePlayer.mitigatedPerDeath / 1000).toFixed(1)}k`
+        : "—",
+      computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
+        p.mitigatedPerDeath > 0 ? p.mitigatedPerDeath : null
+      )
+    );
+
+    const roleMetricsMap: Record<string, PlayerStageMetricCell[]> = {
+      top: [
+        kdaCell,
+        kpCell,
+        gd15Cell,
+        p15GdCell,
+        dpmCell,
+        dmgPerGoldCell,
+        csCell,
+        turDpmCell,
+        mitPerDeathCell,
+        soloKillsCell,
+      ],
+      jungle: [
+        kdaCell,
+        kpCell,
+        objDpmCell,
+        vsCell,
+        gd15Cell,
+        p15GdCell,
+        csCell,
+        astPerMinCell,
+        ccPerMinCell,
+        fbCell,
+      ],
+      mid: [
+        kdaCell,
+        kpCell,
+        dpmCell,
+        dmgPerGoldCell,
+        csCell,
+        gd15Cell,
+        p15GdCell,
+        soloKillsCell,
+        vsCell,
+        fbCell,
+      ],
+      bot: [
+        kdaCell,
+        kpCell,
+        dpmCell,
+        dmgPerGoldCell,
+        csCell,
+        gpmCell,
+        gd15Cell,
+        p15GdCell,
+        dmgPctCell,
+        fbCell,
+      ],
+      support: [
+        kdaCell,
+        kpCell,
+        vsCell,
+        astPerMinCell,
+        ccPerMinCell,
+        mitPerDeathCell,
+        fbCell,
+        dmgPerGoldCell,
+        dpmCell,
+        gd15Cell,
+      ],
+    };
+
     return {
       stage,
       games: stagePlayer.games,
@@ -274,80 +465,7 @@ export async function PlayerStatsContent({
           : undefined,
       roleShortLabel,
       leagueRating: stagePlayer.leagueRating,
-      metrics: [
-        makeCell(
-          "KDA",
-          stagePlayer.kda.toFixed(2),
-          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.kda)
-        ),
-        makeCell(
-          "KP%",
-          `${stagePlayer.kpPct.toFixed(0)}%`,
-          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.kpPct)
-        ),
-        makeCell(
-          "DPM",
-          `${Math.round(stagePlayer.dpm)}`,
-          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.dpm)
-        ),
-        makeCell(
-          "GPM",
-          `${Math.round(stagePlayer.gpm)}`,
-          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.gpm)
-        ),
-        makeCell(
-          "CS/m",
-          stagePlayer.csPerMin.toFixed(1),
-          computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) => p.csPerMin)
-        ),
-        makeCell(
-          "DMG%",
-          `${stagePlayer.damageSharePct.toFixed(0)}%`,
-          computeStatRank(
-            sameRoleDiv,
-            stagePlayer.playerKey,
-            (p) => p.damageSharePct
-          )
-        ),
-        makeCell(
-          "VS/m",
-          stagePlayer.visionPerMin.toFixed(2),
-          computeStatRank(
-            sameRoleDiv,
-            stagePlayer.playerKey,
-            (p) => p.visionPerMin
-          )
-        ),
-        makeCell(
-          "GD@15",
-          formatSigned(stagePlayer.avgGoldDiff15),
-          computeStatRank(
-            sameRoleDiv,
-            stagePlayer.playerKey,
-            (p) => p.avgGoldDiff15
-          )
-        ),
-        makeCell(
-          "Solo Kills",
-          stagePlayer.hasSoloKillsData ? `${stagePlayer.soloKills ?? 0}` : "—",
-          stagePlayer.hasSoloKillsData
-            ? computeStatRank(sameRoleDiv, stagePlayer.playerKey, (p) =>
-                p.hasSoloKillsData ? p.soloKills ?? 0 : null
-              )
-            : null
-        ),
-        makeCell(
-          "FB%",
-          stagePlayer.firstBloodPct != null
-            ? `${stagePlayer.firstBloodPct.toFixed(0)}%`
-            : "—",
-          computeStatRank(
-            sameRoleDiv,
-            stagePlayer.playerKey,
-            (p) => p.firstBloodPct
-          )
-        ),
-      ],
+      metrics: roleMetricsMap[stagePlayer.role] ?? roleMetricsMap.mid,
     };
   }
 
@@ -742,11 +860,14 @@ export async function PlayerStatsContent({
                   g.row.assists
                 );
                 const isSupport = soloPlayer.role === "support";
+                const isJungle = soloPlayer.role === "jungle";
                 const kpPct =
                   g.teamKills > 0
                     ? ((g.row.kills + g.row.assists) / g.teamKills) * 100
                     : 0;
                 const vspm = g.row.visionScore / mins;
+                const dmgPerGold =
+                  g.row.gold > 0 ? g.row.damageDealt / g.row.gold : null;
                 return (
                   <Link
                     key={`${g.seriesKey}-${idx}`}
@@ -817,13 +938,36 @@ export async function PlayerStatsContent({
                           <div className="text-[#f0c020] font-bold">
                             {vspm.toFixed(2)} VS/m
                           </div>
+                          <div className="text-[#7cd438] font-bold">
+                            {(g.row.assists / mins).toFixed(2)} AST/m
+                          </div>
+                        </>
+                      ) : isJungle ? (
+                        <>
+                          <div className="text-[#5ea3ff] font-bold">
+                            {g.teamKills > 0 ? `${kpPct.toFixed(0)}%` : "—"} KP
+                          </div>
+                          <div className="text-[#c7c5b8]">
+                            {g.row.cs} CS ({(g.row.cs / mins).toFixed(1)}/m)
+                          </div>
+                          <div className="text-[#7cd438] font-bold">
+                            {vspm.toFixed(2)} VS/m
+                          </div>
+                          <div className="text-[#f0c020] font-bold">
+                            GD@15 {formatSigned(g.row.goldDiff15)}
+                          </div>
                         </>
                       ) : (
                         <>
                           <div className="text-[#c7c5b8]">
                             {g.row.cs} CS ({(g.row.cs / mins).toFixed(1)}/m)
                           </div>
-                          <div className="text-[#ff857a] font-bold">{dpm} DPM</div>
+                          <div className="text-[#ff857a] font-bold">
+                            {dpm} DPM
+                            {dmgPerGold != null
+                              ? ` (${dmgPerGold.toFixed(2)}/g)`
+                              : ""}
+                          </div>
                           <div className="text-[#f0c020] font-bold">
                             GD@15 {formatSigned(g.row.goldDiff15)}
                           </div>
