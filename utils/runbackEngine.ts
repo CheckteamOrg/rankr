@@ -98,6 +98,7 @@ export interface PlayerRunbackCardData {
   roleRank: number;
   roleTotal: number;
   bestRoleRank?: number;
+  bestRoleTotal?: number;
   bestRoleRating?: number;
   bestRoleStage?: "regular" | "playoffs" | "both" | "combined";
   signatureChampion: {
@@ -152,6 +153,7 @@ export interface TeamRunbackCardData {
   seasonName: string;
   seasonSlug: string | null;
   seed: number | null;
+  divisionTeamCount?: number;
   finalPlacementLabel: string;
   placementLine?: string;
   edition: RunbackEdition;
@@ -762,6 +764,24 @@ export function buildSeasonRunback(
     ...(sheetSummary.subPlayers ?? []).filter((s) => s.teamId && s.divisionId),
   ];
 
+  // League-wide regular & playoff rostered pools for exact Stats Dashboard parity
+  const allRegularRoster = filterPlayersByStage(
+    sheetSummary.players,
+    "regular"
+  ).filter((p) => p.games > 0);
+  const allPlayoffRoster = filterPlayersByStage(
+    sheetSummary.players,
+    "playoffs"
+  ).filter((p) => p.games > 0);
+  const allRegularWithSubs = filterPlayersByStage(
+    allCandidatePlayers,
+    "regular"
+  ).filter((p) => p.games > 0);
+  const allPlayoffWithSubs = filterPlayersByStage(
+    allCandidatePlayers,
+    "playoffs"
+  ).filter((p) => p.games > 0);
+
   // Track season completion signal
   let maxRegularRound = 0;
   for (const p of allCandidatePlayers) {
@@ -921,88 +941,151 @@ export function buildSeasonRunback(
     const qualifiedWorking = workingPlayers.filter((w) => w.qualified);
     const ineligibleWorking = workingPlayers.filter((w) => !w.qualified);
 
-    // 4. Compute Fair Ratings: Combined (for card), Regular-only (for Reg Season MVP/All-Pro), Playoffs-only (for Playoffs MVP/All-Pro)
+    // 4. Compute Fair Ratings matching Stats Dashboard exactly (full division pools + proper anchors)
     const qualifiedApplicable = qualifiedWorking.map((w) => w.applicable);
-    const qualifiedRegular = qualifiedWorking
-      .map((w) => w.regularOnly)
-      .filter((p) => p.games > 0);
-    const qualifiedPlayoffs = qualifiedWorking
-      .map((w) => w.playoffOnly)
-      .filter((p) => p.games >= 2);
+    const divRegularRoster = allRegularRoster.filter(
+      (p) => p.divisionId === div.id
+    );
+    const divPlayoffRoster = allPlayoffRoster.filter(
+      (p) => p.divisionId === div.id
+    );
+    const divRegularWithSubs = allRegularWithSubs.filter(
+      (p) => p.divisionId === div.id
+    );
+    const divPlayoffWithSubs = allPlayoffWithSubs.filter(
+      (p) => p.divisionId === div.id
+    );
 
     const frozenReg = applyFrozenRatings(
-      qualifiedRegular,
+      divRegularRoster,
       sheetSummary.frozenRatings,
       div.id,
       "regular",
-      true
+      false
     );
     const frozenPo = applyFrozenRatings(
-      qualifiedPlayoffs,
+      divPlayoffRoster,
       sheetSummary.frozenRatings,
       div.id,
       "playoffs",
-      true
+      false
     );
 
-    const regRated =
-      frozenReg ?? computeRoleNormalizedRatings(qualifiedRegular);
-    const regByKey = new Map(regRated.map((p) => [p.playerKey, p]));
+    const regRatedRoster =
+      frozenReg ??
+      computeRoleNormalizedRatings(divRegularRoster, {
+        anchorPool: allRegularRoster,
+        anchorMeanWeight: 0.25,
+        anchorSdWeight: 0.35,
+      });
 
-    const poRated =
-      frozenPo ?? computeRoleNormalizedRatings(qualifiedPlayoffs);
-    const poByKey = new Map(poRated.map((p) => [p.playerKey, p]));
+    const poRatedRoster =
+      frozenPo ??
+      computeRoleNormalizedRatings(divPlayoffRoster, {
+        anchorPool: divRegularRoster,
+        anchorMeanWeight: 0.6,
+        anchorSdWeight: 0.6,
+        isEliminationOrShortBucket: true,
+      });
 
-    const liveCombinedRated = computeRoleNormalizedRatings(qualifiedApplicable);
+    // Also compute sub-inclusive ratings strictly as fallback for qualified subs not in the starter pool
+    const regRatedSubs =
+      applyFrozenRatings(
+        divRegularWithSubs,
+        sheetSummary.frozenRatings,
+        div.id,
+        "regular",
+        true
+      ) ??
+      computeRoleNormalizedRatings(divRegularWithSubs, {
+        anchorPool: allRegularWithSubs,
+        anchorMeanWeight: 0.25,
+        anchorSdWeight: 0.35,
+      });
+    const poRatedSubs =
+      applyFrozenRatings(
+        divPlayoffWithSubs,
+        sheetSummary.frozenRatings,
+        div.id,
+        "playoffs",
+        true
+      ) ??
+      computeRoleNormalizedRatings(divPlayoffWithSubs, {
+        anchorPool: divRegularWithSubs,
+        anchorMeanWeight: 0.6,
+        anchorSdWeight: 0.6,
+        isEliminationOrShortBucket: true,
+      });
+
+    const regByKey = new Map<string, AggregatedPlayerStats>(
+      regRatedRoster.map((p) => [p.playerKey, p])
+    );
+    for (const sp of regRatedSubs) {
+      if (!regByKey.has(sp.playerKey)) regByKey.set(sp.playerKey, sp);
+    }
+
+    const poByKey = new Map<string, AggregatedPlayerStats>(
+      poRatedRoster.map((p) => [p.playerKey, p])
+    );
+    for (const sp of poRatedSubs) {
+      if (!poByKey.has(sp.playerKey)) poByKey.set(sp.playerKey, sp);
+    }
+
+    const liveCombinedRated = computeRoleNormalizedRatings(qualifiedApplicable, {
+      anchorPool: allRegularRoster,
+      anchorMeanWeight: 0.25,
+      anchorSdWeight: 0.35,
+    });
     const liveCombinedByKey = new Map(
       liveCombinedRated.map((p) => [p.playerKey, p])
     );
 
-    const hasFrozenStageRatings = Boolean(frozenReg || frozenPo);
-    const combinedRated = hasFrozenStageRatings
-      ? qualifiedApplicable.map((basePlayer) => {
-          const rEntry = regByKey.get(basePlayer.playerKey);
-          const pEntry = poByKey.get(basePlayer.playerKey);
-          const rGames = rEntry?.games ?? 0;
-          const pGames = pEntry?.games ?? 0;
-          const totalStageGames = rGames + pGames;
-          if (totalStageGames > 0 && (rEntry || pEntry)) {
-            const weightedRating =
-              ((rEntry ? rEntry.leagueRating * rGames : 0) +
-                (pEntry ? pEntry.leagueRating * pGames : 0)) /
-              totalStageGames;
-            return {
-              ...basePlayer,
-              leagueRating: Number(weightedRating.toFixed(1)),
-            };
-          }
-          return (
-            liveCombinedByKey.get(basePlayer.playerKey) ?? basePlayer
-          );
-        })
-      : liveCombinedRated;
+    const combinedRated = qualifiedApplicable.map((basePlayer) => {
+      const rEntry = regByKey.get(basePlayer.playerKey);
+      const pEntry = poByKey.get(basePlayer.playerKey);
+      const rGames = rEntry?.games ?? 0;
+      const pGames = pEntry?.games ?? 0;
+      const totalStageGames = rGames + pGames;
+      if (totalStageGames > 0 && (rEntry || pEntry)) {
+        const weightedRating =
+          ((rEntry ? rEntry.leagueRating * rGames : 0) +
+            (pEntry ? pEntry.leagueRating * pGames : 0)) /
+          totalStageGames;
+        return {
+          ...basePlayer,
+          leagueRating: Number(weightedRating.toFixed(1)),
+        };
+      }
+      return liveCombinedByKey.get(basePlayer.playerKey) ?? basePlayer;
+    });
     const combinedByKey = new Map(combinedRated.map((p) => [p.playerKey, p]));
 
-    // Identify Regular Season MVP & All-Pro, Playoffs MVP & All-Pro
+    // Identify Regular Season MVP & All-Pro, Playoffs MVP & All-Pro directly from full division pools
+    // so Runback MVP/All-Pro honors always agree 100% with the Stats Dashboard leaderboards.
+    const regEligibleForAwards = regRatedRoster.filter((p) => p.games >= 2);
+    const regAwardPool =
+      regEligibleForAwards.length >= 5 ? regEligibleForAwards : regRatedRoster;
+    const poAwardPool = poRatedRoster.filter((p) => p.games >= 2);
+
     const regMvpKey =
-      [...regRated].sort((a, b) => b.leagueRating - a.leagueRating)[0]
+      [...regAwardPool].sort((a, b) => b.leagueRating - a.leagueRating)[0]
         ?.playerKey ?? null;
     const poMvpKey =
-      poRated.length >= 5
-        ? [...poRated].sort((a, b) => b.leagueRating - a.leagueRating)[0]
+      poAwardPool.length >= 5
+        ? [...poAwardPool].sort((a, b) => b.leagueRating - a.leagueRating)[0]
             ?.playerKey ?? null
         : null;
 
     const regAllProByRole = new Map<string, string>();
     const poAllProByRole = new Map<string, string>();
     for (const roleDef of LEAGUE_ROLES) {
-      const topReg = regRated
+      const topReg = regAwardPool
         .filter((p) => p.role === roleDef.key)
         .sort((a, b) => b.leagueRating - a.leagueRating)[0];
       if (topReg) regAllProByRole.set(roleDef.key, topReg.playerKey);
 
-      if (poRated.length >= 5) {
-        const topPo = poRated
+      if (poAwardPool.length >= 5) {
+        const topPo = poAwardPool
           .filter((p) => p.role === roleDef.key)
           .sort((a, b) => b.leagueRating - a.leagueRating)[0];
         if (topPo) poAllProByRole.set(roleDef.key, topPo.playerKey);
@@ -1011,8 +1094,14 @@ export function buildSeasonRunback(
 
     // Role rank maps on combined, regular-only, and playoffs-only ratings
     const roleRankMap = new Map<string, { rank: number; total: number }>();
-    const regRoleRankMap = new Map<string, { rank: number; rating: number }>();
-    const poRoleRankMap = new Map<string, { rank: number; rating: number }>();
+    const regRoleRankMap = new Map<
+      string,
+      { rank: number; total: number; rating: number }
+    >();
+    const poRoleRankMap = new Map<
+      string,
+      { rank: number; total: number; rating: number }
+    >();
     for (const roleDef of LEAGUE_ROLES) {
       const list = combinedRated
         .filter((p) => p.role === roleDef.key)
@@ -1021,22 +1110,24 @@ export function buildSeasonRunback(
         roleRankMap.set(p.playerKey, { rank: idx + 1, total: list.length });
       });
 
-      const regList = regRated
-        .filter((p) => p.role === roleDef.key)
+      const regList = [...regByKey.values()]
+        .filter((p) => p.role === roleDef.key && p.games > 0)
         .sort((a, b) => b.leagueRating - a.leagueRating);
       regList.forEach((p, idx) => {
         regRoleRankMap.set(p.playerKey, {
           rank: idx + 1,
+          total: regList.length,
           rating: p.leagueRating,
         });
       });
 
-      const poList = poRated
-        .filter((p) => p.role === roleDef.key)
+      const poList = [...poByKey.values()]
+        .filter((p) => p.role === roleDef.key && p.games >= 2)
         .sort((a, b) => b.leagueRating - a.leagueRating);
       poList.forEach((p, idx) => {
         poRoleRankMap.set(p.playerKey, {
           rank: idx + 1,
+          total: poList.length,
           rating: p.leagueRating,
         });
       });
@@ -1705,19 +1796,7 @@ export function buildSeasonRunback(
         }
       }
 
-      // Hyperscaler (35+ min closer)
-      if (comb.lateGames >= 2 && comb.lateWr >= 65) {
-        addCand(
-          "hyperscaler",
-          "Hyperscaler",
-          `${comb.lateWins}-${comb.lateGames - comb.lateWins} in 35+ min games`,
-          "clock",
-          "clutch",
-          1.0 + (comb.lateWr - 50) / 35
-        );
-      }
-
-      // Ironman (100% round attendance)
+      // Ironman (100% round attendance — primary fallback only, excluded from secondary superlatives)
       if (w.playedRounds >= w.totalApplicableRounds && w.totalApplicableRounds >= 4) {
         addCand(
           "ironman",
@@ -1782,13 +1861,29 @@ export function buildSeasonRunback(
       usedInDiv.set(cand.superlative.id, (usedInDiv.get(cand.superlative.id) ?? 0) + 1);
     }
 
-    // Fallback: Consistency is Key
+    // Fallback: Consistency is Key (positive framing — never highlight low KDA)
+    const getPlayerTakedowns = (p?: AggregatedPlayerStats | null): number =>
+      p
+        ? p.matches.length > 0
+          ? p.matches.reduce((sum, m) => sum + m.kills + m.assists, 0)
+          : Math.round((p.killsPerGame + p.assistsPerGame) * p.games)
+        : 0;
+
     for (const pk of remainingPlayers) {
       const comb = derivedCombByKey.get(pk)!;
+      const wp = qualifiedWorking.find((w) => w.base.playerKey === pk);
+      const combP = combinedByKey.get(pk) ?? wp?.applicable;
+      const takedowns = getPlayerTakedowns(combP);
+      const proof =
+        comb.kda >= 2.5
+          ? `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${comb.games} games`
+          : takedowns > 0
+          ? `${takedowns} takedowns • ${comb.uniqueChamps} champs across ${comb.games} games`
+          : `${Math.round(comb.kpPct)}% KP • ${comb.uniqueChamps} champs across ${comb.games} games`;
       assignedSuperlative.set(pk, {
         id: "consistency_is_key",
         title: "Consistency is Key",
-        proof: `${comb.kda.toFixed(1)} KDA • ${Math.round(comb.kpPct)}% KP across ${comb.games} games`,
+        proof,
         iconKey: "award",
         category: "fallback",
       });
@@ -1810,7 +1905,7 @@ export function buildSeasonRunback(
       const isAllPro: "regular" | "playoffs" | "both" | null =
         isRegAP && isPoAP ? "both" : isRegAP ? "regular" : isPoAP ? "playoffs" : null;
 
-      // 3 Core stats (Role-optimal 3rd slot)
+      // 3 Core stats (Role-optimal 3rd slot, positive framing — avoid negative GD@15 or sub-2.0 KDA)
       const thirdStat: RunbackStatTile =
         w.base.role === "support"
           ? {
@@ -1827,7 +1922,7 @@ export function buildSeasonRunback(
               subtext: `${comb.visionPerMin.toFixed(1)} vis/m`,
             }
           : w.base.role === "top"
-          ? comb.avgGoldDiff15 !== null
+          ? comb.avgGoldDiff15 !== null && comb.avgGoldDiff15 >= 0
             ? {
                 label: "Avg GD@15",
                 value: formatSignedInt(comb.avgGoldDiff15),
@@ -1844,12 +1939,22 @@ export function buildSeasonRunback(
               subtext: `${Math.round(comb.damageSharePct)}% dmg`,
             };
 
+      const totalTakedowns = getPlayerTakedowns(combPlayer);
+      const firstStat: RunbackStatTile =
+        comb.kda >= 2.0
+          ? {
+              label: "KDA",
+              value: comb.kda.toFixed(1),
+              subtext: `${combPlayer.killsPerGame.toFixed(1)}/${combPlayer.deathsPerGame.toFixed(1)}/${combPlayer.assistsPerGame.toFixed(1)}`,
+            }
+          : {
+              label: "Takedowns",
+              value: `${totalTakedowns}`,
+              subtext: `${(totalTakedowns / Math.max(1, comb.games)).toFixed(1)}/g`,
+            };
+
       const coreStats: RunbackStatTile[] = [
-        {
-          label: "KDA",
-          value: comb.kda.toFixed(1),
-          subtext: `${combPlayer.killsPerGame.toFixed(1)}/${combPlayer.deathsPerGame.toFixed(1)}/${combPlayer.assistsPerGame.toFixed(1)}`,
-        },
+        firstStat,
         {
           label: "Kill Part.",
           value: `${Math.round(comb.kpPct)}%`,
@@ -1889,15 +1994,18 @@ export function buildSeasonRunback(
       const primarySup: RunbackSuperlative = assignedSuperlative.get(pk) ?? {
         id: "consistency_is_key",
         title: "Consistency is Key",
-        proof: `${comb.kda.toFixed(1)} KDA across ${comb.games} games`,
+        proof:
+          comb.kda >= 2.5
+            ? `${comb.kda.toFixed(1)} KDA across ${comb.games} games`
+            : `${totalTakedowns} takedowns • ${comb.uniqueChamps} champs across ${comb.games} games`,
         iconKey: "award",
         category: "fallback",
       };
 
       const bestGame = pickBestGame(combPlayer, seriesMetaByGameId, teamLogoByName);
 
-      // Collect up to 3 distinct secondary season superlatives (Pop-Off renders in the bottom italic slot)
-      const seenSupIds = new Set<string>([primarySup.id]);
+      // Collect up to 3 distinct secondary season superlatives (exclude team-shared/filler traits like ironman)
+      const seenSupIds = new Set<string>([primarySup.id, "ironman"]);
       const secondarySuperlatives: RunbackSuperlative[] = [];
       const playerCandsSorted = allPlayerCandidates
         .filter((c) => c.playerKey === pk && c.score >= 0.45)
@@ -1950,6 +2058,7 @@ export function buildSeasonRunback(
             if (poEntry.rank < regEntry.rank) {
               return {
                 bestRoleRank: poEntry.rank,
+                bestRoleTotal: poEntry.total,
                 bestRoleRating: poEntry.rating,
                 bestRoleStage: "playoffs" as const,
               };
@@ -1957,12 +2066,14 @@ export function buildSeasonRunback(
             if (regEntry.rank < poEntry.rank) {
               return {
                 bestRoleRank: regEntry.rank,
+                bestRoleTotal: regEntry.total,
                 bestRoleRating: regEntry.rating,
                 bestRoleStage: "regular" as const,
               };
             }
             return {
               bestRoleRank: regEntry.rank,
+              bestRoleTotal: Math.max(regEntry.total, poEntry.total),
               bestRoleRating: Math.max(regEntry.rating, poEntry.rating),
               bestRoleStage: "both" as const,
             };
@@ -1970,6 +2081,7 @@ export function buildSeasonRunback(
           if (regEntry) {
             return {
               bestRoleRank: regEntry.rank,
+              bestRoleTotal: regEntry.total,
               bestRoleRating: regEntry.rating,
               bestRoleStage: "regular" as const,
             };
@@ -1977,12 +2089,14 @@ export function buildSeasonRunback(
           if (poEntry) {
             return {
               bestRoleRank: poEntry.rank,
+              bestRoleTotal: poEntry.total,
               bestRoleRating: poEntry.rating,
               bestRoleStage: "playoffs" as const,
             };
           }
           return {
             bestRoleRank: rankInfo.rank,
+            bestRoleTotal: rankInfo.total,
             bestRoleRating: combPlayer.leagueRating,
             bestRoleStage: "combined" as const,
           };
@@ -2178,6 +2292,9 @@ export function buildSeasonRunback(
       seriesLosses: number;
       winRate: number;
       teamKda: number;
+      totalKills: number;
+      totalDragons: number;
+      totalBarons: number;
       avgGameMin: number;
       avgWinMin: number | null;
       lateGames: number;
@@ -2396,6 +2513,9 @@ export function buildSeasonRunback(
           totalDeaths > 0
             ? (totalKills + totalAssists) / totalDeaths
             : totalKills + totalAssists,
+        totalKills,
+        totalDragons: dragonsSum,
+        totalBarons: baronsSum,
         avgGameMin: games > 0 ? totalMinutes / games : 0,
         avgWinMin: wins > 0 ? winSec / 60 / wins : null,
         lateGames,
@@ -2695,9 +2815,79 @@ export function buildSeasonRunback(
       );
     }
 
+    // Positive-volume/style fallback for teams that cleared 0 standard superlatives
+    const usedFallbackTeamSupIds = new Map<string, number>();
+    for (const tid of remainingTeams) {
+      const tm = teamMetricsList.find((x) => x.team.teamId === tid);
+      if (!tm) continue;
+      const fallbackOptions: { sup: RunbackSuperlative; z: number }[] = [];
+      if (tm.uniqueChamps > 0) {
+        fallbackOptions.push({
+          sup: {
+            id: "deep_draft_bag",
+            title: "Deep Draft Bag",
+            proof: `${tm.uniqueChamps} unique champions played across ${tm.games} games`,
+            iconKey: "users",
+            category: "draft",
+          },
+          z: zScore(tm.uniqueChamps, distChamps.mean, distChamps.std),
+        });
+      }
+      if (tm.totalKills > 0) {
+        fallbackOptions.push({
+          sup: {
+            id: "action_packed",
+            title: "Action-Packed",
+            proof: `${tm.totalKills} team kills (${tm.killsPerMin.toFixed(2)} combined kills/min)`,
+            iconKey: "flame",
+            category: "action",
+          },
+          z: zScore(tm.killsPerMin, distKillsMin.mean, distKillsMin.std),
+        });
+      }
+      if (tm.totalDragons + tm.totalBarons > 0) {
+        fallbackOptions.push({
+          sup: {
+            id: "objective_hunters",
+            title: "Objective Hunters",
+            proof: `${tm.totalDragons} dragons & ${tm.totalBarons} barons`,
+            iconKey: "flame",
+            category: "objectives",
+          },
+          z: zScore(tm.objectivesPerGame, distObj.mean, distObj.std),
+        });
+      }
+      if (tm.visionPerMin > 0) {
+        fallbackOptions.push({
+          sup: {
+            id: "map_watchers",
+            title: "Map Watchers",
+            proof: `${tm.visionPerMin.toFixed(1)} team vision/min across ${tm.games} games`,
+            iconKey: "eye",
+            category: "vision",
+          },
+          z: zScore(tm.visionPerMin, distVis.mean, distVis.std),
+        });
+      }
+      fallbackOptions.sort(
+        (a, b) =>
+          b.z -
+          (usedFallbackTeamSupIds.get(b.sup.id) ?? 0) * 0.75 -
+          (a.z - (usedFallbackTeamSupIds.get(a.sup.id) ?? 0) * 0.75)
+      );
+      if (fallbackOptions[0]) {
+        assignedTeamSup.set(tid, fallbackOptions[0].sup);
+        usedFallbackTeamSupIds.set(
+          fallbackOptions[0].sup.id,
+          (usedFallbackTeamSupIds.get(fallbackOptions[0].sup.id) ?? 0) + 1
+        );
+      }
+    }
+
     const sortedTeamsStandings = sortTeamsForStandings(divTeamsRaw, div.id);
     const seedByTeamId = new Map<string, number>();
     sortedTeamsStandings.forEach((t, i) => seedByTeamId.set(t.teamId, t.seed ?? i + 1));
+    const divisionTeamCount = sortedTeamsStandings.length;
 
     const teamCards: TeamRunbackCardData[] = teamMetricsList
       .map((tm) => {
@@ -2779,7 +2969,7 @@ export function buildSeasonRunback(
         const primaryTeamSup: RunbackSuperlative = assignedTeamSup.get(tid) ?? {
           id: "making_the_dream_work",
           title: "Making the Dream Work",
-          proof: `${tm.teamKda.toFixed(1)} team KDA • ${Math.round(tm.winRate)}% WR across ${tm.games} games`,
+          proof: `${tm.totalKills} team kills • ${tm.uniqueChamps} unique champs across ${tm.games} games`,
           iconKey: "users",
           category: "fallback",
         };
@@ -2795,6 +2985,35 @@ export function buildSeasonRunback(
           if (secondaryTeamSups.length >= 3) break;
         }
 
+        const teamFirstStat: RunbackStatTile =
+          tm.winRate >= 50
+            ? {
+                label: "Win Rate",
+                value: `${Math.round(tm.winRate)}%`,
+                subtext: `${tm.games} games`,
+              }
+            : {
+                label: "Champ Pool",
+                value: `${tm.uniqueChamps} champs`,
+                subtext: `${tm.games} games`,
+              };
+
+        const teamSecondStat: RunbackStatTile =
+          tm.teamKda >= 2.5
+            ? {
+                label: "Team KDA",
+                value: tm.teamKda.toFixed(1),
+                subtext:
+                  tm.seriesWins >= tm.seriesLosses
+                    ? `${tm.seriesWins}-${tm.seriesLosses} series`
+                    : `${tm.totalKills} team kills`,
+              }
+            : {
+                label: "Team Kills",
+                value: `${tm.totalKills}`,
+                subtext: `${(tm.totalKills / Math.max(1, tm.games)).toFixed(1)}/game`,
+              };
+
         return {
           teamId: tid,
           teamName: tm.team.teamName,
@@ -2808,6 +3027,7 @@ export function buildSeasonRunback(
           seasonName,
           seasonSlug,
           seed,
+          divisionTeamCount,
           finalPlacementLabel,
           placementLine,
           edition: ed.edition,
@@ -2830,16 +3050,8 @@ export function buildSeasonRunback(
           superlative: primaryTeamSup,
           secondarySuperlatives: secondaryTeamSups,
           coreStats: [
-            {
-              label: "Win Rate",
-              value: `${Math.round(tm.winRate)}%`,
-              subtext: `${tm.games} games`,
-            },
-            {
-              label: "Team KDA",
-              value: tm.teamKda.toFixed(1),
-              subtext: `${tm.seriesWins}-${tm.seriesLosses} series`,
-            },
+            teamFirstStat,
+            teamSecondStat,
             {
               label: "Avg Game",
               value: formatClock(tm.avgGameMin * 60),
@@ -2854,7 +3066,10 @@ export function buildSeasonRunback(
           signatureGame: tm.signatureGame,
           flashback: {
             recordCallout: getTeamRecordCallout(tm.team.teamName),
-            bestSeriesSummary: `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`,
+            bestSeriesSummary:
+              tm.seriesWins >= tm.seriesLosses
+                ? `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`
+                : `${placementLine} • ${tm.games} Games`,
           },
         };
       })

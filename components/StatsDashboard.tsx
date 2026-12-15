@@ -775,6 +775,7 @@ export function StatsDashboard({
           anchorPool: divRegularAnchor,
           anchorMeanWeight: 0.6,
           anchorSdWeight: 0.6,
+          isEliminationOrShortBucket: true,
         });
       }
 
@@ -824,6 +825,7 @@ export function StatsDashboard({
         anchorPool: divRegularAnchor,
         anchorMeanWeight: 0.6,
         anchorSdWeight: 0.6,
+        isEliminationOrShortBucket: true,
       });
     }
 
@@ -836,6 +838,7 @@ export function StatsDashboard({
       anchorPool: allRegularAnchor,
       anchorMeanWeight: 0.25,
       anchorSdWeight: 0.35,
+      isEliminationOrShortBucket: seasonStructure === "bracket_only",
     });
   }, [
     sheetData,

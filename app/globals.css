@@ -881,40 +881,10 @@ body.rankr-overlay-body::before {
   animation: runbackCardsEnter 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes runbackAmbientDrift {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 8px, 0);
-  }
-  25% {
-    opacity: 0.11;
-    transform: translate3d(0, 0, 0);
-  }
-  75% {
-    opacity: 0.06;
-    transform: translate3d(0, -6px, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -12px, 0);
-  }
-}
-
-.runback-ambient-drift {
-  opacity: 0;
-  animation: runbackAmbientDrift 7s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .runback-cards-enter,
-  .runback-ambient-drift {
-    animation: none;
-  }
   .runback-cards-enter {
+    animation: none;
     opacity: 1;
     transform: none;
-  }
-  .runback-ambient-drift {
-    display: none;
   }
 }

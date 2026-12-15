@@ -534,7 +534,7 @@ export function resolveSignatureChampion(params: {
   return undefined;
 }
 
-export const RANKR_RATING_VERSION = "v2.2";
+export const RANKR_RATING_VERSION = "v2.3";
 
 export interface FrozenStageRatings {
   /** Map of playerKey -> frozen leagueRating (starters only) */
@@ -584,17 +584,25 @@ export interface RoleRatingOptions {
   anchorMeanWeight?: number;
   /** Blend weight [0..1] for the anchor pool's variance/SD (default 0). */
   anchorSdWeight?: number;
+  /**
+   * When true (Playoffs, Weekly, or elimination bracket buckets), cap the
+   * full-confidence games threshold at 3 games so players eliminated early
+   * aren't penalized relative to deep-run finalists.
+   */
+  isEliminationOrShortBucket?: boolean;
 }
 
 /**
- * Computes a role-normalized 0–100 composite rating (Rankr Rating v2.2).
+ * Computes a role-normalized 0–100 composite rating (Rankr Rating v2.3).
  * Balances early laning (GD@15) and team-adjusted post-lane macro/scaling
  * (Post-15 GD/min, alpha = 0.5), evaluates 3/4-way playstyle flex paths per-game
  * using a 50/50 hybrid of champion class archetype weights and observed game flex
  * (with log-smoothed Mit/D and clean Jungle Playmaker), weights role baselines by
  * sample size, omits missing/zero-variance metrics gracefully, blends with a
- * broader season/division anchor pool, and applies square-root damped composite-SD
- * calibration (damp = 0.5) for cross-role parity.
+ * broader season/division anchor pool, applies square-root damped composite-SD
+ * calibration (damp = 0.5) for cross-role parity, and applies gentle one-sided
+ * bucket-relative low-game smoothing (g_ref = max(3, 0.75 * avgRosterGames),
+ * capped at 3 for elimination/short buckets).
  */
 export function computeRoleNormalizedRatings(
   players: AggregatedPlayerStats[],
@@ -880,6 +888,22 @@ export function computeRoleNormalizedRatings(
     ? Math.max(0, Math.min(1, options.anchorSdWeight ?? 0))
     : 0;
 
+  const activeRosterGames = players
+    .filter((p) => p.games > 0 && !p.isSub)
+    .map((p) => p.games);
+  const activeFallbackGames =
+    activeRosterGames.length > 0
+      ? activeRosterGames
+      : players.filter((p) => p.games > 0).map((p) => p.games);
+  const avgBucketGames =
+    activeFallbackGames.length > 0
+      ? activeFallbackGames.reduce((a, b) => a + b, 0) /
+        activeFallbackGames.length
+      : 3;
+  const confidenceGamesRef = options?.isEliminationOrShortBucket
+    ? 3
+    : Math.max(3, 0.75 * avgBucketGames);
+
   const ratingByKey = new Map<string, number>();
 
   for (const [roleKey, group] of activeByRole.entries()) {
@@ -1146,7 +1170,10 @@ export function computeRoleNormalizedRatings(
     for (const p of group) {
       const avgZ = computeAvgZ(zOf, gameZOf, flexMeta, p);
       const scaledZ = avgZ / effDiv;
-      const confidence = Math.min(1, Math.sqrt(p.games / 3));
+      const confidence =
+        scaledZ > 0
+          ? Math.min(1, Math.pow(p.games / confidenceGamesRef, 0.35))
+          : Math.min(1, Math.sqrt(p.games / 3));
       const rating =
         Math.round(
           Math.max(10, Math.min(99, 50 + 12.5 * scaledZ * confidence)) * 10
@@ -1226,11 +1253,13 @@ export function computeStageRatingsMatrix(
       anchorPool: regRoster,
       anchorMeanWeight: 0.6,
       anchorSdWeight: 0.6,
+      isEliminationOrShortBucket: true,
     });
     const ratedPoSubs = computeRoleNormalizedRatings(poWithSubs, {
       anchorPool: regWithSubs,
       anchorMeanWeight: 0.6,
       anchorSdWeight: 0.6,
+      isEliminationOrShortBucket: true,
     });
 
     ratingsMatrix[scope] = {
@@ -1252,11 +1281,13 @@ export function computeStageRatingsMatrix(
       anchorPool: sheetPlayers,
       anchorMeanWeight: 0.25,
       anchorSdWeight: 0.35,
+      isEliminationOrShortBucket: true,
     });
     const ratedAllSubs = computeRoleNormalizedRatings(allScopeWithSubs, {
       anchorPool: [...sheetPlayers, ...allSubsActive],
       anchorMeanWeight: 0.25,
       anchorSdWeight: 0.35,
+      isEliminationOrShortBucket: true,
     });
     bracketRatingsByScope[scope] = {
       ratingsByPlayerKey: toMap(ratedAll),

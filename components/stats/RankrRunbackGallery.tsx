@@ -45,6 +45,55 @@ type RunbackSelection =
 
 type RunbackPhase = "search" | "flashback" | "reveal";
 
+const RUNBACK_SERIF_FONT_STYLE: React.CSSProperties = {
+  fontFamily: "'PT Serif Local', 'PT Serif', 'Times New Roman', Times, serif",
+};
+
+function RunbackStackedHeader({
+  leagueName,
+  leagueLogoUrl,
+  seasonDivisionLine,
+}: {
+  leagueName: string;
+  leagueLogoUrl?: string | null;
+  seasonDivisionLine: string;
+}) {
+  return (
+    <div className="text-center space-y-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="inline-flex items-center gap-2.5">
+          <RankrLogoIcon className="w-9 h-7 sm:w-10 sm:h-8 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
+          <span className="wow-heading text-3xl sm:text-4xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
+            Rankr
+          </span>
+        </div>
+        <span
+          style={RUNBACK_SERIF_FONT_STYLE}
+          className="text-base sm:text-lg font-bold tracking-[0.36em] pl-[0.36em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+        >
+          RUNBACK
+        </span>
+      </div>
+
+      <div className="space-y-1">
+        <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
+          {leagueLogoUrl && (
+            <img
+              src={leagueLogoUrl}
+              alt={leagueName}
+              className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
+            />
+          )}
+          <span>{leagueName}</span>
+        </h1>
+        <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
+          {seasonDivisionLine}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const ROLE_ORDER: Record<string, number> = {
   top: 0,
   jungle: 1,
@@ -436,35 +485,11 @@ export function RankrRunbackGallery({
               </button>
             </div>
             {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
-            <div className="text-center space-y-3">
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <div className="inline-flex items-center gap-2">
-                  <RankrLogoIcon className="w-8 h-6 sm:w-9 sm:h-7 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
-                  <span className="wow-heading text-2xl sm:text-3xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
-                    Rankr
-                  </span>
-                </div>
-                <span className="wow-heading text-sm sm:text-base font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-                  RUNBACK
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
-                  {data.leagueLogoUrl && (
-                    <img
-                      src={data.leagueLogoUrl}
-                      alt={data.leagueName}
-                      className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
-                    />
-                  )}
-                  <span>{data.leagueName}</span>
-                </h1>
-                <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
-                  {seasonDivisionLine}
-                </div>
-              </div>
-            </div>
+            <RunbackStackedHeader
+              leagueName={data.leagueName}
+              leagueLogoUrl={data.leagueLogoUrl}
+              seasonDivisionLine={seasonDivisionLine}
+            />
 
             {/* PLAYER INLINE REVEAL */}
             {selection.type === "player" && selectedPlayer && (
@@ -731,39 +756,16 @@ export function RankrRunbackGallery({
           /* SEARCH HUB PHASE */
           <div className="relative z-10 min-h-[420px] py-16 px-4 sm:px-8 flex flex-col items-center justify-center text-center">
             <div className="w-full max-w-3xl space-y-6">
-              {/* Brand Lockup */}
-              <div className="flex flex-wrap items-center justify-center gap-3 pb-1">
-                <div className="inline-flex items-center gap-2.5">
-                  <RankrLogoIcon className="w-10 h-8 sm:w-11 sm:h-9 text-[#f0c020] drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0" />
-                  <span className="wow-heading text-3xl sm:text-4xl font-bold text-[#f0c020] tracking-wide leading-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
-                    Rankr
-                  </span>
-                </div>
-                <span className="wow-heading text-lg sm:text-xl font-bold tracking-[0.34em] pl-[0.34em] uppercase text-[#f5f2e6] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-                  RUNBACK
-                </span>
-              </div>
-
-              {/* Unified Stacked League + Season/Division Header */}
-              <div className="space-y-1">
-                <h1 className="wow-heading text-lg sm:text-2xl font-extrabold text-white tracking-tight inline-flex items-center justify-center gap-2.5 max-w-full">
-                  {data.leagueLogoUrl && (
-                    <img
-                      src={data.leagueLogoUrl}
-                      alt={data.leagueName}
-                      className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]"
-                    />
-                  )}
-                  <span>{data.leagueName}</span>
-                </h1>
-                <div className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#a6a89e]">
-                  {seasonDivisionLine}
-                </div>
-              </div>
+              {/* Unified Stacked Header: Brand Lockup -> League Logo + Name -> Season + Division */}
+              <RunbackStackedHeader
+                leagueName={data.leagueName}
+                leagueLogoUrl={data.leagueLogoUrl}
+                seasonDivisionLine={seasonDivisionLine}
+              />
 
               <div
                 ref={searchBoxRef}
-                className="relative w-full max-w-lg mx-auto"
+                className="relative w-full max-w-xl mx-auto"
               >
                 <div className="relative flex items-center">
                   <Search className="w-5 h-5 text-[#a6a89e] absolute left-4 pointer-events-none" />
@@ -872,10 +874,10 @@ export function RankrRunbackGallery({
                                         alt={rm.label}
                                         className="w-4 h-4 object-contain shrink-0"
                                       />
-                                      <span className="font-bold text-white truncate">
+                                      <span className="font-bold text-white whitespace-nowrap shrink-0">
                                         {p.displayName}
                                       </span>
-                                      <span className="inline-flex items-center gap-1.5 text-xs text-[#a6a89e] truncate ml-auto shrink-0 max-w-[55%]">
+                                      <span className="inline-flex items-center gap-1.5 text-xs text-[#a6a89e] min-w-0 ml-auto">
                                         {p.teamLogoUrl && (
                                           <img
                                             src={p.teamLogoUrl}

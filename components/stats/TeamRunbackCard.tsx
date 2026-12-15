@@ -71,46 +71,61 @@ const CLOCKWISE_MOSAIC_SLOTS: {
   labelPosClass: string;
 }[] = [
   {
-    // 0: Top (12 o'clock, bottom layer)
+    // 0: Top (12 o'clock, bottom layer — pre-3bf47ac center 50%, 27%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
-    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "54%" },
-    imgObjPos: "50% 24%",
+    imgBoxStyle: { left: "6%", top: "0%", width: "88%", height: "54%" },
+    imgObjPos: "50% 22%",
     labelPosClass: "top-1.5 left-1/2 -translate-x-1/2",
   },
   {
-    // 1: Mid (2 o'clock)
+    // 1: Mid (2 o'clock — pre-3bf47ac center 78%, 34%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
-    imgBoxStyle: { left: "44%", top: "0%", width: "56%", height: "82%" },
-    imgObjPos: "52% 20%",
-    labelPosClass: "top-2 right-2",
+    imgBoxStyle: { left: "50%", top: "-8%", width: "56%", height: "84%" },
+    imgObjPos: "50% 28%",
+    labelPosClass: "top-1.5 right-1.5",
   },
   {
-    // 2: Support (4-5 o'clock)
+    // 2: Support (4-5 o'clock — pre-3bf47ac center 75%, 75%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
-    imgBoxStyle: { left: "40%", top: "44%", width: "60%", height: "56%" },
+    imgBoxStyle: { left: "45%", top: "48%", width: "60%", height: "54%" },
     imgObjPos: "50% 22%",
-    labelPosClass: "bottom-2 right-2",
+    labelPosClass: "bottom-1.5 right-1.5",
   },
   {
-    // 3: ADC / Bot (7-8 o'clock)
+    // 3: ADC / Bot (7-8 o'clock — pre-3bf47ac center 25%, 77%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
-    imgBoxStyle: { left: "0%", top: "44%", width: "60%", height: "56%" },
-    imgObjPos: "50% 26%",
-    labelPosClass: "bottom-2 left-2",
+    imgBoxStyle: { left: "-5%", top: "49%", width: "60%", height: "56%" },
+    imgObjPos: "50% 30%",
+    labelPosClass: "bottom-1.5 left-1.5",
   },
   {
-    // 4: Jungle (10 o'clock, topmost layer — cross-fades over Bot and Top)
+    // 4: Jungle (10 o'clock, topmost layer — pre-3bf47ac center 22%, 36%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 252deg, black 268deg 303deg, transparent 319deg)",
-    imgBoxStyle: { left: "0%", top: "0%", width: "56%", height: "82%" },
-    imgObjPos: "48% 20%",
-    labelPosClass: "top-2 left-2",
+    imgBoxStyle: { left: "-6%", top: "-4%", width: "56%", height: "80%" },
+    imgObjPos: "50% 28%",
+    labelPosClass: "top-1.5 left-1.5",
   },
 ];
+
+function getStarterPillTextClass(name: string): string {
+  const len = name.trim().length;
+  if (len >= 15) return "text-[7.5px]";
+  if (len >= 12) return "text-[8px]";
+  return "text-[9px]";
+}
+
+function getTeamNameplateClass(name: string): string {
+  const len = name.trim().length;
+  if (len >= 25) return "text-[12.5px] leading-tight";
+  if (len >= 20) return "text-[14.5px] leading-tight";
+  if (len >= 15) return "text-[17px] leading-tight";
+  return "text-[20px] leading-tight";
+}
 
 function orderStartersClockwise(
   starters: TeamRunbackStarter[]
@@ -190,6 +205,26 @@ export function TeamRunbackCard({
   const leaguePrefix = deriveLeaguePrefix(card.leagueName);
   const placementText = card.placementLine ?? card.finalPlacementLabel;
 
+  const hasWinningOrEvenSeries = card.seriesWins >= card.seriesLosses;
+  const isPlayoffOrMedal =
+    card.scope === "regular_and_playoffs" ||
+    card.edition === "champion" ||
+    card.edition === "runner_up";
+  const isTopHalfRegular =
+    card.seed !== null &&
+    (card.divisionTeamCount
+      ? card.seed <= Math.ceil(card.divisionTeamCount / 2)
+      : true);
+  const showPlacement = isPlayoffOrMedal || isTopHalfRegular;
+  const teamRibbonText =
+    !showPlacement && card.winRate < 50
+      ? `${card.divisionName} \u2022 ${card.games} Games Played`
+      : hasWinningOrEvenSeries
+      ? `${card.divisionName} \u2022 ${placementText} \u2022 ${card.seriesWins}W-${card.seriesLosses}L`
+      : !showPlacement
+      ? `${card.divisionName} \u2022 ${card.games} Games Played`
+      : `${card.divisionName} \u2022 ${placementText}`;
+
   const isChampion = card.edition === "champion";
   const isRunnerUp = card.edition === "runner_up";
 
@@ -245,9 +280,14 @@ export function TeamRunbackCard({
   const secondarySuperlatives = (card.secondarySuperlatives ?? []).slice(0, 3);
   const compactAbilities =
     secondarySuperlatives.length >= 3 && Boolean(card.signatureGame);
+  const isFallbackTeamSup =
+    card.superlative.category === "fallback" ||
+    card.superlative.id === "deep_draft_bag" ||
+    card.superlative.id === "action_packed" ||
+    card.superlative.id === "objective_hunters" ||
+    card.superlative.id === "map_watchers";
   const useNumericFallback =
-    card.superlative.category === "fallback" &&
-    secondarySuperlatives.length === 0;
+    isFallbackTeamSup && secondarySuperlatives.length === 0;
   const mosaicStarters = orderStartersClockwise(card.starters);
 
   usePreloadCardAssets([
@@ -405,7 +445,9 @@ export function TeamRunbackCard({
                         )}
                         <div
                           style={serifFontStyle}
-                          className="text-[20px] font-bold text-[#fffdf7] leading-tight truncate"
+                          className={`${getTeamNameplateClass(
+                            card.teamName
+                          )} font-bold text-[#fffdf7]`}
                         >
                           {card.teamName}
                         </div>
@@ -498,10 +540,16 @@ export function TeamRunbackCard({
                             CLOCKWISE_MOSAIC_SLOTS[idx] ??
                             CLOCKWISE_MOSAIC_SLOTS[0];
                           const rm = getRoleMeta(st.role as LeagueRole);
+                          const nameLen = st.displayName.trim().length;
+                          const pillTextClass = getStarterPillTextClass(
+                            st.displayName
+                          );
+                          const pillPadClass =
+                            nameLen >= 12 ? "px-1 py-0.5 gap-0.5" : "px-1.5 py-0.5 gap-1";
                           return (
                             <div
                               key={`pill-${st.playerKey}`}
-                              className={`absolute ${slotCfg.labelPosClass} z-20 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#09150e]/92 border border-white/35 max-w-[118px] shadow-[0_2px_6px_rgba(0,0,0,0.85)]`}
+                              className={`absolute ${slotCfg.labelPosClass} z-20 inline-flex items-center ${pillPadClass} rounded bg-[#09150e]/92 border border-white/35 shadow-[0_2px_6px_rgba(0,0,0,0.85)]`}
                             >
                               <img
                                 src={rm.icon}
@@ -510,7 +558,9 @@ export function TeamRunbackCard({
                                 decoding="sync"
                                 className="w-3 h-3 object-contain shrink-0 brightness-110"
                               />
-                              <span className="text-[9px] font-extrabold text-white truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
+                              <span
+                                className={`${pillTextClass} font-extrabold text-white whitespace-nowrap leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]`}
+                              >
                                 {st.displayName}
                               </span>
                             </div>
@@ -537,8 +587,7 @@ export function TeamRunbackCard({
 
                       <ScrollRibbon edition={card.edition}>
                         <span className="text-[10px] font-bold tracking-wide text-white tabular-nums truncate">
-                          {card.divisionName} {"\u2022"} {placementText}{" "}
-                          {"\u2022"} {card.seriesWins}W-{card.seriesLosses}L
+                          {teamRibbonText}
                         </span>
                       </ScrollRibbon>
                     </div>

@@ -49,7 +49,6 @@ interface FlashbackBeat {
   id: string;
   durationMs: number;
   backdrop?: React.ReactNode;
-  ambientWords?: string[];
   content: React.ReactNode;
 }
 
@@ -61,36 +60,66 @@ const MOSAIC_SLOTS: {
   imgObjPos: string;
 }[] = [
   {
+    // 0: Top (12 o'clock — pre-3bf47ac center 50%, 27%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
-    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "54%" },
-    imgObjPos: "50% 24%",
-  },
-  {
-    maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
-    imgBoxStyle: { left: "44%", top: "0%", width: "56%", height: "86%" },
-    imgObjPos: "52% 20%",
-  },
-  {
-    maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
-    imgBoxStyle: { left: "40%", top: "44%", width: "60%", height: "56%" },
+    imgBoxStyle: { left: "6%", top: "0%", width: "88%", height: "54%" },
     imgObjPos: "50% 22%",
   },
   {
+    // 1: Mid (2 o'clock — pre-3bf47ac center 78%, 34%)
     maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
-    imgBoxStyle: { left: "0%", top: "44%", width: "60%", height: "56%" },
-    imgObjPos: "50% 26%",
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
+    imgBoxStyle: { left: "50%", top: "-8%", width: "56%", height: "84%" },
+    imgObjPos: "50% 28%",
   },
   {
+    // 2: Support (4-5 o'clock — pre-3bf47ac center 75%, 75%)
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
+    imgBoxStyle: { left: "45%", top: "48%", width: "60%", height: "54%" },
+    imgObjPos: "50% 22%",
+  },
+  {
+    // 3: ADC / Bot (7-8 o'clock — pre-3bf47ac center 25%, 77%)
+    maskImage:
+      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
+    imgBoxStyle: { left: "-5%", top: "49%", width: "60%", height: "56%" },
+    imgObjPos: "50% 30%",
+  },
+  {
+    // 4: Jungle (10 o'clock — pre-3bf47ac center 22%, 36%)
     maskImage:
       "conic-gradient(from 0deg at 50% 50%, transparent 0deg 252deg, black 268deg 303deg, transparent 319deg)",
-    imgBoxStyle: { left: "0%", top: "0%", width: "56%", height: "86%" },
-    imgObjPos: "48% 20%",
+    imgBoxStyle: { left: "-6%", top: "-4%", width: "56%", height: "80%" },
+    imgObjPos: "50% 28%",
   },
 ];
+
+function formatTeamCurtainSummary(team: TeamRunbackCardData): string {
+  const placement = team.placementLine ?? team.finalPlacementLabel;
+  const hasWinningOrEvenSeries = team.seriesWins >= team.seriesLosses;
+  const isPlayoffOrMedal =
+    team.scope === "regular_and_playoffs" ||
+    team.edition === "champion" ||
+    team.edition === "runner_up";
+  const isTopHalfRegular =
+    team.seed !== null &&
+    (team.divisionTeamCount
+      ? team.seed <= Math.ceil(team.divisionTeamCount / 2)
+      : true);
+  const showPlacement = isPlayoffOrMedal || isTopHalfRegular;
+
+  if (!showPlacement && team.winRate < 50) {
+    return `${team.divisionName} \u2022 ${team.games} Games Played`;
+  }
+  if (hasWinningOrEvenSeries) {
+    return `${placement} \u2022 ${team.seriesWins}W-${team.seriesLosses}L`;
+  }
+  return showPlacement
+    ? placement
+    : `${team.divisionName} \u2022 ${team.games} Games Played`;
+}
 
 function getStarterMosaicChamps(starters: TeamRunbackStarter[]): string[] {
   const remaining = [...starters];
@@ -237,37 +266,6 @@ function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
   );
 }
 
-const AMBIENT_POSITIONS = [
-  "top-14 left-5 sm:left-8 text-xs sm:text-sm",
-  "top-16 right-5 sm:right-8 text-xs sm:text-sm",
-  "bottom-14 left-6 sm:left-10 text-xs sm:text-sm",
-  "bottom-16 right-6 sm:right-10 text-xs sm:text-sm",
-];
-
-function AmbientKeywordCloud({ words }: { words?: string[] }) {
-  if (!words || words.length === 0) return null;
-  const visible = words.filter(Boolean).slice(0, 4);
-  if (visible.length === 0) return null;
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden z-[2]"
-    >
-      {visible.map((w, i) => (
-        <span
-          key={`${w}-${i}`}
-          style={{ animationDelay: `${i * 1100}ms` }}
-          className={`runback-ambient-drift absolute font-extrabold uppercase tracking-[0.26em] text-[#f0c020] select-none hidden sm:inline-block ${
-            AMBIENT_POSITIONS[i] ?? AMBIENT_POSITIONS[0]
-          }`}
-        >
-          {w}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function getStatIcon(label: string) {
   const lower = label.toLowerCase();
   const cls = "w-3.5 h-3.5 text-[#f0c020] shrink-0";
@@ -367,6 +365,10 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       const { player, team } = props;
       const roleMeta = getRoleMeta(player.role as LeagueRole);
       const displayRoleRank = player.bestRoleRank ?? player.roleRank;
+      const displayRoleTotal = player.bestRoleTotal ?? player.roleTotal;
+      const showRoleRank =
+        displayRoleTotal > 0 &&
+        displayRoleRank <= Math.ceil(displayRoleTotal / 2);
       const stageLabel =
         player.bestRoleStage === "both"
           ? "Season + Playoffs"
@@ -382,12 +384,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       out.push({
         id: "curtain",
         durationMs: 8500,
-        ambientWords: [
-          player.divisionName,
-          player.seasonName,
-          team?.placementLine ?? player.editionLabel,
-          "Rankr Runback",
-        ],
         content: (
           <div className="space-y-6">
             <div className="space-y-1.5">
@@ -446,10 +442,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 {isRunnerUp && (
                   <Medal className="w-5 h-5 text-[#cbd5e1] shrink-0" />
                 )}
-                <span>
-                  {team.placementLine ?? team.finalPlacementLabel} {"\u2022"}{" "}
-                  {team.seriesWins}W-{team.seriesLosses}L
-                </span>
+                <span>{formatTeamCurtainSummary(team)}</span>
               </div>
             )}
           </div>
@@ -457,9 +450,14 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       });
 
       // Beat 2: Disappearing Stat Cascade
+      const sigChamp = player.signatureChampion;
       const sigChampsText = player.secondarySignatureChampion
-        ? `${player.signatureChampion.name} & ${player.secondarySignatureChampion.name}`
-        : player.signatureChampion.name;
+        ? `${sigChamp.name} & ${player.secondarySignatureChampion.name}`
+        : sigChamp.name;
+      const sigChampSubtext =
+        sigChamp.winRate >= 50
+          ? `${sigChamp.wins}W-${Math.max(0, sigChamp.games - sigChamp.wins)}L on ${sigChamp.name}`
+          : `${sigChamp.games} ${sigChamp.games === 1 ? "game" : "games"} on ${sigChamp.name}`;
       const statChips = [
         {
           label: player.coreStats[0]?.label ?? "KDA",
@@ -469,15 +467,15 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         {
           label: player.coreStats[1]?.label ?? "Kill Part.",
           value: player.coreStats[1]?.value ?? "—",
-          sub: `${Math.round(player.winRate)}% Win Rate`,
+          sub:
+            player.winRate >= 50
+              ? `${Math.round(player.winRate)}% Win Rate`
+              : `${player.games} Games Played`,
         },
         {
           label: "Signature Picks",
           value: sigChampsText,
-          sub: `${player.signatureChampion.wins}W-${Math.max(
-            0,
-            player.signatureChampion.games - player.signatureChampion.wins
-          )}L on ${player.signatureChampion.name}`,
+          sub: sigChampSubtext,
         },
         {
           label: player.moneyballStat.label,
@@ -495,12 +493,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
             secondary={player.secondarySignatureChampion?.name}
           />
         ),
-        ambientWords: [
-          player.signatureChampion.name,
-          player.secondarySignatureChampion?.name ?? "",
-          player.superlative.title,
-          player.secondarySuperlatives?.[0]?.title ?? "",
-        ],
         content: (
           <div className="space-y-5 w-full max-w-2xl mx-auto">
             <div className="inline-flex items-center justify-center gap-2.5 text-base sm:text-xl font-extrabold uppercase tracking-[0.16em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
@@ -510,7 +502,9 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
               />
               <span>
-                #{displayRoleRank} {roleMeta.label} ({stageLabel})
+                {showRoleRank
+                  ? `#${displayRoleRank} ${roleMeta.label} (${stageLabel})`
+                  : `${player.divisionName} \u2022 ${roleMeta.label} (${stageLabel})`}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
@@ -552,12 +546,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           id: "popoff",
           durationMs: 9000,
           backdrop: <SingleChampionBackdrop champion={bg.champion} />,
-          ambientWords: [
-            bg.champion,
-            bg.highlightLabel,
-            bg.roundLabel,
-            bg.opponentTeam,
-          ],
           content: (
             <div className="space-y-4">
               <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
@@ -598,11 +586,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               secondary={player.secondarySignatureChampion?.name}
             />
           ),
-          ambientWords: [
-            player.superlative.title,
-            player.signatureChampion.name,
-            player.divisionName,
-          ],
           content: (
             <div className="space-y-4 max-w-xl mx-auto">
               <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-[0.22em] text-[#f0c020]">
@@ -637,12 +620,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           id: "team_moment",
           durationMs: 8500,
           backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
-          ambientWords: [
-            sigGame?.tag ?? "",
-            team?.superlative.title ?? "",
-            gameChamps[0] ?? "",
-            gameChamps[1] ?? "",
-          ],
           content: (
             <div className="space-y-4 max-w-xl mx-auto">
               <div className="inline-flex items-center justify-center gap-2.5 text-sm sm:text-base font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
@@ -701,7 +678,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       });
     } else {
       const { team } = props;
-      const placement = team.placementLine ?? team.finalPlacementLabel;
       const isChampion = team.edition === "champion";
       const isRunnerUp = team.edition === "runner_up";
       const starterChamps = getStarterMosaicChamps(team.starters);
@@ -710,12 +686,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       out.push({
         id: "team_curtain",
         durationMs: 8500,
-        ambientWords: [
-          team.divisionName,
-          team.seasonName,
-          placement,
-          "Rankr Runback",
-        ],
         content: (
           <div className="space-y-6">
             <div className="space-y-1.5">
@@ -754,9 +724,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               {isRunnerUp && (
                 <Medal className="w-5 h-5 text-[#cbd5e1] shrink-0" />
               )}
-              <span>
-                {placement} {"\u2022"} {team.seriesWins}W-{team.seriesLosses}L
-              </span>
+              <span>{formatTeamCurtainSummary(team)}</span>
             </div>
           </div>
         ),
@@ -779,12 +747,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         id: "team_stats",
         durationMs: 9500,
         backdrop: <FiveChampionMosaicBackdrop champions={starterChamps} />,
-        ambientWords: [
-          team.superlative.title,
-          team.secondarySuperlatives?.[0]?.title ?? "",
-          starterChamps[0] ?? "",
-          starterChamps[1] ?? "",
-        ],
         content: (
           <div className="space-y-5 w-full max-w-2xl mx-auto">
             <div className="inline-flex items-center justify-center gap-2 text-base sm:text-xl font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
@@ -838,12 +800,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           id: "team_sig",
           durationMs: 9000,
           backdrop: <FiveChampionMosaicBackdrop champions={gameChamps} />,
-          ambientWords: [
-            sigGame?.tag ?? "",
-            sigGame?.roundLabel ?? "",
-            gameChamps[0] ?? "",
-            gameChamps[2] ?? "",
-          ],
           content: (
             <div className="space-y-4 max-w-xl mx-auto">
               <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full border border-[#f0c020]/60 bg-black/55 text-xs sm:text-sm font-extrabold uppercase tracking-[0.18em] text-[#f0c020]">
@@ -966,9 +922,6 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
     >
       {/* Dynamic Backdrop (Single / Duo / 5-Champ Mosaic) */}
       {currentBeat.backdrop}
-
-      {/* Subtle Perimeter Ambient Keyword Cloud */}
-      <AmbientKeywordCloud words={currentBeat.ambientWords} />
 
       {/* Top Interactive Progress Pills + Skip Button */}
       <div className="relative z-10 flex items-center gap-3">

@@ -224,10 +224,11 @@ export function RankrRatingGuideClient() {
                   Smart Guardrails
                 </div>
                 <p className="text-xs text-[#c7c5b8]">
-                  Players under 3 games are smoothed toward 50, Playoffs &amp;
+                  High ratings on low game counts are gently smoothed toward 50
+                  relative to the bucket&apos;s average starter games (capped at
+                  3 games for Playoffs &amp; Weekly brackets), Playoffs &amp;
                   Weekly awards anchor to the full season, and each role&apos;s
-                  natural stat spread is softly calibrated so no role gets an
-                  artificial ceiling boost.
+                  natural stat spread is softly calibrated.
                 </p>
               </div>
             </div>
@@ -527,12 +528,24 @@ export function RankrRatingGuideClient() {
                   7. Final Rating &amp; Sample Confidence
                 </h3>
                 <p>
-                  Players with fewer than 3 games in the active bucket are
-                  smoothed toward 50 by a square-root confidence curve, then
-                  mapped onto the 10–99 scale:
+                  Above-average ratings (
+                  <code className="text-[#f0ede0]">scaledZ &gt; 0</code>) on low
+                  game counts are gently smoothed toward 50 relative to the
+                  bucket&apos;s mean rostered games (
+                  <code className="text-[#f0ede0]">
+                    g_ref = max(3, 0.75 × meanRosterGames)
+                  </code>
+                  , capped at 3 games for Playoffs &amp; Weekly elimination
+                  buckets so early-round exits aren&apos;t unfairly punished).
+                  Below-average ratings retain the 3-game square-root curve:
                 </p>
                 <div className="xp-inset p-2.5 font-mono text-[11px] text-[#e3e0d3] space-y-1 overflow-x-auto">
-                  <div>conf = min(1, sqrt(games / 3))</div>
+                  <div>
+                    g_ref = isEliminationOrShort ? 3 : max(3, 0.75 × meanRosterGames)
+                  </div>
+                  <div>
+                    conf = scaledZ &gt; 0 ? min(1, (games / g_ref)^0.35) : min(1, sqrt(games / 3))
+                  </div>
                   <div>
                     Rating = round_1dp( clamp(10, 99, 50 + 12.5 × scaledZ × conf) )
                   </div>
@@ -544,14 +557,53 @@ export function RankrRatingGuideClient() {
       ) : (
         /* Changelog Tab */
         <div className="space-y-4">
-          {/* v2.2 */}
+          {/* v2.3 */}
           <div className="xp-panel p-3.5 space-y-3 border border-[#c89b3c]/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold text-sm uppercase text-[#f0c020]">
-                Rankr Rating v2.2
+                Rankr Rating v2.3
               </h2>
               <span className="px-2 py-0.5 rounded bg-[#173b24] border border-[#3a804d] text-[10px] font-bold uppercase text-[#7cd438]">
                 Current · Dec 2026
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs text-[#e3e0d3]">
+              <p>
+                <strong className="text-[#f0c020]">
+                  Bucket-Relative Low-Game Smoothing:
+                </strong>{" "}
+                Above-average ratings now scale smoothly toward 50 when a
+                player&apos;s game count falls below 75% of the bucket&apos;s
+                average rostered games (
+                <code className="text-[#f0ede0]">
+                  (games / g_ref)^0.35
+                </code>
+                ), preventing short 2–4 game hot streaks in long regular seasons
+                from topping the leaderboard over full-split starters without
+                over-penalizing players who miss a week or two.
+              </p>
+              <p>
+                <strong className="text-[#f0c020]">
+                  Elimination-Fair Playoffs &amp; Weekly Cap:
+                </strong>{" "}
+                Playoffs, Weekly spotlights, and bracket-only buckets cap{" "}
+                <code className="text-[#f0ede0]">g_ref</code> at 3 games so
+                standout players on teams knocked out in earlier playoff rounds
+                aren&apos;t harshly penalized for playing fewer series than
+                finalists.
+              </p>
+            </div>
+          </div>
+
+          {/* v2.2 */}
+          <div className="xp-panel p-3.5 space-y-3 border border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-sm uppercase text-[#c7c5b8]">
+                Rankr Rating v2.2
+              </h2>
+              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-[#a6a89e]">
+                Dec 2026
               </span>
             </div>
 

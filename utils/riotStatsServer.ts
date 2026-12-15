@@ -933,6 +933,7 @@ export async function loadTeamScoutingData(
           anchorPool: divRegularPlayers,
           anchorMeanWeight: 0.6,
           anchorSdWeight: 0.6,
+          isEliminationOrShortBucket: true,
         })
       : computeRoleNormalizedRatings(divRegularPlayers, {
           anchorPool: allRegularPlayers.filter((p) => p.games > 0),

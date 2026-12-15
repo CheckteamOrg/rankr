@@ -151,6 +151,7 @@ const loadCachedPublicStatsDashboard = unstable_cache(
                   anchorPool: scopedRegular,
                   anchorMeanWeight: 0.6,
                   anchorSdWeight: 0.6,
+                  isEliminationOrShortBucket: true,
                 })
               : computeRoleNormalizedRatings(stagePool, {
                   anchorPool: allRegularPlayers,

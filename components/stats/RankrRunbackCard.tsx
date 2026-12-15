@@ -620,11 +620,13 @@ export function RankrRunbackCard({
   const leaguePrefix = deriveLeaguePrefix(card.leagueName);
 
   const leftChamp = card.signatureChampion;
-  const leftLosses = Math.max(0, leftChamp.games - leftChamp.wins);
   const rightChamp = card.secondarySignatureChampion ?? null;
-  const rightLosses = rightChamp
-    ? Math.max(0, rightChamp.games - rightChamp.wins)
-    : 0;
+
+  const formatChampPillMeta = (c: { games: number; wins: number }) => {
+    const losses = Math.max(0, c.games - c.wins);
+    if (c.wins >= losses) return `${c.wins}W-${losses}L`;
+    return c.games === 1 ? "1 Game" : `${c.games} Games`;
+  };
 
   usePreloadCardAssets([
     leagueLogoUrl,
@@ -636,6 +638,10 @@ export function RankrRunbackCard({
   ]);
 
   const displayRoleRank = card.bestRoleRank ?? card.roleRank;
+  const displayRoleTotal = card.bestRoleTotal ?? card.roleTotal;
+  const showRoleRank =
+    displayRoleTotal > 0 &&
+    displayRoleRank <= Math.ceil(displayRoleTotal / 2);
   const displayRoleStageLabel =
     card.bestRoleStage === "both"
       ? "Season + Playoffs"
@@ -644,6 +650,23 @@ export function RankrRunbackCard({
       : card.bestRoleStage === "regular"
       ? "Regular Season"
       : card.scopeLabel;
+
+  const playerNameLen = card.displayName.trim().length;
+  const playerNameSizeClass =
+    playerNameLen >= 23
+      ? "text-[12.5px]"
+      : playerNameLen >= 19
+      ? "text-[14.5px]"
+      : playerNameLen >= 15
+      ? "text-[16.5px]"
+      : "text-[19px]";
+  const teamSubLen = (card.teamName ?? "").trim().length;
+  const teamSubSizeClass =
+    teamSubLen >= 33
+      ? "text-[7.5px]"
+      : teamSubLen >= 25
+      ? "text-[8.5px]"
+      : "text-[9.5px]";
 
   const isChampion = card.edition === "champion";
   const isRunnerUp = card.edition === "runner_up";
@@ -850,12 +873,14 @@ export function RankrRunbackCard({
                         <div className="min-w-0 flex flex-col">
                           <div
                             style={serifFontStyle}
-                            className="text-[19px] font-bold text-[#fffdf7] leading-[1.2] pb-[1px] truncate"
+                            className={`${playerNameSizeClass} font-bold text-[#fffdf7] leading-[1.2] pb-[1px] whitespace-nowrap`}
                           >
                             {card.displayName}
                           </div>
                           {card.teamName && (
-                            <div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0 truncate">
+                            <div
+                              className={`${teamSubSizeClass} font-bold uppercase tracking-[0.12em] text-[#b4ccb9] leading-tight mt-0 whitespace-nowrap`}
+                            >
                               {card.teamName}
                             </div>
                           )}
@@ -964,7 +989,7 @@ export function RankrRunbackCard({
                               {leftChamp.name}
                             </span>
                             <span className="text-[9px] font-bold text-[#c7d6cb] tabular-nums leading-tight shrink-0">
-                              {leftChamp.wins}W-{leftLosses}L
+                              {formatChampPillMeta(leftChamp)}
                             </span>
                           </div>
                         </div>
@@ -977,7 +1002,7 @@ export function RankrRunbackCard({
                                 {rightChamp.name}
                               </span>
                               <span className="text-[9px] font-bold text-[#c7d6cb] tabular-nums leading-tight shrink-0">
-                                {rightChamp.wins}W-{rightLosses}L
+                                {formatChampPillMeta(rightChamp)}
                               </span>
                             </div>
                           </div>
@@ -986,8 +1011,9 @@ export function RankrRunbackCard({
 
                       <ScrollRibbon edition={card.edition}>
                         <span className="text-[10px] font-bold tracking-wide text-white truncate tabular-nums">
-                          {card.divisionName} {"\u2022"} #{displayRoleRank}{" "}
-                          {roleMeta.label} ({displayRoleStageLabel})
+                          {showRoleRank
+                            ? `${card.divisionName} \u2022 #${displayRoleRank} ${roleMeta.label} (${displayRoleStageLabel})`
+                            : `${card.divisionName} \u2022 ${roleMeta.label} (${displayRoleStageLabel})`}
                         </span>
                       </ScrollRibbon>
                     </div>
