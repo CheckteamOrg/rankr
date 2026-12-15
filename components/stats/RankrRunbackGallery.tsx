@@ -9,7 +9,6 @@ import {
   Info,
   RotateCcw,
   Search,
-  Sparkles,
   X,
 } from "lucide-react";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
@@ -430,7 +429,7 @@ export function RankrRunbackGallery({
 
       {isStaffPreview && !data.isRunbackLive && (
         <div className="xp-panel border border-[#f0c020]/70 bg-[#2a2210]/90 px-3.5 py-2 text-xs font-bold text-[#f0c020] flex items-center gap-2">
-          <Sparkles className="w-4 h-4 shrink-0" />
+          <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020] shrink-0" />
           <span>
             Admin Preview — Rankr Runback is not public for this season yet.
           </span>

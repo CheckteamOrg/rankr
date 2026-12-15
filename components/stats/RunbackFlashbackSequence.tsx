@@ -504,7 +504,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               <span>
                 {showRoleRank
                   ? `#${displayRoleRank} ${roleMeta.label} (${stageLabel})`
-                  : `${player.divisionName} \u2022 ${roleMeta.label} (${stageLabel})`}
+                  : `${player.divisionName} \u2022 ${roleMeta.label}`}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3.5 sm:gap-4">

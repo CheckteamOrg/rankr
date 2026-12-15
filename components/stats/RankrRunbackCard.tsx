@@ -1013,7 +1013,7 @@ export function RankrRunbackCard({
                         <span className="text-[10px] font-bold tracking-wide text-white truncate tabular-nums">
                           {showRoleRank
                             ? `${card.divisionName} \u2022 #${displayRoleRank} ${roleMeta.label} (${displayRoleStageLabel})`
-                            : `${card.divisionName} \u2022 ${roleMeta.label} (${displayRoleStageLabel})`}
+                            : `${card.divisionName} \u2022 ${roleMeta.label}`}
                         </span>
                       </ScrollRibbon>
                     </div>

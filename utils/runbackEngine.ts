@@ -1761,7 +1761,7 @@ export function buildSeasonRunback(
         }
       }
 
-      // Ironman (100% round attendance — primary fallback only, excluded from secondary superlatives)
+      // Ironman (100% round attendance — lowest-priority filler eligible for primary or secondary slots)
       if (w.playedRounds >= w.totalApplicableRounds && w.totalApplicableRounds >= 4) {
         addCand(
           "ironman",
@@ -1769,7 +1769,7 @@ export function buildSeasonRunback(
           `Played every round (${comb.games} games)`,
           "shield",
           "clutch",
-          0.65
+          0.46
         );
       }
 
@@ -1969,8 +1969,8 @@ export function buildSeasonRunback(
 
       const bestGame = pickBestGame(combPlayer, seriesMetaByGameId, teamLogoByName);
 
-      // Collect up to 3 distinct secondary season superlatives (exclude team-shared/filler traits like ironman)
-      const seenSupIds = new Set<string>([primarySup.id, "ironman"]);
+      // Collect up to 3 distinct secondary season superlatives (Pop-Off renders in the bottom italic slot)
+      const seenSupIds = new Set<string>([primarySup.id]);
       const secondarySuperlatives: RunbackSuperlative[] = [];
       const playerCandsSorted = allPlayerCandidates
         .filter((c) => c.playerKey === pk && c.score >= 0.45)
