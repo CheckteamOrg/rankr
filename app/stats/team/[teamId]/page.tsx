@@ -127,6 +127,7 @@ export default async function PublicTeamStatsPage({
       statsStageBucket={scouting.statsStageBucket}
       basePath="/stats"
       isRunbackLive={Boolean(ctx.isRunbackLive) || previewLive}
+      teamRecordBadges={scouting.teamRecordBadges}
     />
   );
 }

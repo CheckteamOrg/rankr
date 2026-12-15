@@ -1,7 +1,15 @@
 import type { DivisionOverviewStats } from "@/components/stats/StatsDivisionTab";
 import type { StatsWeekGroup } from "@/types/database";
-import type { PlayoffSeriesMatchup, SheetSyncSummary } from "@/utils/leagueStats";
+import type {
+  PlayoffSeriesMatchup,
+  ScdlSeriesDetail,
+  SheetSyncSummary,
+} from "@/utils/leagueStats";
 import type { FrozenRatingsMatrix, FrozenStageRatings } from "@/utils/frozenSeasonStats";
+import {
+  computeSeasonRecords,
+  type SeasonRecordsScopeResult,
+} from "@/utils/seasonRecords";
 import { LEAGUE_ROLES } from "@/utils/roles";
 import { parsePlayoffRoundKey } from "@/utils/playoffRounds";
 import {
@@ -25,6 +33,9 @@ export interface PrecomputedSheetDashboardMeta {
   overviewByDiv: Record<string, DivisionOverviewStats>;
   overviewByDivRegular?: Record<string, DivisionOverviewStats>;
   overviewByDivPlayoffs?: Record<string, DivisionOverviewStats>;
+  recordsByDiv?: Record<string, SeasonRecordsScopeResult>;
+  recordsByDivRegular?: Record<string, SeasonRecordsScopeResult>;
+  recordsByDivPlayoffs?: Record<string, SeasonRecordsScopeResult>;
   weeklySpotlightsByDiv?: Record<string, WeeklySpotlightBucket[]>;
   regularPlayers?: AggregatedPlayerStats[];
   regularSubPlayers?: AggregatedPlayerStats[];
@@ -622,15 +633,18 @@ export function compactSheetSummaryForDashboard(
   weekOpts?: {
     manualWeekGroups?: StatsWeekGroup[] | null;
     scheduleMatches?: ScheduleRoundHint[] | null;
+    allSeries?: ScdlSeriesDetail[] | null;
   }
 ): CompactSheetDashboardData {
   const scopes = ["all", ...divisions.map((d) => d.id)];
+  const allSeries = weekOpts?.allSeries ?? [];
   const stageMatchCountsByDiv: Record<
     string,
     { regular: number; playoffs: number }
   > = {};
   const latestRegularRoundByDiv: Record<string, number | null> = {};
   const overviewByDiv: Record<string, DivisionOverviewStats> = {};
+  const recordsByDiv: Record<string, SeasonRecordsScopeResult> = {};
 
   for (const scope of scopes) {
     const scopedPlayers =
@@ -666,6 +680,13 @@ export function compactSheetSummaryForDashboard(
     };
     latestRegularRoundByDiv[scope] = maxRound > 0 ? maxRound : null;
     overviewByDiv[scope] = computeDivisionOverview(scopedPlayers);
+    recordsByDiv[scope] = computeSeasonRecords({
+      players: sheetSummary.players,
+      teams: sheetSummary.teams,
+      allSeries,
+      divisionId: scope,
+      stage: "all",
+    });
   }
 
   const hasPlayoffStats = (stageMatchCountsByDiv["all"]?.playoffs ?? 0) > 0;
@@ -693,6 +714,7 @@ export function compactSheetSummaryForDashboard(
     latestRegularRoundByDiv,
     playoffsCompleteByDiv,
     overviewByDiv,
+    recordsByDiv,
     weeklySpotlightsByDiv,
     frozenAt: sheetSummary.frozenAt ?? null,
     frozenRatingVersion: sheetSummary.frozenRatingVersion ?? null,
@@ -704,6 +726,8 @@ export function compactSheetSummaryForDashboard(
   if (hasPlayoffStats) {
     const overviewByDivRegular: Record<string, DivisionOverviewStats> = {};
     const overviewByDivPlayoffs: Record<string, DivisionOverviewStats> = {};
+    const recordsByDivRegular: Record<string, SeasonRecordsScopeResult> = {};
+    const recordsByDivPlayoffs: Record<string, SeasonRecordsScopeResult> = {};
     for (const scope of scopes) {
       const scopedPlayers =
         scope === "all"
@@ -715,9 +739,25 @@ export function compactSheetSummaryForDashboard(
       overviewByDivPlayoffs[scope] = computeDivisionOverview(
         filterPlayersByStage(scopedPlayers, "playoffs")
       );
+      recordsByDivRegular[scope] = computeSeasonRecords({
+        players: sheetSummary.players,
+        teams: sheetSummary.teams,
+        allSeries,
+        divisionId: scope,
+        stage: "regular",
+      });
+      recordsByDivPlayoffs[scope] = computeSeasonRecords({
+        players: sheetSummary.players,
+        teams: sheetSummary.teams,
+        allSeries,
+        divisionId: scope,
+        stage: "playoffs",
+      });
     }
     precomputed.overviewByDivRegular = overviewByDivRegular;
     precomputed.overviewByDivPlayoffs = overviewByDivPlayoffs;
+    precomputed.recordsByDivRegular = recordsByDivRegular;
+    precomputed.recordsByDivPlayoffs = recordsByDivPlayoffs;
     precomputed.regularPlayers = stripPlayerMatches(
       filterPlayersByStage(sheetSummary.players, "regular")
     );

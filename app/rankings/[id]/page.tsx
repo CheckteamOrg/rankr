@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { TeamRankingShareView } from "@/components/TeamRankingShareView";
+import { unwrap } from "@/utils/formatters";
+import { loadBallotReceipt } from "@/utils/receiptsServer";
 import {
   generateRankingMetadata,
   loadRankingPageView,
@@ -36,6 +38,30 @@ export default async function TeamRankingPage({
     canModifyPublished,
   } = await loadRankingPageView(id, "team", preview);
 
+  const season = unwrap(ballot.seasons);
+  const division = unwrap(ballot.divisions);
+  const edition = unwrap(ballot.editions);
+
+  const receipt =
+    !isDraftPreview &&
+    ballot.status === "published" &&
+    ballot.ranking_type !== "player" &&
+    ballot.season_id &&
+    ballot.division_id &&
+    season?.slug &&
+    division?.slug &&
+    edition?.is_graded &&
+    (!edition.is_open || edition.is_archived)
+      ? await loadBallotReceipt({
+          ballotId: ballot.id,
+          seasonId: ballot.season_id,
+          seasonSlug: season.slug,
+          divisionId: ballot.division_id,
+          divisionSlug: division.slug,
+          edition,
+        }).catch(() => null)
+      : null;
+
   return (
     <TeamRankingShareView
       ballot={ballot}
@@ -45,6 +71,7 @@ export default async function TeamRankingPage({
       isAdmin={isAdmin}
       isDraftPreview={isDraftPreview}
       canModifyPublished={canModifyPublished}
+      receipt={receipt}
     />
   );
 }

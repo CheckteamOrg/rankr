@@ -7,6 +7,8 @@ import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { RetroWindow } from "@/components/RetroWindow";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
+import { RecordHolderBadges } from "@/components/stats/RecordHolderBadges";
+import type { RecordHolderBadge } from "@/utils/seasonRecords";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -52,6 +54,7 @@ interface TeamScoutingViewProps {
   statsStageBucket?: "regular" | "playoffs";
   basePath?: string;
   isRunbackLive?: boolean;
+  teamRecordBadges?: RecordHolderBadge[];
 }
 
 const RANK_COLOR_MAP: Record<string, string> = {
@@ -142,6 +145,7 @@ export function TeamScoutingView({
   statsStageBucket = "regular",
   basePath = "/admin/stats",
   isRunbackLive = false,
+  teamRecordBadges = [],
 }: TeamScoutingViewProps) {
   const leaguePrefix = deriveLeaguePrefix(leagueName);
   const divTheme = resolveDivisionTheme(divisionThemeKey, divisionThemes);
@@ -355,6 +359,12 @@ export function TeamScoutingView({
                   {team.divisionName}
                 </span>
               </div>
+              <RecordHolderBadges
+                badges={teamRecordBadges}
+                seasonSlug={seasonSlug}
+                basePath={basePath}
+                divisionAccentColor={divTheme.accent_text_color}
+              />
             </div>
           </div>
 

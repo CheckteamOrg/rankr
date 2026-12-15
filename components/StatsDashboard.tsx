@@ -948,6 +948,18 @@ export function StatsDashboard({
     generalStageBucket,
   ]);
 
+  const activeRecords = useMemo(() => {
+    const pre = sheetData?.precomputed;
+    if (!pre) return null;
+    if (seasonStructure !== "regular_playoffs" || generalStageBucket === "all") {
+      return pre.recordsByDiv?.[divisionFilter] ?? null;
+    }
+    if (generalStageBucket === "regular") {
+      return pre.recordsByDivRegular?.[divisionFilter] ?? null;
+    }
+    return pre.recordsByDivPlayoffs?.[divisionFilter] ?? null;
+  }, [sheetData, divisionFilter, seasonStructure, generalStageBucket]);
+
   const leaderboardPlayers = useMemo(
     () => filteredPlayers.filter((p) => p.games >= 2),
     [filteredPlayers]
@@ -2653,10 +2665,18 @@ export function StatsDashboard({
           );
         })()}
 
-        {/* Division Section: 10 Overview Cards + Champions Played & Most Banned */}
+        {/* Division Section: Meta Strip + Season Highlights Mosaic + Champions */}
         {activeSection === "division" && (
           <StatsDivisionTab
             overview={overview}
+            records={activeRecords}
+            scopeLabel={
+              divisionFilter === "all"
+                ? divisions.length > 1
+                  ? "League-Wide"
+                  : selectedDivision?.name ?? "Season"
+                : selectedDivision?.name ?? "Division"
+            }
             ddVersion={ddVersion}
             kpiCardStyle={kpiCardStyle}
             selectedDivisionPrimaryColor={selectedDivisionTheme?.primary_color}

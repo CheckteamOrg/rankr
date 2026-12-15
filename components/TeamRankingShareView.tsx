@@ -28,6 +28,7 @@ import type {
   RankingEntry,
   DivisionTheme,
 } from "@/types/database";
+import type { BallotReceiptPayload } from "@/utils/receiptsEngine";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import {
@@ -48,6 +49,7 @@ interface TeamRankingShareViewProps {
   isAdmin?: boolean;
   isDraftPreview?: boolean;
   canModifyPublished?: boolean;
+  receipt?: BallotReceiptPayload | null;
 }
 
 function handleSnapshotImgError(e: React.SyntheticEvent<HTMLImageElement>) {
@@ -115,6 +117,7 @@ export function TeamRankingShareView({
   isAdmin = false,
   isDraftPreview = false,
   canModifyPublished = false,
+  receipt = null,
 }: TeamRankingShareViewProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -855,6 +858,105 @@ export function TeamRankingShareView({
           </div>
         </ScaledGraphicFrame>
       </RetroWindow>
+
+      {receipt && (
+        <RetroWindow title="End-of-Season Receipt" theme={theme}>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+              <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+                <div>
+                  <span className="text-[#a6a89e]">Accuracy: </span>
+                  <strong className="text-white font-extrabold">
+                    {receipt.ballotGrade.accuracyPct}%
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#a6a89e]">Avg Err: </span>
+                  <strong className="text-[#f0ede0]">
+                    {receipt.ballotGrade.mae.toFixed(2)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#a6a89e]">Exact: </span>
+                  <strong className="text-[#7cd438]">
+                    {receipt.ballotGrade.exactHits}/{receipt.ballotGrade.matchedTeams}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#a6a89e]">Within ±1: </span>
+                  <strong className="text-[#f0ede0]">
+                    {receipt.ballotGrade.withinOneHits}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[#a6a89e]">Rank: </span>
+                  <strong className="text-[#f0c020]">
+                    #{receipt.editionRank} of {receipt.totalGradedBallots}
+                  </strong>
+                </div>
+                {receipt.ballotGrade.beatConsensus && (
+                  <span className="text-[11px] font-bold text-[#7cd438]">
+                    • Beat the Hivemind
+                  </span>
+                )}
+              </div>
+              <Link
+                href={`/consensus?season=${encodeURIComponent(
+                  receipt.seasonSlug
+                )}&division=${encodeURIComponent(
+                  receipt.divisionSlug
+                )}&edition=${encodeURIComponent(
+                  receipt.editionSlug
+                )}&view=receipts`}
+                prefetch={false}
+                className="xp-btn text-xs"
+              >
+                View All Receipts →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
+              {receipt.ballotGrade.rows.map((r) => (
+                <div
+                  key={`${r.predictedRank}-${r.teamName}`}
+                  className="xp-inset px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-bold text-[#a6a89e] tabular-nums w-5 shrink-0">
+                      #{r.predictedRank}
+                    </span>
+                    {r.logoUrl && (
+                      <img
+                        src={r.logoUrl}
+                        alt=""
+                        className="w-4 h-4 object-contain shrink-0"
+                      />
+                    )}
+                    <span className="font-semibold text-[#f0ede0] truncate">
+                      {r.teamName}
+                    </span>
+                  </div>
+                  <span
+                    className={`shrink-0 font-bold tabular-nums text-[11px] ${
+                      r.hitTier === "exact"
+                        ? "text-[#7cd438]"
+                        : r.hitTier === "close"
+                        ? "text-[#f0c020]"
+                        : "text-[#8e9286]"
+                    }`}
+                  >
+                    {r.finalRank !== null
+                      ? r.hitTier === "exact"
+                        ? `EXACT #${r.finalRank}`
+                        : `→ #${r.finalRank}`
+                      : "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </RetroWindow>
+      )}
 
       <RetroConfirmModal
         open={deleteConfirmOpen}

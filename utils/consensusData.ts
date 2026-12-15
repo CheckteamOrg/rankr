@@ -10,6 +10,11 @@ import {
 } from "@/utils/averageRankings";
 import { resolveDivisionTheme } from "@/utils/themes";
 import type { DivisionTheme } from "@/types/database";
+import {
+  gradeEditionReceipts,
+  type EditionReceiptsResult,
+} from "@/utils/receiptsEngine";
+import { loadDivisionFinalStandings } from "@/utils/receiptsServer";
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null;
@@ -41,6 +46,7 @@ export interface ConsensusDataResult {
     slug: string;
     isOpen: boolean;
     isArchived: boolean;
+    isGraded: boolean;
     rankingCount: number;
   }[];
   selectedSeasonSlug: string;
@@ -63,6 +69,7 @@ export interface ConsensusDataResult {
     username: string;
     avatarUrl: string | null;
   }[];
+  receipts: EditionReceiptsResult | null;
 }
 
 const fetchConsensusPageData = unstable_cache(
@@ -233,6 +240,7 @@ const fetchConsensusPageData = unstable_cache(
   const rankingSelectQuery = `
     id,
     user_id,
+    published_at,
     ranking_entries (
       rank,
       team_id,
@@ -242,7 +250,7 @@ const fetchConsensusPageData = unstable_cache(
     )
   `;
 
-  let rankings: ConsensusRankingInput[] = [];
+  let rankings: (ConsensusRankingInput & { published_at?: string | null })[] = [];
   let prevRankings: ConsensusRankingInput[] = [];
   if (selectedSeason && selectedDivision && selectedEdition) {
     const [{ data: rankingRows }, prevRes] = await Promise.all([
@@ -341,8 +349,39 @@ const fetchConsensusPageData = unstable_cache(
     slug: ed.slug,
     isOpen: ed.is_open,
     isArchived: Boolean(ed.is_archived),
+    isGraded: Boolean((ed as { is_graded?: boolean | null }).is_graded),
     rankingCount: rankingCountByEditionId.get(ed.id) ?? 0,
   }));
+
+  let receipts: EditionReceiptsResult | null = null;
+  const selectedIsGraded = Boolean(
+    (selectedEdition as { is_graded?: boolean | null } | null)?.is_graded
+  );
+  if (
+    selectedSeason &&
+    selectedDivision &&
+    selectedEdition &&
+    selectedIsGraded &&
+    (!selectedEdition.is_open || Boolean(selectedEdition.is_archived)) &&
+    rankings.length > 0
+  ) {
+    const standingsRes = await loadDivisionFinalStandings(
+      selectedSeason.slug,
+      selectedDivision.id
+    ).catch(() => ({ isRegularSeasonComplete: false, standings: [] }));
+    receipts = gradeEditionReceipts({
+      edition: {
+        isGraded: true,
+        isOpen: selectedEdition.is_open,
+        isArchived: Boolean(selectedEdition.is_archived),
+        isPlayersOnly: Boolean(selectedEdition.is_players_only),
+      },
+      isRegularSeasonComplete: standingsRes.isRegularSeasonComplete,
+      finalStandings: standingsRes.standings,
+      ballots: rankings,
+      consensusRows: averageRows,
+    });
+  }
 
   const selectedSeasonLeague = selectedSeason
     ? unwrap(
@@ -383,10 +422,11 @@ const fetchConsensusPageData = unstable_cache(
     latestEditionCount,
     rows: averageRows,
     contributors,
+    receipts,
   };
   },
   ["consensus-page-v1"],
-  { revalidate: 600, tags: ["consensus-data"] }
+  { revalidate: 600, tags: ["consensus-data", "public-stats"] }
 );
 
 const loadConsensusPageDataCached = cache(

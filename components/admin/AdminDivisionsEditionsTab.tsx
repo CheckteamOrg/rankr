@@ -6,6 +6,7 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  Award,
   Plus,
   Save,
   Trash2,
@@ -32,6 +33,8 @@ interface AdminDivisionsEditionsTabProps {
   setNewEditionName: (v: string) => void;
   newEditionPlayersOnly: boolean;
   setNewEditionPlayersOnly: (v: boolean) => void;
+  newEditionGraded: boolean;
+  setNewEditionGraded: (v: boolean) => void;
   newThemeName: string;
   setNewThemeName: (v: string) => void;
   newThemePrimary: string;
@@ -50,6 +53,7 @@ interface AdminDivisionsEditionsTabProps {
   onDeleteEdition: (ed: Edition) => void;
   onMoveEdition: (index: number, direction: -1 | 1) => void;
   onToggleEditionPlayersOnly: (ed: Edition) => void;
+  onToggleEditionGraded: (ed: Edition) => void;
   onToggleEditionOpen: (ed: Edition) => void;
   onToggleEditionArchived: (ed: Edition) => void;
   onSaveTheme?: (theme: DivisionTheme) => void;
@@ -75,6 +79,8 @@ export function AdminDivisionsEditionsTab({
   setNewEditionName,
   newEditionPlayersOnly,
   setNewEditionPlayersOnly,
+  newEditionGraded,
+  setNewEditionGraded,
   newThemeName,
   setNewThemeName,
   newThemePrimary,
@@ -93,6 +99,7 @@ export function AdminDivisionsEditionsTab({
   onDeleteEdition,
   onMoveEdition,
   onToggleEditionPlayersOnly,
+  onToggleEditionGraded,
   onToggleEditionOpen,
   onToggleEditionArchived,
   onSaveTheme,
@@ -375,6 +382,26 @@ export function AdminDivisionsEditionsTab({
                     )}
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={busy || Boolean(ed.is_players_only)}
+                    onClick={() => onToggleEditionGraded(ed)}
+                    className={`xp-btn !px-1.5 !py-1 justify-center shrink-0 order-5 sm:order-3 disabled:opacity-35 ${
+                      ed.is_graded && !ed.is_players_only
+                        ? "!border-[#c89b3c] !bg-[#2a2210] text-[#f0c020]"
+                        : "text-[#a6a89e]"
+                    }`}
+                    title={
+                      ed.is_players_only
+                        ? "Players-Only editions cannot be graded against team standings"
+                        : ed.is_graded
+                        ? "Graded at End of Season (Power Rankings Receipts enabled). Click to disable."
+                        : "Mark edition as Graded at End of Season (Power Rankings Receipts)"
+                    }
+                  >
+                    <Award className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+
                   {!hideSaveButtons && onSaveEdition && (
                     <button
                       type="button"
@@ -474,10 +501,31 @@ export function AdminDivisionsEditionsTab({
               <input
                 type="checkbox"
                 checked={newEditionPlayersOnly}
-                onChange={(e) => setNewEditionPlayersOnly(e.target.checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setNewEditionPlayersOnly(checked);
+                  if (checked) setNewEditionGraded(false);
+                }}
               />
               <User className="w-3 h-3 text-[#f0c020]" />
               <span>Players-Only</span>
+            </label>
+            <label
+              className={`flex items-center gap-1.5 text-[11px] px-1.5 py-1 xp-inset select-none ${
+                newEditionPlayersOnly
+                  ? "text-[#7e8781] opacity-50 cursor-not-allowed"
+                  : "text-[#c7c5b8] cursor-pointer"
+              }`}
+              title="Grade published Team Power Rankings in this edition against final regular-season standings"
+            >
+              <input
+                type="checkbox"
+                disabled={newEditionPlayersOnly}
+                checked={!newEditionPlayersOnly && newEditionGraded}
+                onChange={(e) => setNewEditionGraded(e.target.checked)}
+              />
+              <Award className="w-3 h-3 text-[#f0c020]" />
+              <span>Graded</span>
             </label>
             <button type="submit" disabled={busy} className="xp-btn text-xs">
               <Plus className="w-3.5 h-3.5" />

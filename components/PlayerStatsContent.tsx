@@ -6,6 +6,8 @@ import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { RetroWindow } from "@/components/RetroWindow";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
+import { RecordHolderBadges } from "@/components/stats/RecordHolderBadges";
+import { computeSeasonRecordBadges } from "@/utils/seasonRecords";
 import {
   PlayerStageStatsSection,
   type PlayerStageMetricCell,
@@ -583,6 +585,13 @@ export async function PlayerStatsContent({
   );
 
   const syncIso = soloPlayer.deepSyncedAt ?? soloPlayer.syncedAt;
+  const { playerBadgesByKey } = computeSeasonRecordBadges({
+    players: allSheetPlayers,
+    teams: sheetSummary?.teams ?? [],
+    allSeries,
+    divisions: ctx.divisions,
+  });
+  const playerRecordBadges = playerBadgesByKey[soloPlayer.playerKey] ?? [];
 
   return (
     <div className="space-y-4">
@@ -678,6 +687,12 @@ export async function PlayerStatsContent({
                       <span>{soloPlayer.teamName}</span>
                     </div>
                   )}
+                  <RecordHolderBadges
+                    badges={playerRecordBadges}
+                    seasonSlug={ctx.seasonSlug}
+                    basePath={basePath}
+                    divisionAccentColor={divTheme.accent_text_color}
+                  />
                   <div className="font-bold text-[#f0c020]">
                     {leaguePrefix} {ctx.seasonName} •{" "}
                     <span style={{ color: divTheme.accent_text_color }}>

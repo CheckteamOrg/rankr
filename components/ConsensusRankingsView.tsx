@@ -25,6 +25,8 @@ import { teamStatsHref } from "@/utils/statsLinks";
 import type { DivisionTheme } from "@/types/database";
 import { setPreferredDivisionCookie } from "@/utils/visitorPreferences";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
+import { ReceiptsPanel } from "@/components/ReceiptsPanel";
+import type { EditionReceiptsResult } from "@/utils/receiptsEngine";
 
 interface SeasonOption {
   id: string;
@@ -53,6 +55,7 @@ interface EditionOption {
   slug: string;
   isOpen: boolean;
   isArchived: boolean;
+  isGraded?: boolean;
   rankingCount: number;
 }
 
@@ -82,6 +85,8 @@ interface ConsensusRankingsViewProps {
   latestEditionCount: number;
   rows: AverageTeamRow[];
   contributors: Contributor[];
+  receipts?: EditionReceiptsResult | null;
+  initialView?: "consensus" | "receipts";
 }
 
 export function ConsensusRankingsView({
@@ -104,6 +109,8 @@ export function ConsensusRankingsView({
   latestEditionCount,
   rows,
   contributors,
+  receipts = null,
+  initialView = "consensus",
 }: ConsensusRankingsViewProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -120,8 +127,29 @@ export function ConsensusRankingsView({
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showChange, setShowChange] = useState(true);
+  const [showFinal, setShowFinal] = useState(false);
+  const receiptsReady = receipts?.status === "ready";
+  const [activeView, setActiveView] = useState<"consensus" | "receipts">(() =>
+    receiptsReady && initialView === "receipts" ? "receipts" : "consensus"
+  );
   const cardWidth = showChange ? 860 : 780;
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!receiptsReady && activeView === "receipts") {
+      setActiveView("consensus");
+    }
+  }, [receiptsReady, activeView]);
+
+  const finalRankByTeamKey = React.useMemo(() => {
+    const map = new Map<string, number>();
+    if (!receipts?.finalStandings) return map;
+    for (const s of receipts.finalStandings) {
+      map.set(s.teamId, s.finalRank);
+      map.set(`name:${s.teamName.trim().toLowerCase()}`, s.finalRank);
+    }
+    return map;
+  }, [receipts]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -186,6 +214,9 @@ export function ConsensusRankingsView({
       if (selectedSeasonSlug) params.set("season", selectedSeasonSlug);
       if (selectedDivisionSlug) params.set("division", selectedDivisionSlug);
       if (selectedEditionSlug) params.set("edition", selectedEditionSlug);
+      if (activeView === "receipts" && receiptsReady) {
+        params.set("view", "receipts");
+      }
       const qs = params.toString();
       const shareUrl = `${window.location.origin}/consensus${
         qs ? `?${qs}` : ""
@@ -195,6 +226,18 @@ export function ConsensusRankingsView({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard blocked
+    }
+  }
+
+  function switchView(nextView: "consensus" | "receipts") {
+    setActiveView(nextView);
+    try {
+      const url = new URL(window.location.href);
+      if (nextView === "receipts") url.searchParams.set("view", "receipts");
+      else url.searchParams.delete("view");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    } catch {
+      // ignore history update failure
     }
   }
 
@@ -550,6 +593,11 @@ export function ConsensusRankingsView({
                   >
                     <span className="text-xs font-bold truncate">
                       {ed.name}
+                      {ed.isGraded && (
+                        <span className="ml-1.5 text-[10px] font-semibold text-[#c89b3c]">
+                          • Graded
+                        </span>
+                      )}
                     </span>
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${publishedPillTone(
@@ -632,60 +680,117 @@ export function ConsensusRankingsView({
         ) : null}
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {rows.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowChange((prev) => !prev)}
-              aria-pressed={showChange}
-              title={showChange ? "Hide rank change column" : "Show rank change column"}
-              className={`xp-btn text-xs ${
-                showChange ? "xp-btn-primary" : ""
-              }`}
-            >
-              {showChange ? (
-                <Eye className="w-3.5 h-3.5" />
-              ) : (
-                <EyeOff className="w-3.5 h-3.5" />
-              )}
-              <span>Changes</span>
-            </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {receiptsReady ? (
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => switchView("consensus")}
+                aria-pressed={activeView === "consensus"}
+                className={`xp-btn text-xs ${
+                  activeView === "consensus" ? "xp-btn-primary" : ""
+                }`}
+              >
+                Consensus
+              </button>
+              <button
+                type="button"
+                onClick={() => switchView("receipts")}
+                aria-pressed={activeView === "receipts"}
+                className={`xp-btn text-xs ${
+                  activeView === "receipts" ? "xp-btn-primary" : ""
+                }`}
+              >
+                Receipts
+              </button>
+            </div>
+          ) : (
+            <div />
           )}
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            title="Copy shareable link"
-            aria-label="Copy shareable link"
-            className="xp-btn text-xs min-w-[32px]"
-          >
-            {copied ? (
-              <Check className="w-3.5 h-3.5 text-[#7cd438]" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
+
+          <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+            {activeView === "consensus" && rows.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowChange((prev) => !prev)}
+                  aria-pressed={showChange}
+                  title={showChange ? "Hide rank change column" : "Show rank change column"}
+                  className={`xp-btn text-xs ${
+                    showChange ? "xp-btn-primary" : ""
+                  }`}
+                >
+                  {showChange ? (
+                    <Eye className="w-3.5 h-3.5" />
+                  ) : (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  )}
+                  <span>Changes</span>
+                </button>
+                {receiptsReady && (
+                  <button
+                    type="button"
+                    onClick={() => setShowFinal((prev) => !prev)}
+                    aria-pressed={showFinal}
+                    title="Overlay final regular-season standings on Consensus card"
+                    className={`xp-btn text-xs ${
+                      showFinal ? "xp-btn-primary" : ""
+                    }`}
+                  >
+                    <span>vs. Final</span>
+                  </button>
+                )}
+              </>
             )}
-            <span className="hidden sm:inline">
-              {copied ? "Copied" : "Copy Link"}
-            </span>
-          </button>
-          {rows.length > 0 && (
             <button
               type="button"
-              onClick={handleExportPng}
-              disabled={exporting}
-              title="Export consensus graphic as PNG"
-              aria-label="Export consensus graphic as PNG"
-              className="xp-btn xp-btn-gold text-xs disabled:opacity-60 min-w-[32px]"
+              onClick={handleCopyLink}
+              title="Copy shareable link"
+              aria-label="Copy shareable link"
+              className="xp-btn text-xs min-w-[32px]"
             >
-              <Download className="w-3.5 h-3.5" />
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-[#7cd438]" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
               <span className="hidden sm:inline">
-                {exporting ? "Exporting..." : "PNG"}
+                {copied ? "Copied" : "Copy Link"}
               </span>
             </button>
-          )}
+            {activeView === "consensus" && rows.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportPng}
+                disabled={exporting}
+                title="Export consensus graphic as PNG"
+                aria-label="Export consensus graphic as PNG"
+                className="xp-btn xp-btn-gold text-xs disabled:opacity-60 min-w-[32px]"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
+                  {exporting ? "Exporting..." : "PNG"}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Consensus Graphic / Empty State */}
-        {rows.length === 0 ? (
+        {activeView === "receipts" && receiptsReady && receipts ? (
+          <ReceiptsPanel
+            receipts={receipts}
+            leagueName={leagueName}
+            leagueLogoUrl={leagueLogoUrl}
+            seasonName={seasonName}
+            seasonSlug={selectedSeasonSlug}
+            divisionName={divisionName}
+            divisionSlug={selectedDivisionSlug}
+            divisionLogoUrl={divisionLogoUrl}
+            divisionTheme={divisionTheme}
+            editionName={editionName}
+            editionSlug={selectedEditionSlug}
+          />
+        ) : rows.length === 0 ? (
           <div className="rounded-xl border border-white/10 bg-black/30 p-10 text-center space-y-2">
             <Trophy className="w-8 h-8 text-[#c89b3c]/60 mx-auto" />
             <div className="text-sm font-bold text-white">
@@ -863,8 +968,35 @@ export function ConsensusRankingsView({
                                   </div>
                                 )}
                                 <div className="min-w-0">
-                                  <div className="text-3xl font-extrabold text-white group-hover:text-[#f0c020] transition-colors truncate leading-tight">
-                                    {row.teamName}
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="text-3xl font-extrabold text-white group-hover:text-[#f0c020] transition-colors truncate leading-tight">
+                                      {row.teamName}
+                                    </div>
+                                    {showFinal &&
+                                      (() => {
+                                        const fRank =
+                                          finalRankByTeamKey.get(row.teamKey) ??
+                                          finalRankByTeamKey.get(
+                                            `name:${row.teamName.trim().toLowerCase()}`
+                                          );
+                                        if (fRank == null) return null;
+                                        const diff = Math.abs(
+                                          row.consensusRank - fRank
+                                        );
+                                        return (
+                                          <span
+                                            className={`px-2 py-0.5 rounded text-xs font-extrabold tabular-nums shrink-0 border ${
+                                              diff === 0
+                                                ? "bg-[#173b24]/90 border-[#3a804d] text-[#7cd438]"
+                                                : diff === 1
+                                                ? "bg-[#2a2210]/90 border-[#c89b3c]/60 text-[#f0c020]"
+                                                : "bg-black/50 border-white/15 text-[#c7c5b8]"
+                                            }`}
+                                          >
+                                            Final #{fRank}
+                                          </span>
+                                        );
+                                      })()}
                                   </div>
                                   {row.rankingCount < submissionCount && (
                                     <div className="text-[11px] text-[#a6a89e]">

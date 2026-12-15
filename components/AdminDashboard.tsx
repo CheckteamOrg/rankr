@@ -384,6 +384,7 @@ export function AdminDashboard({
   const [newThemeText, setNewThemeText] = useState("#2563eb");
   const [newEditionName, setNewEditionName] = useState("");
   const [newEditionPlayersOnly, setNewEditionPlayersOnly] = useState(false);
+  const [newEditionGraded, setNewEditionGraded] = useState(false);
   const [newTeamName, setNewTeamName] = useState("");
   const [bulkPasteByRole, setBulkPasteByRole] = useState<Record<LeagueRole, string>>({
     top: "",
@@ -1744,11 +1745,18 @@ export function AdminDashboard({
       sort_order: nextOrder,
       is_open: true,
       is_players_only: newEditionPlayersOnly,
+      is_graded: newEditionPlayersOnly ? false : newEditionGraded,
     });
     if (!error) {
       setNewEditionName("");
       setNewEditionPlayersOnly(false);
+      setNewEditionGraded(false);
       setStatusMsg("Edition created.");
+      void fetch("/api/admin/revalidate-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "content", seasonId: selectedSeasonId }),
+      }).catch(() => {});
       await refreshAll();
     } else {
       setStatusMsg(`Error: ${error.message}`);
@@ -1761,7 +1769,11 @@ export function AdminDashboard({
     setBusy(true);
     const { error } = await supabase
       .from("editions")
-      .update({ is_players_only: nextVal })
+      .update(
+        nextVal
+          ? { is_players_only: true, is_graded: false }
+          : { is_players_only: false }
+      )
       .eq("id", ed.id);
     setStatusMsg(
       error
@@ -1770,6 +1782,39 @@ export function AdminDashboard({
         ? `Set ${ed.name} to Players-Only (Draft Day / pre-team player tier lists only).`
         : `Set ${ed.name} to allow both Team Power Rankings and Player Tier Lists.`
     );
+    if (!error) {
+      void fetch("/api/admin/revalidate-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "content", seasonId: ed.season_id }),
+      }).catch(() => {});
+    }
+    await refreshAll();
+    setBusy(false);
+  }
+
+  async function handleToggleEditionGraded(ed: Edition) {
+    if (ed.is_players_only) return;
+    const nextVal = !Boolean(ed.is_graded);
+    setBusy(true);
+    const { error } = await supabase
+      .from("editions")
+      .update({ is_graded: nextVal })
+      .eq("id", ed.id);
+    setStatusMsg(
+      error
+        ? `Error: ${error.message}`
+        : nextVal
+        ? `Marked ${ed.name} as Graded at End of Season (Receipts).`
+        : `Removed Graded status from ${ed.name}.`
+    );
+    if (!error) {
+      void fetch("/api/admin/revalidate-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "content", seasonId: ed.season_id }),
+      }).catch(() => {});
+    }
     await refreshAll();
     setBusy(false);
   }
@@ -2165,10 +2210,17 @@ export function AdminDashboard({
 
   async function handleToggleEditionOpen(ed: Edition) {
     setBusy(true);
-    await supabase
+    const { error } = await supabase
       .from("editions")
       .update({ is_open: !ed.is_open })
       .eq("id", ed.id);
+    if (!error) {
+      void fetch("/api/admin/revalidate-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "content", seasonId: ed.season_id }),
+      }).catch(() => {});
+    }
     await refreshAll();
     setBusy(false);
   }
@@ -2191,6 +2243,13 @@ export function AdminDashboard({
         ? `Archived ${ed.name} (drafts & edits disabled).`
         : `Unarchived ${ed.name} (remains locked until unlocked).`
     );
+    if (!error) {
+      void fetch("/api/admin/revalidate-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "content", seasonId: ed.season_id }),
+      }).catch(() => {});
+    }
     await refreshAll();
     setBusy(false);
   }
@@ -3129,6 +3188,8 @@ export function AdminDashboard({
           setNewEditionName={setNewEditionName}
           newEditionPlayersOnly={newEditionPlayersOnly}
           setNewEditionPlayersOnly={setNewEditionPlayersOnly}
+          newEditionGraded={newEditionGraded}
+          setNewEditionGraded={setNewEditionGraded}
           newThemeName={newThemeName}
           setNewThemeName={setNewThemeName}
           newThemePrimary={newThemePrimary}
@@ -3148,6 +3209,7 @@ export function AdminDashboard({
           onToggleEditionPlayersOnly={(ed) =>
             void handleToggleEditionPlayersOnly(ed)
           }
+          onToggleEditionGraded={(ed) => void handleToggleEditionGraded(ed)}
           onToggleEditionOpen={handleToggleEditionOpen}
           onToggleEditionArchived={handleToggleEditionArchived}
           onSaveTheme={handleSaveTheme}

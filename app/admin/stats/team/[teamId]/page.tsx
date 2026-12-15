@@ -61,6 +61,7 @@ export default async function AdminTeamStatsPage({
       soloChampsByPlayerKey={scouting.soloChampsByPlayerKey}
       statsStageBucket={scouting.statsStageBucket}
       basePath="/admin/stats"
+      teamRecordBadges={scouting.teamRecordBadges}
     />
   );
 }

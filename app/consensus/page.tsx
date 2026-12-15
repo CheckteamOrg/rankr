@@ -15,6 +15,7 @@ export async function generateMetadata({
     season?: string;
     division?: string;
     edition?: string;
+    view?: string;
   }>;
 }): Promise<Metadata> {
   const params = await searchParams;
@@ -120,6 +121,7 @@ export default async function ConsensusPage({
     season?: string;
     division?: string;
     edition?: string;
+    view?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -155,6 +157,8 @@ export default async function ConsensusPage({
       latestEditionCount={data.latestEditionCount}
       rows={data.rows}
       contributors={data.contributors}
+      receipts={data.receipts}
+      initialView={params.view === "receipts" ? "receipts" : "consensus"}
     />
   );
 }

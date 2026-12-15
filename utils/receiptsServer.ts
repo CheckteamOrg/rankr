@@ -1,0 +1,188 @@
+import { unstable_cache } from "next/cache";
+import { createPublicClient } from "@/utils/supabase/server";
+import { attachPublicProfiles } from "@/utils/publicProfiles";
+import {
+  computeAverageTeamRankings,
+  type ConsensusRankingInput,
+} from "@/utils/averageRankings";
+import { fetchScdlSheetStats } from "@/utils/leagueStats";
+import { isMatchPlayoff } from "@/utils/riotStatsAggregation";
+import { loadPublicStatsContext } from "@/utils/riotStatsServer";
+import {
+  gradeEditionReceipts,
+  isRegularSeasonComplete,
+  resolveFinalRegularStandings,
+  type BallotReceiptPayload,
+  type FinalStandingEntry,
+} from "@/utils/receiptsEngine";
+
+const loadDivisionFinalStandingsCached = unstable_cache(
+  async (
+    seasonSlug: string,
+    divisionId: string
+  ): Promise<{
+    isRegularSeasonComplete: boolean;
+    standings: FinalStandingEntry[];
+  }> => {
+    const ctx = await loadPublicStatsContext(seasonSlug, {
+      includeRiotStats: false,
+      isExplicitSeason: true,
+    });
+    if (!ctx.seasonId) {
+      return { isRegularSeasonComplete: false, standings: [] };
+    }
+    const sheetSummary = await fetchScdlSheetStats(
+      ctx.players,
+      ctx.teams,
+      ctx.sheetConfig
+    ).catch(() => null);
+    if (!sheetSummary) {
+      return { isRegularSeasonComplete: false, standings: [] };
+    }
+
+    const divisionTeams = sheetSummary.teams.filter(
+      (t) => t.divisionId === divisionId
+    );
+    const hasPlayoffStatsForDivision = sheetSummary.players.some(
+      (p) =>
+        p.divisionId === divisionId && p.matches.some((m) => isMatchPlayoff(m))
+    );
+    const bracketSeeds = ctx.playoffBrackets?.[divisionId]?.seeds ?? null;
+    const complete = isRegularSeasonComplete({
+      isArchived: ctx.isSeasonArchived,
+      statsFrozenAt: sheetSummary.frozenAt ?? null,
+      hasPlayoffStatsForDivision,
+      playoffBracketSeedsCount: bracketSeeds?.length ?? 0,
+      regularSeasonRounds: ctx.sheetConfig?.regularSeasonRounds ?? null,
+      divisionTeams,
+    });
+    const standings = resolveFinalRegularStandings(divisionTeams, bracketSeeds);
+    return { isRegularSeasonComplete: complete, standings };
+  },
+  ["division-final-standings-v1"],
+  { revalidate: 600, tags: ["consensus-data", "public-stats"] }
+);
+
+export async function loadDivisionFinalStandings(
+  seasonSlug: string,
+  divisionId: string
+) {
+  if (!seasonSlug || !divisionId) {
+    return { isRegularSeasonComplete: false, standings: [] as FinalStandingEntry[] };
+  }
+  return loadDivisionFinalStandingsCached(seasonSlug, divisionId);
+}
+
+const loadBallotReceiptCached = unstable_cache(
+  async (
+    ballotId: string,
+    seasonId: string,
+    seasonSlug: string,
+    divisionId: string,
+    divisionSlug: string,
+    editionId: string,
+    editionName: string,
+    editionSlug: string,
+    editionIsOpen: boolean,
+    editionIsArchived: boolean
+  ): Promise<BallotReceiptPayload | null> => {
+    const supabase = createPublicClient();
+    const [{ data: rankingRows }, standingsRes] = await Promise.all([
+      supabase
+        .from("rankings")
+        .select(
+          `
+          id,
+          user_id,
+          published_at,
+          ranking_entries (
+            rank,
+            team_id,
+            team_name_snapshot,
+            team_logo_snapshot,
+            teams ( id, name, logo_url )
+          )
+        `
+        )
+        .eq("status", "published")
+        .eq("ranking_type", "team")
+        .eq("season_id", seasonId)
+        .eq("division_id", divisionId)
+        .eq("edition_id", editionId)
+        .order("published_at", { ascending: false }),
+      loadDivisionFinalStandings(seasonSlug, divisionId),
+    ]);
+
+    const raw = (rankingRows ?? []) as unknown as (ConsensusRankingInput & {
+      user_id?: string | null;
+      published_at?: string | null;
+    })[];
+    if (raw.length === 0) return null;
+
+    const hydrated = await attachPublicProfiles(supabase, raw);
+    const consensusRows = computeAverageTeamRankings(hydrated);
+    const result = gradeEditionReceipts({
+      edition: {
+        isGraded: true,
+        isOpen: editionIsOpen,
+        isArchived: editionIsArchived,
+        isPlayersOnly: false,
+      },
+      isRegularSeasonComplete: standingsRes.isRegularSeasonComplete,
+      finalStandings: standingsRes.standings,
+      ballots: hydrated,
+      consensusRows,
+    });
+
+    if (result.status !== "ready") return null;
+    const idx = result.ballots.findIndex((b) => b.rankingId === ballotId);
+    if (idx < 0) return null;
+
+    return {
+      ballotGrade: result.ballots[idx],
+      editionRank: idx + 1,
+      totalGradedBallots: result.ballots.length,
+      consensusGrade: result.consensusGrade,
+      finalStandings: result.finalStandings,
+      editionName,
+      editionSlug,
+      divisionSlug,
+      seasonSlug,
+    };
+  },
+  ["ballot-receipt-v1"],
+  { revalidate: 600, tags: ["consensus-data", "public-stats"] }
+);
+
+export async function loadBallotReceipt(params: {
+  ballotId: string;
+  seasonId: string;
+  seasonSlug: string;
+  divisionId: string;
+  divisionSlug: string;
+  edition: {
+    id: string;
+    name: string;
+    slug: string;
+    is_graded?: boolean | null;
+    is_open?: boolean | null;
+    is_archived?: boolean | null;
+    is_players_only?: boolean | null;
+  };
+}): Promise<BallotReceiptPayload | null> {
+  const { edition } = params;
+  if (!edition.is_graded || edition.is_players_only) return null;
+  if (edition.is_open && !edition.is_archived) return null;
+  return loadBallotReceiptCached(
+    params.ballotId,
+    params.seasonId,
+    params.seasonSlug,
+    params.divisionId,
+    params.divisionSlug,
+    edition.id,
+    edition.name,
+    edition.slug,
+    Boolean(edition.is_open),
+    Boolean(edition.is_archived)
+  );
+}

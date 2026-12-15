@@ -30,6 +30,10 @@ import {
   type SheetSourceConfig,
 } from "@/utils/leagueStats";
 import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
+import {
+  computeSeasonRecordBadges,
+  type RecordHolderBadge,
+} from "@/utils/seasonRecords";
 
 export interface StatsContextQueryOptions {
   includeRiotStats?: boolean;
@@ -861,6 +865,7 @@ export interface TeamScoutingPayload {
     { name: string; games: number; wins: number; winRate: number }[]
   >;
   statsStageBucket: "regular" | "playoffs";
+  teamRecordBadges: RecordHolderBadge[];
 }
 
 export async function loadTeamScoutingData(
@@ -978,6 +983,13 @@ export async function loadTeamScoutingData(
     ),
   });
 
+  const { teamBadgesById } = computeSeasonRecordBadges({
+    players: allSheetPlayers,
+    teams: sheetSummary?.teams ?? [],
+    allSeries,
+    divisions: ctx.divisions,
+  });
+
   return {
     team: stripPlayerMatches(team),
     leagueTeam: leagueTeam ? stripPlayerMatches(leagueTeam) : null,
@@ -988,5 +1000,6 @@ export async function loadTeamScoutingData(
     roleRankByPlayerKey,
     soloChampsByPlayerKey,
     statsStageBucket,
+    teamRecordBadges: teamBadgesById[team.teamId] ?? [],
   };
 }

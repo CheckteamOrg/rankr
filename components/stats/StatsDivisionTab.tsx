@@ -5,17 +5,14 @@ import Link from "next/link";
 import {
   Activity,
   BarChart3,
-  Clock,
   Coins,
-  Crown,
   Droplet,
   Eye,
-  HelpCircle,
-  Swords,
 } from "lucide-react";
 import { getChampionIconUrl } from "@/utils/riotApi";
-import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import { championStatsHref } from "@/utils/statsLinks";
+import { SeasonHighlightsMosaic } from "@/components/stats/SeasonHighlightsMosaic";
+import type { SeasonRecordsScopeResult } from "@/utils/seasonRecords";
 import {
   formatChampionDisplayName,
   normalizeChampionKey,
@@ -69,6 +66,8 @@ export interface DivisionOverviewStats {
 
 interface StatsDivisionTabProps {
   overview: DivisionOverviewStats;
+  records?: SeasonRecordsScopeResult | null;
+  scopeLabel?: string;
   ddVersion: string;
   kpiCardStyle: React.CSSProperties;
   selectedDivisionPrimaryColor?: string | null;
@@ -110,6 +109,8 @@ function useAllChampions(ddVersion: string) {
 
 export function StatsDivisionTab({
   overview,
+  records = null,
+  scopeLabel = "Season",
   ddVersion,
   kpiCardStyle,
   selectedDivisionPrimaryColor,
@@ -140,8 +141,8 @@ export function StatsDivisionTab({
 
   return (
     <>
-      {/* Top Overview KPI Strip (10 Cards) */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+      {/* Compact Meta Pulse Strip (6 Cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-5">
         <div
           style={kpiCardStyle}
           className="xp-panel p-3 flex flex-col justify-between"
@@ -277,204 +278,6 @@ export function StatsDivisionTab({
           className="xp-panel p-3 flex flex-col justify-between"
         >
           <div className="text-[10px] font-bold uppercase text-[#a6a89e] flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-[#00b8c9]" />
-            <span>Longest Game</span>
-          </div>
-          {overview.longestGame ? (
-            <>
-              <div className="text-2xl font-black text-[#f0c020] mt-1 tabular-nums">
-                {formatMinutesSeconds(overview.longestGame.durationMin)}
-              </div>
-              <div
-                title={`${overview.longestGame.winner} def. ${overview.longestGame.loser}${
-                  overview.longestGame.roundLabel
-                    ? ` • ${overview.longestGame.roundLabel}`
-                    : ""
-                }`}
-                className="text-[11px] leading-tight text-[#a6a89e]"
-              >
-                <div className="truncate">
-                  {overview.longestGame.winner} def. {overview.longestGame.loser}
-                </div>
-                {overview.longestGame.roundLabel && (
-                  <div className="text-[#8e9286]">
-                    {overview.longestGame.roundLabel}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              {emptyDash}
-              <div />
-            </>
-          )}
-        </div>
-
-        <div
-          style={kpiCardStyle}
-          className="xp-panel p-3 flex flex-col justify-between"
-        >
-          <div className="text-[10px] font-bold uppercase text-[#a6a89e] flex items-center gap-1.5">
-            <HelpCircle className="w-3.5 h-3.5 text-[#f0c020]" />
-            <span>Most Toxic?</span>
-          </div>
-          {overview.topPingPlayer ? (
-            <>
-              <div
-                title={
-                  (overview.topPingPlayer.tiedCount ?? 1) > 1
-                    ? overview.topPingPlayer.tiedNames?.join(", ")
-                    : undefined
-                }
-                className="flex items-center gap-1.5 text-base font-black text-[#f0ede0] mt-1 min-w-0"
-              >
-                {(overview.topPingPlayer.tiedCount ?? 1) === 1 &&
-                  overview.topPingPlayer.teamLogoUrl && (
-                    <img
-                      src={overview.topPingPlayer.teamLogoUrl}
-                      alt={overview.topPingPlayer.teamName}
-                      crossOrigin="anonymous"
-                      className="w-4 h-4 object-contain shrink-0"
-                    />
-                  )}
-                <span className="truncate">
-                  {(overview.topPingPlayer.tiedCount ?? 1) > 1
-                    ? `${overview.topPingPlayer.tiedCount} players tied`
-                    : overview.topPingPlayer.name}
-                </span>
-              </div>
-              <div className="text-[10px] text-[#f0c020] font-bold tabular-nums">
-                {overview.topPingPlayer.perGame !== undefined
-                  ? `${overview.topPingPlayer.perGame.toFixed(1)} pings/game`
-                  : `${overview.topPingPlayer.count} missing pings`}
-                {overview.topPingPlayer.perGame !== undefined && (
-                  <span className="text-[#a6a89e] font-semibold">
-                    {" "}
-                    ({overview.topPingPlayer.count} total)
-                  </span>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              {emptyDash}
-              <div />
-            </>
-          )}
-        </div>
-
-        <div
-          style={kpiCardStyle}
-          className="xp-panel p-3 flex flex-col justify-between"
-        >
-          <div className="text-[10px] font-bold uppercase text-[#a6a89e] flex items-center gap-1.5">
-            <Crown className="w-3.5 h-3.5 text-[#f0c020]" />
-            <span>Most Pentakills</span>
-          </div>
-          {hasGames ? (
-            <>
-              <div
-                title={
-                  (overview.topPentaPlayer?.tiedCount ?? 1) > 1
-                    ? overview.topPentaPlayer?.tiedNames?.join(", ")
-                    : undefined
-                }
-                className="flex items-center gap-1.5 text-base font-black text-[#f0ede0] mt-1 min-w-0"
-              >
-                {overview.topPentaPlayer &&
-                  (overview.topPentaPlayer.tiedCount ?? 1) === 1 &&
-                  overview.topPentaPlayer.teamLogoUrl && (
-                    <img
-                      src={overview.topPentaPlayer.teamLogoUrl}
-                      alt={overview.topPentaPlayer.teamName}
-                      crossOrigin="anonymous"
-                      className="w-4 h-4 object-contain shrink-0"
-                    />
-                  )}
-                <span className="truncate">
-                  {!overview.topPentaPlayer
-                    ? "None yet"
-                    : (overview.topPentaPlayer.tiedCount ?? 1) > 1
-                    ? `${overview.topPentaPlayer.tiedCount} players tied`
-                    : overview.topPentaPlayer.name}
-                </span>
-              </div>
-              <div className="text-[10px] text-[#a6a89e] font-bold tabular-nums">
-                {overview.topPentaPlayer
-                  ? `${overview.topPentaPlayer.count} ${
-                      overview.topPentaPlayer.count === 1
-                        ? "pentakill"
-                        : "pentakills"
-                    }`
-                  : "0 pentakills"}
-              </div>
-            </>
-          ) : (
-            <>
-              {emptyDash}
-              <div />
-            </>
-          )}
-        </div>
-
-        <div
-          style={kpiCardStyle}
-          className="xp-panel p-3 flex flex-col justify-between"
-        >
-          <div className="text-[10px] font-bold uppercase text-[#a6a89e] flex items-center gap-1.5">
-            <Swords className="w-3.5 h-3.5 text-[#ff857a]" />
-            <span>Most Objective Steals</span>
-          </div>
-          {hasGames ? (
-            <>
-              <div
-                title={
-                  (overview.topStealPlayer?.tiedCount ?? 1) > 1
-                    ? overview.topStealPlayer?.tiedNames?.join(", ")
-                    : undefined
-                }
-                className="flex items-center gap-1.5 text-base font-black text-[#f0ede0] mt-1 min-w-0"
-              >
-                {overview.topStealPlayer &&
-                  (overview.topStealPlayer.tiedCount ?? 1) === 1 &&
-                  overview.topStealPlayer.teamLogoUrl && (
-                    <img
-                      src={overview.topStealPlayer.teamLogoUrl}
-                      alt={overview.topStealPlayer.teamName}
-                      crossOrigin="anonymous"
-                      className="w-4 h-4 object-contain shrink-0"
-                    />
-                  )}
-                <span className="truncate">
-                  {!overview.topStealPlayer
-                    ? "None yet"
-                    : (overview.topStealPlayer.tiedCount ?? 1) > 1
-                    ? `${overview.topStealPlayer.tiedCount} players tied`
-                    : overview.topStealPlayer.name}
-                </span>
-              </div>
-              <div className="text-[10px] text-[#a6a89e] font-bold tabular-nums">
-                {overview.topStealPlayer
-                  ? `${overview.topStealPlayer.count} ${
-                      overview.topStealPlayer.count === 1 ? "steal" : "steals"
-                    }`
-                  : "0 steals"}
-              </div>
-            </>
-          ) : (
-            <>
-              {emptyDash}
-              <div />
-            </>
-          )}
-        </div>
-
-        <div
-          style={kpiCardStyle}
-          className="xp-panel p-3 flex flex-col justify-between"
-        >
-          <div className="text-[10px] font-bold uppercase text-[#a6a89e] flex items-center gap-1.5">
             <Eye className="w-3.5 h-3.5 text-[#00b8c9]" />
             <span>Wards Bought / Min</span>
           </div>
@@ -495,6 +298,20 @@ export function StatsDivisionTab({
           )}
         </div>
       </div>
+
+      {/* Season Highlights Mosaic & Single-Game Records */}
+      {hasGames && records && (
+        <SeasonHighlightsMosaic
+          records={records}
+          ddVersion={ddVersion}
+          kpiCardStyle={kpiCardStyle}
+          selectedDivisionPrimaryColor={selectedDivisionPrimaryColor}
+          selectedDivisionSlug={selectedDivisionSlug}
+          scopeLabel={scopeLabel}
+          seasonSlug={seasonSlug}
+          basePath={basePath}
+        />
+      )}
 
       {/* Most Picked Champions Grid */}
       {overview.champs.length > 0 && (

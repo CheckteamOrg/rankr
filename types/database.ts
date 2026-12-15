@@ -240,6 +240,7 @@ export interface Edition {
   is_open: boolean;
   is_archived?: boolean;
   is_players_only?: boolean;
+  is_graded?: boolean;
   created_at: string;
 }
 
@@ -345,7 +346,7 @@ export interface Ranking {
   profiles?: Pick<Profile, "id" | "username" | "avatar_url" | "backup_avatar_url">;
   seasons?: Pick<Season, "id" | "name" | "slug"> | null;
   divisions?: Pick<Division, "id" | "name" | "slug" | "logo_url" | "theme_key"> | null;
-  editions?: Pick<Edition, "id" | "name" | "slug" | "sort_order" | "is_open"> | null;
+  editions?: Pick<Edition, "id" | "name" | "slug" | "sort_order" | "is_open" | "is_archived" | "is_players_only" | "is_graded"> | null;
 }
 
 export interface RankingEntry {
