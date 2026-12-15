@@ -548,3 +548,276 @@ export async function importMissingDraftsForSeason(
     unmatched,
   };
 }
+
+/**
+ * Fetch all games from a pasted lowbudgetlcs.com (single or /fearless/ series)
+ * or draftify.lol URL, match them to missing games in the season by played
+ * champions, and upsert into `match_drafts`.
+ */
+export async function importDraftsFromUrls(
+  urls: string[],
+  config: SheetSourceConfig | undefined,
+  supabase: SupabaseClient
+): Promise<DraftImportSummary> {
+  const [uniqueRows, existingRes, normalizeChamp] = await Promise.all([
+    loadUniqueSheetRows({ ...config, bypassCache: true }),
+    fetchAllPages((from, to) =>
+      supabase.from("match_drafts").select("game_id").range(from, to)
+    ),
+    buildChampionNormalizer(),
+  ]);
+
+  const existingGameIds = new Set<string>(
+    (existingRes.data ?? [])
+      .map((r) => String(r.game_id ?? "").trim())
+      .filter(Boolean)
+  );
+
+  const gamesById = new Map<
+    string,
+    {
+      gameId: string;
+      matchLabel: string;
+      blueTeam: string;
+      redTeam: string;
+      playedChamps: Set<string>;
+    }
+  >();
+
+  for (const r of uniqueRows) {
+    if (!r.gameId) continue;
+    const entry = gamesById.get(r.gameId) ?? {
+      gameId: r.gameId,
+      matchLabel: r.matchLabel || r.gameId,
+      blueTeam: "",
+      redTeam: "",
+      playedChamps: new Set<string>(),
+    };
+    if (r.side === "Blue" && r.teamName) entry.blueTeam = r.teamName;
+    if (r.side === "Red" && r.teamName) entry.redTeam = r.teamName;
+    if (r.champion) entry.playedChamps.add(normalizeChampionKey(r.champion));
+    gamesById.set(r.gameId, entry);
+  }
+
+  const totalSheetGames = gamesById.size;
+  const missingGames = [...gamesById.values()].filter(
+    (g) => !existingGameIds.has(g.gameId)
+  );
+  const alreadyCompleteCount = totalSheetGames - missingGames.length;
+
+  const imported: DraftImportSummary["imported"] = [];
+  const manualReview: DraftImportSummary["manualReview"] = [];
+  const warnings: DraftImportSummary["warnings"] = [];
+
+  type ParsedDraftItem = {
+    url: string;
+    blueBans: string[];
+    redBans: string[];
+    bluePicks: string[];
+    redPicks: string[];
+  };
+  const parsedDrafts: ParsedDraftItem[] = [];
+
+  for (const rawUrl of urls.map((u) => u.trim()).filter(Boolean)) {
+    let host = "";
+    let u: URL;
+    try {
+      u = new URL(rawUrl);
+      host = u.hostname.toLowerCase();
+    } catch {
+      warnings.push({ gameId: "", matchLabel: rawUrl, url: rawUrl, reason: "Invalid URL" });
+      continue;
+    }
+
+    if (host === "drafter.lol" || host.endsWith(".drafter.lol")) {
+      manualReview.push({
+        gameId: "",
+        matchLabel: rawUrl,
+        url: rawUrl,
+        reason: "drafter.lol blocks automated server fetches — use the 3B console script",
+      });
+      continue;
+    }
+
+    try {
+      if (host === "lowbudgetlcs.com" || host.endsWith(".lowbudgetlcs.com")) {
+        const parts = u.pathname.split("/").filter(Boolean);
+        if (parts[0] === "fearless" && parts[1]) {
+          const fRes = await fetch(
+            `https://backend.lowbudgetlcs.com/draft/api/pastFearless/${parts[1]}`,
+            { cache: "no-store" }
+          );
+          const fJson = (await fRes.json()) as { draftLobbyCodes?: string[] };
+          const codes = fJson?.draftLobbyCodes ?? [];
+          for (const code of codes) {
+            const dRes = await fetch(
+              `https://backend.lowbudgetlcs.com/draft/api/pastDraft/${code}`,
+              { cache: "no-store" }
+            );
+            const dJson = (await dRes.json()) as {
+              isValid?: boolean;
+              draftState?: {
+                blueBans?: string[];
+                redBans?: string[];
+                bluePicks?: string[];
+                redPicks?: string[];
+              };
+            };
+            const ds = dJson?.draftState;
+            if (dJson?.isValid && ds) {
+              const bluePicks = (ds.bluePicks ?? []).map(normalizeChamp).filter(Boolean) as string[];
+              const redPicks = (ds.redPicks ?? []).map(normalizeChamp).filter(Boolean) as string[];
+              if (bluePicks.length === 5 && redPicks.length === 5) {
+                parsedDrafts.push({
+                  url: `https://draft.lowbudgetlcs.com/fearless/${parts[1]}/${code}`,
+                  blueBans: (ds.blueBans ?? []).map(normalizeChamp).filter(Boolean) as string[],
+                  redBans: (ds.redBans ?? []).map(normalizeChamp).filter(Boolean) as string[],
+                  bluePicks,
+                  redPicks,
+                });
+              }
+            }
+          }
+        } else {
+          const parsed = await fetchLowBudgetDraft(rawUrl, normalizeChamp);
+          parsedDrafts.push({ url: rawUrl, ...parsed });
+        }
+      } else if (host === "draftify.lol" || host.endsWith(".draftify.lol")) {
+        const parts = u.pathname.split("/").filter(Boolean);
+        const seriesId = parts[parts.length - 1];
+        const explicitGame = u.searchParams.get("game");
+        const res = await fetch(
+          `https://draftify.lol/api/series/${seriesId}/results`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) throw new Error(`draftify API ${res.status}`);
+        const json = (await res.json()) as {
+          games?: {
+            number?: number;
+            bans?: { blue?: unknown[]; red?: unknown[] };
+            picks?: { blue?: unknown[]; red?: unknown[] };
+          }[];
+        };
+        const toIds = (arr: unknown[] | undefined): string[] =>
+          (Array.isArray(arr) ? arr : [])
+            .map((x) => {
+              if (x && typeof x === "object") {
+                const obj = x as { championId?: unknown; id?: unknown };
+                return normalizeChamp(obj.championId ?? obj.id);
+              }
+              return normalizeChamp(x);
+            })
+            .filter((x): x is string => Boolean(x));
+
+        const targetGames = explicitGame
+          ? (json.games ?? []).filter((g) => Number(g.number) === Number(explicitGame))
+          : json.games ?? [];
+        for (const g of targetGames) {
+          const bluePicks = toIds(g.picks?.blue);
+          const redPicks = toIds(g.picks?.red);
+          if (bluePicks.length === 5 && redPicks.length === 5) {
+            parsedDrafts.push({
+              url: `https://draftify.lol/draft/${seriesId}?game=${g.number ?? 1}`,
+              blueBans: toIds(g.bans?.blue),
+              redBans: toIds(g.bans?.red),
+              bluePicks,
+              redPicks,
+            });
+          }
+        }
+      } else {
+        manualReview.push({
+          gameId: "",
+          matchLabel: rawUrl,
+          url: rawUrl,
+          reason: "Unsupported draft site domain",
+        });
+      }
+    } catch (err) {
+      warnings.push({
+        gameId: "",
+        matchLabel: rawUrl,
+        url: rawUrl,
+        reason: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const upsertRows: {
+    game_id: string;
+    season_id: string | null;
+    blue_team: string;
+    red_team: string;
+    blue_bans: string[];
+    red_bans: string[];
+    blue_picks: string[];
+    red_picks: string[];
+    source_url: string;
+    updated_at: string;
+  }[] = [];
+  const remainingMissing = [...missingGames];
+
+  for (const d of parsedDrafts) {
+    const allPicks = [...d.bluePicks, ...d.redPicks];
+    let bestIdx = -1;
+    let bestScore = 0;
+    for (let i = 0; i < remainingMissing.length; i++) {
+      const g = remainingMissing[i];
+      const overlap = allPicks.filter((c) =>
+        g.playedChamps.has(normalizeChampionKey(c))
+      ).length;
+      if (overlap > bestScore) {
+        bestScore = overlap;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0 || bestScore < 7) {
+      warnings.push({
+        gameId: "",
+        matchLabel: d.url,
+        url: d.url,
+        reason: `No missing game matched (${bestScore}/10 picks overlap)`,
+      });
+      continue;
+    }
+    const matched = remainingMissing.splice(bestIdx, 1)[0];
+    upsertRows.push({
+      game_id: matched.gameId,
+      season_id: config?.seasonId ?? null,
+      blue_team: matched.blueTeam || "Blue",
+      red_team: matched.redTeam || "Red",
+      blue_bans: d.blueBans,
+      red_bans: d.redBans,
+      blue_picks: d.bluePicks,
+      red_picks: d.redPicks,
+      source_url: d.url,
+      updated_at: new Date().toISOString(),
+    });
+    imported.push({
+      gameId: matched.gameId,
+      matchLabel: matched.matchLabel,
+      url: d.url,
+    });
+  }
+
+  if (upsertRows.length > 0) {
+    const { error } = await supabase
+      .from("match_drafts")
+      .upsert(upsertRows, { onConflict: "game_id" });
+    if (error) {
+      throw new Error(`Supabase upsert error: ${error.message}`);
+    }
+  }
+
+  return {
+    totalSheetGames,
+    alreadyCompleteCount,
+    imported,
+    manualReview,
+    warnings,
+    unmatched: remainingMissing.map((g) => ({
+      gameId: g.gameId,
+      matchLabel: g.matchLabel,
+    })),
+  };
+}

@@ -839,14 +839,17 @@ export function StatsDashboard({
     seasonStructure,
   ]);
 
-  async function handleImportMissingDrafts() {
+  async function handleImportMissingDrafts(draftUrls?: string[]) {
     setImportingDrafts(true);
     setSheetError(null);
     try {
       const res = await fetch("/api/admin/import-drafts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seasonId }),
+        body: JSON.stringify({
+          seasonId,
+          ...(draftUrls && draftUrls.length > 0 ? { draftUrls } : {}),
+        }),
       });
       const json = (await res.json().catch(() => ({}))) as DraftImportSummary & {
         error?: string;
@@ -1039,7 +1042,7 @@ export function StatsDashboard({
           noticeSuccess={noticeSuccess}
           onDismissNoticeSuccess={() => setNoticeSuccess(null)}
           onOpenUnrosteredModal={() => setShowUnrosteredModal(true)}
-          onImportMissingDrafts={() => void handleImportMissingDrafts()}
+          onImportMissingDrafts={(urls) => void handleImportMissingDrafts(urls)}
           onRefreshSheet={() => void loadSheetStats(true)}
           onSaveNotice={(next) => void saveStatsNotice(next)}
         />

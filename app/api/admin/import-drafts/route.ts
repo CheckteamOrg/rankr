@@ -1,6 +1,9 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { importMissingDraftsForSeason } from "@/utils/draftImporter";
+import {
+  importDraftsFromUrls,
+  importMissingDraftsForSeason,
+} from "@/utils/draftImporter";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -26,8 +29,12 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => null)) as {
       seasonId?: string;
+      draftUrls?: string[];
     } | null;
     const requestedSeasonId = body?.seasonId?.trim() || null;
+    const draftUrls = Array.isArray(body?.draftUrls)
+      ? body.draftUrls.map((u) => String(u).trim()).filter(Boolean)
+      : [];
     let seasonSlug: string | undefined;
 
     if (requestedSeasonId) {
@@ -50,10 +57,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Forbidden for this league." }, { status: 403 });
     }
 
-    const summary = await importMissingDraftsForSeason(
-      ctx.sheetConfig,
-      supabase
-    );
+    const summary =
+      draftUrls.length > 0
+        ? await importDraftsFromUrls(draftUrls, ctx.sheetConfig, supabase)
+        : await importMissingDraftsForSeason(ctx.sheetConfig, supabase);
     if (summary.imported.length > 0) {
       revalidateTag("match-drafts");
       revalidateTag("public-stats");

@@ -109,7 +109,7 @@ interface StatsAdminControlsProps {
   noticeSuccess?: string | null;
   onDismissNoticeSuccess?: () => void;
   onOpenUnrosteredModal: () => void;
-  onImportMissingDrafts: () => void;
+  onImportMissingDrafts: (draftUrls?: string[]) => void;
   onRefreshSheet: () => void;
   onSaveNotice: (nextNotice: string | null) => void;
 }
@@ -153,6 +153,7 @@ export function StatsAdminControls({
 }: StatsAdminControlsProps) {
   const [activeStage, setActiveStage] = useState<AdminStage>("sync");
   const [collapsed, setCollapsed] = useState(false);
+  const [directDraftUrls, setDirectDraftUrls] = useState("");
   const [draftPrefill, setDraftPrefill] = useState<MatchDraftPrefill | null>(
     null
   );
@@ -799,7 +800,7 @@ export function StatsAdminControls({
                         <button
                           type="button"
                           disabled={importingDrafts || sheetLoading}
-                          onClick={onImportMissingDrafts}
+                          onClick={() => onImportMissingDrafts()}
                           className="xp-btn xp-btn-primary text-xs shrink-0 justify-center disabled:opacity-50"
                         >
                           <Download
@@ -814,6 +815,34 @@ export function StatsAdminControls({
                               ? `Auto-Import (${missingDrafts.length} Missing)`
                               : "Auto-Import Missing Drafts"}
                           </span>
+                        </button>
+                      </div>
+
+                      <div className="pt-2 border-t border-white/10 flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={directDraftUrls}
+                          onChange={(e) => setDirectDraftUrls(e.target.value)}
+                          placeholder="Paste draft.lowbudgetlcs.com or draftify.lol URL(s) (Fearless links expand all games)..."
+                          className="xp-inset flex-1 px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={importingDrafts || sheetLoading || !directDraftUrls.trim()}
+                          onClick={() => {
+                            const urls = directDraftUrls
+                              .split(/[\s,]+/)
+                              .map((u) => u.trim())
+                              .filter(Boolean);
+                            if (urls.length > 0) {
+                              onImportMissingDrafts(urls);
+                              setDirectDraftUrls("");
+                            }
+                          }}
+                          className="xp-btn xp-btn-primary text-xs shrink-0 justify-center disabled:opacity-50"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Import Link(s)</span>
                         </button>
                       </div>
 
