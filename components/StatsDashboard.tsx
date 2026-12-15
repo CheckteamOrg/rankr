@@ -1565,14 +1565,14 @@ export function StatsDashboard({
                         : "Players"}
                     </div>
                     {seasonStructure === "regular_playoffs" && companionButton && (
-                      <div className="sm:hidden">{companionButton}</div>
+                      <div className="lg:hidden">{companionButton}</div>
                     )}
                   </div>
 
                   <div className="flex items-center gap-2">
                     {seasonStructure === "regular_playoffs" && (
                       <div
-                        className="xp-seg grid grid-cols-2 w-full sm:inline-flex sm:w-auto"
+                        className="xp-seg grid grid-cols-2 w-full lg:inline-flex lg:w-auto"
                         role="tablist"
                         aria-label="Competition stage"
                       >
@@ -1585,7 +1585,7 @@ export function StatsDashboard({
                               ? setGeneralStageBucket("regular")
                               : setStageBucket("regular")
                           }
-                          className={`xp-seg-item sm:w-[108px] sm:justify-center ${
+                          className={`xp-seg-item lg:w-[108px] lg:justify-center ${
                             activeStageForUi === "regular" ? "xp-seg-active" : ""
                           }`}
                         >
@@ -1604,7 +1604,7 @@ export function StatsDashboard({
                               ? setGeneralStageBucket("playoffs")
                               : setStageBucket("playoffs")
                           }
-                          className={`xp-seg-item sm:w-[114px] sm:justify-center ${
+                          className={`xp-seg-item lg:w-[114px] lg:justify-center ${
                             activeStageForUi === "playoffs" ? "xp-seg-active" : ""
                           }`}
                         >
@@ -1621,7 +1621,7 @@ export function StatsDashboard({
                       <div
                         className={`${
                           seasonStructure === "regular_playoffs"
-                            ? "hidden sm:flex"
+                            ? "hidden lg:flex"
                             : "flex"
                         } items-center shrink-0`}
                       >
@@ -1630,7 +1630,7 @@ export function StatsDashboard({
                     ) : (
                       seasonStructure === "regular_playoffs" && (
                         <div
-                          className="hidden sm:block sm:w-[98px] shrink-0"
+                          className="hidden lg:block lg:w-[98px] shrink-0"
                           aria-hidden="true"
                         />
                       )
