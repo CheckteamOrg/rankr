@@ -348,26 +348,6 @@ export function stopRunbackMusic(fadeMs = 800): void {
   fadeOutAndStopNodes(fadeMs);
 }
 
-let cachedFlickNoiseBuffer: AudioBuffer | null = null;
-
-function getFlickNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (
-    cachedFlickNoiseBuffer &&
-    cachedFlickNoiseBuffer.sampleRate === ctx.sampleRate
-  ) {
-    return cachedFlickNoiseBuffer;
-  }
-  const length = Math.max(1, Math.floor(ctx.sampleRate * 0.11));
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    const env = Math.pow(1 - i / length, 1.8);
-    data[i] = (Math.random() * 2 - 1) * env;
-  }
-  cachedFlickNoiseBuffer = buffer;
-  return buffer;
-}
-
 export function playBeatTickSfx(): void {
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
@@ -452,91 +432,78 @@ export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
   if (ctx.state !== "running") return;
   const now = ctx.currentTime;
 
-  // 1. Crisp card-flick / foil whoosh
-  const noiseSrc = ctx.createBufferSource();
-  noiseSrc.buffer = getFlickNoiseBuffer(ctx);
-  const bp = ctx.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.Q.setValueAtTime(1.6, now);
-  bp.frequency.setValueAtTime(1800, now);
-  bp.frequency.exponentialRampToValueAtTime(4400, now + 0.1);
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(0.0001, now);
-  noiseGain.gain.linearRampToValueAtTime(0.24, now + 0.012);
-  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-  noiseSrc.connect(bp);
-  bp.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
-  noiseSrc.start(now);
-  noiseSrc.stop(now + 0.12);
-
-  const snap = ctx.createOscillator();
-  const snapGain = ctx.createGain();
-  snap.type = "triangle";
-  snap.frequency.setValueAtTime(340, now);
-  snap.frequency.exponentialRampToValueAtTime(940, now + 0.075);
-  snapGain.gain.setValueAtTime(0.0001, now);
-  snapGain.gain.linearRampToValueAtTime(0.18, now + 0.01);
-  snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-  snap.connect(snapGain);
-  snapGain.connect(ctx.destination);
-  snap.start(now);
-  snap.stop(now + 0.12);
-
-  // 2. Crystalline bell arpeggio (edition-aware)
-  const notes =
-    edition === "champion"
-      ? [739.99, 932.33, 1108.73, 1396.91, 1479.98, 1864.66]
-      : edition === "runner_up"
-      ? [659.25, 830.61, 987.77, 1244.51, 1479.98]
-      : [587.33, 739.99, 880.0, 1108.73, 1318.51];
-  const stepSec = edition === "champion" ? 0.042 : 0.044;
-
-  notes.forEach((freq, idx) => {
-    const start = now + 0.03 + idx * stepSec;
-
-    const body = ctx.createOscillator();
-    const bodyGain = ctx.createGain();
-    body.type = "triangle";
-    body.frequency.setValueAtTime(freq, start);
-    bodyGain.gain.setValueAtTime(0.0001, start);
-    bodyGain.gain.linearRampToValueAtTime(0.14, start + 0.008);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.58);
-    body.connect(bodyGain);
-    bodyGain.connect(ctx.destination);
-    body.start(start);
-    body.stop(start + 0.6);
-
-    const overtone = ctx.createOscillator();
-    const overtoneGain = ctx.createGain();
-    overtone.type = "sine";
-    overtone.frequency.setValueAtTime(freq * 2, start);
-    overtoneGain.gain.setValueAtTime(0.0001, start);
-    overtoneGain.gain.linearRampToValueAtTime(0.085, start + 0.008);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
-    overtone.connect(overtoneGain);
-    overtoneGain.connect(ctx.destination);
-    overtone.start(start);
-    overtone.stop(start + 0.44);
-  });
-
-  // 3. High-frequency foil sparkle glints
-  const glints = [
-    { freq: 2637.02, offset: 0.17 },
-    { freq: 3520.0, offset: 0.255 },
-  ];
-  for (const glint of glints) {
-    const start = now + glint.offset;
+  const scheduleVoice = (
+    type: OscillatorType,
+    freq: number,
+    offsetSec: number,
+    durationSec: number,
+    peakGain: number
+  ) => {
+    const start = now + offsetSec;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(glint.freq, start);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(0.085, start + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.32);
+    g.gain.linearRampToValueAtTime(peakGain, start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
     osc.connect(g);
     g.connect(ctx.destination);
     osc.start(start);
-    osc.stop(start + 0.34);
+    osc.stop(start + durationSec + 0.02);
+  };
+
+  // Opening tactile pop
+  const pop = ctx.createOscillator();
+  const popGain = ctx.createGain();
+  pop.type = "triangle";
+  pop.frequency.setValueAtTime(240, now);
+  pop.frequency.exponentialRampToValueAtTime(720, now + 0.055);
+  popGain.gain.setValueAtTime(0.0001, now);
+  popGain.gain.linearRampToValueAtTime(0.22, now + 0.008);
+  popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+  pop.connect(popGain);
+  popGain.connect(ctx.destination);
+  pop.start(now);
+  pop.stop(now + 0.09);
+
+  // Golden Trophy Fanfare — distinct pacing, harmony, and finale sustain per edition
+  const fanfare =
+    edition === "champion"
+      ? [
+          { f: 659.25, t: 0.02, d: 0.26 },
+          { f: 830.61, t: 0.105, d: 0.28 },
+          { f: 987.77, t: 0.2, d: 0.34 },
+          { f: 1244.51, t: 0.305, d: 0.38 },
+          { f: 1318.51, t: 0.42, d: 1.45 },
+        ]
+      : edition === "runner_up"
+      ? [
+          { f: 587.33, t: 0.02, d: 0.25 },
+          { f: 739.99, t: 0.1, d: 0.27 },
+          { f: 880.0, t: 0.19, d: 0.32 },
+          { f: 1174.66, t: 0.29, d: 0.98 },
+        ]
+      : [
+          { f: 523.25, t: 0.02, d: 0.22 },
+          { f: 659.25, t: 0.09, d: 0.24 },
+          { f: 783.99, t: 0.16, d: 0.28 },
+          { f: 1046.5, t: 0.24, d: 0.65 },
+        ];
+
+  for (const step of fanfare) {
+    scheduleVoice("triangle", step.f, step.t, step.d, 0.17);
+    scheduleVoice("sine", step.f * 2, step.t, step.d * 0.85, 0.08);
+  }
+
+  if (edition === "runner_up") {
+    scheduleVoice("triangle", 880.0, 0.29, 0.92, 0.09);
+    scheduleVoice("sine", 2349.32, 0.34, 0.45, 0.07);
+  } else if (edition === "champion") {
+    scheduleVoice("sine", 329.63, 0.42, 1.35, 0.11);
+    scheduleVoice("triangle", 830.61, 0.42, 1.35, 0.085);
+    scheduleVoice("triangle", 987.77, 0.42, 1.35, 0.085);
+    scheduleVoice("sine", 2637.02, 0.46, 0.55, 0.075);
+    scheduleVoice("sine", 3322.44, 0.56, 0.55, 0.075);
   }
 }
