@@ -127,7 +127,7 @@ export function updateHoloVars(
   el: HTMLElement | null,
   e: React.PointerEvent<HTMLElement>
 ) {
-  if (!el) return;
+  if (!el || e.pointerType !== "mouse") return;
   const rect = el.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const px = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
@@ -228,7 +228,7 @@ export function ScrollRibbon({
 
   return (
     <div
-      className="relative mt-2 w-[336px] max-w-full h-[22px] mx-auto flex items-center justify-center"
+      className="runback-ribbon-wrap relative mt-2 w-[336px] max-w-full h-[22px] mx-auto flex items-center justify-center"
       style={{ filter: "drop-shadow(0 2px 4px rgba(0, 0, 0, 0.72))" }}
     >
       <svg
@@ -351,7 +351,7 @@ export function RunbackCardBack({
   return (
     <div
       style={outerFrameStyle}
-      className="w-full h-full rounded-[12px] p-[6px] select-none"
+      className="runback-card-outer-frame w-full h-full rounded-[12px] p-[6px] select-none"
     >
       <div
         className="relative w-full h-full rounded-[7px] border border-[#07110b] overflow-hidden flex flex-col items-center justify-center p-4 text-center"
@@ -596,8 +596,8 @@ export function RankrRunbackCard({
   function triggerFirstRevealGlimmer() {
     if (hasRevealedOnceRef.current) return;
     hasRevealedOnceRef.current = true;
-    const t1 = window.setTimeout(() => setGlimmerActive(true), 460);
-    const t2 = window.setTimeout(() => setGlimmerActive(false), 1400);
+    const t1 = window.setTimeout(() => setGlimmerActive(true), 620);
+    const t2 = window.setTimeout(() => setGlimmerActive(false), 1560);
     glimmerTimersRef.current.push(t1, t2);
   }
 
@@ -844,7 +844,7 @@ export function RankrRunbackCard({
                     ...outerFrameStyle,
                     fontFamily: "'Inter Local', sans-serif",
                   }}
-                  className="w-full h-full rounded-[12px] p-[6px] select-none"
+                  className="runback-card-outer-frame w-full h-full rounded-[12px] p-[6px] select-none"
                 >
                   <div
                     style={RANKR_CARDSTOCK_BG_STYLE}

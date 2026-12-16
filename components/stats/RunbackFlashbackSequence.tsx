@@ -654,12 +654,12 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           />
         ),
         content: (
-          <div className="space-y-5 w-full max-w-2xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-2.5 text-base sm:text-xl font-extrabold uppercase tracking-[0.16em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+          <div className="space-y-3.5 sm:space-y-5 w-full max-w-2xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-2 sm:gap-2.5 text-sm sm:text-xl font-extrabold uppercase tracking-[0.16em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
               <img
                 src={roleMeta.icon}
                 alt={roleMeta.label}
-                className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
+                className="w-6 h-6 sm:w-8 sm:h-8 object-contain shrink-0"
               />
               <span>
                 {showRoleRank
@@ -667,28 +667,28 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                   : `${player.divisionName} \u2022 ${roleMeta.label}`}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
               {statChips.map((chip, i) => (
                 <div
                   key={chip.label}
                   style={{ animationDelay: `${i * 180}ms` }}
-                  className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/82 px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+                  className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/82 px-2.5 py-2.5 sm:px-4 sm:py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
                 >
-                  <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#b7c9bd]">
+                  <div className="inline-flex items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#b7c9bd]">
                     {getStatIcon(chip.label)}
                     <span>{chip.label}</span>
                   </div>
                   <div
-                    className={`wow-heading font-extrabold text-white mt-1 leading-snug break-words ${
+                    className={`wow-heading font-extrabold text-white mt-0.5 sm:mt-1 leading-snug break-words ${
                       chip.value.length > 10
-                        ? "text-base sm:text-2xl"
-                        : "text-xl sm:text-2xl"
+                        ? "text-sm sm:text-2xl"
+                        : "text-lg sm:text-2xl"
                     }`}
                   >
                     {chip.value}
                   </div>
                   {chip.sub && (
-                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 leading-snug">
+                    <div className="text-[11px] sm:text-sm text-[#d5e3d9] mt-0.5 leading-snug">
                       {chip.sub}
                     </div>
                   )}
@@ -868,43 +868,43 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         durationMs: 9500,
         backdrop: <FiveChampionMosaicBackdrop champions={starterChamps} />,
         content: (
-          <div className="space-y-4 w-full max-w-2xl mx-auto">
+          <div className="space-y-3 sm:space-y-4 w-full max-w-2xl mx-auto">
             <div className="space-y-1">
-              <div className="inline-flex items-center justify-center gap-2 text-base sm:text-xl font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+              <div className="inline-flex items-center justify-center gap-2 text-sm sm:text-xl font-extrabold uppercase tracking-[0.18em] text-[#f0c020] drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
                 <SuperlativeIcon
                   iconKey={team.superlative.iconKey}
-                  className="w-5 h-5"
+                  className="w-4 h-4 sm:w-5 sm:h-5"
                 />
                 <span>{team.superlative.title}</span>
               </div>
               {team.superlative.proof && (
-                <div className="text-xs sm:text-sm font-semibold text-[#d5e3d9] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                <div className="text-[11px] sm:text-sm font-semibold text-[#d5e3d9] drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
                   {team.superlative.proof}
                 </div>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
               {teamChips.map((chip, i) => (
                 <div
                   key={chip.label}
                   style={{ animationDelay: `${i * 180}ms` }}
-                  className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/82 px-4 py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+                  className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/82 px-2.5 py-2.5 sm:px-4 sm:py-4 text-center shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
                 >
-                  <div className="inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#b7c9bd]">
+                  <div className="inline-flex items-center justify-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#b7c9bd]">
                     {getStatIcon(chip.label)}
                     <span>{chip.label}</span>
                   </div>
                   <div
-                    className={`wow-heading font-extrabold text-white mt-1 leading-snug break-words ${
+                    className={`wow-heading font-extrabold text-white mt-0.5 sm:mt-1 leading-snug break-words ${
                       chip.value.length > 10
-                        ? "text-base sm:text-2xl"
-                        : "text-xl sm:text-2xl"
+                        ? "text-sm sm:text-2xl"
+                        : "text-lg sm:text-2xl"
                     }`}
                   >
                     {chip.value}
                   </div>
                   {chip.sub && (
-                    <div className="text-xs sm:text-sm text-[#d5e3d9] mt-0.5 leading-snug">
+                    <div className="text-[11px] sm:text-sm text-[#d5e3d9] mt-0.5 leading-snug">
                       {chip.sub}
                     </div>
                   )}
@@ -998,28 +998,28 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                     <div
                       key={st.playerKey}
                       style={{ animationDelay: `${i * 130}ms` }}
-                      className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/84 px-3.5 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 text-left shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
+                      className="runback-chip-stagger rounded-xl border border-white/15 bg-[#0c1712]/84 px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex flex-row items-center justify-between gap-2 sm:gap-3 text-left shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
                     >
-                      <div className="flex items-center gap-2 min-w-0 shrink-0">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0 max-w-[44%] sm:max-w-none">
                         <img
                           src={rm.icon}
                           alt={rm.label}
-                          className="w-5 h-5 object-contain shrink-0"
+                          className="w-4 h-4 sm:w-5 sm:h-5 object-contain shrink-0"
                         />
-                        <span className="wow-heading text-sm sm:text-base font-extrabold text-white truncate">
+                        <span className="wow-heading text-xs sm:text-base font-extrabold text-white truncate">
                           {st.displayName}
                         </span>
                       </div>
-                      <div className="sm:text-right min-w-0">
+                      <div className="text-right min-w-0 flex-1">
                         <div
                           style={{ color: badgeColor }}
-                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold leading-tight"
+                          className="inline-flex items-center justify-end gap-1 sm:gap-1.5 text-[11px] sm:text-sm font-extrabold leading-tight max-w-full"
                         >
                           {badgeIcon}
                           <span className="truncate">{badgeTitle}</span>
                         </div>
                         {badgeSub && (
-                          <div className="text-[11px] sm:text-xs text-[#d5e3d9] leading-snug truncate">
+                          <div className="text-[10px] sm:text-xs text-[#d5e3d9] leading-snug truncate">
                             {badgeSub}
                           </div>
                         )}
@@ -1172,7 +1172,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       onClick={handleAdvance}
       className={`${
         props.exiting ? "runback-flashback-exit" : "runback-flashback-enter"
-      } relative min-h-[460px] sm:h-[520px] sm:min-h-0 px-4 sm:px-8 py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
+      } relative h-[460px] sm:h-[520px] px-4 sm:px-8 py-4 sm:py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
     >
       {/* Dynamic Backdrop (Single / Duo / 5-Champ Mosaic) */}
       {currentBeat.backdrop}
@@ -1264,7 +1264,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       </div>
 
       {/* Centered Disappearing Beat Stage */}
-      <div className="relative z-10 flex-1 flex items-center justify-center py-6 sm:py-7 text-center">
+      <div className="relative z-10 flex-1 flex items-center justify-center py-3 sm:py-7 text-center">
         <div
           key={`${currentBeat.id}-${beatIndex}`}
           style={
