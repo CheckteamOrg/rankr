@@ -472,10 +472,9 @@ export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
     edition === "champion"
       ? [
           { f: 659.25, t: 0.02, d: 0.26 },
-          { f: 830.61, t: 0.105, d: 0.28 },
-          { f: 987.77, t: 0.2, d: 0.34 },
-          { f: 1244.51, t: 0.305, d: 0.38 },
-          { f: 1318.51, t: 0.42, d: 1.45 },
+          { f: 830.61, t: 0.11, d: 0.28 },
+          { f: 987.77, t: 0.21, d: 0.34 },
+          { f: 1318.51, t: 0.32, d: 1.5 },
         ]
       : edition === "runner_up"
       ? [
@@ -500,10 +499,11 @@ export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
     scheduleVoice("triangle", 880.0, 0.29, 0.92, 0.09);
     scheduleVoice("sine", 2349.32, 0.34, 0.45, 0.07);
   } else if (edition === "champion") {
-    scheduleVoice("sine", 329.63, 0.42, 1.35, 0.11);
-    scheduleVoice("triangle", 830.61, 0.42, 1.35, 0.085);
-    scheduleVoice("triangle", 987.77, 0.42, 1.35, 0.085);
-    scheduleVoice("sine", 2637.02, 0.46, 0.55, 0.075);
-    scheduleVoice("sine", 3322.44, 0.56, 0.55, 0.075);
+    scheduleVoice("sine", 329.63, 0.32, 1.4, 0.11);
+    scheduleVoice("triangle", 830.61, 0.32, 1.4, 0.08);
+    scheduleVoice("triangle", 987.77, 0.32, 1.4, 0.085);
+    scheduleVoice("sine", 1479.98, 0.42, 0.95, 0.075);
+    scheduleVoice("sine", 1975.53, 0.5, 0.85, 0.065);
+    scheduleVoice("sine", 2637.02, 0.58, 0.7, 0.055);
   }
 }
