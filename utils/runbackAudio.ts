@@ -348,8 +348,25 @@ export function stopRunbackMusic(fadeMs = 800): void {
   fadeOutAndStopNodes(fadeMs);
 }
 
-// Palette C: Warm Analog (mellow sine voices, warm 0.84x pitch shift)
-const WARM_BASE = 0.84;
+let cachedFlickNoiseBuffer: AudioBuffer | null = null;
+
+function getFlickNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (
+    cachedFlickNoiseBuffer &&
+    cachedFlickNoiseBuffer.sampleRate === ctx.sampleRate
+  ) {
+    return cachedFlickNoiseBuffer;
+  }
+  const length = Math.max(1, Math.floor(ctx.sampleRate * 0.11));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    const env = Math.pow(1 - i / length, 1.8);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  cachedFlickNoiseBuffer = buffer;
+  return buffer;
+}
 
 export function playBeatTickSfx(): void {
   if (getRunbackMuted()) return;
@@ -360,18 +377,32 @@ export function playBeatTickSfx(): void {
   }
   if (ctx.state !== "running") return;
   const now = ctx.currentTime;
+
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = "sine";
-  osc.frequency.setValueAtTime(520 * WARM_BASE, now);
-  osc.frequency.exponentialRampToValueAtTime(740 * WARM_BASE, now + 0.09);
+  osc.frequency.setValueAtTime(560, now);
+  osc.frequency.exponentialRampToValueAtTime(820, now + 0.085);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+  gain.gain.linearRampToValueAtTime(0.15, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
   osc.stop(now + 0.18);
+
+  const shimmer = ctx.createOscillator();
+  const shimmerGain = ctx.createGain();
+  shimmer.type = "triangle";
+  shimmer.frequency.setValueAtTime(1120, now);
+  shimmer.frequency.exponentialRampToValueAtTime(1640, now + 0.085);
+  shimmerGain.gain.setValueAtTime(0.0001, now);
+  shimmerGain.gain.linearRampToValueAtTime(0.05, now + 0.012);
+  shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+  shimmer.connect(shimmerGain);
+  shimmerGain.connect(ctx.destination);
+  shimmer.start(now);
+  shimmer.stop(now + 0.15);
 }
 
 export function playCardArriveSfx(): void {
@@ -383,22 +414,35 @@ export function playCardArriveSfx(): void {
   }
   if (ctx.state !== "running") return;
   const now = ctx.currentTime;
+
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = "sine";
-  osc.frequency.setValueAtTime(140 * WARM_BASE, now);
-  osc.frequency.exponentialRampToValueAtTime(320 * WARM_BASE, now + 0.28);
+  osc.frequency.setValueAtTime(150, now);
+  osc.frequency.exponentialRampToValueAtTime(380, now + 0.26);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(0.095, now + 0.09);
+  gain.gain.linearRampToValueAtTime(0.22, now + 0.07);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
   osc.stop(now + 0.38);
+
+  const sub = ctx.createOscillator();
+  const subGain = ctx.createGain();
+  sub.type = "sine";
+  sub.frequency.setValueAtTime(75, now);
+  sub.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+  subGain.gain.setValueAtTime(0.0001, now);
+  subGain.gain.linearRampToValueAtTime(0.16, now + 0.025);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+  sub.connect(subGain);
+  subGain.connect(ctx.destination);
+  sub.start(now);
+  sub.stop(now + 0.24);
 }
 
-export function playCardFlipSfx(_edition: RunbackEdition = "standard"): void {
-  void _edition;
+export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
   if (!ctx) return;
@@ -408,35 +452,91 @@ export function playCardFlipSfx(_edition: RunbackEdition = "standard"): void {
   if (ctx.state !== "running") return;
   const now = ctx.currentTime;
 
-  // Soft muted pluck
+  // 1. Crisp card-flick / foil whoosh
+  const noiseSrc = ctx.createBufferSource();
+  noiseSrc.buffer = getFlickNoiseBuffer(ctx);
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.setValueAtTime(1.6, now);
+  bp.frequency.setValueAtTime(1800, now);
+  bp.frequency.exponentialRampToValueAtTime(4400, now + 0.1);
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.0001, now);
+  noiseGain.gain.linearRampToValueAtTime(0.24, now + 0.012);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+  noiseSrc.connect(bp);
+  bp.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noiseSrc.start(now);
+  noiseSrc.stop(now + 0.12);
+
   const snap = ctx.createOscillator();
   const snapGain = ctx.createGain();
-  snap.type = "sine";
-  snap.frequency.setValueAtTime(260 * WARM_BASE, now);
-  snap.frequency.exponentialRampToValueAtTime(580 * WARM_BASE, now + 0.09);
+  snap.type = "triangle";
+  snap.frequency.setValueAtTime(340, now);
+  snap.frequency.exponentialRampToValueAtTime(940, now + 0.075);
   snapGain.gain.setValueAtTime(0.0001, now);
-  snapGain.gain.linearRampToValueAtTime(0.1, now + 0.018);
-  snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+  snapGain.gain.linearRampToValueAtTime(0.18, now + 0.01);
+  snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
   snap.connect(snapGain);
   snapGain.connect(ctx.destination);
   snap.start(now);
-  snap.stop(now + 0.15);
+  snap.stop(now + 0.12);
 
-  // Mellow warm bell overtone (champion chord applied globally)
-  const notes = [587.33, 739.99, 880.0, 1174.66];
+  // 2. Crystalline bell arpeggio (edition-aware)
+  const notes =
+    edition === "champion"
+      ? [739.99, 932.33, 1108.73, 1396.91, 1479.98, 1864.66]
+      : edition === "runner_up"
+      ? [659.25, 830.61, 987.77, 1244.51, 1479.98]
+      : [587.33, 739.99, 880.0, 1108.73, 1318.51];
+  const stepSec = edition === "champion" ? 0.042 : 0.044;
 
   notes.forEach((freq, idx) => {
+    const start = now + 0.03 + idx * stepSec;
+
+    const body = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    body.type = "triangle";
+    body.frequency.setValueAtTime(freq, start);
+    bodyGain.gain.setValueAtTime(0.0001, start);
+    bodyGain.gain.linearRampToValueAtTime(0.14, start + 0.008);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.58);
+    body.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    body.start(start);
+    body.stop(start + 0.6);
+
+    const overtone = ctx.createOscillator();
+    const overtoneGain = ctx.createGain();
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(freq * 2, start);
+    overtoneGain.gain.setValueAtTime(0.0001, start);
+    overtoneGain.gain.linearRampToValueAtTime(0.085, start + 0.008);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(ctx.destination);
+    overtone.start(start);
+    overtone.stop(start + 0.44);
+  });
+
+  // 3. High-frequency foil sparkle glints
+  const glints = [
+    { freq: 2637.02, offset: 0.17 },
+    { freq: 3520.0, offset: 0.255 },
+  ];
+  for (const glint of glints) {
+    const start = now + glint.offset;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    const start = now + 0.05 + idx * 0.048;
     osc.type = "sine";
-    osc.frequency.setValueAtTime(freq * WARM_BASE, start);
+    osc.frequency.setValueAtTime(glint.freq, start);
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(0.075, start + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.62);
+    g.gain.linearRampToValueAtTime(0.085, start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.32);
     osc.connect(g);
     g.connect(ctx.destination);
     osc.start(start);
-    osc.stop(start + 0.65);
-  });
+    osc.stop(start + 0.34);
+  }
 }
