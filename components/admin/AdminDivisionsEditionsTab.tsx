@@ -371,7 +371,7 @@ export function AdminDivisionsEditionsTab({
                     }`}
                     title={
                       ed.is_players_only
-                        ? "Players-Only Edition (Draft Day / Team Rankings Disabled). Click to allow Teams & Players."
+                        ? "Players-Only Edition (Player Tier Lists only using the all-divisions pre-team pool; Team Power Rankings disabled). Click to allow Teams & Players."
                         : "All Rankings Edition (Teams & Players). Click to mark Players-Only."
                     }
                   >

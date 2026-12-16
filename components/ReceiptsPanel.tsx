@@ -7,9 +7,11 @@ import {
   ChevronRight,
   Download,
   Flame,
+  ScrollText,
   Sparkles,
   Trophy,
 } from "lucide-react";
+import { UserAvatar } from "@/components/UserAvatar";
 import { exportElementToPng } from "@/utils/exportImage";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { getThemeGradients } from "@/utils/themes";
@@ -35,9 +37,9 @@ interface ReceiptsPanelProps {
 }
 
 const AWARD_LABELS: Record<ReceiptAwardKey, string> = {
-  closest_ballot: "Closest Ballot",
-  sharpest_oracle: "Sharpest Oracle",
-  biggest_believer: "Biggest Believer",
+  closest_ballot: "Closest Overall",
+  sharpest_oracle: "Most Precise",
+  biggest_believer: "Conviction Call",
 };
 
 function VoterAvatar({
@@ -105,7 +107,7 @@ export function ReceiptsPanel({
       const dataUrl = await exportElementToPng(exportCardRef.current, {
         cacheBust: true,
         pixelRatio: 2,
-        width: 860,
+        width: 820,
         height: exportHeight,
         style: { margin: "0" },
       });
@@ -168,10 +170,16 @@ export function ReceiptsPanel({
             prefetch={false}
             className="group flex items-center gap-2 min-w-0"
           >
-            <VoterAvatar
-              username={primary.username}
-              avatarUrl={primary.avatarUrl}
-              size={26}
+            <UserAvatar
+              src={primary.avatarUrl}
+              alt={primary.username}
+              sizeClass="w-6 h-6"
+              roundedClass="rounded-full"
+              borderClass="border border-white/20"
+              iconClass="w-3 h-3"
+              width={24}
+              height={24}
+              crossOrigin="anonymous"
             />
             <span className="text-sm font-extrabold text-white group-hover:text-[#f0c020] transition-colors truncate">
               {primary.username}
@@ -185,7 +193,7 @@ export function ReceiptsPanel({
                 className="w-5 h-5 object-contain shrink-0"
               />
             )}
-            <span className={`text-sm font-black tabular-nums ${accentClass}`}>
+            <span className={`text-base sm:text-lg font-black tabular-nums ${accentClass}`}>
               {primary.valueLabel}
             </span>
           </div>
@@ -204,7 +212,7 @@ export function ReceiptsPanel({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {closestBallot &&
           renderCalloutCard(
-            "Closest Ballot",
+            AWARD_LABELS.closest_ballot,
             "text-[#f0c020]",
             "border-[#c89b3c]/50",
             <Trophy className="w-3.5 h-3.5" />,
@@ -212,7 +220,7 @@ export function ReceiptsPanel({
           )}
         {sharpestOracle &&
           renderCalloutCard(
-            "Sharpest Oracle",
+            AWARD_LABELS.sharpest_oracle,
             "text-[#38bdf8]",
             "border-[#38bdf8]/40",
             <Sparkles className="w-3.5 h-3.5" />,
@@ -220,7 +228,7 @@ export function ReceiptsPanel({
           )}
         {biggestBeliever &&
           renderCalloutCard(
-            "Biggest Believer",
+            AWARD_LABELS.biggest_believer,
             "text-[#7cd438]",
             "border-[#3a804d]/60",
             <Flame className="w-3.5 h-3.5" />,
@@ -235,9 +243,9 @@ export function ReceiptsPanel({
             <>
               <span className="font-bold text-[#f0c020]">Consensus:</span>{" "}
               <span className="font-extrabold text-white">
-                {receipts.consensusGrade.accuracyPct}%
+                {receipts.consensusGrade.accuracyPct}% accuracy
               </span>{" "}
-              ({receipts.consensusGrade.mae.toFixed(2)} avg err,{" "}
+              ({receipts.consensusGrade.mae.toFixed(2)} avg error,{" "}
               {receipts.consensusGrade.exactHits} exact)
               <span className="mx-2 text-white/25">•</span>
               <span className="text-[#7cd438] font-bold">
@@ -267,16 +275,16 @@ export function ReceiptsPanel({
       {/* Voter Receipts Leaderboard */}
       <div className="rounded-xl border border-white/10 bg-black/30 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
+          <table className="w-full text-base text-left border-collapse">
             <thead>
-              <tr className="bg-[#121615] border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-[#c89b3c]">
-                <th className="py-2.5 pl-3 pr-2 w-10 text-center">#</th>
-                <th className="py-2.5 px-2">Voter</th>
-                <th className="py-2.5 px-2 text-right">Accuracy</th>
-                <th className="py-2.5 px-2 text-right">Avg Err</th>
-                <th className="py-2.5 px-2 text-right">Exact</th>
-                <th className="py-2.5 px-2 text-right">±1</th>
-                <th className="py-2.5 pl-2 pr-3 hidden sm:table-cell">
+              <tr className="bg-[#121615] border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#c89b3c]">
+                <th className="py-3.5 pl-4 pr-2 w-14 text-center">#</th>
+                <th className="py-3.5 px-3">Voter</th>
+                <th className="py-3.5 px-3 text-right w-32">Accuracy</th>
+                <th className="py-3.5 px-3 text-right w-32">Avg Error</th>
+                <th className="py-3.5 px-3 text-right w-24">Exact</th>
+                <th className="py-3.5 px-3 text-right w-20">±1</th>
+                <th className="py-3.5 pl-3 pr-4 hidden sm:table-cell">
                   Best Call
                 </th>
               </tr>
@@ -301,63 +309,67 @@ export function ReceiptsPanel({
                       className="hover:bg-white/[0.04] cursor-pointer transition-colors"
                     >
                       <td
-                        className={`py-2.5 pl-3 pr-2 text-center font-black tabular-nums ${rankClass}`}
+                        className={`py-3.5 pl-4 pr-2 text-center font-black tabular-nums ${rankClass}`}
                       >
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1.5">
                           {isExpanded ? (
-                            <ChevronDown className="w-3 h-3 text-[#8e9286]" />
+                            <ChevronDown className="w-4 h-4 text-[#8e9286]" />
                           ) : (
-                            <ChevronRight className="w-3 h-3 text-[#8e9286]" />
+                            <ChevronRight className="w-4 h-4 text-[#8e9286]" />
                           )}
                           {idx + 1}
                         </span>
                       </td>
-                      <td className="py-2.5 px-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <VoterAvatar
-                            username={b.username}
-                            avatarUrl={b.avatarUrl}
-                            size={20}
+                      <td className="py-3.5 px-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <UserAvatar
+                            src={b.avatarUrl}
+                            alt={b.username}
+                            sizeClass="w-7 h-7"
+                            roundedClass="rounded-full"
+                            borderClass="border border-white/20"
+                            iconClass="w-3.5 h-3.5"
+                            width={28}
+                            height={28}
+                            crossOrigin="anonymous"
                           />
                           <Link
                             href={`/rankings/${b.rankingId}`}
                             prefetch={false}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-bold text-[#f0ede0] hover:text-[#f0c020] truncate"
+                            className="font-extrabold text-[#f0ede0] hover:text-[#f0c020] truncate"
                           >
                             {b.username}
                           </Link>
-                          {b.awards.length > 0 && (
-                            <span className="hidden md:inline text-[10px] font-bold text-[#e8c85a] shrink-0">
-                              · {AWARD_LABELS[b.awards[0]]}
-                            </span>
-                          )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-2 text-right font-extrabold text-white tabular-nums">
+                      <td className="py-3.5 px-3 text-right font-black text-white tabular-nums">
                         {b.accuracyPct}%
                       </td>
-                      <td className="py-2.5 px-2 text-right text-[#c7c5b8] tabular-nums">
+                      <td className="py-3.5 px-3 text-right text-[#c7c5b8] tabular-nums">
                         {b.mae.toFixed(2)}
                       </td>
-                      <td className="py-2.5 px-2 text-right text-[#7cd438] font-bold tabular-nums">
+                      <td className="py-3.5 px-3 text-right text-[#7cd438] font-extrabold tabular-nums">
                         {b.exactHits}
                       </td>
-                      <td className="py-2.5 px-2 text-right text-[#c7c5b8] tabular-nums">
+                      <td className="py-3.5 px-3 text-right text-[#c7c5b8] tabular-nums">
                         {b.withinOneHits}
                       </td>
-                      <td className="py-2.5 pl-2 pr-3 hidden sm:table-cell text-[#c7c5b8]">
+                      <td className="py-3.5 pl-3 pr-4 hidden sm:table-cell text-sm text-[#e8e6dc]">
                         {b.bestCall ? (
-                          <span className="inline-flex items-center gap-1.5 truncate max-w-[200px]">
+                          <span className="inline-flex items-center gap-2 truncate max-w-[240px]">
                             {b.bestCall.logoUrl && (
                               <img
                                 src={b.bestCall.logoUrl}
                                 alt=""
-                                className="w-4 h-4 object-contain shrink-0"
+                                className="w-5 h-5 object-contain shrink-0"
                               />
                             )}
-                            <span className="truncate">
-                              {b.bestCall.teamName} #{b.bestCall.finalRank}
+                            <span className="font-bold truncate">
+                              {b.bestCall.teamName} #{b.bestCall.predictedRank}
+                            </span>
+                            <span className="text-[#7cd438] text-xs font-bold shrink-0">
+                              (Final #{b.bestCall.finalRank})
                             </span>
                           </span>
                         ) : (
@@ -366,16 +378,16 @@ export function ReceiptsPanel({
                       </td>
                     </tr>
                     {isExpanded && (
-                      <tr className="bg-black/40">
-                        <td colSpan={7} className="px-4 py-3">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
+                      <tr>
+                        <td colSpan={7} className="pl-14 pr-4 py-3">
+                          <div className="flex flex-col gap-1.5 max-w-sm">
                             {b.rows.map((r) => (
                               <div
                                 key={`${b.rankingId}-${r.predictedRank}-${r.teamName}`}
-                                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#141a18] border border-white/10 text-[11px]"
+                                className="flex items-center justify-between gap-2 px-3 py-1.5 rounded bg-[#141a18] border border-white/10 text-xs"
                               >
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="font-bold text-[#a6a89e] tabular-nums w-5 shrink-0">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="font-bold text-[#a6a89e] tabular-nums w-6 shrink-0">
                                     #{r.predictedRank}
                                   </span>
                                   {r.logoUrl && (
@@ -401,7 +413,11 @@ export function ReceiptsPanel({
                                   {r.finalRank !== null
                                     ? r.hitTier === "exact"
                                       ? `EXACT #${r.finalRank}`
-                                      : `→ #${r.finalRank}`
+                                      : `${
+                                          r.finalRank < r.predictedRank
+                                            ? "↑"
+                                            : "↓"
+                                        } #${r.finalRank}`
                                     : "—"}
                                 </span>
                               </div>
@@ -421,8 +437,8 @@ export function ReceiptsPanel({
       {/* Off-screen PNG Export Card (mounted only during export) */}
       {showExportCard && (
         <div className="fixed -left-[9999px] top-0 pointer-events-none">
-          <ScaledGraphicFrame designWidth={860}>
-            <div ref={exportCardRef} style={{ width: "860px" }} className="p-2.5">
+          <ScaledGraphicFrame designWidth={820}>
+            <div ref={exportCardRef} style={{ width: "820px" }} className="p-2.5">
               <div className="w-full bg-[#181e1c] border-[6px] border-[#c89b3c]/85 overflow-hidden rounded-[36px]">
                 <div
                   style={{ background: themeGradients.bannerGradient }}
@@ -447,69 +463,120 @@ export function ReceiptsPanel({
                     )}
                     <div className="min-w-0">
                       <div className="text-xs uppercase tracking-wider font-bold text-[#e8e6b8]/85">
-                        {leagueName} {seasonName} • {divisionName}
+                        {leagueName} &middot; {seasonName}
                       </div>
                       <div className="wow-heading text-2xl font-extrabold text-white leading-tight">
-                        {editionName} Power Rankings Receipts
+                        Team Power Rankings Receipts
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-white/90 leading-snug">
+                        {divisionName && <span>{divisionName}</span>}
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[10px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                          {editionName}
+                        </span>
                       </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-[10px] font-bold uppercase text-[#f0c020]">
-                      Graded Ballots
+                  <div className="flex items-center gap-2.5 bg-black/40 px-3 py-1.5 rounded-xl border border-[#f0c020]/45 shrink-0">
+                    <div className="text-right">
+                      <div className="text-[10px] font-bold uppercase text-[#f0c020]">
+                        Graded Rankings
+                      </div>
+                      <div className="text-lg font-black text-white leading-tight tabular-nums">
+                        {receipts.ballots.length}
+                      </div>
                     </div>
-                    <div className="text-xl font-black text-white tabular-nums">
-                      {receipts.ballots.length}
-                    </div>
+                    <ScrollText className="w-5 h-5 text-[#f0c020] shrink-0" />
                   </div>
                 </div>
 
-                <div className="p-6 space-y-4">
-                  <div className="grid grid-cols-3 gap-3">
+                <div className="p-5 space-y-4">
+                  <div className="grid grid-cols-3 gap-2.5">
                     {closestBallot?.holders[0] && (
-                      <div className="rounded-xl border border-[#c89b3c]/60 bg-[#121816] p-3.5">
-                        <div className="text-[10px] font-extrabold uppercase text-[#f0c020]">
-                          Closest Ballot
+                      <div className="rounded-xl border border-[#c89b3c]/60 bg-[#121816] p-3">
+                        <div className="text-[10px] font-extrabold uppercase text-[#f0c020] flex items-center gap-1">
+                          <Trophy className="w-3 h-3 shrink-0" />
+                          <span>{AWARD_LABELS.closest_ballot}</span>
                         </div>
-                        <div className="mt-1.5 text-base font-extrabold text-white truncate">
-                          {closestBallot.holders[0].username}
+                        <div className="mt-1.5 flex items-center gap-2 min-w-0">
+                          <UserAvatar
+                            src={closestBallot.holders[0].avatarUrl}
+                            alt={closestBallot.holders[0].username}
+                            sizeClass="w-5 h-5"
+                            roundedClass="rounded-full"
+                            borderClass="border border-white/20"
+                            iconClass="w-2.5 h-2.5"
+                            width={20}
+                            height={20}
+                            crossOrigin="anonymous"
+                          />
+                          <span className="text-sm font-extrabold text-white truncate">
+                            {closestBallot.holders[0].username}
+                          </span>
                         </div>
-                        <div className="text-sm font-black text-[#f0c020] tabular-nums">
+                        <div className="text-sm font-black text-[#f0c020] tabular-nums mt-1">
                           {closestBallot.holders[0].valueLabel}
                         </div>
-                        <div className="text-[11px] text-[#a6a89e] mt-0.5">
+                        <div className="text-[10px] text-[#a6a89e] mt-0.5 truncate">
                           {closestBallot.holders[0].detailLabel}
                         </div>
                       </div>
                     )}
                     {sharpestOracle?.holders[0] && (
-                      <div className="rounded-xl border border-[#38bdf8]/50 bg-[#121816] p-3.5">
-                        <div className="text-[10px] font-extrabold uppercase text-[#38bdf8]">
-                          Sharpest Oracle
+                      <div className="rounded-xl border border-[#38bdf8]/50 bg-[#121816] p-3">
+                        <div className="text-[10px] font-extrabold uppercase text-[#38bdf8] flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 shrink-0" />
+                          <span>{AWARD_LABELS.sharpest_oracle}</span>
                         </div>
-                        <div className="mt-1.5 text-base font-extrabold text-white truncate">
-                          {sharpestOracle.holders[0].username}
+                        <div className="mt-1.5 flex items-center gap-2 min-w-0">
+                          <UserAvatar
+                            src={sharpestOracle.holders[0].avatarUrl}
+                            alt={sharpestOracle.holders[0].username}
+                            sizeClass="w-5 h-5"
+                            roundedClass="rounded-full"
+                            borderClass="border border-white/20"
+                            iconClass="w-2.5 h-2.5"
+                            width={20}
+                            height={20}
+                            crossOrigin="anonymous"
+                          />
+                          <span className="text-sm font-extrabold text-white truncate">
+                            {sharpestOracle.holders[0].username}
+                          </span>
                         </div>
-                        <div className="text-sm font-black text-[#38bdf8] tabular-nums">
+                        <div className="text-sm font-black text-[#38bdf8] tabular-nums mt-1">
                           {sharpestOracle.holders[0].valueLabel}
                         </div>
-                        <div className="text-[11px] text-[#a6a89e] mt-0.5">
+                        <div className="text-[10px] text-[#a6a89e] mt-0.5 truncate">
                           {sharpestOracle.holders[0].detailLabel}
                         </div>
                       </div>
                     )}
                     {biggestBeliever?.holders[0] && (
-                      <div className="rounded-xl border border-[#3a804d]/70 bg-[#121816] p-3.5">
-                        <div className="text-[10px] font-extrabold uppercase text-[#7cd438]">
-                          Biggest Believer
+                      <div className="rounded-xl border border-[#3a804d]/70 bg-[#121816] p-3">
+                        <div className="text-[10px] font-extrabold uppercase text-[#7cd438] flex items-center gap-1">
+                          <Flame className="w-3 h-3 shrink-0" />
+                          <span>{AWARD_LABELS.biggest_believer}</span>
                         </div>
-                        <div className="mt-1.5 text-base font-extrabold text-white truncate">
-                          {biggestBeliever.holders[0].username}
+                        <div className="mt-1.5 flex items-center gap-2 min-w-0">
+                          <UserAvatar
+                            src={biggestBeliever.holders[0].avatarUrl}
+                            alt={biggestBeliever.holders[0].username}
+                            sizeClass="w-5 h-5"
+                            roundedClass="rounded-full"
+                            borderClass="border border-white/20"
+                            iconClass="w-2.5 h-2.5"
+                            width={20}
+                            height={20}
+                            crossOrigin="anonymous"
+                          />
+                          <span className="text-sm font-extrabold text-white truncate">
+                            {biggestBeliever.holders[0].username}
+                          </span>
                         </div>
-                        <div className="text-sm font-black text-[#7cd438] truncate">
+                        <div className="text-sm font-black text-[#7cd438] truncate mt-1">
                           {biggestBeliever.holders[0].valueLabel}
                         </div>
-                        <div className="text-[11px] text-[#a6a89e] mt-0.5">
+                        <div className="text-[10px] text-[#a6a89e] mt-0.5 truncate">
                           {biggestBeliever.holders[0].detailLabel}
                         </div>
                       </div>
@@ -517,41 +584,91 @@ export function ReceiptsPanel({
                   </div>
 
                   <div className="rounded-xl border border-white/10 bg-[#121615] overflow-hidden">
-                    <div className="grid grid-cols-[44px_1fr_90px_90px_80px] px-4 py-2 text-[10px] font-bold uppercase text-[#c89b3c] border-b border-white/10">
+                    <div className="grid grid-cols-[40px_1fr_84px_84px_64px_56px_190px] px-4 py-2 text-[11px] font-bold uppercase text-[#c89b3c] border-b border-white/10">
                       <div className="text-center">#</div>
                       <div>Voter</div>
                       <div className="text-right">Accuracy</div>
-                      <div className="text-right">Avg Err</div>
+                      <div className="text-right">Avg Error</div>
                       <div className="text-right">Exact</div>
+                      <div className="text-right">±1</div>
+                      <div className="pl-4">Best Call</div>
                     </div>
-                    {receipts.ballots.slice(0, 6).map((b, i) => (
-                      <div
-                        key={b.rankingId}
-                        className="grid grid-cols-[44px_1fr_90px_90px_80px] px-4 py-2 text-xs border-b border-white/5 last:border-b-0 items-center"
-                      >
-                        <div className="text-center font-black text-[#f0c020] tabular-nums">
-                          {i + 1}
+                    {receipts.ballots.slice(0, 6).map((b, i) => {
+                      const rankColor =
+                        i === 0
+                          ? "text-[#f0c020]"
+                          : i === 1
+                          ? "text-[#d1d5db]"
+                          : i === 2
+                          ? "text-[#cd7f32]"
+                          : "text-[#8e9286]";
+                      return (
+                        <div
+                          key={b.rankingId}
+                          className="grid grid-cols-[40px_1fr_84px_84px_64px_56px_190px] px-4 py-2.5 text-sm border-b border-white/5 last:border-b-0 items-center"
+                        >
+                          <div className={`text-center font-black tabular-nums ${rankColor}`}>
+                            {i + 1}
+                          </div>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <UserAvatar
+                              src={b.avatarUrl}
+                              alt={b.username}
+                              sizeClass="w-5 h-5"
+                              roundedClass="rounded-full"
+                              borderClass="border border-white/20"
+                              iconClass="w-2.5 h-2.5"
+                              width={20}
+                              height={20}
+                              crossOrigin="anonymous"
+                            />
+                            <span className="font-bold text-white truncate">
+                              {b.username}
+                            </span>
+                          </div>
+                          <div className="text-right font-extrabold text-white tabular-nums">
+                            {b.accuracyPct}%
+                          </div>
+                          <div className="text-right text-[#c7c5b8] tabular-nums">
+                            {b.mae.toFixed(2)}
+                          </div>
+                          <div className="text-right font-bold text-[#7cd438] tabular-nums">
+                            {b.exactHits}
+                          </div>
+                          <div className="text-right text-[#c7c5b8] tabular-nums">
+                            {b.withinOneHits}
+                          </div>
+                          <div className="pl-4 text-xs text-[#e8e6dc] truncate">
+                            {b.bestCall ? (
+                              <span className="inline-flex items-center gap-1.5 truncate">
+                                {b.bestCall.logoUrl && (
+                                  <img
+                                    src={b.bestCall.logoUrl}
+                                    alt=""
+                                    crossOrigin="anonymous"
+                                    className="w-4 h-4 object-contain shrink-0"
+                                  />
+                                )}
+                                <span className="font-bold truncate">
+                                  {b.bestCall.teamName} #{b.bestCall.predictedRank}
+                                </span>
+                                <span className="text-[#7cd438] font-bold shrink-0">
+                                  (#{b.bestCall.finalRank})
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-[#6e7268]">—</span>
+                            )}
+                          </div>
                         </div>
-                        <div className="font-bold text-white truncate">
-                          {b.username}
-                        </div>
-                        <div className="text-right font-extrabold text-white tabular-nums">
-                          {b.accuracyPct}%
-                        </div>
-                        <div className="text-right text-[#c7c5b8] tabular-nums">
-                          {b.mae.toFixed(2)}
-                        </div>
-                        <div className="text-right font-bold text-[#7cd438] tabular-nums">
-                          {b.exactHits}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {receipts.consensusGrade && (
                     <div className="text-center text-xs text-[#a6a89e] tabular-nums">
-                      Hivemind Consensus: {receipts.consensusGrade.accuracyPct}%
-                      ({receipts.consensusGrade.mae.toFixed(2)} avg err) •{" "}
+                      Consensus: {receipts.consensusGrade.accuracyPct}% accuracy
+                      ({receipts.consensusGrade.mae.toFixed(2)} avg error) •{" "}
                       {receipts.votersBeatingConsensus} of{" "}
                       {receipts.ballots.length} beat the Hivemind
                     </div>

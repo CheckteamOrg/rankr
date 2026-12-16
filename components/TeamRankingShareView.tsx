@@ -12,6 +12,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  ScrollText,
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
@@ -860,7 +861,15 @@ export function TeamRankingShareView({
       </RetroWindow>
 
       {receipt && (
-        <RetroWindow title="End-of-Season Receipt" theme={theme}>
+        <RetroWindow
+          title="Ranking Receipt"
+          theme={theme}
+          rightSlot={
+            <span className="text-[11px] font-normal text-[#e8e6b8]/85">
+              Graded against final regular-season standings
+            </span>
+          }
+        >
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
               <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
@@ -871,7 +880,7 @@ export function TeamRankingShareView({
                   </strong>
                 </div>
                 <div>
-                  <span className="text-[#a6a89e]">Avg Err: </span>
+                  <span className="text-[#a6a89e]">Avg Error: </span>
                   <strong className="text-[#f0ede0]">
                     {receipt.ballotGrade.mae.toFixed(2)}
                   </strong>
@@ -894,6 +903,25 @@ export function TeamRankingShareView({
                     #{receipt.editionRank} of {receipt.totalGradedBallots}
                   </strong>
                 </div>
+                {receipt.ballotGrade.bestCall && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-[#a6a89e]">Best Call: </span>
+                    {receipt.ballotGrade.bestCall.logoUrl && (
+                      <img
+                        src={receipt.ballotGrade.bestCall.logoUrl}
+                        alt=""
+                        className="w-4 h-4 object-contain shrink-0"
+                      />
+                    )}
+                    <strong className="text-[#e8e6dc]">
+                      {receipt.ballotGrade.bestCall.teamName} #
+                      {receipt.ballotGrade.bestCall.predictedRank}
+                    </strong>
+                    <span className="text-[#7cd438] font-bold">
+                      (Final #{receipt.ballotGrade.bestCall.finalRank})
+                    </span>
+                  </div>
+                )}
                 {receipt.ballotGrade.beatConsensus && (
                   <span className="text-[11px] font-bold text-[#7cd438]">
                     • Beat the Hivemind
@@ -907,22 +935,23 @@ export function TeamRankingShareView({
                   receipt.divisionSlug
                 )}&edition=${encodeURIComponent(
                   receipt.editionSlug
-                )}&view=receipts`}
+                )}#receipts`}
                 prefetch={false}
                 className="xp-btn text-xs"
               >
-                View All Receipts →
+                <ScrollText className="w-3.5 h-3.5" />
+                <span>View All Receipts →</span>
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
+            <div className="flex flex-col gap-1.5 max-w-sm">
               {receipt.ballotGrade.rows.map((r) => (
                 <div
                   key={`${r.predictedRank}-${r.teamName}`}
-                  className="xp-inset px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs"
+                  className="xp-inset px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-bold text-[#a6a89e] tabular-nums w-5 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-bold text-[#a6a89e] tabular-nums w-6 shrink-0">
                       #{r.predictedRank}
                     </span>
                     {r.logoUrl && (
@@ -948,7 +977,9 @@ export function TeamRankingShareView({
                     {r.finalRank !== null
                       ? r.hitTier === "exact"
                         ? `EXACT #${r.finalRank}`
-                        : `→ #${r.finalRank}`
+                        : `${
+                            r.finalRank < r.predictedRank ? "↑" : "↓"
+                          } #${r.finalRank}`
                       : "—"}
                   </span>
                 </div>

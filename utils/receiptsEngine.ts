@@ -406,14 +406,7 @@ export function gradeEditionReceipts(params: {
       exactHits,
       withinOneHits,
       beatConsensus,
-      bestCall: bestRow
-        ? {
-            teamName: bestRow.teamName,
-            predictedRank: bestRow.predictedRank,
-            finalRank: bestRow.finalRank,
-            logoUrl: bestRow.logoUrl,
-          }
-        : null,
+      bestCall: null,
       awards: [],
       rows,
     });
@@ -448,8 +441,8 @@ export function gradeEditionReceipts(params: {
       rankingId: b.rankingId,
       username: b.username,
       avatarUrl: b.avatarUrl,
-      valueLabel: `${b.accuracyPct}%`,
-      detailLabel: `${b.mae.toFixed(2)} avg err • ${b.exactHits} exact`,
+      valueLabel: `${b.accuracyPct}% Accuracy`,
+      detailLabel: `${b.mae.toFixed(2)} avg error`,
     })),
   };
   for (const h of closestHolders) h.awards.push("closest_ballot");
@@ -477,7 +470,7 @@ export function gradeEditionReceipts(params: {
         username: b.username,
         avatarUrl: b.avatarUrl,
         valueLabel: `${b.exactHits}/${b.matchedTeams} Exact`,
-        detailLabel: `${b.accuracyPct}% accuracy • ${b.withinOneHits} within ±1`,
+        detailLabel: `${b.withinOneHits}/${b.matchedTeams} within ±1`,
       })),
     };
     for (const h of oracleHolders) h.awards.push("sharpest_oracle");
@@ -497,6 +490,7 @@ export function gradeEditionReceipts(params: {
   };
   const believerCandidates: BelieverCandidate[] = [];
   for (const b of gradedBallots) {
+    const voterBelievers: BelieverCandidate[] = [];
     for (const r of b.rows) {
       if (r.finalRank === null || r.absError === null) continue;
       if (r.finalRank > topHalfCutoff) continue;
@@ -507,7 +501,7 @@ export function gradeEditionReceipts(params: {
       if (cAvg === undefined) continue;
       const beliefGain = cAvg - r.predictedRank;
       if (beliefGain < 0.75 - EPS) continue;
-      believerCandidates.push({
+      const cand: BelieverCandidate = {
         ballot: b,
         teamName: r.teamName,
         teamLogoUrl: r.logoUrl,
@@ -516,7 +510,25 @@ export function gradeEditionReceipts(params: {
         finalRank: r.finalRank,
         beliefGain,
         absError: r.absError,
+      };
+      believerCandidates.push(cand);
+      voterBelievers.push(cand);
+    }
+    if (voterBelievers.length > 0) {
+      voterBelievers.sort((a, b) => {
+        if (Math.abs(b.beliefGain - a.beliefGain) > EPS) {
+          return b.beliefGain - a.beliefGain;
+        }
+        if (a.absError !== b.absError) return a.absError - b.absError;
+        return a.finalRank - b.finalRank;
       });
+      const topVoterCall = voterBelievers[0];
+      b.bestCall = {
+        teamName: topVoterCall.teamName,
+        predictedRank: topVoterCall.predictedRank,
+        finalRank: topVoterCall.finalRank,
+        logoUrl: topVoterCall.teamLogoUrl,
+      };
     }
   }
 

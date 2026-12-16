@@ -359,12 +359,6 @@ export function TeamScoutingView({
                   {team.divisionName}
                 </span>
               </div>
-              <RecordHolderBadges
-                badges={teamRecordBadges}
-                seasonSlug={seasonSlug}
-                basePath={basePath}
-                divisionAccentColor={divTheme.accent_text_color}
-              />
             </div>
           </div>
 
@@ -405,6 +399,14 @@ export function TeamScoutingView({
             </div>
           </div>
         </div>
+
+        <RecordHolderBadges
+          badges={teamRecordBadges}
+          ddVersion={ddVersion}
+          seasonSlug={seasonSlug}
+          basePath={basePath}
+          divisionAccentColor={divTheme.accent_text_color}
+        />
 
         {/* Roster Scouting Cards (5 Players) */}
         <div className="mb-6">

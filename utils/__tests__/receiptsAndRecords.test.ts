@@ -343,7 +343,7 @@ describe("seasonRecords", () => {
     expect(rec.pentakills).toHaveLength(1);
     expect(rec.singleGameSoloKills?.numericValue).toBe(4);
     expect(rec.mostTargetBanned?.valueDisplay).toBe("2 Bans");
-    expect(rec.mostTargetBanned?.holders[0].featuredPlayerName).toBe("MidKing");
+    expect(rec.mostTargetBanned?.holders[0].teamName).toBe("Team One");
 
     const { playerBadgesByKey, teamBadgesById } = computeSeasonRecordBadges({
       players: [p1],

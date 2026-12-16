@@ -72,15 +72,46 @@ export interface SeasonRecordsScopeResult {
   bloodiestGame: SeasonRecordCard | null;
   objectiveSteals: SeasonRecordCard | null;
   questionPings: SeasonRecordCard | null;
+  // Extended scouting records (awarded on player/team scouting pages)
+  longestKillingSpree?: SeasonRecordCard | null;
+  mostTurretDamage?: SeasonRecordCard | null;
+  mostDamageMitigated?: SeasonRecordCard | null;
+  mostCcScore?: SeasonRecordCard | null;
+  mostObjectiveDamage?: SeasonRecordCard | null;
+  mostWardsCleared?: SeasonRecordCard | null;
+  highestTeamKills?: SeasonRecordCard | null;
+  mostTeamDragons?: SeasonRecordCard | null;
+  mostTeamBarons?: SeasonRecordCard | null;
+  longestWinStreak?: SeasonRecordCard | null;
+  // Season-wide player & team superlative records
+  seasonChampPool?: SeasonRecordCard | null;
+  seasonKda?: SeasonRecordCard | null;
+  seasonKp?: SeasonRecordCard | null;
+  seasonDmgShare?: SeasonRecordCard | null;
+  seasonFbPct?: SeasonRecordCard | null;
+  seasonSoloKills?: SeasonRecordCard | null;
+  teamSeasonKda?: SeasonRecordCard | null;
+  teamSeasonDpm?: SeasonRecordCard | null;
+  teamFastestAvg?: SeasonRecordCard | null;
+  teamChampPool?: SeasonRecordCard | null;
+  teamBlueWr?: SeasonRecordCard | null;
+  teamRedWr?: SeasonRecordCard | null;
 }
 
 export interface RecordHolderBadge {
   recordId: string;
   scope: "league" | "division" | "season";
+  scopeLabel: string;
+  timeframe: "single_game" | "season";
   divisionName?: string;
+  title: string;
   label: string;
   valueDisplay: string;
+  contextLine?: string;
+  championName?: string;
   tooltip: string;
+  tiedCount?: number;
+  tiedNames?: string[];
   seriesKey?: string;
   divisionSlug?: string | null;
 }
@@ -215,6 +246,12 @@ export function computeSeasonRecords(params: {
   let singleGameGd15: SeasonRecordCard | null = null;
   let objectiveSteals: SeasonRecordCard | null = null;
   let questionPings: SeasonRecordCard | null = null;
+  let longestKillingSpree: SeasonRecordCard | null = null;
+  let mostTurretDamage: SeasonRecordCard | null = null;
+  let mostDamageMitigated: SeasonRecordCard | null = null;
+  let mostCcScore: SeasonRecordCard | null = null;
+  let mostObjectiveDamage: SeasonRecordCard | null = null;
+  let mostWardsCleared: SeasonRecordCard | null = null;
 
   const seenPlayerGames = new Set<string>();
 
@@ -283,11 +320,10 @@ export function computeSeasonRecords(params: {
               championName: champ,
               roundLabel,
               seriesKey,
-              detail: `${(m.totalDamageDealtToChampions / 1000).toFixed(1)}k dmg • ${kdaStr}`,
             },
             {
               id: "single_game_dpm",
-              title: "Highest Single-Game DPM",
+              title: "Peak DPM",
               valueDisplay: `${dpm.toLocaleString()} DPM`,
             }
           );
@@ -309,11 +345,10 @@ export function computeSeasonRecords(params: {
               championName: champ,
               roundLabel,
               seriesKey,
-              detail: `${m.cs} CS`,
             },
             {
               id: "single_game_cspm",
-              title: "Highest CS/min (1 Game)",
+              title: "Peak CS/min",
               valueDisplay: `${cspm.toFixed(1)} CS/m`,
             }
           );
@@ -335,11 +370,10 @@ export function computeSeasonRecords(params: {
               championName: champ,
               roundLabel,
               seriesKey,
-              detail: `${m.visionScore} vision`,
             },
             {
               id: "single_game_vspm",
-              title: "Highest Vision/min (1 Game)",
+              title: "Peak Vision/min",
               valueDisplay: `${vspm.toFixed(2)} VS/m`,
             }
           );
@@ -361,11 +395,10 @@ export function computeSeasonRecords(params: {
             championName: champ,
             roundLabel,
             seriesKey,
-            detail: kdaStr,
           },
           {
             id: "single_game_kills",
-            title: "Most Kills (1 Game)",
+            title: "Most Kills",
             valueDisplay: `${m.kills} ${m.kills === 1 ? "Kill" : "Kills"}`,
           }
         );
@@ -386,11 +419,10 @@ export function computeSeasonRecords(params: {
             championName: champ,
             roundLabel,
             seriesKey,
-            detail: kdaStr,
           },
           {
             id: "single_game_assists",
-            title: "Most Assists (1 Game)",
+            title: "Most Assists",
             valueDisplay: `${m.assists} ${m.assists === 1 ? "Assist" : "Assists"}`,
           }
         );
@@ -412,11 +444,10 @@ export function computeSeasonRecords(params: {
             opponentChampionName: oppChamp,
             roundLabel,
             seriesKey,
-            detail: oppChamp ? `vs ${oppChamp}` : kdaStr,
           },
           {
             id: "single_game_solo_kills",
-            title: "Most Solo Kills (1 Game)",
+            title: "Most Solo Kills",
             valueDisplay: `${m.soloKills} Solo ${m.soloKills === 1 ? "Kill" : "Kills"}`,
           }
         );
@@ -439,7 +470,6 @@ export function computeSeasonRecords(params: {
             opponentChampionName: oppChamp,
             roundLabel,
             seriesKey,
-            detail: oppChamp ? `vs ${oppChamp}` : undefined,
           },
           {
             id: "single_game_gd15",
@@ -455,6 +485,154 @@ export function computeSeasonRecords(params: {
       }
       if ((m.questionPings ?? 0) > 0) {
         playerPings += m.questionPings ?? 0;
+      }
+
+      if (typeof m.largestKillingSpree === "number" && m.largestKillingSpree >= 3) {
+        longestKillingSpree = updateMaxRecord(
+          longestKillingSpree,
+          m.largestKillingSpree,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+            opponentTeamName,
+            championName: champ,
+            roundLabel,
+            seriesKey,
+          },
+          {
+            id: "longest_killing_spree",
+            title: "Longest Killing Spree",
+            valueDisplay: `${m.largestKillingSpree} Spree`,
+          }
+        );
+      }
+
+      if (typeof m.damageDealtToTurrets === "number" && m.damageDealtToTurrets >= 5000) {
+        const val = Math.round(m.damageDealtToTurrets);
+        mostTurretDamage = updateMaxRecord(
+          mostTurretDamage,
+          val,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+            opponentTeamName,
+            championName: champ,
+            roundLabel,
+            seriesKey,
+          },
+          {
+            id: "most_turret_damage",
+            title: "Most Turret Damage",
+            valueDisplay: `${(val / 1000).toFixed(1)}k Dmg`,
+          }
+        );
+      }
+
+      if (typeof m.damageSelfMitigated === "number" && m.damageSelfMitigated >= 20000) {
+        const val = Math.round(m.damageSelfMitigated);
+        mostDamageMitigated = updateMaxRecord(
+          mostDamageMitigated,
+          val,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+            opponentTeamName,
+            championName: champ,
+            roundLabel,
+            seriesKey,
+          },
+          {
+            id: "most_damage_mitigated",
+            title: "Most Damage Mitigated",
+            valueDisplay: `${(val / 1000).toFixed(1)}k Mitigated`,
+          }
+        );
+      }
+
+      if (typeof m.timeCCingOthers === "number" && m.timeCCingOthers >= 30) {
+        const val = Math.round(m.timeCCingOthers);
+        mostCcScore = updateMaxRecord(
+          mostCcScore,
+          val,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+            opponentTeamName,
+            championName: champ,
+            roundLabel,
+            seriesKey,
+          },
+          {
+            id: "most_cc_score",
+            title: "Most CC Score",
+            valueDisplay: `${val} CC`,
+          }
+        );
+      }
+
+      if (typeof m.damageDealtToObjectives === "number" && m.damageDealtToObjectives >= 15000) {
+        const val = Math.round(m.damageDealtToObjectives);
+        mostObjectiveDamage = updateMaxRecord(
+          mostObjectiveDamage,
+          val,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+            opponentTeamName,
+            championName: champ,
+            roundLabel,
+            seriesKey,
+          },
+          {
+            id: "most_objective_damage",
+            title: "Most Objective Damage",
+            valueDisplay: `${(val / 1000).toFixed(1)}k Obj Dmg`,
+          }
+        );
+      }
+
+      if (typeof m.wardsKilled === "number" && m.wardsKilled >= 10) {
+        mostWardsCleared = updateMaxRecord(
+          mostWardsCleared,
+          m.wardsKilled,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+            opponentTeamName,
+            championName: champ,
+            roundLabel,
+            seriesKey,
+          },
+          {
+            id: "most_wards_cleared",
+            title: "Most Wards Cleared",
+            valueDisplay: `${m.wardsKilled} Wards`,
+          }
+        );
       }
     }
 
@@ -492,7 +670,6 @@ export function computeSeasonRecords(params: {
           name: p.displayName,
           teamName: p.teamName,
           teamLogoUrl: p.teamLogoUrl,
-          detail: `${playerPings} total`,
         },
         {
           id: "question_pings",
@@ -510,6 +687,22 @@ export function computeSeasonRecords(params: {
   let cleanestWin: SeasonRecordCard | null = null;
   let bloodiestGame: SeasonRecordCard | null = null;
   let mostTargetBanned: SeasonRecordCard | null = null;
+  let highestTeamKills: SeasonRecordCard | null = null;
+  let mostTeamDragons: SeasonRecordCard | null = null;
+  let mostTeamBarons: SeasonRecordCard | null = null;
+  let longestWinStreak: SeasonRecordCard | null = null;
+  let seasonChampPool: SeasonRecordCard | null = null;
+  let seasonKda: SeasonRecordCard | null = null;
+  let seasonKp: SeasonRecordCard | null = null;
+  let seasonDmgShare: SeasonRecordCard | null = null;
+  let seasonFbPct: SeasonRecordCard | null = null;
+  let seasonSoloKills: SeasonRecordCard | null = null;
+  let teamSeasonKda: SeasonRecordCard | null = null;
+  let teamSeasonDpm: SeasonRecordCard | null = null;
+  let teamFastestAvg: SeasonRecordCard | null = null;
+  let teamChampPool: SeasonRecordCard | null = null;
+  let teamBlueWr: SeasonRecordCard | null = null;
+  let teamRedWr: SeasonRecordCard | null = null;
 
   const teamBanCounts = new Map<
     string,
@@ -643,6 +836,94 @@ export function computeSeasonRecords(params: {
         );
       }
 
+      const teamSides = [
+        {
+          meta: blueMeta,
+          name: g.blueTeam,
+          oppName: g.redTeam,
+          kills: g.blueKills,
+          dragons: g.blueDragons,
+          barons: g.blueBarons,
+        },
+        {
+          meta: redMeta,
+          name: g.redTeam,
+          oppName: g.blueTeam,
+          kills: g.redKills,
+          dragons: g.redDragons,
+          barons: g.redBarons,
+        },
+      ];
+      for (const ts of teamSides) {
+        if (divisionId !== "all" && ts.meta?.divisionId !== divisionId) continue;
+        if (ts.kills > 0) {
+          highestTeamKills = updateMaxRecord(
+            highestTeamKills,
+            ts.kills,
+            {
+              entityType: "team",
+              teamId: ts.meta?.teamId ?? null,
+              name: ts.name,
+              teamName: ts.name,
+              teamLogoUrl: ts.meta?.logoUrl ?? null,
+              opponentTeamName: ts.oppName,
+              roundLabel,
+              seriesKey: s.seriesKey,
+              detail: `vs ${ts.oppName}`,
+            },
+            {
+              id: "highest_team_kills",
+              title: "Most Team Kills",
+              valueDisplay: `${ts.kills} Kills`,
+            }
+          );
+        }
+        if (ts.dragons >= 4) {
+          mostTeamDragons = updateMaxRecord(
+            mostTeamDragons,
+            ts.dragons,
+            {
+              entityType: "team",
+              teamId: ts.meta?.teamId ?? null,
+              name: ts.name,
+              teamName: ts.name,
+              teamLogoUrl: ts.meta?.logoUrl ?? null,
+              opponentTeamName: ts.oppName,
+              roundLabel,
+              seriesKey: s.seriesKey,
+              detail: `vs ${ts.oppName}`,
+            },
+            {
+              id: "most_team_dragons",
+              title: "Most Dragons",
+              valueDisplay: `${ts.dragons} Dragons`,
+            }
+          );
+        }
+        if (ts.barons >= 2) {
+          mostTeamBarons = updateMaxRecord(
+            mostTeamBarons,
+            ts.barons,
+            {
+              entityType: "team",
+              teamId: ts.meta?.teamId ?? null,
+              name: ts.name,
+              teamName: ts.name,
+              teamLogoUrl: ts.meta?.logoUrl ?? null,
+              opponentTeamName: ts.oppName,
+              roundLabel,
+              seriesKey: s.seriesKey,
+              detail: `vs ${ts.oppName}`,
+            },
+            {
+              id: "most_team_barons",
+              title: "Most Barons",
+              valueDisplay: `${ts.barons} Barons`,
+            }
+          );
+        }
+      }
+
       if (g.draft) {
         const sides: {
           teamName: string;
@@ -692,15 +973,6 @@ export function computeSeasonRecords(params: {
         tEntry.draftedGames > 0
           ? Math.round((banInfo.count / tEntry.draftedGames) * 100)
           : 0;
-      const teamRosterPlayers = scopedPlayers.filter(
-        (p) =>
-          (tEntry.teamId && p.teamId === tEntry.teamId) ||
-          norm(p.teamName) === norm(tEntry.teamName)
-      );
-      const owners = teamRosterPlayers.filter((p) =>
-        p.topChampions.some((c) => normalizeChampionKey(c.name) === cKey)
-      );
-      const uniqueOwner = owners.length === 1 ? owners[0] : null;
       mostTargetBanned = updateMaxRecord(
         mostTargetBanned,
         banInfo.count,
@@ -712,8 +984,6 @@ export function computeSeasonRecords(params: {
           teamLogoUrl: tEntry.teamLogoUrl,
           championName: banInfo.displayName,
           detail: `${pct}% of ${tEntry.draftedGames} games`,
-          featuredPlayerName: uniqueOwner?.displayName,
-          featuredPlayerKey: uniqueOwner?.playerKey,
         },
         {
           id: "most_target_banned",
@@ -722,6 +992,291 @@ export function computeSeasonRecords(params: {
         },
         `team:${tEntry.teamId ?? tEntry.teamName}:${cKey}`
       );
+    }
+  }
+
+  const scopedTeams =
+    divisionId === "all"
+      ? teams
+      : teams.filter((t) => t.divisionId === divisionId);
+
+  // Season-wide player superlatives (stage === "all" or scoped stats)
+  for (const p of scopedPlayers) {
+    const uniqueChamps = p.topChampions.length;
+    if (uniqueChamps >= 4) {
+      seasonChampPool = updateMaxRecord(
+        seasonChampPool,
+        uniqueChamps,
+        {
+          entityType: "player",
+          playerKey: p.playerKey,
+          teamId: p.teamId,
+          name: p.displayName,
+          teamName: p.teamName,
+          teamLogoUrl: p.teamLogoUrl,
+        },
+        {
+          id: "season_champ_pool",
+          title: "Widest Champion Pool",
+          valueDisplay: `${uniqueChamps} Champions`,
+        },
+        `player:${p.playerKey}`
+      );
+    }
+    if (p.hasSoloKillsData && p.soloKills >= 3) {
+      seasonSoloKills = updateMaxRecord(
+        seasonSoloKills,
+        p.soloKills,
+        {
+          entityType: "player",
+          playerKey: p.playerKey,
+          teamId: p.teamId,
+          name: p.displayName,
+          teamName: p.teamName,
+          teamLogoUrl: p.teamLogoUrl,
+        },
+        {
+          id: "season_solo_kills",
+          title: "Most Solo Kills",
+          valueDisplay: `${p.soloKills} Solo Kills`,
+        },
+        `player:${p.playerKey}`
+      );
+    }
+    if (p.games >= 3) {
+      const kdaVal = Math.round(p.kda * 100) / 100;
+      if (kdaVal > 0) {
+        seasonKda = updateMaxRecord(
+          seasonKda,
+          kdaVal,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+          },
+          {
+            id: "season_kda",
+            title: "Highest KDA",
+            valueDisplay: `${kdaVal.toFixed(2)} KDA`,
+          },
+          `player:${p.playerKey}`
+        );
+      }
+      const kpVal = Math.round(p.kpPct);
+      if (kpVal > 0) {
+        seasonKp = updateMaxRecord(
+          seasonKp,
+          kpVal,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+          },
+          {
+            id: "season_kp",
+            title: "Highest Kill Participation",
+            valueDisplay: `${kpVal}% KP`,
+          },
+          `player:${p.playerKey}`
+        );
+      }
+      const dmgVal = Math.round(p.damageSharePct);
+      if (dmgVal > 0) {
+        seasonDmgShare = updateMaxRecord(
+          seasonDmgShare,
+          dmgVal,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+          },
+          {
+            id: "season_dmg_share",
+            title: "Highest Damage Share",
+            valueDisplay: `${dmgVal}% DMG`,
+          },
+          `player:${p.playerKey}`
+        );
+      }
+      if (typeof p.firstBloodPct === "number" && p.firstBloodPct > 0) {
+        const fbVal = Math.round(p.firstBloodPct);
+        seasonFbPct = updateMaxRecord(
+          seasonFbPct,
+          fbVal,
+          {
+            entityType: "player",
+            playerKey: p.playerKey,
+            teamId: p.teamId,
+            name: p.displayName,
+            teamName: p.teamName,
+            teamLogoUrl: p.teamLogoUrl,
+          },
+          {
+            id: "season_fb_pct",
+            title: "Highest First Blood Rate",
+            valueDisplay: `${fbVal}% FB`,
+          },
+          `player:${p.playerKey}`
+        );
+      }
+    }
+  }
+
+  for (const t of scopedTeams) {
+    if (typeof t.seriesStreak === "number" && t.seriesStreak >= 2) {
+      longestWinStreak = updateMaxRecord(
+        longestWinStreak,
+        t.seriesStreak,
+        {
+          entityType: "team",
+          teamId: t.teamId,
+          name: t.teamName,
+          teamName: t.teamName,
+          teamLogoUrl: t.logoUrl ?? null,
+        },
+        {
+          id: "longest_win_streak",
+          title: "Longest Win Streak",
+          valueDisplay: `${t.seriesStreak}-Series Streak`,
+        },
+        `team:${t.teamId}`
+      );
+    }
+    if (t.topChampions.length >= 10) {
+      teamChampPool = updateMaxRecord(
+        teamChampPool,
+        t.topChampions.length,
+        {
+          entityType: "team",
+          teamId: t.teamId,
+          name: t.teamName,
+          teamName: t.teamName,
+          teamLogoUrl: t.logoUrl ?? null,
+        },
+        {
+          id: "team_champ_pool",
+          title: "Widest Champion Pool",
+          valueDisplay: `${t.topChampions.length} Champions`,
+        },
+        `team:${t.teamId}`
+      );
+    }
+    if (t.games >= 3) {
+      const kdaVal = Math.round(t.avgKda * 100) / 100;
+      if (kdaVal > 0) {
+        teamSeasonKda = updateMaxRecord(
+          teamSeasonKda,
+          kdaVal,
+          {
+            entityType: "team",
+            teamId: t.teamId,
+            name: t.teamName,
+            teamName: t.teamName,
+            teamLogoUrl: t.logoUrl ?? null,
+          },
+          {
+            id: "team_season_kda",
+            title: "Highest Team KDA",
+            valueDisplay: `${kdaVal.toFixed(2)} KDA`,
+          },
+          `team:${t.teamId}`
+        );
+      }
+      const dpmVal = Math.round(t.avgDpm);
+      if (dpmVal > 0) {
+        teamSeasonDpm = updateMaxRecord(
+          teamSeasonDpm,
+          dpmVal,
+          {
+            entityType: "team",
+            teamId: t.teamId,
+            name: t.teamName,
+            teamName: t.teamName,
+            teamLogoUrl: t.logoUrl ?? null,
+          },
+          {
+            id: "team_season_dpm",
+            title: "Highest Team DPM",
+            valueDisplay: `${dpmVal.toLocaleString()} DPM`,
+          },
+          `team:${t.teamId}`
+        );
+      }
+      if (t.winRate >= 50 && t.avgGameMinutes > 0) {
+        const secs = Math.round(t.avgGameMinutes * 60);
+        teamFastestAvg = updateMinRecord(
+          teamFastestAvg,
+          secs,
+          {
+            entityType: "team",
+            teamId: t.teamId,
+            name: t.teamName,
+            teamName: t.teamName,
+            teamLogoUrl: t.logoUrl ?? null,
+            detail: "Avg game length",
+          },
+          {
+            id: "team_fastest_avg",
+            title: "Fastest Pace",
+            valueDisplay: formatMinutesSeconds(t.avgGameMinutes),
+          }
+        );
+      }
+    }
+    if (t.blueGames >= 3) {
+      const blueWr = Math.round((t.blueWins / t.blueGames) * 100);
+      if (blueWr > 50) {
+        teamBlueWr = updateMaxRecord(
+          teamBlueWr,
+          blueWr,
+          {
+            entityType: "team",
+            teamId: t.teamId,
+            name: t.teamName,
+            teamName: t.teamName,
+            teamLogoUrl: t.logoUrl ?? null,
+            detail: `${t.blueWins}-${t.blueGames - t.blueWins} on Blue Side`,
+          },
+          {
+            id: "team_blue_wr",
+            title: "Best Blue Side",
+            valueDisplay: `${blueWr}% WR`,
+          },
+          `team:${t.teamId}`
+        );
+      }
+    }
+    if (t.redGames >= 3) {
+      const redWr = Math.round((t.redWins / t.redGames) * 100);
+      if (redWr > 50) {
+        teamRedWr = updateMaxRecord(
+          teamRedWr,
+          redWr,
+          {
+            entityType: "team",
+            teamId: t.teamId,
+            name: t.teamName,
+            teamName: t.teamName,
+            teamLogoUrl: t.logoUrl ?? null,
+            detail: `${t.redWins}-${t.redGames - t.redWins} on Red Side`,
+          },
+          {
+            id: "team_red_wr",
+            title: "Best Red Side",
+            valueDisplay: `${redWr}% WR`,
+          },
+          `team:${t.teamId}`
+        );
+      }
     }
   }
 
@@ -742,6 +1297,28 @@ export function computeSeasonRecords(params: {
     bloodiestGame,
     objectiveSteals,
     questionPings,
+    longestKillingSpree,
+    mostTurretDamage,
+    mostDamageMitigated,
+    mostCcScore,
+    mostObjectiveDamage,
+    mostWardsCleared,
+    highestTeamKills,
+    mostTeamDragons,
+    mostTeamBarons,
+    longestWinStreak,
+    seasonChampPool,
+    seasonKda,
+    seasonKp,
+    seasonDmgShare,
+    seasonFbPct,
+    seasonSoloKills,
+    teamSeasonKda,
+    teamSeasonDpm,
+    teamFastestAvg,
+    teamChampPool,
+    teamBlueWr,
+    teamRedWr,
   };
 }
 
@@ -788,75 +1365,150 @@ export function computeSeasonRecordBadges(params: {
     divisionSlug?: string | null
   ) => {
     for (const pk of rec.pentakills) {
+      const ctx = [
+        pk.championName,
+        pk.opponentTeamName ? `vs ${pk.opponentTeamName}` : null,
+        pk.roundLabel,
+      ]
+        .filter(Boolean)
+        .join(" • ");
       pushPlayerBadge(pk.playerKey, {
         recordId: "pentakills",
         scope,
+        scopeLabel: prefix,
+        timeframe: "single_game",
         divisionName,
+        title: "Pentakill",
         label: `${prefix} · Pentakill`,
         valueDisplay: pk.championName,
-        tooltip: `${prefix}: Pentakill on ${pk.championName}${
-          pk.opponentTeamName ? ` vs ${pk.opponentTeamName}` : ""
-        }${pk.roundLabel ? ` (${pk.roundLabel})` : ""}`,
+        contextLine: [
+          `${pk.kills}/${pk.deaths}/${pk.assists}`,
+          pk.opponentTeamName ? `vs ${pk.opponentTeamName}` : null,
+          pk.roundLabel,
+        ]
+          .filter(Boolean)
+          .join(" • "),
+        championName: pk.championName,
+        tooltip: `${prefix}: Pentakill (${ctx})`,
         seriesKey: pk.seriesKey,
         divisionSlug,
       });
     }
 
-    const playerCards: (SeasonRecordCard | null)[] = [
-      rec.singleGameDpm,
-      rec.singleGameKills,
-      rec.singleGameSoloKills,
-      rec.singleGameAssists,
-      rec.singleGameCspm,
-      rec.singleGameVspm,
-      rec.singleGameGd15,
-      rec.objectiveSteals,
+    const playerCards: {
+      card: SeasonRecordCard | null | undefined;
+      timeframe: "single_game" | "season";
+    }[] = [
+      { card: rec.singleGameDpm, timeframe: "single_game" },
+      { card: rec.singleGameKills, timeframe: "single_game" },
+      { card: rec.singleGameSoloKills, timeframe: "single_game" },
+      { card: rec.longestKillingSpree, timeframe: "single_game" },
+      { card: rec.singleGameAssists, timeframe: "single_game" },
+      { card: rec.singleGameCspm, timeframe: "single_game" },
+      { card: rec.singleGameVspm, timeframe: "single_game" },
+      { card: rec.singleGameGd15, timeframe: "single_game" },
+      { card: rec.mostTurretDamage, timeframe: "single_game" },
+      { card: rec.mostDamageMitigated, timeframe: "single_game" },
+      { card: rec.mostCcScore, timeframe: "single_game" },
+      { card: rec.mostObjectiveDamage, timeframe: "single_game" },
+      { card: rec.mostWardsCleared, timeframe: "single_game" },
+      { card: rec.objectiveSteals, timeframe: "season" },
+      { card: rec.seasonChampPool, timeframe: "season" },
+      { card: rec.seasonKda, timeframe: "season" },
+      { card: rec.seasonKp, timeframe: "season" },
+      { card: rec.seasonDmgShare, timeframe: "season" },
+      { card: rec.seasonFbPct, timeframe: "season" },
+      { card: rec.seasonSoloKills, timeframe: "season" },
     ];
 
-    for (const card of playerCards) {
+    for (const { card, timeframe } of playerCards) {
       if (!card) continue;
+      const tiedNames = [...new Set(card.holders.map((x) => x.name))];
       for (const h of card.holders) {
         if (!h.playerKey) continue;
+        const contextLine =
+          timeframe === "season"
+            ? h.detail
+            : [
+                h.championName,
+                h.opponentTeamName ? `vs ${h.opponentTeamName}` : null,
+                h.roundLabel,
+              ]
+                .filter(Boolean)
+                .join(" • ");
         pushPlayerBadge(h.playerKey, {
           recordId: card.id,
           scope,
+          scopeLabel: prefix,
+          timeframe,
           divisionName,
+          title: card.title,
           label: `${prefix} · ${card.valueDisplay}`,
           valueDisplay: card.valueDisplay,
-          tooltip: `${prefix}: ${card.title} (${card.valueDisplay})${
-            h.championName ? ` on ${h.championName}` : ""
-          }${h.roundLabel ? ` • ${h.roundLabel}` : ""}`,
+          contextLine: contextLine || undefined,
+          championName: h.championName,
+          tiedCount: tiedNames.length,
+          tiedNames: tiedNames.length > 1 ? tiedNames : undefined,
+          tooltip: `${prefix}: ${card.title} (${
+            timeframe === "single_game" ? "Single Game" : "Season"
+          } • ${card.valueDisplay})${contextLine ? ` • ${contextLine}` : ""}${
+            tiedNames.length > 1 ? ` • Tied with: ${tiedNames.join(", ")}` : ""
+          }`,
           seriesKey: h.seriesKey,
           divisionSlug,
         });
       }
     }
 
-    const teamCards: (SeasonRecordCard | null)[] = [
-      rec.fastestWin,
-      rec.cleanestWin,
-      rec.mostTargetBanned,
+    const teamCards: {
+      card: SeasonRecordCard | null | undefined;
+      timeframe: "single_game" | "season";
+    }[] = [
+      { card: rec.fastestWin, timeframe: "single_game" },
+      { card: rec.cleanestWin, timeframe: "single_game" },
+      { card: rec.longestGame, timeframe: "single_game" },
+      { card: rec.highestTeamKills, timeframe: "single_game" },
+      { card: rec.mostTeamDragons, timeframe: "single_game" },
+      { card: rec.mostTeamBarons, timeframe: "single_game" },
+      { card: rec.mostTargetBanned, timeframe: "season" },
+      { card: rec.longestWinStreak, timeframe: "season" },
+      { card: rec.teamChampPool, timeframe: "season" },
+      { card: rec.teamSeasonKda, timeframe: "season" },
+      { card: rec.teamSeasonDpm, timeframe: "season" },
+      { card: rec.teamFastestAvg, timeframe: "season" },
+      { card: rec.teamBlueWr, timeframe: "season" },
+      { card: rec.teamRedWr, timeframe: "season" },
     ];
 
-    for (const card of teamCards) {
+    for (const { card, timeframe } of teamCards) {
       if (!card) continue;
+      const tiedNames = [...new Set(card.holders.map((x) => x.name))];
       for (const h of card.holders) {
         if (!h.teamId) continue;
-        const shortVal =
-          card.id === "most_target_banned" && h.championName
-            ? `${h.championName} (${card.valueDisplay})`
-            : card.id === "fastest_win"
-            ? `Fastest Win ${card.valueDisplay}`
-            : `Cleanest Win (${card.valueDisplay})`;
+        const displayTitle =
+          card.id === "longest_game" ? "Longest Victory" : card.title;
+        const contextLine =
+          card.id === "most_target_banned"
+            ? [h.championName, h.detail].filter(Boolean).join(" • ")
+            : [h.detail, h.roundLabel].filter(Boolean).join(" • ");
         pushTeamBadge(h.teamId, {
           recordId: card.id,
           scope,
+          scopeLabel: prefix,
+          timeframe,
           divisionName,
-          label: `${prefix} · ${shortVal}`,
+          title: displayTitle,
+          label: `${prefix} · ${displayTitle}`,
           valueDisplay: card.valueDisplay,
-          tooltip: `${prefix}: ${card.title} — ${shortVal}${
-            h.detail ? ` (${h.detail})` : ""
-          }${h.roundLabel ? ` • ${h.roundLabel}` : ""}`,
+          contextLine: contextLine || undefined,
+          championName: h.championName,
+          tiedCount: tiedNames.length,
+          tiedNames: tiedNames.length > 1 ? tiedNames : undefined,
+          tooltip: `${prefix}: ${displayTitle} (${
+            timeframe === "single_game" ? "Single Game" : "Season"
+          } • ${card.valueDisplay})${contextLine ? ` • ${contextLine}` : ""}${
+            tiedNames.length > 1 ? ` • Tied with: ${tiedNames.join(", ")}` : ""
+          }`,
           seriesKey: h.seriesKey,
           divisionSlug,
         });

@@ -687,12 +687,6 @@ export async function PlayerStatsContent({
                       <span>{soloPlayer.teamName}</span>
                     </div>
                   )}
-                  <RecordHolderBadges
-                    badges={playerRecordBadges}
-                    seasonSlug={ctx.seasonSlug}
-                    basePath={basePath}
-                    divisionAccentColor={divTheme.accent_text_color}
-                  />
                   <div className="font-bold text-[#f0c020]">
                     {leaguePrefix} {ctx.seasonName} •{" "}
                     <span style={{ color: divTheme.accent_text_color }}>
@@ -712,6 +706,14 @@ export async function PlayerStatsContent({
               </div>
             </div>
           }
+        />
+
+        <RecordHolderBadges
+          badges={playerRecordBadges}
+          ddVersion={ctx.ddVersion}
+          seasonSlug={ctx.seasonSlug}
+          basePath={basePath}
+          divisionAccentColor={divTheme.accent_text_color}
         />
 
         {/* 12-Col Champion & Mastery Breakdown */}

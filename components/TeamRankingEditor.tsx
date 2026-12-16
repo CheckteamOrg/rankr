@@ -29,6 +29,7 @@ import {
   GripVertical,
   Lock,
   Save,
+  ScrollText,
   Send,
   X,
 } from "lucide-react";
@@ -1113,13 +1114,8 @@ export function TeamRankingEditor({
                 {seasonEditions.map((ed) => (
                   <option key={ed.id} value={ed.id}>
                     {ed.name}
-                    {ed.id === currentOpenEditionId
-                      ? ed.is_graded
-                        ? " (Current • Graded)"
-                        : " (Current)"
-                      : ed.is_graded && ed.is_open && !ed.is_archived
-                      ? " (Graded)"
-                      : ""}
+                    {ed.id === currentOpenEditionId ? " (Current)" : ""}
+                    {ed.is_graded && ed.is_open && !ed.is_archived ? " 📜" : ""}
                   </option>
                 ))}
               </select>
@@ -1127,8 +1123,11 @@ export function TeamRankingEditor({
             {currentEdition?.is_graded &&
               currentEdition.is_open &&
               !currentEdition.is_archived && (
-                <div className="text-[11px] text-[#e8c85a] mt-1">
-                  Graded against final standings at season end.
+                <div className="flex items-center gap-1.5 text-[11px] text-[#e8c85a] mt-1">
+                  <ScrollText className="w-3 h-3 shrink-0" />
+                  <span>
+                    Will be graded against final regular-season standings at season end.
+                  </span>
                 </div>
               )}
           </div>
