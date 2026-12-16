@@ -1649,17 +1649,32 @@ export function StatsDashboard({
                 </div>
               )}
 
-              {statsNotice && (
+              {statsNotice ? (
                 <div
                   role="status"
                   data-testid="stats-notice-banner"
-                  className="w-full lg:col-span-2 lg:h-[76px] rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 lg:px-4 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5 overflow-hidden"
+                  className={`w-full ${
+                    showStageControls ? "lg:col-span-2" : "lg:col-span-3"
+                  } lg:h-[76px] rounded-md border border-[#d94f4f]/55 bg-[#2b1215]/95 shadow-[inset_0_1px_0_rgba(255,140,140,0.12)] px-3.5 lg:px-4 py-2 text-xs text-[#fde8e8] flex items-center gap-2.5 overflow-hidden`}
                 >
                   <Megaphone className="w-4 h-4 text-[#ff7b72] shrink-0" />
                   <span className="leading-[1.32] line-clamp-4">
                     {statsNotice}
                   </span>
                 </div>
+              ) : (
+                showStageControls && (
+                  <div
+                    role="status"
+                    data-testid="stats-notice-placeholder"
+                    className="hidden lg:flex lg:col-span-2 lg:h-[76px] rounded-md border border-white/10 bg-[#141a17]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] px-4 py-2 text-xs text-[#8a9188] items-center gap-2.5 overflow-hidden"
+                  >
+                    <Megaphone className="w-4 h-4 text-[#6d756d] shrink-0" />
+                    <span className="leading-[1.32]">
+                      No published notice at this time.
+                    </span>
+                  </div>
+                )
               )}
             </div>
           );
