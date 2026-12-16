@@ -16,6 +16,7 @@ import {
 import {
   getRunbackMuted,
   playCardArriveSfx,
+  prewarmRunbackAudio,
   setRunbackMuted,
   startRunbackMusic,
   stopRunbackMusic,
@@ -376,7 +377,9 @@ export function RankrRunbackGallery({
     isFinalistEdition(selectedTeam?.edition);
 
   useEffect(() => {
-    if (phase === "flashback" || phase === "reveal") {
+    if (phase === "search") {
+      prewarmRunbackAudio();
+    } else if (phase === "flashback" || phase === "reveal") {
       triggerRunbackTrack(isSelectionFinalist, false);
     }
   }, [phase, isSelectionFinalist, triggerRunbackTrack]);
@@ -953,7 +956,10 @@ export function RankrRunbackGallery({
                     ref={searchInputRef}
                     type="text"
                     value={searchQuery}
-                    onFocus={() => setSearchOpen(true)}
+                    onFocus={() => {
+                      setSearchOpen(true);
+                      prewarmRunbackAudio();
+                    }}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       setSearchOpen(true);

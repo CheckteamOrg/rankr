@@ -1283,9 +1283,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
 
       {/* Subtle Bottom Hint */}
       <div className="relative z-10 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a948e] leading-relaxed">
-        <span className="block sm:inline">Tap to continue</span>
-        <span className="hidden sm:inline"> {"\u2022"} </span>
-        <span className="block sm:inline">Left arrow or bar to go back</span>
+        Tap to continue
       </div>
     </div>
   );

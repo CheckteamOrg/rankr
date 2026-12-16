@@ -4,8 +4,9 @@ import type { RunbackEdition } from "@/utils/runbackEngine";
 
 const MUTE_STORAGE_KEY = "rankr_runback_muted";
 const MUSIC_TARGET_GAIN = 0.22;
-const FADE_IN_SEC = 0.9;
-const RESTART_FADE_OUT_SEC = 0.22;
+const FADE_IN_MS = 900;
+const RESTART_FADE_IN_MS = 450;
+const RESTART_FADE_OUT_MS = 220;
 
 export interface RunbackTrackMeta {
   url: string;
@@ -23,18 +24,19 @@ const FINALIST_TRACK: RunbackTrackMeta = {
 };
 
 let audioCtx: AudioContext | null = null;
-let musicGain: GainNode | null = null;
-let musicSource: AudioBufferSourceNode | null = null;
-let synthNodes: OscillatorNode[] = [];
-let synthTimer: number | null = null;
-const trackBufferCache = new Map<string, AudioBuffer | null>();
+let activeAudio: HTMLAudioElement | null = null;
+let activeFadeRaf: number | null = null;
+let prewarmedStandardAudio: {
+  track: RunbackTrackMeta;
+  audio: HTMLAudioElement;
+} | null = null;
+let prewarmedFinalistAudio: HTMLAudioElement | null = null;
 let isMusicDesired = false;
 let desiredFinalist = false;
 let isMusicPlaying = false;
 let activeTrack: RunbackTrackMeta | null = null;
 let musicSessionId = 0;
 let unlockListenerAttached = false;
-let stopFadeTimer: number | null = null;
 
 function pickTrack(finalist: boolean): RunbackTrackMeta {
   if (finalist) return FINALIST_TRACK;
@@ -44,6 +46,77 @@ function pickTrack(finalist: boolean): RunbackTrackMeta {
 
 export function getActiveRunbackTrack(): RunbackTrackMeta | null {
   return activeTrack;
+}
+
+function createStreamingAudio(url: string): HTMLAudioElement {
+  const el = new window.Audio();
+  el.preload = "auto";
+  el.loop = false;
+  el.src = url;
+  return el;
+}
+
+export function prewarmRunbackAudio(): void {
+  if (typeof window === "undefined" || getRunbackMuted()) return;
+  if (!prewarmedStandardAudio) {
+    const track = pickTrack(false);
+    const audio = createStreamingAudio(track.url);
+    try {
+      audio.load();
+    } catch {}
+    prewarmedStandardAudio = { track, audio };
+  }
+  if (!prewarmedFinalistAudio) {
+    const audio = createStreamingAudio(FINALIST_TRACK.url);
+    try {
+      audio.load();
+    } catch {}
+    prewarmedFinalistAudio = audio;
+  }
+}
+
+function cancelActiveFade() {
+  if (activeFadeRaf !== null && typeof window !== "undefined") {
+    window.cancelAnimationFrame(activeFadeRaf);
+    activeFadeRaf = null;
+  }
+}
+
+function setSafeVolume(el: HTMLAudioElement, vol: number) {
+  try {
+    el.volume = Math.max(0, Math.min(1, vol));
+  } catch {}
+}
+
+function fadeAudioVolume(
+  el: HTMLAudioElement,
+  from: number,
+  to: number,
+  durationMs: number,
+  onDone?: () => void,
+  trackActiveRaf = false
+) {
+  if (typeof window === "undefined" || durationMs <= 0) {
+    setSafeVolume(el, to);
+    onDone?.();
+    return;
+  }
+  if (trackActiveRaf) cancelActiveFade();
+  setSafeVolume(el, from);
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / durationMs);
+    setSafeVolume(el, from + (to - from) * t);
+    if (t < 1) {
+      const id = window.requestAnimationFrame(step);
+      if (trackActiveRaf) activeFadeRaf = id;
+    } else {
+      if (trackActiveRaf) activeFadeRaf = null;
+      onDone?.();
+    }
+  };
+  const id = window.requestAnimationFrame(step);
+  if (trackActiveRaf) activeFadeRaf = id;
 }
 
 function getAudioContext(): AudioContext | null {
@@ -77,24 +150,15 @@ export function setRunbackMuted(muted: boolean): void {
   if (muted) {
     fadeOutAndStopNodes(320);
   } else {
-    if (stopFadeTimer !== null && typeof window !== "undefined") {
-      window.clearTimeout(stopFadeTimer);
-      stopFadeTimer = null;
-    }
     if (isMusicDesired) {
-      if (isMusicPlaying && audioCtx && musicGain) {
-        if (audioCtx.state === "suspended") {
-          void audioCtx.resume();
-        }
-        const now = audioCtx.currentTime;
-        try {
-          musicGain.gain.cancelScheduledValues(now);
-          musicGain.gain.setValueAtTime(
-            Math.max(0.0001, musicGain.gain.value),
-            now
-          );
-          musicGain.gain.linearRampToValueAtTime(MUSIC_TARGET_GAIN, now + 0.45);
-        } catch {}
+      if (activeAudio && !activeAudio.ended) {
+        activeAudio.muted = false;
+        isMusicPlaying = true;
+        const fromVol = Math.min(MUSIC_TARGET_GAIN, activeAudio.volume || 0.001);
+        void activeAudio.play().catch(() => {
+          attachFirstInteractionUnlock();
+        });
+        fadeAudioVolume(activeAudio, fromVol, MUSIC_TARGET_GAIN, 450, undefined, true);
       } else {
         void startRunbackMusic({ finalist: desiredFinalist });
       }
@@ -102,151 +166,41 @@ export function setRunbackMuted(muted: boolean): void {
   }
 }
 
-async function loadTrackBuffer(
-  ctx: AudioContext,
-  url: string
-): Promise<AudioBuffer | null> {
-  if (trackBufferCache.has(url)) {
-    return trackBufferCache.get(url) ?? null;
-  }
-  try {
-    const res = await fetch(url);
-    if (!res.ok) {
-      trackBufferCache.set(url, null);
-      return null;
-    }
-    const arr = await res.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(arr);
-    trackBufferCache.set(url, decoded);
-    return decoded;
-  } catch {
-    trackBufferCache.set(url, null);
-    return null;
-  }
-}
-
 function stopActiveMusicNodes() {
-  if (synthTimer !== null && typeof window !== "undefined") {
-    window.clearInterval(synthTimer);
-    synthTimer = null;
-  }
-  for (const osc of synthNodes) {
+  cancelActiveFade();
+  if (activeAudio) {
     try {
-      osc.stop();
-      osc.disconnect();
+      activeAudio.onended = null;
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
     } catch {}
-  }
-  synthNodes = [];
-  if (musicSource) {
-    try {
-      musicSource.stop();
-      musicSource.disconnect();
-    } catch {}
-    musicSource = null;
+    activeAudio = null;
   }
   isMusicPlaying = false;
-}
-
-function startAmbientFallbackPad(ctx: AudioContext, dest: GainNode) {
-  // Loop 2: Rift Ascension (Am -> F -> C -> G cinematic pad)
-  const chords = [
-    [110.0, 220.0, 261.63, 329.63],
-    [87.31, 174.61, 220.0, 261.63],
-    [130.81, 196.0, 261.63, 329.63],
-    [98.0, 196.0, 246.94, 293.66],
-  ];
-  let chordIdx = 0;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(980, ctx.currentTime);
-  filter.connect(dest);
-
-  const playChord = (freqs: number[]) => {
-    for (const old of synthNodes) {
-      try {
-        old.stop();
-        old.disconnect();
-      } catch {}
-    }
-    synthNodes = freqs.map((f, idx) => {
-      const osc = ctx.createOscillator();
-      osc.type = idx === 0 ? "sine" : "sawtooth";
-      osc.frequency.setValueAtTime(f, ctx.currentTime);
-      osc.detune.setValueAtTime((idx - 1.5) * 5, ctx.currentTime);
-      const voiceGain = ctx.createGain();
-      voiceGain.gain.setValueAtTime(idx === 0 ? 0.36 : 0.13, ctx.currentTime);
-      osc.connect(voiceGain);
-      voiceGain.connect(filter);
-      osc.start();
-      return osc;
-    });
-  };
-
-  playChord(chords[0]);
-  if (typeof window !== "undefined") {
-    synthTimer = window.setInterval(() => {
-      chordIdx = (chordIdx + 1) % chords.length;
-      if (ctx.state === "running") {
-        playChord(chords[chordIdx]);
-      }
-    }, 3000);
-  }
 }
 
 function detachAndQuickFadeCurrent() {
-  if (stopFadeTimer !== null && typeof window !== "undefined") {
-    window.clearTimeout(stopFadeTimer);
-    stopFadeTimer = null;
-  }
-  const oldGain = musicGain;
-  const oldSource = musicSource;
-  const oldSynths = synthNodes;
-  const oldSynthTimer = synthTimer;
-
-  musicGain = null;
-  musicSource = null;
-  synthNodes = [];
-  synthTimer = null;
+  cancelActiveFade();
+  const oldAudio = activeAudio;
+  activeAudio = null;
   isMusicPlaying = false;
+  if (!oldAudio) return;
 
-  if (oldSynthTimer !== null && typeof window !== "undefined") {
-    window.clearInterval(oldSynthTimer);
-  }
-  if (!oldGain && !oldSource && oldSynths.length === 0) return;
-
-  const cleanupOld = () => {
-    for (const osc of oldSynths) {
+  oldAudio.onended = null;
+  const startVol = oldAudio.volume || MUSIC_TARGET_GAIN;
+  fadeAudioVolume(
+    oldAudio,
+    startVol,
+    0.0001,
+    RESTART_FADE_OUT_MS,
+    () => {
       try {
-        osc.stop();
-        osc.disconnect();
+        oldAudio.pause();
+        oldAudio.currentTime = 0;
       } catch {}
-    }
-    if (oldSource) {
-      try {
-        oldSource.onended = null;
-        oldSource.stop();
-        oldSource.disconnect();
-      } catch {}
-    }
-    if (oldGain) {
-      try {
-        oldGain.disconnect();
-      } catch {}
-    }
-  };
-
-  if (audioCtx && oldGain && typeof window !== "undefined") {
-    const now = audioCtx.currentTime;
-    try {
-      oldGain.gain.cancelScheduledValues(now);
-      oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
-      oldGain.gain.linearRampToValueAtTime(0.0001, now + RESTART_FADE_OUT_SEC);
-      window.setTimeout(cleanupOld, Math.round(RESTART_FADE_OUT_SEC * 1000) + 40);
-      return;
-    } catch {}
-  }
-  cleanupOld();
+    },
+    false
+  );
 }
 
 function attachFirstInteractionUnlock() {
@@ -268,124 +222,123 @@ export async function startRunbackMusic(options?: {
   finalist?: boolean;
   restart?: boolean;
 }): Promise<RunbackTrackMeta | null> {
+  if (typeof window === "undefined") return null;
   const finalist = options?.finalist ?? desiredFinalist;
   const restart = Boolean(options?.restart);
   isMusicDesired = true;
   desiredFinalist = finalist;
 
-  if (stopFadeTimer !== null && typeof window !== "undefined") {
-    window.clearTimeout(stopFadeTimer);
-    stopFadeTimer = null;
-  }
-
   if (restart) {
     detachAndQuickFadeCurrent();
   }
 
-  const chosenTrack =
-    !restart && activeTrack && isMusicPlaying
-      ? activeTrack
-      : pickTrack(finalist);
-  activeTrack = chosenTrack;
+  if (!restart && isMusicPlaying && activeAudio && activeTrack) {
+    return activeTrack;
+  }
 
-  if (getRunbackMuted()) return chosenTrack;
-  const ctx = getAudioContext();
-  if (!ctx) return chosenTrack;
+  let chosenTrack: RunbackTrackMeta;
+  let audio: HTMLAudioElement;
 
-  if (ctx.state === "suspended") {
-    try {
-      await ctx.resume();
-    } catch {
-      attachFirstInteractionUnlock();
-      return chosenTrack;
+  if (finalist) {
+    chosenTrack = FINALIST_TRACK;
+    if (prewarmedFinalistAudio) {
+      audio = prewarmedFinalistAudio;
+      prewarmedFinalistAudio = null;
+    } else {
+      audio = createStreamingAudio(chosenTrack.url);
     }
+  } else if (prewarmedStandardAudio) {
+    chosenTrack = prewarmedStandardAudio.track;
+    audio = prewarmedStandardAudio.audio;
+    prewarmedStandardAudio = null;
+  } else {
+    chosenTrack = pickTrack(false);
+    audio = createStreamingAudio(chosenTrack.url);
   }
-  if (ctx.state !== "running") {
-    attachFirstInteractionUnlock();
-    return chosenTrack;
-  }
-  if (isMusicPlaying && !restart) return activeTrack;
+
+  activeTrack = chosenTrack;
+  if (getRunbackMuted()) return chosenTrack;
 
   const sessionId = ++musicSessionId;
-  const gain = ctx.createGain();
-  const now = ctx.currentTime;
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(
-    MUSIC_TARGET_GAIN,
-    now + (restart ? 0.45 : FADE_IN_SEC)
-  );
-  gain.connect(ctx.destination);
-  musicGain = gain;
+  activeAudio = audio;
   isMusicPlaying = true;
+  audio.loop = false;
+  audio.muted = false;
+  try {
+    audio.currentTime = 0;
+  } catch {}
+  setSafeVolume(audio, 0.001);
 
-  const buf = await loadTrackBuffer(ctx, chosenTrack.url);
-  if (
-    sessionId !== musicSessionId ||
-    !isMusicDesired ||
-    getRunbackMuted() ||
-    !isMusicPlaying
-  ) {
-    if (musicGain === gain) {
-      stopActiveMusicNodes();
-    } else {
-      try {
-        gain.disconnect();
-      } catch {}
+  audio.onended = () => {
+    if (activeAudio === audio) {
+      activeAudio = null;
+      isMusicPlaying = false;
     }
-    return chosenTrack;
+  };
+
+  try {
+    await audio.play();
+    if (
+      sessionId !== musicSessionId ||
+      activeAudio !== audio ||
+      !isMusicDesired ||
+      getRunbackMuted()
+    ) {
+      try {
+        audio.pause();
+      } catch {}
+      return chosenTrack;
+    }
+    fadeAudioVolume(
+      audio,
+      0.001,
+      MUSIC_TARGET_GAIN,
+      restart ? RESTART_FADE_IN_MS : FADE_IN_MS,
+      undefined,
+      true
+    );
+  } catch (err) {
+    if (activeAudio === audio) {
+      activeAudio = null;
+      isMusicPlaying = false;
+    }
+    if (err instanceof DOMException && err.name === "NotAllowedError") {
+      attachFirstInteractionUnlock();
+    }
   }
 
-  if (buf) {
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = false;
-    src.onended = () => {
-      if (musicSource === src) {
-        musicSource = null;
-        isMusicPlaying = false;
-      }
-    };
-    src.connect(gain);
-    src.start(0);
-    musicSource = src;
-  } else {
-    startAmbientFallbackPad(ctx, gain);
-  }
   return chosenTrack;
 }
 
 function fadeOutAndStopNodes(fadeMs = 800): void {
-  if (stopFadeTimer !== null && typeof window !== "undefined") {
-    window.clearTimeout(stopFadeTimer);
-    stopFadeTimer = null;
-  }
-  if (!audioCtx || !musicGain || !isMusicPlaying) {
-    stopActiveMusicNodes();
+  cancelActiveFade();
+  if (!activeAudio) {
+    isMusicPlaying = false;
     return;
   }
-  const ctx = audioCtx;
-  const gain = musicGain;
-  const now = ctx.currentTime;
-  const fadeSec = Math.max(0.08, fadeMs / 1000);
-  try {
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-    gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-  } catch {}
-  if (typeof window !== "undefined") {
-    stopFadeTimer = window.setTimeout(() => {
-      stopFadeTimer = null;
+  const el = activeAudio;
+  const startVol = el.volume || MUSIC_TARGET_GAIN;
+  fadeAudioVolume(
+    el,
+    startVol,
+    0.0001,
+    fadeMs,
+    () => {
       if (!isMusicDesired || getRunbackMuted()) {
-        stopActiveMusicNodes();
         try {
-          gain.disconnect();
+          el.pause();
         } catch {}
-        if (musicGain === gain) musicGain = null;
+        if (activeAudio === el && !isMusicDesired) {
+          try {
+            el.currentTime = 0;
+          } catch {}
+          activeAudio = null;
+        }
+        isMusicPlaying = false;
       }
-    }, fadeMs + 60);
-  } else {
-    stopActiveMusicNodes();
-  }
+    },
+    true
+  );
 }
 
 export function stopRunbackMusic(fadeMs = 800): void {
