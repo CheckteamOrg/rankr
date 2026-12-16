@@ -1661,7 +1661,7 @@ export function StatsDashboard({
                 </div>
               )}
 
-              {statsNotice && (
+              {statsNotice ? (
                 <div
                   role="status"
                   data-testid="stats-notice-banner"
@@ -1674,6 +1674,19 @@ export function StatsDashboard({
                     {statsNotice}
                   </span>
                 </div>
+              ) : (
+                showStageControls && (
+                  <div
+                    role="status"
+                    data-testid="stats-notice-placeholder"
+                    className="hidden lg:flex lg:col-span-2 lg:h-[76px] rounded-md border border-white/10 bg-[#141a17]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] px-4 py-2 text-xs text-[#8a9188] items-center gap-2.5 overflow-hidden"
+                  >
+                    <Megaphone className="w-4 h-4 text-[#6d756d] shrink-0" />
+                    <span className="leading-[1.32]">
+                      No published notice at this time.
+                    </span>
+                  </div>
+                )
               )}
             </div>
           );

@@ -286,14 +286,7 @@ export function TeamRunbackCard({
   const secondarySuperlatives = (card.secondarySuperlatives ?? []).slice(0, 3);
   const compactAbilities =
     secondarySuperlatives.length >= 3 && Boolean(card.signatureGame);
-  const isFallbackTeamSup =
-    card.superlative.category === "fallback" ||
-    card.superlative.id === "deep_draft_bag" ||
-    card.superlative.id === "action_packed" ||
-    card.superlative.id === "objective_hunters" ||
-    card.superlative.id === "map_watchers";
-  const useNumericFallback =
-    isFallbackTeamSup && secondarySuperlatives.length === 0;
+  const useNumericFallback = secondarySuperlatives.length === 0;
   const mosaicStarters = orderStartersClockwise(card.starters);
 
   usePreloadCardAssets([

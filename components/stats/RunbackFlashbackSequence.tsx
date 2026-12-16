@@ -131,13 +131,18 @@ function formatTeamCurtainSummary(
   const gamesText =
     gamesCount === 1 ? "1 Game Played" : `${gamesCount} Games Played`;
 
+  const recordFallback =
+    team.seriesWins + team.seriesLosses > 0
+      ? `${team.seriesWins}W-${team.seriesLosses}L \u2022 ${gamesText}`
+      : gamesText;
+
   if (!showPlacement && team.winRate < 50) {
-    return `${team.divisionName} \u2022 ${gamesText}`;
+    return recordFallback;
   }
   if (hasWinningOrEvenSeries) {
     return `${placement} \u2022 ${team.seriesWins}W-${team.seriesLosses}L`;
   }
-  return showPlacement ? placement : `${team.divisionName} \u2022 ${gamesText}`;
+  return showPlacement ? placement : recordFallback;
 }
 
 function getStarterMosaicChamps(starters: TeamRunbackStarter[]): string[] {
@@ -171,14 +176,14 @@ function DuoChampionBackdrop({
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute inset-0 opacity-45">
+      <div className="absolute inset-0 opacity-[0.62]">
         {secondary ? (
           <>
             <div className="absolute inset-y-0 left-0 w-[56%] overflow-hidden">
               <img
                 src={getChampionCenteredSplashUrl(primary)}
                 alt=""
-                className="w-full h-full object-cover object-[50%_20%] brightness-105"
+                className="w-full h-full object-cover object-[50%_20%] brightness-115 contrast-[1.04]"
               />
             </div>
             <div
@@ -193,7 +198,7 @@ function DuoChampionBackdrop({
               <img
                 src={getChampionCenteredSplashUrl(secondary)}
                 alt=""
-                className="w-full h-full object-cover object-[50%_20%] brightness-105"
+                className="w-full h-full object-cover object-[50%_20%] brightness-115 contrast-[1.04]"
               />
             </div>
           </>
@@ -201,7 +206,7 @@ function DuoChampionBackdrop({
           <img
             src={getChampionCenteredSplashUrl(primary)}
             alt=""
-            className="w-full h-full object-cover object-[50%_20%] brightness-105"
+            className="w-full h-full object-cover object-[50%_20%] brightness-115 contrast-[1.04]"
           />
         )}
       </div>
@@ -209,7 +214,7 @@ function DuoChampionBackdrop({
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.45) 0%, rgba(9,18,13,0.78) 65%, rgba(9,18,13,0.94) 100%)",
+            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.28) 0%, rgba(9,18,13,0.62) 68%, rgba(9,18,13,0.88) 100%)",
         }}
       />
     </div>
@@ -226,13 +231,13 @@ function SingleChampionBackdrop({ champion }: { champion?: string | null }) {
       <img
         src={getChampionCenteredSplashUrl(champion)}
         alt=""
-        className="w-full h-full object-cover object-[50%_20%] opacity-45 brightness-105"
+        className="w-full h-full object-cover object-[50%_20%] opacity-[0.62] brightness-115 contrast-[1.04]"
       />
       <div
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.38) 0%, rgba(9,18,13,0.74) 65%, rgba(9,18,13,0.94) 100%)",
+            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.24) 0%, rgba(9,18,13,0.58) 68%, rgba(9,18,13,0.88) 100%)",
         }}
       />
     </div>
@@ -247,7 +252,7 @@ function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute inset-0 opacity-45">
+      <div className="absolute inset-0 opacity-[0.62]">
         {valid.map((champ, idx) => {
           const slotCfg = MOSAIC_SLOTS[idx] ?? MOSAIC_SLOTS[0];
           return (
@@ -267,7 +272,7 @@ function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
                   src={getChampionCenteredSplashUrl(champ)}
                   alt=""
                   style={{ objectPosition: slotCfg.imgObjPos }}
-                  className="w-full h-full object-cover brightness-105"
+                  className="w-full h-full object-cover brightness-115 contrast-[1.04]"
                 />
               </div>
             </div>
@@ -278,7 +283,7 @@ function FiveChampionMosaicBackdrop({ champions }: { champions: string[] }) {
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.44) 0%, rgba(9,18,13,0.78) 65%, rgba(9,18,13,0.95) 100%)",
+            "radial-gradient(ellipse at 50% 48%, rgba(9,18,13,0.28) 0%, rgba(9,18,13,0.62) 68%, rgba(9,18,13,0.88) 100%)",
         }}
       />
     </div>
@@ -1283,9 +1288,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
 
       {/* Subtle Bottom Hint */}
       <div className="relative z-10 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a948e] leading-relaxed">
-        <span className="block sm:inline">Tap to continue</span>
-        <span className="hidden sm:inline"> {"\u2022"} </span>
-        <span className="block sm:inline">Left arrow or bar to go back</span>
+        Tap to continue
       </div>
     </div>
   );

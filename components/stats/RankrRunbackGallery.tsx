@@ -16,6 +16,7 @@ import {
 import {
   getRunbackMuted,
   playCardArriveSfx,
+  prewarmRunbackAudio,
   setRunbackMuted,
   startRunbackMusic,
   stopRunbackMusic,
@@ -202,8 +203,21 @@ export function RankrRunbackGallery({
   const [exitingFlashback, setExitingFlashback] = useState(false);
   const [animateHubMount, setAnimateHubMount] = useState(true);
   const [muted, setMuted] = useState(false);
+  const [musicArtist, setMusicArtist] = useState<string | null>(null);
   const revealTimersRef = useRef<number[]>([]);
   const hasDualRevealRef = useRef(false);
+
+  const isFinalistEdition = (edition?: string | null) =>
+    edition === "champion" || edition === "runner_up";
+
+  const triggerRunbackTrack = useCallback(
+    (finalist: boolean, restart: boolean) => {
+      void startRunbackMusic({ finalist, restart }).then((track) => {
+        if (track) setMusicArtist(track.artist);
+      });
+    },
+    []
+  );
 
   const clearRevealTimers = useCallback(() => {
     for (const id of revealTimersRef.current) {
@@ -220,18 +234,15 @@ export function RankrRunbackGallery({
     };
   }, [clearRevealTimers]);
 
-  useEffect(() => {
-    if (phase === "flashback" || phase === "reveal") {
-      void startRunbackMusic();
-    }
-  }, [phase]);
-
   function handleToggleMute() {
     const next = !muted;
     setMuted(next);
     setRunbackMuted(next);
     if (!next && (phase === "flashback" || phase === "reveal")) {
-      void startRunbackMusic();
+      const finalist =
+        isFinalistEdition(selectedPlayer?.edition) ||
+        isFinalistEdition(selectedTeam?.edition);
+      triggerRunbackTrack(finalist, false);
     }
   }
 
@@ -361,6 +372,18 @@ export function RankrRunbackGallery({
         null
       : null;
 
+  const isSelectionFinalist =
+    isFinalistEdition(selectedPlayer?.edition) ||
+    isFinalistEdition(selectedTeam?.edition);
+
+  useEffect(() => {
+    if (phase === "search") {
+      prewarmRunbackAudio();
+    } else if (phase === "flashback" || phase === "reveal") {
+      triggerRunbackTrack(isSelectionFinalist, false);
+    }
+  }, [phase, isSelectionFinalist, triggerRunbackTrack]);
+
   hasDualRevealRef.current = Boolean(
     selection?.type === "player" && selectedQualifiedPlayer && selectedTeam
   );
@@ -388,15 +411,23 @@ export function RankrRunbackGallery({
     setAnimateHubMount(false);
     setExitingFlashback(false);
     setSelection({ type: "player", playerKey });
-    const hasCard = data.bundle.allPlayers.some(
+    const matchedPlayer = data.bundle.allPlayers.find(
       (p) => p.playerKey === playerKey
     );
-    if (hasCard) {
+    const matchedTeam = matchedPlayer?.teamId
+      ? data.bundle.allTeams.find((t) => t.teamId === matchedPlayer.teamId) ??
+        null
+      : null;
+    const finalist =
+      isFinalistEdition(matchedPlayer?.edition) ||
+      isFinalistEdition(matchedTeam?.edition);
+    if (matchedPlayer) {
       setFlashbackRunId((n) => n + 1);
       setPhase("flashback");
-      void startRunbackMusic();
+      triggerRunbackTrack(finalist, true);
     } else {
       setPhase("reveal");
+      triggerRunbackTrack(finalist, true);
     }
     if (typeof window !== "undefined") {
       window.history.pushState(
@@ -413,10 +444,12 @@ export function RankrRunbackGallery({
     setRosterExpanded(false);
     setAnimateHubMount(false);
     setExitingFlashback(false);
+    const matchedTeam = data.bundle.allTeams.find((t) => t.teamId === teamId);
+    const finalist = isFinalistEdition(matchedTeam?.edition);
     setSelection({ type: "team", teamId });
     setFlashbackRunId((n) => n + 1);
     setPhase("flashback");
-    void startRunbackMusic();
+    triggerRunbackTrack(finalist, true);
     if (typeof window !== "undefined") {
       window.history.pushState(
         null,
@@ -434,6 +467,7 @@ export function RankrRunbackGallery({
     setAnimateHubMount(false);
     setRosterExpanded(false);
     setSearchQuery("");
+    setMusicArtist(null);
     stopRunbackMusic(700);
     if (typeof window !== "undefined") {
       window.history.pushState(null, "", runbackHref(data.seasonSlug));
@@ -446,7 +480,7 @@ export function RankrRunbackGallery({
     setExitingFlashback(false);
     setFlashbackRunId((n) => n + 1);
     setPhase("flashback");
-    void startRunbackMusic();
+    triggerRunbackTrack(isSelectionFinalist, true);
   }
 
   const handleFlashbackComplete = useCallback(() => {
@@ -599,7 +633,25 @@ export function RankrRunbackGallery({
                     </button>
                   </div>
                 </>
-              ) : null}
+              ) : (
+                <div className="ml-auto flex items-center shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    aria-label={
+                      muted ? "Unmute Runback audio" : "Mute Runback audio"
+                    }
+                    title={muted ? "Unmute audio" : "Mute audio"}
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-white/15 bg-black/45 hover:bg-black/70 hover:border-[#f0c020]/60 text-[#d5e3d9] hover:text-[#f0c020] transition shrink-0"
+                  >
+                    {muted ? (
+                      <VolumeX className="w-3.5 h-3.5 text-[#a6a89e]" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5 text-[#f0c020]" />
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Unified Stacked Header — stationary across Search & Reveal */}
@@ -904,7 +956,10 @@ export function RankrRunbackGallery({
                     ref={searchInputRef}
                     type="text"
                     value={searchQuery}
-                    onFocus={() => setSearchOpen(true)}
+                    onFocus={() => {
+                      setSearchOpen(true);
+                      prewarmRunbackAudio();
+                    }}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       setSearchOpen(true);
@@ -935,6 +990,20 @@ export function RankrRunbackGallery({
                     >
                       <X className="w-4 h-4" />
                     </button>
+                  )}
+                </div>
+
+                <div className="mt-3 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#8e968f]">
+                  {muted ? (
+                    <>
+                      <VolumeX className="w-3.5 h-3.5 text-[#7a827b] shrink-0" />
+                      <span>Runback audio is muted</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-[#f0c020]/80 shrink-0" />
+                      <span>Audio notice: music will play during your Runback</span>
+                    </>
                   )}
                 </div>
 
@@ -1037,6 +1106,15 @@ export function RankrRunbackGallery({
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {(phase === "flashback" || phase === "reveal") && musicArtist && (
+          <div
+            aria-label={`Music by ${musicArtist}`}
+            className="pointer-events-none select-none absolute bottom-2 right-3.5 sm:bottom-2.5 sm:right-5 z-20 text-[9px] sm:text-[10px] font-medium tracking-wide text-[#8a948e]/75"
+          >
+            Music: {musicArtist}
           </div>
         )}
       </div>
