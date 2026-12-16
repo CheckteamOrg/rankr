@@ -1576,9 +1576,19 @@ export function StatsDashboard({
                         ? "Stage"
                         : "Players"}
                     </div>
-                    {seasonStructure === "regular_playoffs" && companionButton && (
-                      <div className="lg:hidden">{companionButton}</div>
-                    )}
+                    {seasonStructure === "regular_playoffs" &&
+                      (companionButton ? (
+                        <div className="lg:hidden">{companionButton}</div>
+                      ) : (
+                        <div
+                          className="lg:hidden invisible pointer-events-none select-none"
+                          aria-hidden="true"
+                        >
+                          <span className="xp-seg-item border rounded-[5px]">
+                            {"\u00A0"}
+                          </span>
+                        </div>
+                      ))}
                   </div>
 
                   <div className="flex items-center gap-2">

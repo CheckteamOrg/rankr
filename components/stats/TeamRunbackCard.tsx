@@ -182,8 +182,8 @@ export function TeamRunbackCard({
   function triggerFirstRevealGlimmer() {
     if (hasRevealedOnceRef.current) return;
     hasRevealedOnceRef.current = true;
-    const t1 = window.setTimeout(() => setGlimmerActive(true), 460);
-    const t2 = window.setTimeout(() => setGlimmerActive(false), 1400);
+    const t1 = window.setTimeout(() => setGlimmerActive(true), 620);
+    const t2 = window.setTimeout(() => setGlimmerActive(false), 1560);
     glimmerTimersRef.current.push(t1, t2);
   }
 
@@ -397,7 +397,7 @@ export function TeamRunbackCard({
                     ...outerFrameStyle,
                     fontFamily: "'Inter Local', sans-serif",
                   }}
-                  className="w-full h-full rounded-[12px] p-[6px] select-none"
+                  className="runback-card-outer-frame w-full h-full rounded-[12px] p-[6px] select-none"
                 >
                   <div
                     style={RANKR_CARDSTOCK_BG_STYLE}
