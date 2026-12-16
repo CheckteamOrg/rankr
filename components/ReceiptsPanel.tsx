@@ -42,38 +42,6 @@ const AWARD_LABELS: Record<ReceiptAwardKey, string> = {
   biggest_believer: "Conviction Call",
 };
 
-function VoterAvatar({
-  username,
-  avatarUrl,
-  size = 20,
-}: {
-  username: string;
-  avatarUrl: string | null;
-  size?: number;
-}) {
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt={username}
-        width={size}
-        height={size}
-        crossOrigin="anonymous"
-        style={{ width: size, height: size }}
-        className="rounded-full object-cover shrink-0"
-      />
-    );
-  }
-  return (
-    <span
-      style={{ width: size, height: size }}
-      className="rounded-full bg-[#5865f2] text-[10px] font-bold inline-flex items-center justify-center text-white shrink-0"
-    >
-      {username.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
 export function ReceiptsPanel({
   receipts,
   leagueName,
@@ -275,16 +243,16 @@ export function ReceiptsPanel({
       {/* Voter Receipts Leaderboard */}
       <div className="rounded-xl border border-white/10 bg-black/30 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-base text-left border-collapse">
+          <table className="w-full text-xs sm:text-base text-left border-collapse">
             <thead>
-              <tr className="bg-[#121615] border-b border-white/10 text-xs font-bold uppercase tracking-wider text-[#c89b3c]">
-                <th className="py-3.5 pl-4 pr-2 w-14 text-center">#</th>
-                <th className="py-3.5 px-3">Voter</th>
-                <th className="py-3.5 px-3 text-right w-32">Accuracy</th>
-                <th className="py-3.5 px-3 text-right w-32">Avg Error</th>
-                <th className="py-3.5 px-3 text-right w-24">Exact</th>
-                <th className="py-3.5 px-3 text-right w-20">±1</th>
-                <th className="py-3.5 pl-3 pr-4 hidden sm:table-cell">
+              <tr className="bg-[#121615] border-b border-white/10 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#c89b3c]">
+                <th className="py-2.5 sm:py-3.5 pl-2.5 sm:pl-4 pr-1 sm:pr-2 w-10 sm:w-14 text-center">#</th>
+                <th className="py-2.5 sm:py-3.5 px-2 sm:px-3">Voter</th>
+                <th className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right sm:w-32">Accuracy</th>
+                <th className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right sm:w-32">Avg Error</th>
+                <th className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right sm:w-24">Exact</th>
+                <th className="py-2.5 sm:py-3.5 pl-1.5 pr-2.5 sm:px-3 text-right sm:w-20">±1</th>
+                <th className="py-2.5 sm:py-3.5 pl-3 pr-4 hidden sm:table-cell">
                   Best Call
                 </th>
               </tr>
@@ -309,26 +277,26 @@ export function ReceiptsPanel({
                       className="hover:bg-white/[0.04] cursor-pointer transition-colors"
                     >
                       <td
-                        className={`py-3.5 pl-4 pr-2 text-center font-black tabular-nums ${rankClass}`}
+                        className={`py-2.5 sm:py-3.5 pl-2.5 sm:pl-4 pr-1 sm:pr-2 text-center font-black tabular-nums ${rankClass}`}
                       >
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 sm:gap-1.5">
                           {isExpanded ? (
-                            <ChevronDown className="w-4 h-4 text-[#8e9286]" />
+                            <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8e9286]" />
                           ) : (
-                            <ChevronRight className="w-4 h-4 text-[#8e9286]" />
+                            <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8e9286]" />
                           )}
                           {idx + 1}
                         </span>
                       </td>
-                      <td className="py-3.5 px-3">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <td className="py-2.5 sm:py-3.5 px-2 sm:px-3">
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                           <UserAvatar
                             src={b.avatarUrl}
                             alt={b.username}
-                            sizeClass="w-7 h-7"
+                            sizeClass="w-6 h-6 sm:w-7 sm:h-7"
                             roundedClass="rounded-full"
                             borderClass="border border-white/20"
-                            iconClass="w-3.5 h-3.5"
+                            iconClass="w-3 h-3 sm:w-3.5 sm:h-3.5"
                             width={28}
                             height={28}
                             crossOrigin="anonymous"
@@ -337,22 +305,22 @@ export function ReceiptsPanel({
                             href={`/rankings/${b.rankingId}`}
                             prefetch={false}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-extrabold text-[#f0ede0] hover:text-[#f0c020] truncate"
+                            className="font-extrabold text-[#f0ede0] hover:text-[#f0c020] truncate max-w-[110px] sm:max-w-none"
                           >
                             {b.username}
                           </Link>
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 text-right font-black text-white tabular-nums">
+                      <td className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right font-black text-white tabular-nums">
                         {b.accuracyPct}%
                       </td>
-                      <td className="py-3.5 px-3 text-right text-[#c7c5b8] tabular-nums">
+                      <td className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right text-[#c7c5b8] tabular-nums">
                         {b.mae.toFixed(2)}
                       </td>
-                      <td className="py-3.5 px-3 text-right text-[#7cd438] font-extrabold tabular-nums">
+                      <td className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right text-[#7cd438] font-extrabold tabular-nums">
                         {b.exactHits}
                       </td>
-                      <td className="py-3.5 px-3 text-right text-[#c7c5b8] tabular-nums">
+                      <td className="py-2.5 sm:py-3.5 pl-1.5 pr-2.5 sm:px-3 text-right text-[#c7c5b8] tabular-nums">
                         {b.withinOneHits}
                       </td>
                       <td className="py-3.5 pl-3 pr-4 hidden sm:table-cell text-sm text-[#e8e6dc]">
@@ -379,7 +347,7 @@ export function ReceiptsPanel({
                     </tr>
                     {isExpanded && (
                       <tr>
-                        <td colSpan={7} className="pl-14 pr-4 py-3">
+                        <td colSpan={7} className="pl-3 sm:pl-14 pr-3 sm:pr-4 py-3">
                           <div className="flex flex-col gap-1.5 max-w-sm">
                             {b.rows.map((r) => (
                               <div

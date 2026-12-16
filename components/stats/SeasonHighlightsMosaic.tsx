@@ -396,10 +396,10 @@ export function SeasonHighlightsMosaic({
         {/* Top Header */}
         <div className="relative flex items-center justify-between gap-1.5">
           <div
-            className={`text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 drop-shadow truncate ${tone.label}`}
+            className={`text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 drop-shadow leading-tight ${tone.label}`}
           >
-            {spec.icon}
-            <span className="truncate">{card.title}</span>
+            <span className="shrink-0">{spec.icon}</span>
+            <span>{card.title}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {spec.cornerNote && (

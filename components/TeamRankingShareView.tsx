@@ -865,12 +865,15 @@ export function TeamRankingShareView({
           title="Ranking Receipt"
           theme={theme}
           rightSlot={
-            <span className="text-[11px] font-normal text-[#e8e6b8]/85">
+            <span className="hidden sm:inline text-[11px] font-normal text-[#e8e6b8]/85">
               Graded against final regular-season standings
             </span>
           }
         >
           <div className="space-y-3">
+            <p className="sm:hidden text-[11px] text-[#a6a89e]">
+              Graded against final regular-season standings
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
               <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
                 <div>
