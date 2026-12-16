@@ -132,6 +132,13 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+function unlockSfxAudioContext(): void {
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === "suspended") {
+    void ctx.resume().catch(() => {});
+  }
+}
+
 export function getRunbackMuted(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -150,6 +157,7 @@ export function setRunbackMuted(muted: boolean): void {
   if (muted) {
     fadeOutAndStopNodes(320);
   } else {
+    unlockSfxAudioContext();
     if (isMusicDesired) {
       if (activeAudio && !activeAudio.ended) {
         activeAudio.muted = false;
@@ -211,6 +219,7 @@ function attachFirstInteractionUnlock() {
     window.removeEventListener("pointerdown", unlock);
     window.removeEventListener("keydown", unlock);
     if (isMusicDesired && !getRunbackMuted()) {
+      unlockSfxAudioContext();
       void startRunbackMusic({ finalist: desiredFinalist });
     }
   };
@@ -258,6 +267,7 @@ export async function startRunbackMusic(options?: {
 
   activeTrack = chosenTrack;
   if (getRunbackMuted()) return chosenTrack;
+  unlockSfxAudioContext();
 
   const sessionId = ++musicSessionId;
   activeAudio = audio;
