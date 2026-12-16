@@ -432,7 +432,8 @@ export function playCardArriveSfx(): void {
   sub.stop(now + 0.24);
 }
 
-export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
+export function playCardFlipSfx(_edition: RunbackEdition = "standard"): void {
+  void _edition;
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
   if (!ctx) return;
@@ -477,52 +478,15 @@ export function playCardFlipSfx(edition: RunbackEdition = "standard"): void {
   pop.start(now);
   pop.stop(now + 0.09);
 
-  // Golden Trophy Fanfare — distinct pacing, harmony, and finale sustain per edition
-  const fanfare =
-    edition === "champion"
-      ? [
-          { f: 659.25, t: 0.02, d: 0.24 },
-          { f: 830.61, t: 0.1, d: 0.26 },
-          { f: 987.77, t: 0.19, d: 0.3 },
-          { f: 1318.51, t: 0.29, d: 0.38 },
-          { f: 1661.22, t: 0.4, d: 1.45 },
-        ]
-      : edition === "runner_up"
-      ? [
-          { f: 587.33, t: 0.02, d: 0.25 },
-          { f: 739.99, t: 0.1, d: 0.27 },
-          { f: 880.0, t: 0.19, d: 0.32 },
-          { f: 1174.66, t: 0.29, d: 0.98 },
-        ]
-      : [
-          { f: 523.25, t: 0.02, d: 0.22 },
-          { f: 659.25, t: 0.09, d: 0.24 },
-          { f: 783.99, t: 0.16, d: 0.28 },
-          { f: 1046.5, t: 0.24, d: 0.65 },
-        ];
+  const fanfare = [
+    { f: 523.25, t: 0.02, d: 0.22 },
+    { f: 659.25, t: 0.09, d: 0.24 },
+    { f: 783.99, t: 0.16, d: 0.28 },
+    { f: 1046.5, t: 0.24, d: 0.65 },
+  ];
 
   for (const step of fanfare) {
-    scheduleVoice(
-      "triangle",
-      step.f,
-      step.t,
-      step.d,
-      edition === "champion" ? 0.16 : 0.17
-    );
-    scheduleVoice(
-      "sine",
-      step.f * 2,
-      step.t,
-      step.d * (edition === "champion" ? 0.8 : 0.85),
-      edition === "champion" ? 0.07 : 0.08
-    );
-  }
-
-  if (edition === "runner_up") {
-    scheduleVoice("triangle", 880.0, 0.29, 0.92, 0.09);
-  } else if (edition === "champion") {
-    scheduleVoice("sine", 329.63, 0.4, 1.35, 0.11);
-    scheduleVoice("triangle", 987.77, 0.4, 1.35, 0.085);
-    scheduleVoice("triangle", 1318.51, 0.4, 1.35, 0.095);
+    scheduleVoice("triangle", step.f, step.t, step.d, 0.17);
+    scheduleVoice("sine", step.f * 2, step.t, step.d * 0.85, 0.08);
   }
 }
