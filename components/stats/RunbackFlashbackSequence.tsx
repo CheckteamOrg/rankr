@@ -131,13 +131,18 @@ function formatTeamCurtainSummary(
   const gamesText =
     gamesCount === 1 ? "1 Game Played" : `${gamesCount} Games Played`;
 
+  const recordFallback =
+    team.seriesWins + team.seriesLosses > 0
+      ? `${team.seriesWins}W-${team.seriesLosses}L \u2022 ${gamesText}`
+      : gamesText;
+
   if (!showPlacement && team.winRate < 50) {
-    return `${team.divisionName} \u2022 ${gamesText}`;
+    return recordFallback;
   }
   if (hasWinningOrEvenSeries) {
     return `${placement} \u2022 ${team.seriesWins}W-${team.seriesLosses}L`;
   }
-  return showPlacement ? placement : `${team.divisionName} \u2022 ${gamesText}`;
+  return showPlacement ? placement : recordFallback;
 }
 
 function getStarterMosaicChamps(starters: TeamRunbackStarter[]): string[] {
