@@ -3,21 +3,48 @@
 import type { RunbackEdition } from "@/utils/runbackEngine";
 
 const MUTE_STORAGE_KEY = "rankr_runback_muted";
-const THEME_URL = "/audio/runback-theme.mp3";
-const MUSIC_TARGET_GAIN = 0.18;
-const FADE_IN_SEC = 1.6;
+const MUSIC_TARGET_GAIN = 0.22;
+const FADE_IN_SEC = 0.9;
+const RESTART_FADE_OUT_SEC = 0.22;
+
+export interface RunbackTrackMeta {
+  url: string;
+  artist: string;
+}
+
+const STANDARD_TRACKS: RunbackTrackMeta[] = [
+  { url: "/audio/runback-monume-1.mp3", artist: "MONUME" },
+  { url: "/audio/runback-monume-2.mp3", artist: "MONUME" },
+];
+
+const FINALIST_TRACK: RunbackTrackMeta = {
+  url: "/audio/runback-nickpanek.mp3",
+  artist: "Nick Panek",
+};
 
 let audioCtx: AudioContext | null = null;
 let musicGain: GainNode | null = null;
 let musicSource: AudioBufferSourceNode | null = null;
 let synthNodes: OscillatorNode[] = [];
 let synthTimer: number | null = null;
-let themeBuffer: AudioBuffer | null = null;
-let themeFetchAttempted = false;
+const trackBufferCache = new Map<string, AudioBuffer | null>();
 let isMusicDesired = false;
+let desiredFinalist = false;
 let isMusicPlaying = false;
+let activeTrack: RunbackTrackMeta | null = null;
+let musicSessionId = 0;
 let unlockListenerAttached = false;
 let stopFadeTimer: number | null = null;
+
+function pickTrack(finalist: boolean): RunbackTrackMeta {
+  if (finalist) return FINALIST_TRACK;
+  const idx = Math.floor(Math.random() * STANDARD_TRACKS.length);
+  return STANDARD_TRACKS[idx] ?? STANDARD_TRACKS[0];
+}
+
+export function getActiveRunbackTrack(): RunbackTrackMeta | null {
+  return activeTrack;
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -69,23 +96,31 @@ export function setRunbackMuted(muted: boolean): void {
           musicGain.gain.linearRampToValueAtTime(MUSIC_TARGET_GAIN, now + 0.45);
         } catch {}
       } else {
-        void startRunbackMusic();
+        void startRunbackMusic({ finalist: desiredFinalist });
       }
     }
   }
 }
 
-async function loadThemeBuffer(ctx: AudioContext): Promise<AudioBuffer | null> {
-  if (themeBuffer) return themeBuffer;
-  if (themeFetchAttempted) return null;
-  themeFetchAttempted = true;
+async function loadTrackBuffer(
+  ctx: AudioContext,
+  url: string
+): Promise<AudioBuffer | null> {
+  if (trackBufferCache.has(url)) {
+    return trackBufferCache.get(url) ?? null;
+  }
   try {
-    const res = await fetch(THEME_URL);
-    if (!res.ok) return null;
+    const res = await fetch(url);
+    if (!res.ok) {
+      trackBufferCache.set(url, null);
+      return null;
+    }
     const arr = await res.arrayBuffer();
-    themeBuffer = await ctx.decodeAudioData(arr);
-    return themeBuffer;
+    const decoded = await ctx.decodeAudioData(arr);
+    trackBufferCache.set(url, decoded);
+    return decoded;
   } catch {
+    trackBufferCache.set(url, null);
     return null;
   }
 }
@@ -159,6 +194,61 @@ function startAmbientFallbackPad(ctx: AudioContext, dest: GainNode) {
   }
 }
 
+function detachAndQuickFadeCurrent() {
+  if (stopFadeTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(stopFadeTimer);
+    stopFadeTimer = null;
+  }
+  const oldGain = musicGain;
+  const oldSource = musicSource;
+  const oldSynths = synthNodes;
+  const oldSynthTimer = synthTimer;
+
+  musicGain = null;
+  musicSource = null;
+  synthNodes = [];
+  synthTimer = null;
+  isMusicPlaying = false;
+
+  if (oldSynthTimer !== null && typeof window !== "undefined") {
+    window.clearInterval(oldSynthTimer);
+  }
+  if (!oldGain && !oldSource && oldSynths.length === 0) return;
+
+  const cleanupOld = () => {
+    for (const osc of oldSynths) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {}
+    }
+    if (oldSource) {
+      try {
+        oldSource.onended = null;
+        oldSource.stop();
+        oldSource.disconnect();
+      } catch {}
+    }
+    if (oldGain) {
+      try {
+        oldGain.disconnect();
+      } catch {}
+    }
+  };
+
+  if (audioCtx && oldGain && typeof window !== "undefined") {
+    const now = audioCtx.currentTime;
+    try {
+      oldGain.gain.cancelScheduledValues(now);
+      oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+      oldGain.gain.linearRampToValueAtTime(0.0001, now + RESTART_FADE_OUT_SEC);
+      window.setTimeout(cleanupOld, Math.round(RESTART_FADE_OUT_SEC * 1000) + 40);
+      return;
+    } catch {}
+  }
+  cleanupOld();
+}
+
 function attachFirstInteractionUnlock() {
   if (unlockListenerAttached || typeof window === "undefined") return;
   unlockListenerAttached = true;
@@ -167,61 +257,101 @@ function attachFirstInteractionUnlock() {
     window.removeEventListener("pointerdown", unlock);
     window.removeEventListener("keydown", unlock);
     if (isMusicDesired && !getRunbackMuted()) {
-      void startRunbackMusic();
+      void startRunbackMusic({ finalist: desiredFinalist });
     }
   };
   window.addEventListener("pointerdown", unlock, { once: true, passive: true });
   window.addEventListener("keydown", unlock, { once: true });
 }
 
-export async function startRunbackMusic(): Promise<void> {
+export async function startRunbackMusic(options?: {
+  finalist?: boolean;
+  restart?: boolean;
+}): Promise<RunbackTrackMeta | null> {
+  const finalist = options?.finalist ?? desiredFinalist;
+  const restart = Boolean(options?.restart);
   isMusicDesired = true;
+  desiredFinalist = finalist;
+
   if (stopFadeTimer !== null && typeof window !== "undefined") {
     window.clearTimeout(stopFadeTimer);
     stopFadeTimer = null;
   }
-  if (getRunbackMuted()) return;
+
+  if (restart) {
+    detachAndQuickFadeCurrent();
+  }
+
+  const chosenTrack =
+    !restart && activeTrack && isMusicPlaying
+      ? activeTrack
+      : pickTrack(finalist);
+  activeTrack = chosenTrack;
+
+  if (getRunbackMuted()) return chosenTrack;
   const ctx = getAudioContext();
-  if (!ctx) return;
+  if (!ctx) return chosenTrack;
 
   if (ctx.state === "suspended") {
     try {
       await ctx.resume();
     } catch {
       attachFirstInteractionUnlock();
-      return;
+      return chosenTrack;
     }
   }
   if (ctx.state !== "running") {
     attachFirstInteractionUnlock();
-    return;
+    return chosenTrack;
   }
-  if (isMusicPlaying) return;
+  if (isMusicPlaying && !restart) return activeTrack;
 
+  const sessionId = ++musicSessionId;
   const gain = ctx.createGain();
   const now = ctx.currentTime;
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(MUSIC_TARGET_GAIN, now + FADE_IN_SEC);
+  gain.gain.linearRampToValueAtTime(
+    MUSIC_TARGET_GAIN,
+    now + (restart ? 0.45 : FADE_IN_SEC)
+  );
   gain.connect(ctx.destination);
   musicGain = gain;
   isMusicPlaying = true;
 
-  const buf = await loadThemeBuffer(ctx);
-  if (!isMusicDesired || getRunbackMuted() || !isMusicPlaying) {
-    stopActiveMusicNodes();
-    return;
+  const buf = await loadTrackBuffer(ctx, chosenTrack.url);
+  if (
+    sessionId !== musicSessionId ||
+    !isMusicDesired ||
+    getRunbackMuted() ||
+    !isMusicPlaying
+  ) {
+    if (musicGain === gain) {
+      stopActiveMusicNodes();
+    } else {
+      try {
+        gain.disconnect();
+      } catch {}
+    }
+    return chosenTrack;
   }
 
   if (buf) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.loop = true;
+    src.loop = false;
+    src.onended = () => {
+      if (musicSource === src) {
+        musicSource = null;
+        isMusicPlaying = false;
+      }
+    };
     src.connect(gain);
     src.start(0);
     musicSource = src;
   } else {
     startAmbientFallbackPad(ctx, gain);
   }
+  return chosenTrack;
 }
 
 function fadeOutAndStopNodes(fadeMs = 800): void {
@@ -260,6 +390,8 @@ function fadeOutAndStopNodes(fadeMs = 800): void {
 
 export function stopRunbackMusic(fadeMs = 800): void {
   isMusicDesired = false;
+  musicSessionId++;
+  activeTrack = null;
   fadeOutAndStopNodes(fadeMs);
 }
 
