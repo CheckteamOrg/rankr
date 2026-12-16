@@ -745,15 +745,7 @@ export function RankrRunbackCard({
   const secondarySuperlatives = (card.secondarySuperlatives ?? []).slice(0, 3);
   const compactAbilities =
     secondarySuperlatives.length >= 3 && Boolean(card.bestGame?.isPopOffWorthy);
-  const isFallbackPlayerSup =
-    card.superlative.category === "fallback" ||
-    card.superlative.id === "born_fighter" ||
-    card.superlative.id === "im_helping" ||
-    card.superlative.id === "map_awareness" ||
-    card.superlative.id === "versatile" ||
-    card.superlative.id === "snowballer";
-  const useNumericFallback =
-    isFallbackPlayerSup && secondarySuperlatives.length === 0;
+  const useNumericFallback = secondarySuperlatives.length === 0;
 
   async function handleDownloadPng() {
     if (!exportRef.current || exporting) return;
