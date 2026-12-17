@@ -410,6 +410,13 @@ function canonicalRoundKey(matchLabel?: string | null, fallbackId?: string): str
   return stripped || raw.toLowerCase();
 }
 
+export function formatMultikillCounts(quadras: number, triples: number): string {
+  const parts: string[] = [];
+  if (quadras > 0) parts.push(`${quadras} ${quadras === 1 ? "Quadra" : "Quadras"}`);
+  if (triples > 0) parts.push(`${triples} ${triples === 1 ? "Triple" : "Triples"}`);
+  return parts.join(" & ");
+}
+
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "0:00";
   const m = Math.floor(sec / 60);
@@ -2030,14 +2037,18 @@ export function buildSeasonRunback(
       // Multikill Machine
       const mk = evalMetric((d) => d.multikillsPerGame);
       if (comb.quadras > 0 || comb.triples >= 2) {
-        const parts: string[] = [];
-        if (comb.quadras > 0) parts.push(`${comb.quadras} Quadra`);
-        if (comb.triples > 0) parts.push(`${comb.triples} Triple`);
         const mkScore = Math.max(
           mk.val !== null ? mk.z : 0,
           1.3 + comb.quadras * 0.6 + comb.triples * 0.25
         );
-        addCand("multikill", "Multikill Machine", `${parts.join(" & ")} kills`, "swords", "carry", mkScore);
+        addCand(
+          "multikill",
+          "Multikill Machine",
+          formatMultikillCounts(comb.quadras, comb.triples),
+          "swords",
+          "carry",
+          mkScore
+        );
       }
 
       // Damage Dealer
@@ -3855,15 +3866,48 @@ export function buildSeasonRunback(
       );
     }
 
-    // Positive-volume/style fallback for teams that cleared 0 standard superlatives
-    const usedFallbackTeamSupIds = new Map<string, number>();
-    for (const tid of remainingTeams) {
-      const tm = teamMetricsList.find((x) => x.team.teamId === tid);
-      if (!tm) continue;
-      const regTm = teamRegMetricsById.get(tid) ?? null;
-      const fallbackOptions: { sup: RunbackSuperlative; z: number }[] = [];
+    const TEAM_SUP_COVERED_FAMILIES: Record<string, string[]> = {
+      deep_draft_bag: ["champ_pool"],
+      fearless_freddy: ["champ_pool"],
+      draft_diversity: ["champ_pool"],
+      signature_picks: ["champ_pool"],
+      action_packed: ["team_kills"],
+      clown_fiesta: ["team_kills"],
+      bloodbath: ["team_kills"],
+      objective_hunters: ["objectives"],
+      object_oriented: ["objectives"],
+      dragon_tamers: ["objectives"],
+      baron_bosses: ["objectives"],
+      map_watchers: ["vision"],
+      all_seeing: ["vision"],
+      vision_squad: ["vision"],
+      making_the_dream_work: ["team_kills", "champ_pool"],
+      tower_topplers: ["turret_dpm"],
+      tower_pressure: ["turret_dpm"],
+      siege_engine: ["turret_dpm"],
+      lane_diff: ["gd15"],
+      lane_diffs: ["gd15"],
+      speedrunners: ["avg_game"],
+      play_slow: ["avg_game"],
+      play_slow_scale: ["avg_game"],
+      late_game_grinders: ["avg_game"],
+      fast_paced: ["avg_game"],
+      first_blood_squad: ["first_blood"],
+      blue_side_specialist: ["side_wr"],
+      red_side_specialist: ["side_wr"],
+      blue_side_specialists: ["side_wr"],
+      red_side_specialists: ["side_wr"],
+      side_comfort: ["side_wr"],
+    };
+
+    const buildTeamIdentityFallbacks = (
+      tm: TeamMetrics,
+      regTm: TeamMetrics | null,
+      rosterCards?: PlayerRunbackCardData[]
+    ): { sup: RunbackSuperlative; score: number }[] => {
+      const opts: { sup: RunbackSuperlative; score: number }[] = [];
       if (tm.uniqueChamps > 0) {
-        fallbackOptions.push({
+        opts.push({
           sup: {
             id: "deep_draft_bag",
             title: "Wide Pools",
@@ -3871,7 +3915,7 @@ export function buildSeasonRunback(
             iconKey: "users",
             category: "draft",
           },
-          z: evalTeamMetric(
+          score: evalTeamMetric(
             regTm,
             tm,
             (x) => computeRarefiedUniqueChamps(x.champCounts, teamRarefactionPicks),
@@ -3880,7 +3924,7 @@ export function buildSeasonRunback(
         });
       }
       if (tm.totalKills > 0) {
-        fallbackOptions.push({
+        opts.push({
           sup: {
             id: "action_packed",
             title: "Action-Packed",
@@ -3888,23 +3932,23 @@ export function buildSeasonRunback(
             iconKey: "flame",
             category: "action",
           },
-          z: evalTeamMetric(regTm, tm, (x) => x.killsPerMin, distKillsMin).z,
+          score: evalTeamMetric(regTm, tm, (x) => x.killsPerMin, distKillsMin).z,
         });
       }
       if (tm.totalDragons + tm.totalBarons > 0) {
-        fallbackOptions.push({
+        opts.push({
           sup: {
             id: "objective_hunters",
             title: "Objective Hunters",
-            proof: `${tm.totalDragons} dragons & ${tm.totalBarons} barons`,
+            proof: `${tm.totalDragons} dragons & ${tm.totalBarons} barons secured`,
             iconKey: "flame",
             category: "objectives",
           },
-          z: evalTeamMetric(regTm, tm, (x) => x.objectivesPerGame, distObj).z,
+          score: evalTeamMetric(regTm, tm, (x) => x.objectivesPerGame, distObj).z,
         });
       }
       if (tm.visionPerMin > 0) {
-        fallbackOptions.push({
+        opts.push({
           sup: {
             id: "map_watchers",
             title: "We Can See Everything",
@@ -3912,14 +3956,127 @@ export function buildSeasonRunback(
             iconKey: "eye",
             category: "vision",
           },
-          z: evalTeamMetric(regTm, tm, (x) => x.visionPerMin, distVis).z,
+          score: evalTeamMetric(regTm, tm, (x) => x.visionPerMin, distVis).z,
         });
       }
+      if (tm.topChampions.length >= 2) {
+        const names = tm.topChampions.slice(0, 3).map((c) => c.name);
+        const listStr =
+          names.length === 3
+            ? `${names[0]}, ${names[1]} & ${names[2]}`
+            : `${names[0]} & ${names[1]}`;
+        opts.push({
+          sup: {
+            id: "signature_picks",
+            title: "Signature Picks",
+            proof: `Go-to champs: ${listStr}`,
+            iconKey: "sparkles",
+            category: "draft",
+          },
+          score: 0.15,
+        });
+      }
+      if (rosterCards && rosterCards.length > 0) {
+        const bestLeader = [...rosterCards]
+          .filter((p) => p.games >= Math.max(2, Math.floor(tm.games * 0.4)))
+          .sort((a, b) => b.roleRating - a.roleRating)[0];
+        if (bestLeader) {
+          const kdaTile = bestLeader.coreStats.find((s) =>
+            s.label.toLowerCase().includes("kda")
+          );
+          const kdaNum = kdaTile ? Number.parseFloat(kdaTile.value) : 0;
+          if (Number.isFinite(kdaNum) && kdaNum >= 2.0) {
+            opts.push({
+              sup: {
+                id: "squad_leader",
+                title: "Squad Leader",
+                proof: `${bestLeader.displayName} led the roster (${kdaTile!.value} KDA)`,
+                iconKey: "crown",
+                category: "carry",
+              },
+              score: 0.22,
+            });
+          }
+        }
+      }
+      if (tm.turretDpm > 0) {
+        opts.push({
+          sup: {
+            id: "tower_pressure",
+            title: "Tower Pressure",
+            proof: `${Math.round(tm.turretDpm)} turret dmg/min across ${tm.games} games`,
+            iconKey: "tower",
+            category: "siege",
+          },
+          score: evalTeamMetric(regTm, tm, (x) => x.turretDpm, distTur).z,
+        });
+      }
+      if (tm.lateGames >= 2 || tm.avgGameMin >= 32) {
+        opts.push({
+          sup: {
+            id: "late_game_grinders",
+            title: "Late-Game Grinders",
+            proof:
+              tm.lateGames >= 2
+                ? `${tm.lateGames} games past 35 min \u2022 avg ${formatClock(tm.avgGameMin * 60)}`
+                : `Avg game ${formatClock(tm.avgGameMin * 60)} across ${tm.games} games`,
+            iconKey: "clock",
+            category: "pace",
+          },
+          score: 0.05,
+        });
+      } else if (tm.avgGameMin > 0 && tm.avgGameMin <= 29) {
+        opts.push({
+          sup: {
+            id: "fast_paced",
+            title: "Fast-Paced",
+            proof: `Avg game ${formatClock(tm.avgGameMin * 60)} across ${tm.games} games`,
+            iconKey: "zap",
+            category: "pace",
+          },
+          score: 0.05,
+        });
+      }
+      const blueSideWr = tm.blueGames >= 3 ? (tm.blueWins / tm.blueGames) * 100 : -1;
+      const redSideWr = tm.redGames >= 3 ? (tm.redWins / tm.redGames) * 100 : -1;
+      if (blueSideWr >= 50 && blueSideWr >= redSideWr) {
+        opts.push({
+          sup: {
+            id: "side_comfort",
+            title: "Blue Side Comfort",
+            proof: `${tm.blueWins}W-${Math.max(0, tm.blueGames - tm.blueWins)}L on Blue Side`,
+            iconKey: "shield",
+            category: "pace",
+          },
+          score: 0.1,
+        });
+      } else if (redSideWr >= 50) {
+        opts.push({
+          sup: {
+            id: "side_comfort",
+            title: "Red Side Comfort",
+            proof: `${tm.redWins}W-${Math.max(0, tm.redGames - tm.redWins)}L on Red Side`,
+            iconKey: "shield",
+            category: "pace",
+          },
+          score: 0.1,
+        });
+      }
+      return opts;
+    };
+
+    // Positive-volume/style fallback for teams that cleared 0 standard superlatives
+    const usedFallbackTeamSupIds = new Map<string, number>();
+    for (const tid of remainingTeams) {
+      const tm = teamMetricsList.find((x) => x.team.teamId === tid);
+      if (!tm) continue;
+      const regTm = teamRegMetricsById.get(tid) ?? null;
+      const fallbackOptions = buildTeamIdentityFallbacks(tm, regTm);
       fallbackOptions.sort(
         (a, b) =>
-          b.z -
+          b.score -
           (usedFallbackTeamSupIds.get(b.sup.id) ?? 0) * 0.75 -
-          (a.z - (usedFallbackTeamSupIds.get(a.sup.id) ?? 0) * 0.75)
+          (a.score - (usedFallbackTeamSupIds.get(a.sup.id) ?? 0) * 0.75)
       );
       if (fallbackOptions[0]) {
         assignedTeamSup.set(tid, fallbackOptions[0].sup);
@@ -4015,6 +4172,9 @@ export function buildSeasonRunback(
           category: "fallback",
         };
         const seenTeamSupIds = new Set<string>([primaryTeamSup.id]);
+        const seenTeamSupFamilies = new Set<string>(
+          TEAM_SUP_COVERED_FAMILIES[primaryTeamSup.id] ?? []
+        );
         const secondaryTeamSups: RunbackSuperlative[] = [];
         const teamCandsSorted = teamCandidates
           .filter((c) => c.teamId === tid && c.score >= 0.35)
@@ -4022,8 +4182,28 @@ export function buildSeasonRunback(
         for (const cand of teamCandsSorted) {
           if (seenTeamSupIds.has(cand.superlative.id)) continue;
           seenTeamSupIds.add(cand.superlative.id);
+          for (const fam of TEAM_SUP_COVERED_FAMILIES[cand.superlative.id] ?? []) {
+            seenTeamSupFamilies.add(fam);
+          }
           secondaryTeamSups.push(cand.superlative);
           if (secondaryTeamSups.length >= 3) break;
+        }
+        if (secondaryTeamSups.length < 3) {
+          const regTm = teamRegMetricsById.get(tid) ?? null;
+          const identityPool = buildTeamIdentityFallbacks(tm, regTm, rosterCards).sort(
+            (a, b) => b.score - a.score
+          );
+          for (const opt of identityPool) {
+            if (seenTeamSupIds.has(opt.sup.id)) continue;
+            const fams = TEAM_SUP_COVERED_FAMILIES[opt.sup.id] ?? [];
+            if (fams.length > 0 && fams.some((f) => seenTeamSupFamilies.has(f))) {
+              continue;
+            }
+            seenTeamSupIds.add(opt.sup.id);
+            for (const fam of fams) seenTeamSupFamilies.add(fam);
+            secondaryTeamSups.push(opt.sup);
+            if (secondaryTeamSups.length >= 3) break;
+          }
         }
 
         // Avoid duplicating the primary fallback superlative's metric inside coreStats or moneyballStat
@@ -4176,26 +4356,6 @@ export function buildSeasonRunback(
           primaryTeamSup.id,
           ...secondaryTeamSups.map((s) => s.id),
         ]);
-        const TEAM_SUP_COVERED_FAMILIES: Record<string, string[]> = {
-          deep_draft_bag: ["champ_pool"],
-          draft_diversity: ["champ_pool"],
-          action_packed: ["team_kills"],
-          bloodbath: ["team_kills"],
-          objective_hunters: ["objectives"],
-          object_oriented: ["objectives"],
-          dragon_tamers: ["objectives"],
-          baron_bosses: ["objectives"],
-          map_watchers: ["vision"],
-          vision_squad: ["vision"],
-          making_the_dream_work: ["team_kills", "champ_pool"],
-          siege_engine: ["turret_dpm"],
-          lane_diffs: ["gd15"],
-          speedrunners: ["avg_game"],
-          play_slow_scale: ["avg_game"],
-          first_blood_squad: ["first_blood"],
-          blue_side_specialists: ["side_wr"],
-          red_side_specialists: ["side_wr"],
-        };
         const coveredTeamFamilies = new Set<string>(primaryFallbackFamilies);
         for (const sid of allTeamSupIds) {
           for (const fam of TEAM_SUP_COVERED_FAMILIES[sid] ?? []) {
@@ -4323,7 +4483,8 @@ export function buildSeasonRunback(
 
     const PLAYER_SUP_COVERED_LABELS: Record<string, string[]> = {
       damage_dealer: ["dpm", "dmg / min"],
-      im_helping: ["dpm", "dmg / min"],
+      im_helping: ["dpm", "dmg / min", "kill part."],
+      consistency_is_key: ["kda", "takedowns", "champ pool"],
       laning_larry: ["avg gd@15", "gd@15"],
       farmville: ["cs / min"],
       farm_machine: ["cs / min"],

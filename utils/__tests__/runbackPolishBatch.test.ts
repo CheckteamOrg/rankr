@@ -3,6 +3,7 @@ import { roundOrderRank } from "@/utils/matchupAnalysis";
 import {
   attributeChampionOwnerForTeam,
   computeRarefiedUniqueChamps,
+  formatMultikillCounts,
   mergeTeamOtherHighlights,
   pickPlayerHighlights,
   scoreTeamWinCandidate,
@@ -218,5 +219,12 @@ describe("runback highlight game selection", () => {
       "Multi-Kill Masterclass",
       "Deathless Run",
     ]);
+  });
+
+  it("formats Multikill Machine counts with proper singular and plural", () => {
+    expect(formatMultikillCounts(1, 1)).toBe("1 Quadra & 1 Triple");
+    expect(formatMultikillCounts(2, 1)).toBe("2 Quadras & 1 Triple");
+    expect(formatMultikillCounts(0, 2)).toBe("2 Triples");
+    expect(formatMultikillCounts(1, 0)).toBe("1 Quadra");
   });
 });
