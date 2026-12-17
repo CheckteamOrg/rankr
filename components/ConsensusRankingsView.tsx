@@ -259,7 +259,7 @@ export function ConsensusRankingsView({
           <div>
             <h1 className="wow-heading text-2xl sm:text-3xl font-extrabold text-white leading-tight">
               Consensus{" "}
-              <span className="whitespace-nowrap">Power Rankings</span>
+              <span className="whitespace-nowrap">Power Ranking</span>
             </h1>
           </div>
         </div>
@@ -765,7 +765,7 @@ export function ConsensusRankingsView({
                         {leagueName} &middot; {seasonName}
                       </div>
                       <h2 className="wow-heading text-3xl font-extrabold text-white leading-tight">
-                        Consensus Power Rankings
+                        Consensus Power Ranking
                       </h2>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-base font-bold text-white/90 leading-snug">
                         {divisionName && <span>{divisionName}</span>}

@@ -437,7 +437,7 @@ export function ReceiptsPanel({
                         {leagueName} &middot; {seasonName}
                       </div>
                       <div className="wow-heading text-2xl font-extrabold text-white leading-tight">
-                        Team Power Rankings Receipts
+                        Ranking Receipts
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-white/90 leading-snug">
                         {divisionName && <span>{divisionName}</span>}

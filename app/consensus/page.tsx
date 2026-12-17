@@ -24,8 +24,8 @@ export async function generateMetadata({
   );
 
   if (!hasSpecificScope) {
-    const genericTitle = "Consensus Rankings | Rankr";
-    const genericOgTitle = "Consensus Rankings";
+    const genericTitle = "Consensus Power Ranking | Rankr";
+    const genericOgTitle = "Consensus Power Ranking";
     const genericDescription = "See what the hivemind thinks.";
     const deploySha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
     const genericOgUrl = `/consensus/opengraph-image?v=${deploySha}`;
@@ -61,7 +61,7 @@ export async function generateMetadata({
   const ogTitle =
     data.divisionName && data.editionName
       ? `${data.divisionName} — ${data.editionName} Consensus`
-      : "Consensus Rankings";
+      : "Consensus Power Ranking";
   const pageTitle = `${ogTitle} | Rankr`;
 
   const top3 = data.rows.slice(0, 3);
@@ -70,7 +70,7 @@ export async function generateMetadata({
       ? `${data.submissionCount} published ${
           data.submissionCount === 1 ? "ranking" : "rankings"
         }`
-      : "Community consensus power rankings.";
+      : "Community consensus power ranking.";
 
   const ogParams = new URLSearchParams();
   if (data.selectedSeasonSlug) ogParams.set("season", data.selectedSeasonSlug);

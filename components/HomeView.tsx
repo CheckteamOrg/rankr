@@ -335,9 +335,9 @@ export function HomeView({ data }: { data: HomeData }) {
         </div>
       </RetroWindow>
 
-      {/* 3. Consensus Power Rankings Snapshot */}
+      {/* 3. Consensus Power Ranking Snapshot */}
       {data.consensusSnapshots.length > 0 && (
-        <RetroWindow title="Consensus Power Rankings" theme="scdl">
+        <RetroWindow title="Consensus Power Ranking" theme="scdl">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {data.consensusSnapshots.map((snap) => (
               <div
