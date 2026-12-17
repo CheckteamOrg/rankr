@@ -297,36 +297,39 @@ export function SuperlativeAbilityRow({
       className={`flex items-center gap-2.5 ${
         isPrimary
           ? compact
-            ? "px-3 py-1.5 bg-[#091810]/55"
-            : "px-3 py-2 bg-[#091810]/55"
+            ? "px-3 py-1.5 bg-[#091810]/65"
+            : "px-3 py-2 bg-[#091810]/65"
           : compact
           ? "px-3 py-1"
           : "px-3 py-1.5"
       }`}
     >
-      <span
-        style={{
-          color,
-          borderColor: `${color}55`,
-          backgroundColor: `${color}16`,
-        }}
-        className={`rounded-full border flex items-center justify-center shrink-0 ${
-          isPrimary ? "w-7 h-7" : "w-6 h-6"
-        }`}
-      >
-        <SuperlativeIcon
-          iconKey={sup.iconKey}
-          className={isPrimary ? "w-4 h-4" : "w-3.5 h-3.5"}
-        />
-      </span>
+      <div className="w-9 flex items-center justify-center shrink-0">
+        <span
+          style={{
+            color,
+            borderColor: isPrimary ? `${color}77` : `${color}55`,
+            backgroundColor: isPrimary ? `${color}20` : `${color}16`,
+            boxShadow: isPrimary ? `0 0 12px ${color}33` : undefined,
+          }}
+          className={`rounded-full border flex items-center justify-center shrink-0 ${
+            isPrimary ? "w-9 h-9" : "w-6 h-6"
+          }`}
+        >
+          <SuperlativeIcon
+            iconKey={sup.iconKey}
+            className={isPrimary ? "w-5 h-5" : "w-3.5 h-3.5"}
+          />
+        </span>
+      </div>
       <div className="min-w-0 flex-1 flex flex-col">
         <div
           style={{ color, ...serifFontStyle }}
           className={`font-bold tracking-wide leading-tight truncate ${
             isPrimary
               ? compact
-                ? "text-[13.5px]"
-                : "text-[14px]"
+                ? "text-[15.5px]"
+                : "text-[16.5px]"
               : compact
               ? "text-[11.5px]"
               : "text-[12px]"
@@ -335,10 +338,8 @@ export function SuperlativeAbilityRow({
           {sup.title}
         </div>
         <div
-          className={`leading-[1.26] ${
-            isPrimary
-              ? "text-[11px] text-[#edf4ef]"
-              : "text-[10.5px] text-[#d5e3d9]"
+          className={`text-[10.5px] leading-[1.24] line-clamp-2 ${
+            isPrimary ? "text-[#edf4ef]" : "text-[#d5e3d9]"
           }`}
         >
           {sup.proof}
