@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { roundOrderRank } from "@/utils/matchupAnalysis";
 import {
   attributeChampionOwnerForTeam,
+  computeRarefiedUniqueChamps,
   type TargetBanTeamMember,
 } from "@/utils/runbackEngine";
 
@@ -60,5 +61,35 @@ describe("attributeChampionOwnerForTeam", () => {
       mk("p2", [], []),
     ];
     expect(attributeChampionOwnerForTeam("azir", members)).toBeNull();
+  });
+});
+
+describe("computeRarefiedUniqueChamps", () => {
+  it("ranks genuinely deeper playoff pools above varied non-playoff pools, without rewarding raw playoff volume", () => {
+    // Standardized 10-game team window (50 picks)
+    const teamA_nonPlayoffVaried = [...Array(30).fill(2)]; // 12 games (60 picks), 30 unique champs
+    const teamB_playoffRepetitive = [
+      ...Array(10).fill(7),
+      ...Array(12).fill(3),
+      ...Array(12).fill(2),
+    ]; // 26 games (130 picks), 34 unique champs (more raw champs than Team A, heavier repeats)
+    const teamC_playoffFearless = [
+      ...Array(46).fill(2),
+      ...Array(12).fill(3),
+      2,
+    ]; // 26 games (130 picks), 59 unique champs (genuinely fearless)
+
+    const rA = computeRarefiedUniqueChamps(teamA_nonPlayoffVaried, 50);
+    const rB = computeRarefiedUniqueChamps(teamB_playoffRepetitive, 50);
+    const rC = computeRarefiedUniqueChamps(teamC_playoffFearless, 50);
+
+    expect(rB).toBeLessThan(rA);
+    expect(rC).toBeGreaterThan(rA);
+  });
+
+  it("handles boundary cases cleanly", () => {
+    expect(computeRarefiedUniqueChamps([], 10)).toBe(0);
+    expect(computeRarefiedUniqueChamps([10], 5)).toBeCloseTo(1, 6);
+    expect(computeRarefiedUniqueChamps([2, 2, 2], 10)).toBe(3);
   });
 });

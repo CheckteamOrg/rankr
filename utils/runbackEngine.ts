@@ -418,6 +418,37 @@ function zScore(val: number, mean: number, std: number, invert = false): number 
   return diff / std;
 }
 
+export function computeRarefiedUniqueChamps(
+  champCounts: Iterable<number>,
+  targetPicks: number
+): number {
+  const counts: number[] = [];
+  let totalPicks = 0;
+  for (const c of champCounts) {
+    if (c > 0) {
+      counts.push(c);
+      totalPicks += c;
+    }
+  }
+  if (totalPicks === 0 || targetPicks <= 0) return 0;
+  const k = Math.floor(targetPicks);
+  if (totalPicks <= k) return counts.length;
+
+  let expected = 0;
+  for (const c of counts) {
+    if (totalPicks - c < k) {
+      expected += 1;
+      continue;
+    }
+    let probAbsent = 1;
+    for (let j = 0; j < k; j++) {
+      probAbsent *= (totalPicks - c - j) / (totalPicks - j);
+    }
+    expected += 1 - probAbsent;
+  }
+  return expected;
+}
+
 function extractRoundNumber(matchLabel?: string | null): number | null {
   const raw = (matchLabel ?? "").trim();
   const m = raw.match(/^(?:round|week|r|w)\s*(\d+)/i);
@@ -499,6 +530,7 @@ interface PlayerDerivedMetrics {
   triples: number;
   multikillsPerGame: number;
   uniqueChamps: number;
+  champCounts: number[];
   champDiversity: number;
   topChampName: string;
   topChampGames: number;
@@ -650,6 +682,7 @@ function computeDerivedMetrics(
     triples,
     multikillsPerGame: games > 0 ? (quadras * 2 + triples) / games : 0,
     uniqueChamps: champCounts.size,
+    champCounts: [...champCounts.values()].map((v) => v.games),
     champDiversity: games > 0 ? champCounts.size / games : 0,
     topChampName: top.name,
     topChampGames: top.games,
@@ -1376,6 +1409,21 @@ export function buildSeasonRunback(
             .sort((a, b) => a - b)[Math.floor(qualifiedWorking.length / 2)]
         : 6;
 
+    const regPlayerGamesSorted = qualifiedWorking
+      .map((w) => derivedRegByKey.get(w.base.playerKey)?.games ?? 0)
+      .filter((g) => g > 0)
+      .sort((a, b) => a - b);
+    const playerRarefactionK =
+      regPlayerGamesSorted.length > 0
+        ? Math.max(
+            4,
+            Math.min(
+              10,
+              regPlayerGamesSorted[Math.floor(regPlayerGamesSorted.length * 0.25)]
+            )
+          )
+        : 6;
+
     // Peer baseline helper (regular-season pool for fair apples-to-apples comparisons)
     const getPeerStats = (
       role: string,
@@ -1606,7 +1654,7 @@ export function buildSeasonRunback(
         moneyballCandidates.push({
           label: "Solo Kills",
           value: `${comb.soloKills}`,
-          deltaText: formatDeltaPct(comb.soloKillsPerGame, sk.mean),
+          deltaText: formatDeltaPct(sk.val, sk.mean),
           z: sk.z,
         });
       }
@@ -1894,9 +1942,18 @@ export function buildSeasonRunback(
         });
       }
 
-      // Champ Ocean (scale-invariant diversity ratio)
-      const divMetric = evalMetric((d) => d.champDiversity);
+      // Champ Ocean (rarefaction-normalized pool depth across game counts)
+      const divMetric = evalMetric((d) =>
+        computeRarefiedUniqueChamps(d.champCounts, playerRarefactionK)
+      );
       if (comb.uniqueChamps >= 3 && divMetric.val !== null && divMetric.z > 0.5) {
+        const depthDelta =
+          divMetric.val > divMetric.mean
+            ? formatDeltaPct(divMetric.val, divMetric.mean).replace(
+                "vs avg",
+                "depth vs role avg"
+              )
+            : `across ${comb.games} games`;
         addCand(
           "champ_ocean",
           "Champ Ocean",
@@ -1908,7 +1965,7 @@ export function buildSeasonRunback(
         moneyballCandidates.push({
           label: "Champ Pool",
           value: `${comb.uniqueChamps} champs`,
-          deltaText: `${Math.round(comb.champDiversity * 100)}% variety`,
+          deltaText: depthDelta,
           z: divMetric.z,
         });
       }
@@ -2754,6 +2811,7 @@ export function buildSeasonRunback(
       killsPerMin: number;
       avgTeamGd15: number | null;
       uniqueChamps: number;
+      champCounts: number[];
       objectivesPerGame: number;
       dragonsPerGame: number;
       baronsPerGame: number;
@@ -2768,16 +2826,12 @@ export function buildSeasonRunback(
       signatureGame: TeamRunbackSignatureGame | null;
     }
 
-    const teamMetricsList: TeamMetrics[] = [];
-    for (const t of divTeamsRaw) {
-      const hasPO = Boolean(teamHasPlayoffs.get(t.teamId));
-      const scope: "regular_only" | "regular_and_playoffs" = hasPO
-        ? "regular_and_playoffs"
-        : "regular_only";
-      const allPlayerMatches = (teamMatchesById.get(t.teamId) ?? []).filter(
-        (m) => hasPO || !isMatchPlayoff(m)
-      );
-      if (allPlayerMatches.length === 0) continue;
+    const aggregateTeamMetrics = (
+      t: (typeof divTeamsRaw)[number],
+      scope: "regular_only" | "regular_and_playoffs",
+      allPlayerMatches: CompactRiotMatch[]
+    ): TeamMetrics | null => {
+      if (allPlayerMatches.length === 0) return null;
 
       const byGame = new Map<string, CompactRiotMatch[]>();
       for (const m of allPlayerMatches) {
@@ -2954,7 +3008,7 @@ export function buildSeasonRunback(
       }
 
       const totalMinutes = Math.max(1, totalSec / 60);
-      teamMetricsList.push({
+      return {
         team: t,
         scope,
         games,
@@ -2977,6 +3031,7 @@ export function buildSeasonRunback(
         killsPerMin: combinedKillsSum / totalMinutes,
         avgTeamGd15: gd15Games > 0 ? gd15Sum / gd15Games : null,
         uniqueChamps: champMap.size,
+        champCounts: [...champMap.values()].map((v) => v.games),
         objectivesPerGame: games > 0 ? (dragonsSum + baronsSum) / games : 0,
         dragonsPerGame: games > 0 ? dragonsSum / games : 0,
         baronsPerGame: games > 0 ? baronsSum / games : 0,
@@ -2992,13 +3047,54 @@ export function buildSeasonRunback(
           .sort((a, b) => b.games - a.games || b.wins - a.wins)
           .slice(0, 5),
         signatureGame: bestTeamWin?.sig ?? null,
-      });
+      };
+    };
+
+    const teamMetricsList: TeamMetrics[] = [];
+    const teamRegMetricsById = new Map<string, TeamMetrics>();
+    for (const t of divTeamsRaw) {
+      const hasPO = Boolean(teamHasPlayoffs.get(t.teamId));
+      const scope: "regular_only" | "regular_and_playoffs" = hasPO
+        ? "regular_and_playoffs"
+        : "regular_only";
+      const rawMatches = teamMatchesById.get(t.teamId) ?? [];
+      const combMatches = rawMatches.filter((m) => hasPO || !isMatchPlayoff(m));
+      const regMatches = rawMatches.filter((m) => !isMatchPlayoff(m));
+      const combTm = aggregateTeamMetrics(t, scope, combMatches);
+      if (combTm) teamMetricsList.push(combTm);
+      const regTm =
+        hasPO && regMatches.length > 0
+          ? aggregateTeamMetrics(t, "regular_only", regMatches)
+          : !hasPO
+          ? combTm
+          : null;
+      if (regTm) teamRegMetricsById.set(t.teamId, regTm);
     }
 
-    // Team superlative z-scores
+    // Team superlative z-scores (regular-season baseline for apples-to-apples comparisons)
+    const teamBaselineList =
+      teamRegMetricsById.size > 0
+        ? [...teamRegMetricsById.values()]
+        : teamMetricsList;
+    const regTeamGamesSorted = teamBaselineList
+      .map((tm) => tm.games)
+      .filter((g) => g > 0)
+      .sort((a, b) => a - b);
+    const teamRarefactionGames =
+      regTeamGamesSorted.length > 0
+        ? Math.max(
+            4,
+            Math.min(
+              12,
+              regTeamGamesSorted[Math.floor(regTeamGamesSorted.length * 0.25)]
+            )
+          )
+        : 8;
+    const teamRarefactionPicks = teamRarefactionGames * 5;
+
     const teamStatDist = (getter: (tm: TeamMetrics) => number | null) =>
       computeMeanStd(
-        teamMetricsList
+        teamBaselineList
           .map(getter)
           .filter((v): v is number => v !== null && Number.isFinite(v))
       );
@@ -3007,10 +3103,32 @@ export function buildSeasonRunback(
     const distGameMin = teamStatDist((tm) => tm.avgGameMin);
     const distKillsMin = teamStatDist((tm) => tm.killsPerMin);
     const distGd15 = teamStatDist((tm) => tm.avgTeamGd15);
-    const distChamps = teamStatDist((tm) => tm.uniqueChamps);
+    const distChamps = teamStatDist((tm) =>
+      computeRarefiedUniqueChamps(tm.champCounts, teamRarefactionPicks)
+    );
     const distObj = teamStatDist((tm) => tm.objectivesPerGame);
     const distVis = teamStatDist((tm) => tm.visionPerMin);
     const distTur = teamStatDist((tm) => tm.turretDpm);
+
+    const evalTeamMetric = (
+      regTm: TeamMetrics | null,
+      combTm: TeamMetrics,
+      getter: (tm: TeamMetrics) => number | null,
+      dist: { mean: number; std: number },
+      invert = false
+    ) => {
+      const vReg = regTm ? getter(regTm) : null;
+      const vComb = getter(combTm);
+      const zReg = vReg !== null ? zScore(vReg, dist.mean, dist.std, invert) : -99;
+      const zComb = vComb !== null ? zScore(vComb, dist.mean, dist.std, invert) : -99;
+      const useComb = zComb >= zReg;
+      return {
+        val: useComb ? vComb : vReg,
+        z: Math.max(zReg, zComb),
+        mean: dist.mean,
+        std: dist.std,
+      };
+    };
 
     interface ScoredTeamSup {
       teamId: string;
@@ -3025,6 +3143,7 @@ export function buildSeasonRunback(
 
     for (const tm of teamMetricsList) {
       const tid = tm.team.teamId;
+      const regTm = teamRegMetricsById.get(tid) ?? null;
       const mbCands: {
         family: string;
         label: string;
@@ -3033,22 +3152,20 @@ export function buildSeasonRunback(
         z: number;
       }[] = [];
 
-      if (tm.avgWinMin !== null && tm.wins >= 2) {
-        const z = zScore(tm.avgWinMin, distWinMin.mean, distWinMin.std, true);
-        if (z > 0.35) {
-          const fasterSec = Math.round((distWinMin.mean - tm.avgWinMin) * 60);
-          teamCandidates.push({
-            teamId: tid,
-            superlative: {
-              id: "speedrunners",
-              title: "Speedrunners",
-              proof: `Avg win ${formatClock(tm.avgWinMin * 60)} (${formatClock(Math.max(0, fasterSec))} faster than division avg)`,
-              iconKey: "zap",
-              category: "pace",
-            },
-            score: z,
-          });
-        }
+      const winMin = evalTeamMetric(regTm, tm, (x) => x.avgWinMin, distWinMin, true);
+      if (winMin.val !== null && tm.wins >= 2 && winMin.z > 0.35) {
+        const fasterSec = Math.round((winMin.mean - winMin.val) * 60);
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "speedrunners",
+            title: "Speedrunners",
+            proof: `Avg win ${formatClock(winMin.val * 60)} (${formatClock(Math.max(0, fasterSec))} faster than division avg)`,
+            iconKey: "zap",
+            category: "pace",
+          },
+          score: winMin.z,
+        });
       }
 
       if (tm.lateGames >= 2 && tm.lateWins / tm.lateGames >= 0.6) {
@@ -3065,56 +3182,66 @@ export function buildSeasonRunback(
         });
       }
 
-      const zKills = zScore(tm.killsPerMin, distKillsMin.mean, distKillsMin.std);
-      if (zKills > 0.35) {
+      const killsMin = evalTeamMetric(regTm, tm, (x) => x.killsPerMin, distKillsMin);
+      if (killsMin.val !== null && killsMin.z > 0.35) {
         teamCandidates.push({
           teamId: tid,
           superlative: {
             id: "clown_fiesta",
             title: "Clown Fiesta",
-            proof: `${tm.killsPerMin.toFixed(2)} combined kills/min (${formatDeltaPct(tm.killsPerMin, distKillsMin.mean)})`,
+            proof: `${killsMin.val.toFixed(2)} combined kills/min (${formatDeltaPct(killsMin.val, killsMin.mean)})`,
             iconKey: "flame",
             category: "action",
           },
-          score: zKills,
+          score: killsMin.z,
         });
         mbCands.push({
           family: "team_kills",
           label: "Kills / Min",
-          value: tm.killsPerMin.toFixed(2),
-          deltaText: formatDeltaPct(tm.killsPerMin, distKillsMin.mean),
-          z: zKills,
+          value: killsMin.val.toFixed(2),
+          deltaText: formatDeltaPct(killsMin.val, killsMin.mean),
+          z: killsMin.z,
         });
       }
 
-      if (tm.avgTeamGd15 !== null && tm.avgTeamGd15 > 500) {
-        const zGd = zScore(tm.avgTeamGd15, distGd15.mean, distGd15.std);
-        if (zGd > 0.35) {
-          teamCandidates.push({
-            teamId: tid,
-            superlative: {
-              id: "lane_diff",
-              title: "Lane Diffs",
-              proof: `${formatSignedInt(tm.avgTeamGd15)} avg team GD@15`,
-              iconKey: "trending_up",
-              category: "early",
-            },
-            score: zGd,
-          });
-          mbCands.push({
-            family: "gd15",
-            label: "Team GD@15",
-            value: formatSignedInt(tm.avgTeamGd15),
-            deltaText: `${formatSignedInt(tm.avgTeamGd15 - distGd15.mean)} vs avg`,
-            z: zGd,
-          });
-        }
+      const gd15 = evalTeamMetric(regTm, tm, (x) => x.avgTeamGd15, distGd15);
+      if (gd15.val !== null && gd15.val > 500 && gd15.z > 0.35) {
+        teamCandidates.push({
+          teamId: tid,
+          superlative: {
+            id: "lane_diff",
+            title: "Lane Diffs",
+            proof: `${formatSignedInt(gd15.val)} avg team GD@15`,
+            iconKey: "trending_up",
+            category: "early",
+          },
+          score: gd15.z,
+        });
+        mbCands.push({
+          family: "gd15",
+          label: "Team GD@15",
+          value: formatSignedInt(gd15.val),
+          deltaText: `${formatSignedInt(gd15.val - gd15.mean)} vs avg`,
+          z: gd15.z,
+        });
       }
 
-      const zChamps = zScore(tm.uniqueChamps, distChamps.mean, distChamps.std);
-      if (zChamps > 0.35) {
-        const delta = Math.round(tm.uniqueChamps - distChamps.mean);
-        const deltaSuffix = delta > 0 ? ` (+${delta} vs avg)` : "";
+      const champs = evalTeamMetric(
+        regTm,
+        tm,
+        (x) => computeRarefiedUniqueChamps(x.champCounts, teamRarefactionPicks),
+        distChamps
+      );
+      if (champs.val !== null && champs.z > 0.35) {
+        const depthDeltaText =
+          champs.val > champs.mean
+            ? formatDeltaPct(champs.val, champs.mean).replace(
+                "vs avg",
+                "depth vs div avg"
+              )
+            : `across ${tm.games} games`;
+        const deltaSuffix =
+          champs.val > champs.mean ? ` (${depthDeltaText})` : "";
         teamCandidates.push({
           teamId: tid,
           superlative: {
@@ -3124,80 +3251,83 @@ export function buildSeasonRunback(
             iconKey: "users",
             category: "draft",
           },
-          score: zChamps,
+          score: champs.z,
         });
         mbCands.push({
           family: "champ_pool",
           label: "Champ Pool",
           value: `${tm.uniqueChamps} champs`,
-          deltaText: delta > 0 ? `+${delta} vs div avg` : `across ${tm.games} games`,
-          z: zChamps,
+          deltaText: depthDeltaText,
+          z: champs.z,
         });
       }
 
-      const zObj = zScore(tm.objectivesPerGame, distObj.mean, distObj.std);
-      if (tm.objectivesPerGame > 0 && zObj > 0.35) {
+      const obj = evalTeamMetric(regTm, tm, (x) => x.objectivesPerGame, distObj);
+      if (obj.val !== null && obj.val > 0 && obj.z > 0.35) {
+        const useRegObj = regTm && obj.val === regTm.objectivesPerGame && obj.val !== tm.objectivesPerGame;
+        const dpg = useRegObj ? regTm.dragonsPerGame : tm.dragonsPerGame;
+        const bpg = useRegObj ? regTm.baronsPerGame : tm.baronsPerGame;
         teamCandidates.push({
           teamId: tid,
           superlative: {
             id: "object_oriented",
             title: "Object Oriented",
-            proof: `${tm.dragonsPerGame.toFixed(1)} dragons & ${tm.baronsPerGame.toFixed(1)} barons per game`,
+            proof: `${dpg.toFixed(1)} dragons & ${bpg.toFixed(1)} barons per game`,
             iconKey: "flame",
             category: "objectives",
           },
-          score: zObj,
+          score: obj.z,
         });
         mbCands.push({
           family: "objectives",
           label: "Dragons / Game",
-          value: tm.dragonsPerGame.toFixed(1),
-          deltaText: formatDeltaPct(tm.objectivesPerGame, distObj.mean).replace("vs avg", "vs div avg"),
-          z: zObj,
+          value: dpg.toFixed(1),
+          deltaText: formatDeltaPct(obj.val, obj.mean).replace("vs avg", "vs div avg"),
+          z: obj.z,
         });
       }
 
-      const zVis = zScore(tm.visionPerMin, distVis.mean, distVis.std);
-      if (zVis > 0.35) {
+      const vis = evalTeamMetric(regTm, tm, (x) => x.visionPerMin, distVis);
+      if (vis.val !== null && vis.z > 0.35) {
         teamCandidates.push({
           teamId: tid,
           superlative: {
             id: "all_seeing",
             title: "All-Seeing",
-            proof: `${tm.visionPerMin.toFixed(1)} team vision/min (${formatDeltaPct(tm.visionPerMin, distVis.mean)})`,
+            proof: `${vis.val.toFixed(1)} team vision/min (${formatDeltaPct(vis.val, vis.mean)})`,
             iconKey: "eye",
             category: "vision",
           },
-          score: zVis,
+          score: vis.z,
         });
         mbCands.push({
           family: "vision",
           label: "Vision / Min",
-          value: tm.visionPerMin.toFixed(1),
-          deltaText: formatDeltaPct(tm.visionPerMin, distVis.mean).replace("vs avg", "vs div avg"),
-          z: zVis,
+          value: vis.val.toFixed(1),
+          deltaText: formatDeltaPct(vis.val, vis.mean).replace("vs avg", "vs div avg"),
+          z: vis.z,
         });
       }
 
-      const zTur = zScore(tm.turretDpm, distTur.mean, distTur.std);
-      if (zTur > 0.35) {
+      const tur = evalTeamMetric(regTm, tm, (x) => x.turretDpm, distTur);
+      if (tur.val !== null && tur.z > 0.35) {
         teamCandidates.push({
           teamId: tid,
           superlative: {
             id: "tower_topplers",
             title: "Tower Topplers",
-            proof: `${Math.round(tm.turretDpm)} team turret DPM (${formatDeltaPct(tm.turretDpm, distTur.mean)})`,
+            proof: `${Math.round(tur.val)} team turret DPM (${formatDeltaPct(tur.val, tur.mean)})`,
             iconKey: "tower",
             category: "siege",
           },
-          score: zTur,
+          score: tur.z,
         });
         mbCands.push({
           family: "turret_dpm",
           label: "Turret DPM",
-          value: `${Math.round(tm.turretDpm)}`,
-          deltaText: formatDeltaPct(tm.turretDpm, distTur.mean),
-          z: zTur,
+          value: `${Math.round(tur.val)}`,
+          deltaText: formatDeltaPct(tur.val, tur.mean),
+          z: tur.z,
         });
       }
 
@@ -3231,6 +3361,7 @@ export function buildSeasonRunback(
       }
 
       if (tm.cleanSweeps >= 2) {
+        const sweepRate = tm.cleanSweeps / Math.max(1, tm.seriesWins + tm.seriesLosses);
         teamCandidates.push({
           teamId: tid,
           superlative: {
@@ -3240,7 +3371,7 @@ export function buildSeasonRunback(
             iconKey: "trophy",
             category: "dominance",
           },
-          score: 0.9 + tm.cleanSweeps * 0.25,
+          score: 0.9 + sweepRate * 1.2,
         });
       }
 
@@ -3285,6 +3416,7 @@ export function buildSeasonRunback(
     for (const tid of remainingTeams) {
       const tm = teamMetricsList.find((x) => x.team.teamId === tid);
       if (!tm) continue;
+      const regTm = teamRegMetricsById.get(tid) ?? null;
       const fallbackOptions: { sup: RunbackSuperlative; z: number }[] = [];
       if (tm.uniqueChamps > 0) {
         fallbackOptions.push({
@@ -3295,7 +3427,12 @@ export function buildSeasonRunback(
             iconKey: "users",
             category: "draft",
           },
-          z: zScore(tm.uniqueChamps, distChamps.mean, distChamps.std),
+          z: evalTeamMetric(
+            regTm,
+            tm,
+            (x) => computeRarefiedUniqueChamps(x.champCounts, teamRarefactionPicks),
+            distChamps
+          ).z,
         });
       }
       if (tm.totalKills > 0) {
@@ -3307,7 +3444,7 @@ export function buildSeasonRunback(
             iconKey: "flame",
             category: "action",
           },
-          z: zScore(tm.killsPerMin, distKillsMin.mean, distKillsMin.std),
+          z: evalTeamMetric(regTm, tm, (x) => x.killsPerMin, distKillsMin).z,
         });
       }
       if (tm.totalDragons + tm.totalBarons > 0) {
@@ -3319,7 +3456,7 @@ export function buildSeasonRunback(
             iconKey: "flame",
             category: "objectives",
           },
-          z: zScore(tm.objectivesPerGame, distObj.mean, distObj.std),
+          z: evalTeamMetric(regTm, tm, (x) => x.objectivesPerGame, distObj).z,
         });
       }
       if (tm.visionPerMin > 0) {
@@ -3331,7 +3468,7 @@ export function buildSeasonRunback(
             iconKey: "eye",
             category: "vision",
           },
-          z: zScore(tm.visionPerMin, distVis.mean, distVis.std),
+          z: evalTeamMetric(regTm, tm, (x) => x.visionPerMin, distVis).z,
         });
       }
       fallbackOptions.sort(
@@ -3492,7 +3629,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Champ Pool",
               value: `${tm.uniqueChamps} champs`,
-              subtext: `${(tm.uniqueChamps / Math.max(1, tm.games)).toFixed(1)} unique / game`,
+              subtext: `across ${tm.games} games`,
             },
           });
         }
