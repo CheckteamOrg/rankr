@@ -156,7 +156,7 @@ describe("runback highlight game selection", () => {
       })
     );
     expect(massiveComeback.score).toBeGreaterThan(dullClincher.score);
-    expect(massiveComeback.sig.tag).toBe("Massive Comeback");
+    expect(massiveComeback.sig.tag).toBe("Massive Comeback (-5.2k @15)");
     const others = mergeTeamOtherHighlights(massiveComeback.sig, [], [
       dullClincher,
       massiveComeback,

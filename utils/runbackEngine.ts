@@ -819,6 +819,15 @@ export function scoreTeamWinCandidate(
   let winScore = clampedDiff;
   let tag = "Decisive Win";
 
+  const gd15Text =
+    goldDiff15 !== null ? `-${(Math.abs(goldDiff15) / 1000).toFixed(1)}k @15` : "";
+  const upsetSeedProof =
+    mySeed !== null && oppSeed !== null
+      ? ` (#${mySeed} vs. #${oppSeed} Seed)`
+      : oppSeed !== null
+      ? ` (vs. #${oppSeed} Seed)`
+      : "";
+
   if (isChampionTeam && isFinals && isClincherGame) {
     winScore += isExcitingClincher ? 80 : 65;
     tag = "Championship Clincher";
@@ -830,7 +839,7 @@ export function scoreTeamWinCandidate(
     tag = "Bloodiest Brawl";
   } else if (isMassiveComeback) {
     winScore += 70;
-    tag = "Massive Comeback";
+    tag = `Massive Comeback (${gd15Text})`;
   } else if (isDivisionFastest) {
     winScore += 65;
     tag = "Speedrun Victory";
@@ -839,13 +848,13 @@ export function scoreTeamWinCandidate(
     tag = "Thrilling Victory";
   } else if (isComeback) {
     winScore += 55;
-    tag = "Comeback Victory";
+    tag = `Comeback Victory (${gd15Text})`;
   } else if (isSeriesDecider) {
     winScore += 50;
     tag = "Clutch Series Decider";
   } else if (isUpset) {
     winScore += 45;
-    tag = "Statement Upset";
+    tag = `Statement Upset${upsetSeedProof}`;
   } else if (isFlawless) {
     winScore += 42;
     tag = "Flawless Victory";
@@ -917,9 +926,12 @@ export function scoreTeamWinCandidate(
       detail: {
         ...baseDetail,
         title: "Statement Upset",
-        metricText: oppSeed
-          ? `${myK}-${oppK} win vs. #${oppSeed} seed`
-          : `${myK}-${oppK} win`,
+        metricText:
+          mySeed !== null && oppSeed !== null
+            ? `${myK}-${oppK} win (#${mySeed} vs. #${oppSeed} Seed)`
+            : oppSeed !== null
+            ? `${myK}-${oppK} win (vs. #${oppSeed} Seed)`
+            : `${myK}-${oppK} win`,
         kind: "upset",
       },
     };
@@ -1108,53 +1120,66 @@ export function pickPlayerHighlights(
     const takedowns = m.kills + m.assists;
     const kdaLine = `${m.kills}/${m.deaths}/${m.assists} (${m.win ? "W" : "L"}) on ${champ}`;
 
+    let highlightLabel = "Standout Performance";
     let otherTitle = "Standout Performance";
     let otherMetric = `${kdaLine} \u2022 ${kda.toFixed(1)} KDA`;
     let otherKind: RunbackHighlightKind = "standout";
 
     if ((m.pentaKills ?? 0) > 0) {
+      highlightLabel = "Pentakill Pop-Off";
       otherTitle = "Pentakill Pop-Off";
       otherMetric = kdaLine;
       otherKind = "pentakill";
     } else if ((m.quadraKills ?? 0) > 0) {
+      const q = m.quadraKills ?? 1;
+      const qLabel = `${q} ${q === 1 ? "Quadra" : "Quadras"}`;
+      highlightLabel = `Multi-Kill Masterclass (${qLabel})`;
       otherTitle = "Multi-Kill Masterclass";
-      otherMetric = `Quadra Kill \u2022 ${kdaLine}`;
+      otherMetric = `${qLabel} \u2022 ${kdaLine}`;
       otherKind = "multikill";
     } else if ((m.tripleKills ?? 0) >= 1 && kda >= 2.5) {
+      const t = m.tripleKills ?? 1;
+      const tLabel = `${t} ${t === 1 ? "Triple" : "Triples"}`;
+      highlightLabel = `Multi-Kill Masterclass (${tLabel})`;
       otherTitle = "Multi-Kill Masterclass";
-      otherMetric = `Triple Kill \u2022 ${kdaLine}`;
+      otherMetric = `${tLabel} \u2022 ${kdaLine}`;
       otherKind = "multikill";
     } else if (m.deaths === 0) {
+      highlightLabel = "Deathless Run";
       otherTitle = "Deathless Run";
       otherMetric = kdaLine;
       otherKind = "deathless";
     } else if ((m.soloKills ?? 0) >= 3) {
+      highlightLabel = `Solo Kill Clinic (${m.soloKills} Solos)`;
       otherTitle = "Solo Kill Clinic";
-      otherMetric = `${m.soloKills} Solo Kills \u2022 ${kdaLine}`;
+      otherMetric = `${m.soloKills} Solos \u2022 ${kdaLine}`;
       otherKind = "solokills";
     } else if ((m.objectivesStolen ?? 0) >= 1 && m.win) {
+      highlightLabel = "Clutch Steal";
       otherTitle = "Clutch Steal";
       otherMetric = kdaLine;
       otherKind = "steal";
     } else if (isSupport && m.assists >= 15 && m.deaths <= 3) {
+      highlightLabel = `Superhero Sidekick (${m.assists} Ast)`;
       otherTitle = "Superhero Sidekick";
       otherMetric = `${m.assists} Assists \u2022 ${kdaLine}`;
       otherKind = "playmaking";
     } else if (!isSupport && dmgShare >= 35) {
+      highlightLabel = `Damage Carry (${dmgShare}% Dmg)`;
       otherTitle = "Damage Carry";
       otherMetric = `${dmgShare}% Team Dmg \u2022 ${kdaLine}`;
       otherKind = "damage";
     } else if (kp >= 85 && takedowns >= 12 && m.deaths <= 3) {
+      highlightLabel = `Everywhere on the Map (${kp}% KP)`;
       otherTitle = "Everywhere on the Map";
       otherMetric = `${kp}% KP \u2022 ${kdaLine}`;
       otherKind = "kp";
     } else if (gd15 >= 2200 && m.win) {
+      highlightLabel = `Lane Kingdom (+${(gd15 / 1000).toFixed(1)}k @15)`;
       otherTitle = "Lane Kingdom";
       otherMetric = `+${(gd15 / 1000).toFixed(1)}k @ 15m \u2022 ${kdaLine}`;
       otherKind = "laning";
     }
-
-    const highlightLabel = otherTitle;
 
     const hasMultikillOrLandmark =
       (m.pentaKills ?? 0) > 0 ||
