@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Trophy } from "lucide-react";
+import { Calendar, Trophy } from "lucide-react";
 
 export interface PlayerStageMetricCell {
   label: string;
@@ -73,6 +73,7 @@ export function PlayerStageStatsSection({
                   stage === "regular" ? "xp-seg-active" : ""
                 }`}
               >
+                <Calendar className="w-3 h-3 shrink-0" />
                 <span>Season</span>
                 <span className="opacity-75 text-[10px] tabular-nums">
                   ({regularStats.games})

@@ -303,21 +303,30 @@ export function TaleOfTheTapeView({
   upcomingScheduledMatch = null,
 }: TaleOfTheTapeViewProps) {
   const router = useRouter();
+  const hasBothStages = Boolean(
+    breakdownRegular &&
+      breakdownPlayoffs &&
+      breakdownPlayoffs.teamA.games > 0 &&
+      breakdownPlayoffs.teamB.games > 0
+  );
   const [stageBucket, setStageBucket] = useState<"regular" | "playoffs">(
-    initialBreakdown?.statsStage ?? "regular"
+    hasBothStages && initialBreakdown?.statsStage === "playoffs"
+      ? "playoffs"
+      : "regular"
   );
 
   useEffect(() => {
-    setStageBucket(initialBreakdown?.statsStage ?? "regular");
-  }, [selectedTeamAId, selectedTeamBId, initialBreakdown?.statsStage]);
+    setStageBucket(
+      hasBothStages && initialBreakdown?.statsStage === "playoffs"
+        ? "playoffs"
+        : "regular"
+    );
+  }, [selectedTeamAId, selectedTeamBId, initialBreakdown?.statsStage, hasBothStages]);
 
-  const hasBothStages = Boolean(breakdownRegular && breakdownPlayoffs);
   const breakdown =
-    stageBucket === "playoffs" && breakdownPlayoffs
+    hasBothStages && stageBucket === "playoffs" && breakdownPlayoffs
       ? breakdownPlayoffs
-      : stageBucket === "regular" && breakdownRegular
-      ? breakdownRegular
-      : initialBreakdown;
+      : breakdownRegular ?? initialBreakdown;
 
   const divTheme = resolveDivisionTheme(divisionThemeKey, divisionThemes);
   const leaguePrefix = deriveLeaguePrefix(leagueName);
@@ -422,6 +431,7 @@ export function TaleOfTheTapeView({
                   stageBucket === "regular" ? "xp-seg-active" : ""
                 }`}
               >
+                <Calendar className="w-3 h-3 shrink-0" />
                 Season
               </button>
               <button
