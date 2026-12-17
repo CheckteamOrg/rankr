@@ -6,6 +6,7 @@ interface NavbarProps {
     id: string;
     username: string;
     avatarUrl: string | null;
+    backupAvatarUrl?: string | null;
   } | null;
   isAdmin: boolean;
   isOperator?: boolean;

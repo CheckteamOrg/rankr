@@ -220,14 +220,8 @@ export function SeasonHighlightsMosaic({
             className={`text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 drop-shadow ${tone.label}`}
           >
             <Crown className="w-3.5 h-3.5 shrink-0" />
-            <span>Pentakills ({records.pentakills.length})</span>
+            <span>Pentakills</span>
           </div>
-          {records.quadraCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[10px] font-bold text-[#e8e6dc] tabular-nums">
-              {records.quadraCount}{" "}
-              {records.quadraCount === 1 ? "quadra" : "quadras"}
-            </span>
-          )}
         </div>
 
         {singlePenta ? (
@@ -235,9 +229,9 @@ export function SeasonHighlightsMosaic({
             <div
               className={`${
                 isTall ? "text-2xl sm:text-3xl" : "text-xl"
-              } font-black leading-none text-[#f0c020] drop-shadow`}
+              } font-black leading-none text-[#f0c020] drop-shadow tabular-nums`}
             >
-              {lead.championName}
+              {lead.championName} ({records.pentakills.length})
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {lead.teamLogoUrl && (
@@ -279,6 +273,13 @@ export function SeasonHighlightsMosaic({
           </div>
         ) : (
           <div className="relative space-y-2">
+            <div
+              className={`${
+                isTall ? "text-2xl sm:text-3xl" : "text-xl"
+              } font-black leading-none text-[#f0c020] drop-shadow tabular-nums`}
+            >
+              {records.pentakills.length}
+            </div>
             {records.pentakills.slice(0, 3).map((pk, i) => (
               <div
                 key={`${pk.playerKey}-${pk.championName}-${i}`}
@@ -336,15 +337,17 @@ export function SeasonHighlightsMosaic({
   ) => {
     const card = spec.card!;
     const primary = card.holders[0];
+    const isTied = card.holders.length > 1;
     const tone = TONE_STYLES[spec.tone];
     const splash =
-      spec.useSplash && primary.championName
+      !isTied && spec.useSplash && primary.championName
         ? getChampionCenteredSplashUrl(primary.championName)
         : null;
 
-    const showSquareIcon = !splash && Boolean(primary.championName);
-    const metaLine =
-      card.id === "most_target_banned" && primary.championName
+    const showSquareIcon = !isTied && !splash && Boolean(primary.championName);
+    const metaLine = isTied
+      ? null
+      : card.id === "most_target_banned" && primary.championName
         ? null
         : card.id === "bloodiest_game"
         ? [primary.detail, primary.roundLabel].filter(Boolean).join(" • ")
@@ -407,7 +410,6 @@ export function SeasonHighlightsMosaic({
                 {spec.cornerNote}
               </span>
             )}
-            {renderTiedTag(card)}
           </div>
         </div>
 
@@ -426,31 +428,49 @@ export function SeasonHighlightsMosaic({
               } font-black leading-none tabular-nums drop-shadow ${tone.value}`}
             >
               {card.valueDisplay}
+              {isTied && (
+                <span className="text-sm sm:text-base font-bold text-[#d6d3c4] ml-1.5">
+                  ({card.holders.length} tied)
+                </span>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
-              {primary.teamLogoUrl && (
-                <img
-                  src={primary.teamLogoUrl}
-                  alt={primary.teamName ?? ""}
-                  className={`${
-                    isTall ? "w-5 h-5" : "w-4 h-4"
-                  } object-contain shrink-0 drop-shadow`}
-                />
-              )}
-              {renderHolderName(primary, isTall)}
-              {splash && primary.championName && (
-                <Link
-                  href={cHref(primary.championName)}
-                  prefetch={false}
-                  className="text-xs font-semibold text-[#d6d3c4] hover:text-[#f0c020] transition-colors"
+            {isTied ? (
+              <div className="min-w-0">
+                <span
+                  title={card.holders.map((h) => h.name).join(", ")}
+                  className="text-sm font-extrabold text-white cursor-help underline decoration-dotted decoration-white/40 underline-offset-2"
                 >
-                  ({primary.championName})
-                </Link>
-              )}
-            </div>
+                  {primary.entityType === "team"
+                    ? "Multiple Teams"
+                    : "Multiple Players"}
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+                {primary.teamLogoUrl && (
+                  <img
+                    src={primary.teamLogoUrl}
+                    alt={primary.teamName ?? ""}
+                    className={`${
+                      isTall ? "w-5 h-5" : "w-4 h-4"
+                    } object-contain shrink-0 drop-shadow`}
+                  />
+                )}
+                {renderHolderName(primary, isTall)}
+                {splash && primary.championName && (
+                  <Link
+                    href={cHref(primary.championName)}
+                    prefetch={false}
+                    className="text-xs font-semibold text-[#d6d3c4] hover:text-[#f0c020] transition-colors"
+                  >
+                    ({primary.championName})
+                  </Link>
+                )}
+              </div>
+            )}
 
-            {card.id === "most_target_banned" && primary.championName ? (
+            {!isTied && card.id === "most_target_banned" && primary.championName ? (
               <div className="text-[11px] text-[#d6d3c4] leading-snug">
                 <Link
                   href={cHref(primary.championName)}
@@ -514,12 +534,6 @@ export function SeasonHighlightsMosaic({
       icon: <Crosshair className="w-3.5 h-3.5 shrink-0" />,
       tone: "crimson",
       useSplash: true,
-      cornerNote:
-        records.quadraCount > 0
-          ? `${records.quadraCount} ${
-              records.quadraCount === 1 ? "quadra" : "quadras"
-            }`
-          : undefined,
     });
   }
   if (records.fastestWin) {

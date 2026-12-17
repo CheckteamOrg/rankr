@@ -143,11 +143,13 @@ export default async function RankPage({
         userId={user.id}
         initialAuthorName={profile?.username ?? "Discord User"}
         initialAuthorAvatarUrl={profile?.avatar_url ?? null}
+        initialAuthorBackupAvatarUrl={profile?.backup_avatar_url ?? null}
         discordDefaultName={profile?.username ?? "Discord User"}
         blockedUser={{
           id: user.id,
           username: profile?.username ?? "Discord User",
           avatarUrl: profile?.avatar_url ?? null,
+          backupAvatarUrl: profile?.backup_avatar_url ?? null,
           discordId: profile?.discord_id ?? null,
         }}
         seasons={[]}
@@ -253,6 +255,7 @@ export default async function RankPage({
         (user.user_metadata?.avatar_url as string | undefined) ??
         null
       }
+      initialAuthorBackupAvatarUrl={profile?.backup_avatar_url ?? null}
       discordDefaultName={discordDefaultName}
       canCreateUntaggedBlog={access.canCreateUntaggedBlog}
       seasons={allowedSeasons}

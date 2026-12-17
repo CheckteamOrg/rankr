@@ -874,119 +874,150 @@ export function TeamRankingShareView({
             <p className="sm:hidden text-[11px] text-[#a6a89e]">
               Graded against final regular-season standings
             </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-              <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
-                <div>
-                  <span className="text-[#a6a89e]">Accuracy: </span>
-                  <strong className="text-white font-extrabold">
-                    {receipt.ballotGrade.accuracyPct}%
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#a6a89e]">Avg Error: </span>
-                  <strong className="text-[#f0ede0]">
-                    {receipt.ballotGrade.mae.toFixed(2)}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#a6a89e]">Exact: </span>
-                  <strong className="text-[#7cd438]">
-                    {receipt.ballotGrade.exactHits}/{receipt.ballotGrade.matchedTeams}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#a6a89e]">Within ±1: </span>
-                  <strong className="text-[#f0ede0]">
-                    {receipt.ballotGrade.withinOneHits}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-[#a6a89e]">Rank: </span>
-                  <strong className="text-[#f0c020]">
-                    #{receipt.editionRank} of {receipt.totalGradedBallots}
-                  </strong>
-                </div>
-                {receipt.ballotGrade.bestCall && (
-                  <div className="inline-flex items-center gap-1.5">
-                    <span className="text-[#a6a89e]">Best Call: </span>
-                    {receipt.ballotGrade.bestCall.logoUrl && (
-                      <img
-                        src={receipt.ballotGrade.bestCall.logoUrl}
-                        alt=""
-                        className="w-4 h-4 object-contain shrink-0"
+            <div className="flex flex-col md:flex-row gap-4 items-stretch justify-center">
+              <div className="w-full md:w-80 shrink-0 xp-inset p-3.5 flex flex-col justify-between gap-3 text-xs tabular-nums">
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5 pb-2.5 border-b border-white/10">
+                    {profile && (
+                      <UserAvatar
+                        src={profile.avatar_url}
+                        backupSrc={profile.backup_avatar_url}
+                        alt={profile.username}
+                        sizeClass="w-7 h-7 shrink-0"
+                        borderClass="border border-white/30"
+                        iconClass="w-3.5 h-3.5"
                       />
                     )}
-                    <strong className="text-[#e8e6dc]">
-                      {receipt.ballotGrade.bestCall.teamName} #
-                      {receipt.ballotGrade.bestCall.predictedRank}
-                    </strong>
-                    <span className="text-[#7cd438] font-bold">
-                      (Final #{receipt.ballotGrade.bestCall.finalRank})
-                    </span>
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate">
+                        {profile?.username ?? "Ranker"}
+                      </div>
+                      <div className="text-[11px] text-[#a6a89e] truncate">
+                        {receipt.editionName}
+                      </div>
+                    </div>
                   </div>
-                )}
-                {receipt.ballotGrade.beatConsensus && (
-                  <span className="text-[11px] font-bold text-[#7cd438]">
-                    • Beat the Hivemind
-                  </span>
-                )}
-              </div>
-              <Link
-                href={`/consensus?season=${encodeURIComponent(
-                  receipt.seasonSlug
-                )}&division=${encodeURIComponent(
-                  receipt.divisionSlug
-                )}&edition=${encodeURIComponent(
-                  receipt.editionSlug
-                )}#receipts`}
-                prefetch={false}
-                className="xp-btn text-xs"
-              >
-                <ScrollText className="w-3.5 h-3.5" />
-                <span>View All Receipts →</span>
-              </Link>
-            </div>
 
-            <div className="flex flex-col gap-1.5 max-w-sm">
-              {receipt.ballotGrade.rows.map((r) => (
-                <div
-                  key={`${r.predictedRank}-${r.teamName}`}
-                  className="xp-inset px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-bold text-[#a6a89e] tabular-nums w-6 shrink-0">
-                      #{r.predictedRank}
-                    </span>
-                    {r.logoUrl && (
-                      <img
-                        src={r.logoUrl}
-                        alt=""
-                        className="w-4 h-4 object-contain shrink-0"
-                      />
+                  <div className="divide-y divide-white/10">
+                    <div className="flex items-center justify-between py-1.5 first:pt-0">
+                      <span className="text-[#a6a89e]">Accuracy</span>
+                      <strong className="text-white font-extrabold">
+                        {receipt.ballotGrade.accuracyPct}%
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#a6a89e]">Avg Error</span>
+                      <strong className="text-[#f0ede0]">
+                        {receipt.ballotGrade.mae.toFixed(2)}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#a6a89e]">Exact</span>
+                      <strong className="text-[#7cd438]">
+                        {receipt.ballotGrade.exactHits}/{receipt.ballotGrade.matchedTeams}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#a6a89e]">Within ±1</span>
+                      <strong className="text-[#f0ede0]">
+                        {receipt.ballotGrade.withinOneHits}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#a6a89e]">Rank</span>
+                      <strong className="text-[#f0c020]">
+                        #{receipt.editionRank} of {receipt.totalGradedBallots}
+                      </strong>
+                    </div>
+                    {receipt.ballotGrade.bestCall && (
+                      <div className="flex items-center justify-between gap-2 py-1.5">
+                        <span className="text-[#a6a89e] shrink-0">Best Call</span>
+                        <div className="inline-flex items-center gap-1.5 min-w-0 justify-end">
+                          {receipt.ballotGrade.bestCall.logoUrl && (
+                            <img
+                              src={receipt.ballotGrade.bestCall.logoUrl}
+                              alt=""
+                              className="w-4 h-4 object-contain shrink-0"
+                            />
+                          )}
+                          <strong className="text-[#e8e6dc] truncate">
+                            {receipt.ballotGrade.bestCall.teamName} #
+                            {receipt.ballotGrade.bestCall.predictedRank}
+                          </strong>
+                          <span className="text-[#7cd438] font-bold shrink-0">
+                            (Final #{receipt.ballotGrade.bestCall.finalRank})
+                          </span>
+                        </div>
+                      </div>
                     )}
-                    <span className="font-semibold text-[#f0ede0] truncate">
-                      {r.teamName}
+                    {receipt.ballotGrade.beatConsensus && (
+                      <div className="flex items-center justify-between py-1.5">
+                        <span className="text-[#a6a89e]">Consensus</span>
+                        <span className="font-bold text-[#7cd438]">
+                          Beat the Hivemind
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <Link
+                  href={`/consensus?season=${encodeURIComponent(
+                    receipt.seasonSlug
+                  )}&division=${encodeURIComponent(
+                    receipt.divisionSlug
+                  )}&edition=${encodeURIComponent(
+                    receipt.editionSlug
+                  )}#receipts`}
+                  prefetch={false}
+                  className="xp-btn text-xs w-full justify-center"
+                >
+                  <ScrollText className="w-3.5 h-3.5" />
+                  <span>View All Receipts →</span>
+                </Link>
+              </div>
+
+              <div className="flex flex-col gap-1.5 w-full md:w-96 shrink-0">
+                {receipt.ballotGrade.rows.map((r) => (
+                  <div
+                    key={`${r.predictedRank}-${r.teamName}`}
+                    className="xp-inset px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-bold text-[#a6a89e] tabular-nums w-6 shrink-0">
+                        #{r.predictedRank}
+                      </span>
+                      {r.logoUrl && (
+                        <img
+                          src={r.logoUrl}
+                          alt=""
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="font-semibold text-[#f0ede0] truncate">
+                        {r.teamName}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 font-bold tabular-nums text-[11px] ${
+                        r.hitTier === "exact"
+                          ? "text-[#7cd438]"
+                          : r.hitTier === "close"
+                          ? "text-[#f0c020]"
+                          : "text-[#8e9286]"
+                      }`}
+                    >
+                      {r.finalRank !== null
+                        ? r.hitTier === "exact"
+                          ? `EXACT #${r.finalRank}`
+                          : `${
+                              r.finalRank < r.predictedRank ? "↑" : "↓"
+                            } #${r.finalRank}`
+                        : "—"}
                     </span>
                   </div>
-                  <span
-                    className={`shrink-0 font-bold tabular-nums text-[11px] ${
-                      r.hitTier === "exact"
-                        ? "text-[#7cd438]"
-                        : r.hitTier === "close"
-                        ? "text-[#f0c020]"
-                        : "text-[#8e9286]"
-                    }`}
-                  >
-                    {r.finalRank !== null
-                      ? r.hitTier === "exact"
-                        ? `EXACT #${r.finalRank}`
-                        : `${
-                            r.finalRank < r.predictedRank ? "↑" : "↓"
-                          } #${r.finalRank}`
-                      : "—"}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </RetroWindow>

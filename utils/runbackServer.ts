@@ -1,8 +1,10 @@
 import { unstable_cache } from "next/cache";
+import { createPublicClient } from "@/utils/supabase/server";
 import {
   loadPublicStatsContext,
   type StatsSeasonOption,
 } from "@/utils/riotStatsServer";
+import type { ChampionMasteryEntry } from "@/utils/riotApi";
 import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
 import {
   buildSeasonRunback,
@@ -43,13 +45,98 @@ const loadCachedSeasonRunback = unstable_cache(
       includeRiotStats: false,
       isExplicitSeason,
     });
+    const dbKeyToPlayerKey = new Map<string, string>();
+    for (const p of ctx.players) {
+      const pk = p.playerKey.toLowerCase();
+      if (pk) dbKeyToPlayerKey.set(pk, pk);
+      const rk = (p.riotId || "").replace(/\s+#/g, "#").trim().toLowerCase();
+      if (rk) dbKeyToPlayerKey.set(rk, pk);
+    }
+    const lookupKeys = [...dbKeyToPlayerKey.keys()];
+    const soloChampsByKey: Record<
+      string,
+      { name: string; teamPosition: string; games: number; wins: number }[]
+    > = {};
+    if (lookupKeys.length > 0) {
+      const pub = createPublicClient();
+      const BATCH_SIZE = 25;
+      const keyBatches: string[][] = [];
+      for (let i = 0; i < lookupKeys.length; i += BATCH_SIZE) {
+        keyBatches.push(lookupKeys.slice(i, i + BATCH_SIZE));
+      }
+      const [riotBatches, rpcBatches] = await Promise.all([
+        Promise.all(
+          keyBatches.map((batch) =>
+            pub
+              .from("riot_player_stats")
+              .select("player_key, mastery_top4")
+              .in("player_key", batch)
+              .then((res) => res.data ?? [], () => [])
+          )
+        ),
+        Promise.all(
+          keyBatches.map((batch) =>
+            pub
+              .rpc("get_solo_champ_counts", { p_player_keys: batch })
+              .then((res) => (Array.isArray(res.data) ? res.data : []), () => [])
+          )
+        ),
+      ]);
+      const lightweightRiot = riotBatches.flat();
+      const rpcCounts = rpcBatches.flat();
+      if (Array.isArray(lightweightRiot)) {
+        const masteryByKey = new Map<string, ChampionMasteryEntry[]>();
+        for (const row of lightweightRiot) {
+          if (row.player_key && Array.isArray(row.mastery_top4)) {
+            const mappedPk =
+              dbKeyToPlayerKey.get(String(row.player_key).toLowerCase()) ??
+              String(row.player_key).toLowerCase();
+            masteryByKey.set(
+              mappedPk,
+              row.mastery_top4 as ChampionMasteryEntry[]
+            );
+          }
+        }
+        for (const p of ctx.players) {
+          const m = masteryByKey.get(p.playerKey.toLowerCase());
+          if (m && m.length > 0) {
+            p.masteryTop4 = m;
+          }
+        }
+      }
+      if (Array.isArray(rpcCounts)) {
+        for (const row of rpcCounts as {
+          player_key: string;
+          champion_name: string;
+          team_position: string;
+          games: number;
+          wins: number;
+        }[]) {
+          const mappedPk =
+            dbKeyToPlayerKey.get(String(row.player_key).toLowerCase()) ??
+            String(row.player_key).toLowerCase();
+          if (!soloChampsByKey[mappedPk]) soloChampsByKey[mappedPk] = [];
+          soloChampsByKey[mappedPk].push({
+            name: String(row.champion_name),
+            teamPosition: String(row.team_position || ""),
+            games: Number(row.games) || 0,
+            wins: Number(row.wins) || 0,
+          });
+        }
+      }
+    }
     const [sheetSummary, allSeries] = await Promise.all([
       fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
         () => null
       ),
       fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
     ]);
-    const bundle = buildSeasonRunback(ctx, sheetSummary, allSeries);
+    const bundle = buildSeasonRunback(
+      ctx,
+      sheetSummary,
+      allSeries,
+      soloChampsByKey
+    );
 
     const isSeasonArchived = Boolean(ctx.isSeasonArchived);
     const runbackEnabled = Boolean(ctx.runbackEnabled);
@@ -71,7 +158,7 @@ const loadCachedSeasonRunback = unstable_cache(
       bundle,
     };
   },
-  ["season-runback-v22"],
+  ["season-runback-v34"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 

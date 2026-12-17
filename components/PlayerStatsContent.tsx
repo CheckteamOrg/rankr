@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Calendar, ExternalLink } from "lucide-react";
+import { ChampionMatchupHover } from "@/components/stats/ChampionMatchupHover";
 import { championStatsHref, matchStatsHref, playerRunbackHref, statsHref, teamStatsHref } from "@/utils/statsLinks";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
@@ -737,10 +738,12 @@ export async function PlayerStatsContent({
                   const prioRank = leaguePrioRanks.get(c.name);
                   const losses = c.games - c.wins;
                   return (
-                    <Link
+                    <ChampionMatchupHover
                       key={c.name}
+                      championName={c.name}
+                      role={soloPlayer.role}
                       href={champHref(c.name)}
-                      prefetch={false}
+                      iconUrl={getChampionIconUrl(c.name, ctx.ddVersion)}
                       className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border text-xs sm:text-[13px] hover:border-[#f0c020]/70 transition ${
                         prioRank !== undefined
                           ? getPriorityPickClass(prioRank)
@@ -760,7 +763,7 @@ export async function PlayerStatsContent({
                       <span className="tabular-nums font-bold text-[#7cd438] shrink-0">
                         {c.wins}-{losses}
                       </span>
-                    </Link>
+                    </ChampionMatchupHover>
                   );
                 })}
               </div>
@@ -786,10 +789,12 @@ export async function PlayerStatsContent({
                   const prioRank = soloPrioRanks.get(c.name);
                   const wr = (c.wins / c.games) * 100;
                   return (
-                    <Link
+                    <ChampionMatchupHover
                       key={c.name}
+                      championName={c.name}
+                      role={soloPlayer.role}
                       href={champHref(c.name)}
-                      prefetch={false}
+                      iconUrl={getChampionIconUrl(c.name, ctx.ddVersion)}
                       className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border text-xs sm:text-[13px] hover:border-[#f0c020]/70 transition ${
                         prioRank !== undefined
                           ? getPriorityPickClass(prioRank)
@@ -821,7 +826,7 @@ export async function PlayerStatsContent({
                           {wr.toFixed(0)}%
                         </span>
                       </span>
-                    </Link>
+                    </ChampionMatchupHover>
                   );
                 })}
               </div>

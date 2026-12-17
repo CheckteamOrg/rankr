@@ -15,10 +15,17 @@ const VALID_ROLES = new Set<LeagueRole>([
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const championId = searchParams.get("championId")?.trim() ?? "";
+  const rawChampion = searchParams.get("championId")?.trim() ?? "";
+  const normChampion = rawChampion.replace(/[^a-z0-9]/gi, "").toLowerCase();
   const role = (searchParams.get("role")?.trim() ?? "") as LeagueRole;
 
-  if (!championId || !/^[A-Za-z]{2,32}$/.test(championId) || !VALID_ROLES.has(role)) {
+  if (
+    !rawChampion ||
+    rawChampion.length > 48 ||
+    normChampion.length < 2 ||
+    normChampion.length > 32 ||
+    !VALID_ROLES.has(role)
+  ) {
     return NextResponse.json(
       { error: "Missing or invalid championId or role" },
       { status: 400 }
@@ -28,7 +35,9 @@ export async function GET(request: NextRequest) {
   try {
     const catalog = await getChampionCatalog();
     const matched = catalog.champions.find(
-      (c) => c.id.toLowerCase() === championId.toLowerCase()
+      (c) =>
+        c.id.toLowerCase() === normChampion ||
+        c.name.replace(/[^a-z0-9]/gi, "").toLowerCase() === normChampion
     );
     if (!matched) {
       return NextResponse.json(

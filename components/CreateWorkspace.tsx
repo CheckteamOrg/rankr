@@ -65,6 +65,7 @@ interface CreateWorkspaceProps {
   userId: string | null;
   initialAuthorName: string;
   initialAuthorAvatarUrl?: string | null;
+  initialAuthorBackupAvatarUrl?: string | null;
   discordDefaultName: string;
   seasons: Season[];
   divisions: Division[];
@@ -83,6 +84,7 @@ interface CreateWorkspaceProps {
     id: string;
     username: string;
     avatarUrl: string | null;
+    backupAvatarUrl?: string | null;
     discordId: string | null;
   } | null;
 }
@@ -91,6 +93,7 @@ export function CreateWorkspace({
   userId,
   initialAuthorName,
   initialAuthorAvatarUrl,
+  initialAuthorBackupAvatarUrl,
   discordDefaultName,
   seasons,
   divisions,
@@ -275,6 +278,7 @@ export function CreateWorkspace({
           userId={blockedUser ? null : userId}
           authorName={initialAuthorName || discordDefaultName}
           authorAvatarUrl={initialAuthorAvatarUrl}
+          authorBackupAvatarUrl={initialAuthorBackupAvatarUrl}
           discordDefaultName={discordDefaultName}
           onUnsavedChange={setActiveTabDirty}
         />

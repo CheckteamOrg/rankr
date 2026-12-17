@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Trophy } from "lucide-react";
+import { useDownscaledImage } from "@/hooks/useDownscaledImage";
 import { exportElementToPng } from "@/utils/exportImage";
 import { playCardFlipSfx } from "@/utils/runbackAudio";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
@@ -69,46 +70,51 @@ const CLOCKWISE_MOSAIC_SLOTS: {
   maskImage: string;
   imgBoxStyle: React.CSSProperties;
   imgObjPos: string;
+  imgTransform?: string;
   labelPosClass: string;
 }[] = [
   {
-    // 0: Top (12 o'clock, bottom layer — lowered anchor so head clears top pill)
+    // 0: Top (12 o'clock, bottom layer — balanced ±60° wedge at 50% 53%)
     maskImage:
-      "conic-gradient(from 0deg at 50% 50%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
-    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "55%" },
-    imgObjPos: "50% 10%",
+      "conic-gradient(from 0deg at 50% 53%, black 0deg 60deg, transparent 60deg 300deg, black 300deg 360deg)",
+    imgBoxStyle: { left: "0%", top: "0%", width: "100%", height: "58%" },
+    imgObjPos: "50% 14%",
     labelPosClass: "top-1.5 left-1/2 -translate-x-1/2",
   },
   {
-    // 1: Mid (2 o'clock — top aligned to 0% so head sits centered below pill)
+    // 1: Mid (2 o'clock)
     maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 41deg, black 57deg 112deg, transparent 112deg)",
-    imgBoxStyle: { left: "49%", top: "0%", width: "57%", height: "78%" },
+      "conic-gradient(from 0deg at 50% 53%, transparent 0deg 46deg, black 60deg 112deg, transparent 112deg)",
+    imgBoxStyle: { left: "46%", top: "0%", width: "58%", height: "78%" },
     imgObjPos: "50% 18%",
+    imgTransform: "scale(1.18) translate(6%, 8%)",
     labelPosClass: "top-1.5 right-1.5",
   },
   {
-    // 2: Support (4-5 o'clock — lowered slightly to center head in lower wedge)
+    // 2: Support (4-5 o'clock)
     maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 92deg, black 108deg 192deg, transparent 192deg)",
-    imgBoxStyle: { left: "45%", top: "50%", width: "60%", height: "54%" },
+      "conic-gradient(from 0deg at 50% 53%, transparent 0deg 96deg, black 110deg 190deg, transparent 190deg)",
+    imgBoxStyle: { left: "44%", top: "50%", width: "60%", height: "54%" },
     imgObjPos: "50% 15%",
+    imgTransform: "scale(1.18) translate(0%, 9%)",
     labelPosClass: "bottom-1.5 right-1.5",
   },
   {
-    // 3: ADC / Bot (7-8 o'clock — lowered slightly to center head in lower wedge)
+    // 3: ADC / Bot (7-8 o'clock)
     maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 172deg, black 188deg 272deg, transparent 272deg)",
-    imgBoxStyle: { left: "-5%", top: "50%", width: "60%", height: "54%" },
-    imgObjPos: "50% 18%",
+      "conic-gradient(from 0deg at 50% 53%, transparent 0deg 170deg, black 186deg 266deg, transparent 266deg)",
+    imgBoxStyle: { left: "-4%", top: "50%", width: "60%", height: "54%" },
+    imgObjPos: "50% 15%",
+    imgTransform: "scale(1.18) translate(0%, 9%)",
     labelPosClass: "bottom-1.5 left-1.5",
   },
   {
-    // 4: Jungle (10 o'clock, topmost layer — top aligned to 0% so head sits centered below pill)
+    // 4: Jungle (10 o'clock, topmost layer)
     maskImage:
-      "conic-gradient(from 0deg at 50% 50%, transparent 0deg 252deg, black 268deg 303deg, transparent 319deg)",
-    imgBoxStyle: { left: "-6%", top: "0%", width: "57%", height: "78%" },
+      "conic-gradient(from 0deg at 50% 53%, transparent 0deg 250deg, black 264deg 300deg, transparent 314deg)",
+    imgBoxStyle: { left: "-4%", top: "0%", width: "58%", height: "78%" },
     imgObjPos: "50% 18%",
+    imgTransform: "scale(1.18) translate(-6%, 8%)",
     labelPosClass: "top-1.5 left-1.5",
   },
 ];
@@ -168,6 +174,7 @@ export function TeamRunbackCard({
   const hoverWrapRef = useRef<HTMLDivElement>(null);
   const hasRevealedOnceRef = useRef(false);
   const glimmerTimersRef = useRef<number[]>([]);
+  const downscaledLogoUrl = useDownscaledImage(card.logoUrl, 84);
   const [exporting, setExporting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [glimmerActive, setGlimmerActive] = useState(false);
@@ -437,7 +444,7 @@ export function TeamRunbackCard({
                               }}
                             />
                             <img
-                              src={card.logoUrl}
+                              src={downscaledLogoUrl ?? card.logoUrl}
                               alt={card.teamName}
                               crossOrigin="anonymous"
                               loading="eager"
@@ -514,6 +521,7 @@ export function TeamRunbackCard({
                                     decoding="sync"
                                     style={{
                                       objectPosition: slotCfg.imgObjPos,
+                                      transform: slotCfg.imgTransform,
                                     }}
                                     className="w-full h-full object-cover brightness-105"
                                   />
@@ -583,7 +591,7 @@ export function TeamRunbackCard({
                         <div className="relative z-20 w-full h-full flex items-center justify-center pointer-events-none">
                           {card.logoUrl ? (
                             <img
-                              src={card.logoUrl}
+                              src={downscaledLogoUrl ?? card.logoUrl}
                               alt={card.teamName}
                               crossOrigin="anonymous"
                               loading="eager"

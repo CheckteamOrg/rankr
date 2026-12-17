@@ -25,6 +25,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { useDownscaledImage } from "@/hooks/useDownscaledImage";
 import { exportElementToPng } from "@/utils/exportImage";
 import { playCardFlipSfx } from "@/utils/runbackAudio";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
@@ -582,6 +583,7 @@ export function RankrRunbackCard({
   const hoverWrapRef = useRef<HTMLDivElement>(null);
   const hasRevealedOnceRef = useRef(false);
   const glimmerTimersRef = useRef<number[]>([]);
+  const downscaledTeamLogoUrl = useDownscaledImage(card.teamLogoUrl, 84);
   const [exporting, setExporting] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [glimmerActive, setGlimmerActive] = useState(false);
@@ -883,7 +885,7 @@ export function RankrRunbackCard({
                               }}
                             />
                             <img
-                              src={card.teamLogoUrl}
+                              src={downscaledTeamLogoUrl ?? card.teamLogoUrl}
                               alt={card.teamName}
                               crossOrigin="anonymous"
                               loading="eager"

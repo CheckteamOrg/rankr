@@ -218,7 +218,7 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
     teamB,
     leagueTeams: sheetSummary?.teams ?? [],
     leaguePlayers: sheetSummary?.players ?? [],
-    allSoloPlayers: [],
+    allSoloPlayers: ctx.players,
     allSeries,
     beforeSeriesKey: params.beforeSeries?.trim() || null,
     roundLabel,

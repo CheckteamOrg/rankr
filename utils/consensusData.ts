@@ -296,6 +296,7 @@ const fetchConsensusPageData = unstable_cache(
       rankingId: b.id,
       username: prof?.username ?? "Voter",
       avatarUrl: prof?.avatar_url ?? null,
+      backupAvatarUrl: prof?.backup_avatar_url ?? null,
     };
   });
 

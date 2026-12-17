@@ -18,6 +18,7 @@ export interface ServerAuthContext {
   profile: {
     username: string;
     avatar_url: string | null;
+    backup_avatar_url?: string | null;
     is_admin: boolean;
     is_banned?: boolean;
     discord_id?: string | null;
@@ -115,7 +116,7 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("username, avatar_url, is_admin, is_banned, discord_id")
+    .select("username, avatar_url, backup_avatar_url, is_admin, is_banned, discord_id")
     .eq("id", user.id)
     .maybeSingle();
 

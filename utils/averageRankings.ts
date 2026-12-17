@@ -12,8 +12,8 @@ export interface ConsensusEntryInput {
 export interface ConsensusRankingInput {
   id: string;
   profiles:
-    | { username: string; avatar_url: string | null }
-    | { username: string; avatar_url: string | null }[]
+    | { username: string; avatar_url: string | null; backup_avatar_url?: string | null }
+    | { username: string; avatar_url: string | null; backup_avatar_url?: string | null }[]
     | null;
   ranking_entries: ConsensusEntryInput[] | null;
 }
@@ -22,6 +22,7 @@ export interface VoterRankPoint {
   rankingId: string;
   username: string;
   avatarUrl: string | null;
+  backupAvatarUrl?: string | null;
   rank: number;
 }
 
@@ -61,6 +62,7 @@ export function computeAverageTeamRankings(
       : ranking.profiles;
     const username = profile?.username ?? "Voter";
     const avatarUrl = profile?.avatar_url ?? null;
+    const backupAvatarUrl = profile?.backup_avatar_url ?? null;
     const entries = Array.isArray(ranking.ranking_entries)
       ? ranking.ranking_entries
       : [];
@@ -98,6 +100,7 @@ export function computeAverageTeamRankings(
         rankingId: ranking.id,
         username,
         avatarUrl,
+        backupAvatarUrl,
         rank: entry.rank,
       });
     }

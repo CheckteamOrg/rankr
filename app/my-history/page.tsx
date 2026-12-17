@@ -74,6 +74,7 @@ export default async function MyRankingsPage() {
           id: user.id,
           username: profile?.username ?? "Discord User",
           avatarUrl: profile?.avatar_url ?? null,
+          backupAvatarUrl: profile?.backup_avatar_url ?? null,
           discordId: profile?.discord_id ?? null,
         }}
       />

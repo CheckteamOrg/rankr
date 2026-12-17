@@ -576,6 +576,8 @@ export function RankrRunbackGallery({
               mode="player"
               player={selectedPlayer}
               team={selectedTeam}
+              divisionThemes={data.divisionThemes}
+              ddVersion={data.ddVersion}
               exiting={exitingFlashback}
               muted={muted}
               onToggleMute={handleToggleMute}
@@ -587,6 +589,8 @@ export function RankrRunbackGallery({
               mode="team"
               team={selectedTeam}
               rosterPlayers={selectedTeamAllPlayers}
+              divisionThemes={data.divisionThemes}
+              ddVersion={data.ddVersion}
               exiting={exitingFlashback}
               muted={muted}
               onToggleMute={handleToggleMute}

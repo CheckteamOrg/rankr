@@ -16,6 +16,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { UserAvatar } from "@/components/UserAvatar";
 import { exportElementToPng } from "@/utils/exportImage";
 import {
   fitTierLabelPx,
@@ -57,6 +58,11 @@ import type {
   ChampionCatalogItem,
   ChampionCatalogResponse,
 } from "@/utils/championData";
+import {
+  ChampionMatchupPopover,
+  fetchChampionMatchupsCached,
+  getCachedChampionMatchups,
+} from "@/components/stats/ChampionMatchupHover";
 import type { ChampionMatchupsResponse } from "@/utils/lolalyticsMatchups";
 import {
   clearStoredPassphrase,
@@ -86,6 +92,7 @@ interface ChampionPoolEditorProps {
   userId: string | null;
   authorName?: string;
   authorAvatarUrl?: string | null;
+  authorBackupAvatarUrl?: string | null;
   discordDefaultName?: string;
   onUnsavedChange?: (dirty: boolean) => void;
 }
@@ -710,6 +717,7 @@ export function ChampionPoolEditor({
   userId,
   authorName,
   authorAvatarUrl,
+  authorBackupAvatarUrl,
   discordDefaultName = "",
   onUnsavedChange,
 }: ChampionPoolEditorProps) {
@@ -800,9 +808,7 @@ export function ChampionPoolEditor({
     champion: ChampionPoolTierItem;
     rect: { top: number; bottom: number; left: number; width: number };
   } | null>(null);
-  const [matchupCache, setMatchupCache] = useState<
-    Record<string, ChampionMatchupsResponse>
-  >({});
+  const [matchupData, setMatchupData] = useState<ChampionMatchupsResponse | null>(null);
   const [matchupLoadingKey, setMatchupLoadingKey] = useState<string | null>(null);
   const [matchupErrorKey, setMatchupErrorKey] = useState<string | null>(null);
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1334,20 +1340,24 @@ export function ChampionPoolEditor({
         },
       });
 
-      if (matchupCache[cacheKey]) return;
+      const cached = getCachedChampionMatchups(champion.championId, activeRole);
+      if (cached) {
+        setMatchupData(cached);
+        setMatchupLoadingKey(null);
+        setMatchupErrorKey(null);
+        return;
+      }
+      setMatchupData(null);
 
       hoverTimerRef.current = setTimeout(async () => {
         setMatchupLoadingKey(cacheKey);
         setMatchupErrorKey(null);
         try {
-          const res = await fetch(
-            `/api/champions/matchups?championId=${encodeURIComponent(
-              champion.championId
-            )}&role=${encodeURIComponent(activeRole)}`
+          const data = await fetchChampionMatchupsCached(
+            champion.championId,
+            activeRole
           );
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = (await res.json()) as ChampionMatchupsResponse;
-          setMatchupCache((prev) => ({ ...prev, [cacheKey]: data }));
+          setMatchupData(data);
         } catch {
           setMatchupErrorKey(cacheKey);
         } finally {
@@ -1355,7 +1365,7 @@ export function ChampionPoolEditor({
         }
       }, 150);
     },
-    [activeRole, matchupCache]
+    [activeRole]
   );
 
   const handleChampHoverEnd = useCallback(() => {
@@ -2366,147 +2376,28 @@ export function ChampionPoolEditor({
               document.body
             )}
 
-          {mounted &&
-            hoveredChamp &&
-            !activeDragChamp &&
-            createPortal(
-              (() => {
-                const cacheKey = `${hoveredChamp.champion.championId}:${activeRole}`;
-                const data = matchupCache[cacheKey];
-                const isLoading = matchupLoadingKey === cacheKey;
-                const isError = matchupErrorKey === cacheKey;
-
-                const popoverWidth = 236;
-                const left = Math.min(
-                  Math.max(12, hoveredChamp.rect.left + hoveredChamp.rect.width / 2 - popoverWidth / 2),
-                  typeof window !== "undefined" ? window.innerWidth - popoverWidth - 12 : 900
-                );
-                const showBelow = hoveredChamp.rect.top < 310;
-                const top = showBelow
-                  ? hoveredChamp.rect.bottom + 8
-                  : hoveredChamp.rect.top - 8;
-
-                return (
-                  <div
-                    style={{
-                      position: "fixed",
-                      left,
-                      top,
-                      width: popoverWidth,
-                      transform: showBelow ? "none" : "translateY(-100%)",
-                    }}
-                    className="pointer-events-none z-50 rounded-lg border border-[#f0c020]/50 bg-[#0d1016]/95 backdrop-blur-md shadow-2xl p-3 text-xs text-[#f0ede0] space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
-                      <div className="flex items-center gap-2">
-                        <img
-                          src={iconMap.get(hoveredChamp.champion.championId) ?? ""}
-                          alt={hoveredChamp.champion.name}
-                          className="w-6 h-6 rounded border border-white/20"
-                        />
-                        <span className="font-black text-[#f0c020]">
-                          {hoveredChamp.champion.name}
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-bold text-[#8e93a0]">
-                        {activeRoleMeta.label} (Plat+)
-                      </span>
-                    </div>
-
-                    {isLoading && !data ? (
-                      <div className="py-3 text-center text-[11px] text-[#a6a89e]">
-                        Loading Lolalytics matchups...
-                      </div>
-                    ) : isError && !data ? (
-                      <div className="py-2 text-center text-[11px] text-[#ff857a]">
-                        Could not load Lolalytics matchup data.
-                      </div>
-                    ) : data ? (
-                      <div className="space-y-2.5">
-                        <div>
-                          <p className="text-[10px] font-black uppercase tracking-wider text-[#7cd438] mb-1">
-                            Counters (&gt;51% WR)
-                          </p>
-                          {data.counters.length === 0 ? (
-                            <p className="text-[11px] text-[#7c808b] italic">
-                              No &gt;51% matchups found
-                            </p>
-                          ) : (
-                            <div className="space-y-1">
-                              {data.counters.map((m) => (
-                                <div
-                                  key={m.championId}
-                                  className="flex items-center justify-between text-[11px]"
-                                >
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <img
-                                      src={m.iconUrl}
-                                      alt={m.name}
-                                      className="w-4 h-4 rounded shrink-0"
-                                    />
-                                    <span className="truncate font-semibold">
-                                      {m.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    <span className="font-black text-[#7cd438]">
-                                      {m.winRate.toFixed(1)}%
-                                    </span>
-                                    <span className="text-[10px] text-[#7c808b] w-10 text-right">
-                                      {m.games.toLocaleString()}g
-                                    </span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="pt-1.5 border-t border-white/10">
-                          <p className="text-[10px] font-black uppercase tracking-wider text-[#ff857a] mb-1">
-                            Countered By (&lt;49% WR)
-                          </p>
-                          {data.counteredBy.length === 0 ? (
-                            <p className="text-[11px] text-[#7c808b] italic">
-                              No &lt;49% matchups found
-                            </p>
-                          ) : (
-                            <div className="space-y-1">
-                              {data.counteredBy.map((m) => (
-                                <div
-                                  key={m.championId}
-                                  className="flex items-center justify-between text-[11px]"
-                                >
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <img
-                                      src={m.iconUrl}
-                                      alt={m.name}
-                                      className="w-4 h-4 rounded shrink-0"
-                                    />
-                                    <span className="truncate font-semibold">
-                                      {m.name}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    <span className="font-black text-[#ff857a]">
-                                      {m.winRate.toFixed(1)}%
-                                    </span>
-                                    <span className="text-[10px] text-[#7c808b] w-10 text-right">
-                                      {m.games.toLocaleString()}g
-                                    </span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })(),
-              document.body
-            )}
+          {mounted && hoveredChamp && !activeDragChamp && (
+            <ChampionMatchupPopover
+              championName={hoveredChamp.champion.name}
+              iconUrl={iconMap.get(hoveredChamp.champion.championId) ?? ""}
+              role={activeRole}
+              rect={hoveredChamp.rect}
+              data={
+                getCachedChampionMatchups(
+                  hoveredChamp.champion.championId,
+                  activeRole
+                ) ?? matchupData
+              }
+              isLoading={
+                matchupLoadingKey ===
+                `${hoveredChamp.champion.championId}:${activeRole}`
+              }
+              isError={
+                matchupErrorKey ===
+                `${hoveredChamp.champion.championId}:${activeRole}`
+              }
+            />
+          )}
         </DndContext>
 
         {/* Off-screen Single-Role PNG Export Card */}
@@ -2539,12 +2430,18 @@ export function ChampionPoolEditor({
               </div>
               {showAuthorInExport && displayAuthorName && (
                 <div className="flex items-center gap-3 bg-black/45 px-4 py-2 rounded-lg border border-white/20 shrink-0">
-                  {authorAvatarUrl && (
-                    <img
+                  {(authorAvatarUrl || authorBackupAvatarUrl) && (
+                    <UserAvatar
                       src={authorAvatarUrl}
+                      backupSrc={authorBackupAvatarUrl}
                       alt={displayAuthorName}
+                      sizeClass="w-10 h-10"
+                      roundedClass="rounded-md"
+                      borderClass="border border-white/50"
+                      iconClass="w-5 h-5"
+                      width={40}
+                      height={40}
                       crossOrigin="anonymous"
-                      className="w-10 h-10 rounded-md object-cover border border-white/50"
                     />
                   )}
                   <div className="text-lg font-extrabold text-white tracking-wide">

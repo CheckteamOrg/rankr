@@ -4,12 +4,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Scale,
   Search,
-  Sparkles,
   Swords,
   Trophy,
   X,
 } from "lucide-react";
+import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import {
   formatChampionDisplayName,
   normalizeChampionKey,
@@ -64,9 +65,10 @@ interface SearchHit {
   href: string;
   label: string;
   sublabel: string;
-  iconType: "role" | "team" | "champ" | "match" | "runback";
+  iconType: "role" | "team" | "champ" | "match" | "breakdown" | "runback";
   iconSrc?: string | null;
   subIconSrc?: string | null;
+  isRunback?: boolean;
 }
 
 export function StatsQuickSearch({
@@ -175,6 +177,7 @@ export function StatsQuickSearch({
               iconType: "role",
               iconSrc: rm.icon,
               subIconSrc: p.teamLogoUrl,
+              isRunback: true,
             },
           });
         }
@@ -191,6 +194,7 @@ export function StatsQuickSearch({
               sublabel: t.divisionName,
               iconType: "team",
               iconSrc: t.logoUrl,
+              isRunback: true,
             },
           });
         }
@@ -198,7 +202,7 @@ export function StatsQuickSearch({
       rbScored.sort((a, b) => b.score - a.score);
       if (rbScored.length > 0) {
         out.push({
-          title: "Runback",
+          title: "Runbacks",
           hits: rbScored.slice(0, 4).map((x) => x.hit),
           topScore: rbScored[0].score,
           order: 0,
@@ -322,7 +326,7 @@ export function StatsQuickSearch({
       .slice(0, 4);
     if (matchupScored.length > 0) {
       out.push({
-        title: "Matchups",
+        title: "Matchup Breakdowns",
         topScore: matchupScored[0].score,
         order: 5,
         hits: matchupScored.map(({ m }) => ({
@@ -334,7 +338,7 @@ export function StatsQuickSearch({
           }),
           label: `${m.teamAName} vs. ${m.teamBName}`,
           sublabel: `Matchup Breakdown • ${m.roundLabel}`,
-          iconType: "match",
+          iconType: "breakdown",
         })),
       });
     }
@@ -412,9 +416,6 @@ export function StatsQuickSearch({
             groups.map((grp) => (
               <div key={grp.title}>
                 <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#8e9286] flex items-center gap-1.5">
-                  {grp.title === "Runback" && (
-                    <Sparkles className="w-3 h-3 text-[#f0c020]" />
-                  )}
                   <span>{grp.title}</span>
                 </div>
                 <div className="space-y-0.5">
@@ -426,6 +427,9 @@ export function StatsQuickSearch({
                       onClick={() => setOpen(false)}
                       className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-white/5 transition"
                     >
+                      {hit.isRunback && (
+                        <RankrLogoIcon className="w-4 h-3.5 text-[#f0c020] shrink-0" />
+                      )}
                       {hit.iconType === "role" && hit.iconSrc ? (
                         <img
                           src={hit.iconSrc}
@@ -448,6 +452,8 @@ export function StatsQuickSearch({
                         />
                       ) : hit.iconType === "match" ? (
                         <Swords className="w-4 h-4 text-[#c89b3c] shrink-0" />
+                      ) : hit.iconType === "breakdown" ? (
+                        <Scale className="w-4 h-4 text-[#f0c020] shrink-0" />
                       ) : (
                         <Trophy className="w-4 h-4 text-[#a6a89e] shrink-0" />
                       )}

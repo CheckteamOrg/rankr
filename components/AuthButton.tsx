@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Lock, LogOut, MessageSquare, X } from "lucide-react";
+import { UserAvatar } from "@/components/UserAvatar";
 
 interface AuthButtonProps {
   user: {
     id: string;
     username: string;
     avatarUrl: string | null;
+    backupAvatarUrl?: string | null;
   } | null;
   requireAllowlist?: boolean;
 }
@@ -115,19 +117,17 @@ export function AuthButton({ user, requireAllowlist = false }: AuthButtonProps) 
   return (
     <div className="flex items-center gap-2 shrink-0">
       <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/25 border border-white/25 text-white text-xs font-bold">
-        {user.avatarUrl ? (
-          <img
-            src={user.avatarUrl}
-            alt={user.username}
-            width={20}
-            height={20}
-            className="w-5 h-5 rounded-sm border border-white/60 object-cover"
-          />
-        ) : (
-          <span className="w-5 h-5 rounded-sm bg-[#5865f2] inline-flex items-center justify-center text-[10px]">
-            {user.username.slice(0, 1).toUpperCase()}
-          </span>
-        )}
+        <UserAvatar
+          src={user.avatarUrl}
+          backupSrc={user.backupAvatarUrl}
+          alt={user.username}
+          sizeClass="w-5 h-5"
+          roundedClass="rounded-sm"
+          borderClass="border border-white/60"
+          iconClass="w-3 h-3"
+          width={20}
+          height={20}
+        />
         <span className="max-w-[76px] lg:max-w-[96px] truncate hidden sm:inline">
           {user.username}
         </span>

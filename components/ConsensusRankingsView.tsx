@@ -27,6 +27,7 @@ import type { DivisionTheme } from "@/types/database";
 import { setPreferredDivisionCookie } from "@/utils/visitorPreferences";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { ReceiptsPanel } from "@/components/ReceiptsPanel";
+import { UserAvatar } from "@/components/UserAvatar";
 import type { EditionReceiptsResult } from "@/utils/receiptsEngine";
 
 interface SeasonOption {
@@ -64,6 +65,7 @@ interface Contributor {
   rankingId: string;
   username: string;
   avatarUrl: string | null;
+  backupAvatarUrl?: string | null;
 }
 
 interface ConsensusRankingsViewProps {
@@ -610,19 +612,17 @@ export function ConsensusRankingsView({
                   title={`Open ${c.username}'s ranking`}
                   className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#c89b3c]/60 text-[11px] font-bold text-[#e8e6dc] transition"
                 >
-                  {c.avatarUrl ? (
-                    <img
-                      src={c.avatarUrl}
-                      alt={c.username}
-                      width={16}
-                      height={16}
-                      className="w-4 h-4 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="w-4 h-4 rounded-full bg-[#5865f2] text-[9px] inline-flex items-center justify-center text-white">
-                      {c.username.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
+                  <UserAvatar
+                    src={c.avatarUrl}
+                    backupSrc={c.backupAvatarUrl}
+                    alt={c.username}
+                    sizeClass="w-4 h-4"
+                    roundedClass="rounded-full"
+                    borderClass="border border-white/20"
+                    iconClass="w-2.5 h-2.5"
+                    width={16}
+                    height={16}
+                  />
                   <span>{c.username}</span>
                 </Link>
               ))}

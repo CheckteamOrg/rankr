@@ -103,6 +103,7 @@ export function ReceiptsPanel({
       rankingId: string;
       username: string;
       avatarUrl: string | null;
+      backupAvatarUrl?: string | null;
       valueLabel: string;
       detailLabel: string;
       teamLogoUrl?: string | null;
@@ -140,6 +141,7 @@ export function ReceiptsPanel({
           >
             <UserAvatar
               src={primary.avatarUrl}
+              backupSrc={primary.backupAvatarUrl}
               alt={primary.username}
               sizeClass="w-6 h-6"
               roundedClass="rounded-full"
@@ -292,6 +294,7 @@ export function ReceiptsPanel({
                         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                           <UserAvatar
                             src={b.avatarUrl}
+                            backupSrc={b.backupAvatarUrl}
                             alt={b.username}
                             sizeClass="w-6 h-6 sm:w-7 sm:h-7"
                             roundedClass="rounded-full"
@@ -468,6 +471,7 @@ export function ReceiptsPanel({
                         <div className="mt-1.5 flex items-center gap-2 min-w-0">
                           <UserAvatar
                             src={closestBallot.holders[0].avatarUrl}
+                            backupSrc={closestBallot.holders[0].backupAvatarUrl}
                             alt={closestBallot.holders[0].username}
                             sizeClass="w-5 h-5"
                             roundedClass="rounded-full"
@@ -498,6 +502,7 @@ export function ReceiptsPanel({
                         <div className="mt-1.5 flex items-center gap-2 min-w-0">
                           <UserAvatar
                             src={sharpestOracle.holders[0].avatarUrl}
+                            backupSrc={sharpestOracle.holders[0].backupAvatarUrl}
                             alt={sharpestOracle.holders[0].username}
                             sizeClass="w-5 h-5"
                             roundedClass="rounded-full"
@@ -528,6 +533,7 @@ export function ReceiptsPanel({
                         <div className="mt-1.5 flex items-center gap-2 min-w-0">
                           <UserAvatar
                             src={biggestBeliever.holders[0].avatarUrl}
+                            backupSrc={biggestBeliever.holders[0].backupAvatarUrl}
                             alt={biggestBeliever.holders[0].username}
                             sizeClass="w-5 h-5"
                             roundedClass="rounded-full"
@@ -581,6 +587,7 @@ export function ReceiptsPanel({
                           <div className="flex items-center gap-2 min-w-0">
                             <UserAvatar
                               src={b.avatarUrl}
+                              backupSrc={b.backupAvatarUrl}
                               alt={b.username}
                               sizeClass="w-5 h-5"
                               roundedClass="rounded-full"

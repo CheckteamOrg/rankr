@@ -26,6 +26,7 @@ import {
   deriveLeaguePrefix,
   formatChampionDisplayName,
 } from "@/utils/formatters";
+import { ChampionMatchupHover } from "@/components/stats/ChampionMatchupHover";
 import {
   championStatsHref,
   matchStatsHref,
@@ -523,14 +524,12 @@ export function TeamScoutingView({
                           const isPriority = prioRank !== undefined;
                           const losses = c.games - c.wins;
                           return (
-                            <Link
+                            <ChampionMatchupHover
                               key={c.name}
-                              prefetch={false} href={champHref(c.name)}
-                              style={
-                                isPriority && isFlex
-                                  ? DUAL_PRIORITY_FLEX_STYLE
-                                  : undefined
-                              }
+                              championName={c.name}
+                              role={soloPlayer.role}
+                              href={champHref(c.name)}
+                              iconUrl={getChampionIconUrl(c.name, ddVersion)}
                               className={`group flex items-center justify-between gap-2 px-2 py-1.5 rounded border text-xs sm:text-[13px] hover:border-[#f0c020]/70 transition ${
                                 isPriority && isFlex
                                   ? ""
@@ -541,6 +540,14 @@ export function TeamScoutingView({
                                   : "border-white/10 bg-black/30"
                               }`}
                             >
+                              <div
+                                style={
+                                  isPriority && isFlex
+                                    ? DUAL_PRIORITY_FLEX_STYLE
+                                    : undefined
+                                }
+                                className="flex items-center justify-between gap-2 w-full min-w-0"
+                              >
                               <div className="flex items-center gap-2 min-w-0">
                                 <img
                                   src={getChampionIconUrl(c.name, ddVersion)}
@@ -562,7 +569,8 @@ export function TeamScoutingView({
                               >
                                 {c.wins}-{losses}
                               </span>
-                            </Link>
+                              </div>
+                            </ChampionMatchupHover>
                           );
                         })}
                       </div>
@@ -589,14 +597,12 @@ export function TeamScoutingView({
                           const prioRank = soloPrioRanks.get(c.name);
                           const isPriority = prioRank !== undefined;
                           return (
-                            <Link
+                            <ChampionMatchupHover
                               key={c.name}
-                              prefetch={false} href={champHref(c.name)}
-                              style={
-                                isPriority && isFlex
-                                  ? DUAL_PRIORITY_FLEX_STYLE
-                                  : undefined
-                              }
+                              championName={c.name}
+                              role={soloPlayer.role}
+                              href={champHref(c.name)}
+                              iconUrl={getChampionIconUrl(c.name, ddVersion)}
                               className={`group flex items-center justify-between gap-2 px-2 py-1.5 rounded border text-xs sm:text-[13px] hover:border-[#f0c020]/70 transition ${
                                 isPriority && isFlex
                                   ? ""
@@ -607,6 +613,14 @@ export function TeamScoutingView({
                                   : "border-white/10 bg-black/25"
                               }`}
                             >
+                              <div
+                                style={
+                                  isPriority && isFlex
+                                    ? DUAL_PRIORITY_FLEX_STYLE
+                                    : undefined
+                                }
+                                className="flex items-center justify-between gap-2 w-full min-w-0"
+                              >
                               <div className="flex items-center gap-2 min-w-0">
                                 <img
                                   src={getChampionIconUrl(c.name, ddVersion)}
@@ -634,7 +648,8 @@ export function TeamScoutingView({
                                   {c.winRate.toFixed(0)}%
                                 </strong>
                               </span>
-                            </Link>
+                              </div>
+                            </ChampionMatchupHover>
                           );
                         })}
                       </div>

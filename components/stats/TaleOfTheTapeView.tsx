@@ -30,6 +30,7 @@ import {
   groupContestedByPairing,
   renderStatIcons,
 } from "@/utils/matchupUi";
+import { ChampionMatchupHover } from "@/components/stats/ChampionMatchupHover";
 import {
   championStatsHref,
   matchStatsHref,
@@ -203,11 +204,13 @@ function LanePlayerCell({
   align,
   ddVersion,
   seasonSlug,
+  divisionSlug,
 }: {
   player: MatchupLanePlayer | null;
   align: "left" | "right";
   ddVersion: string;
   seasonSlug: string | null;
+  divisionSlug: string | null;
 }) {
   if (!player) {
     return (
@@ -254,10 +257,12 @@ function LanePlayerCell({
         }`}
       >
         {player.topChampions.map((c) => (
-          <Link
+          <ChampionMatchupHover
             key={c.name}
-            href={championStatsHref(c.name, "/stats", seasonSlug)}
-            prefetch={false}
+            championName={c.name}
+            role={player.role}
+            href={championStatsHref(c.name, "/stats", seasonSlug, divisionSlug)}
+            iconUrl={getChampionIconUrl(c.name, ddVersion)}
             title={`${c.name} (${c.wins}W–${c.games - c.wins}L ${
               c.source === "league" ? "League" : "SoloQ"
             })`}
@@ -270,7 +275,7 @@ function LanePlayerCell({
               height={56}
               className="w-full h-full object-cover"
             />
-          </Link>
+          </ChampionMatchupHover>
         ))}
       </div>
     </div>
@@ -364,6 +369,8 @@ export function TaleOfTheTapeView({
     handleSelectTeams(selectedTeamBId, selectedTeamAId);
   }
 
+  const selectedDivisionSlug =
+    divisionOptions.find((d) => d.id === selectedDivisionId)?.slug ?? null;
   const tA = breakdown?.teamA;
   const tB = breakdown?.teamB;
   const sideMode = breakdown?.sideMode ?? "bo1";
@@ -519,7 +526,10 @@ export function TaleOfTheTapeView({
           <div className="flex items-center gap-2 font-bold">
             <History className="w-4 h-4 shrink-0" />
             <span>
-              {breakdown.snapshotLabel} — league stats frozen prior to this match.
+              {breakdown.snapshotLabel} — league stats frozen prior to this match.{" "}
+              <span className="font-normal text-[#f0c020]/75">
+                (SoloQ rank &amp; pools reflect current live data.)
+              </span>
             </span>
           </div>
           <Link
@@ -943,6 +953,7 @@ export function TaleOfTheTapeView({
                         align="left"
                         ddVersion={ddVersion}
                         seasonSlug={seasonSlug}
+                        divisionSlug={selectedDivisionSlug}
                       />
 
                       {/* Center Rank/Rating + 4 Role-Specific Stat Comparisons */}
@@ -1097,6 +1108,7 @@ export function TaleOfTheTapeView({
                         align="right"
                         ddVersion={ddVersion}
                         seasonSlug={seasonSlug}
+                        divisionSlug={selectedDivisionSlug}
                       />
                     </div>
                   );
@@ -1119,7 +1131,7 @@ export function TaleOfTheTapeView({
                     {breakdown.draftIntel.teamABannedAgainst.map((b) => (
                       <Link
                         key={b.name}
-                        href={championStatsHref(b.name, "/stats", seasonSlug)}
+                        href={championStatsHref(b.name, "/stats", seasonSlug, selectedDivisionSlug)}
                         prefetch={false}
                         title={`${b.name}: ${b.total} bans (${b.vsBlue} on Blue Side, ${b.vsRed} on Red Side)`}
                         className="group flex items-center justify-between gap-2 bg-black/35 border border-white/10 hover:border-[#f0c020]/70 transition rounded px-2.5 py-2 text-xs"
@@ -1254,18 +1266,14 @@ export function TaleOfTheTapeView({
                               )}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {group.champions.map((champ) => (
-                                <Link
-                                  key={champ}
-                                  href={championStatsHref(
-                                    champ,
-                                    "/stats",
-                                    seasonSlug
-                                  )}
-                                  prefetch={false}
-                                  title={champ}
-                                  className="w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0"
-                                >
+                              {group.champions.map((champ) => {
+                                const href = championStatsHref(
+                                  champ,
+                                  "/stats",
+                                  seasonSlug,
+                                  selectedDivisionSlug
+                                );
+                                const icon = (
                                   <img
                                     src={getChampionIconUrl(champ, ddVersion)}
                                     alt={champ}
@@ -1273,8 +1281,33 @@ export function TaleOfTheTapeView({
                                     height={32}
                                     className="w-full h-full object-cover"
                                   />
-                                </Link>
-                              ))}
+                                );
+                                const cls =
+                                  "w-8 h-8 rounded border border-[#f0c020]/45 bg-black/60 overflow-hidden hover:border-[#f0c020] transition block shrink-0";
+                                return group.sharedRole ? (
+                                  <ChampionMatchupHover
+                                    key={champ}
+                                    championName={champ}
+                                    role={group.sharedRole}
+                                    href={href}
+                                    iconUrl={getChampionIconUrl(champ, ddVersion)}
+                                    title={champ}
+                                    className={cls}
+                                  >
+                                    {icon}
+                                  </ChampionMatchupHover>
+                                ) : (
+                                  <Link
+                                    key={champ}
+                                    href={href}
+                                    prefetch={false}
+                                    title={champ}
+                                    className={cls}
+                                  >
+                                    {icon}
+                                  </Link>
+                                );
+                              })}
                             </div>
                           </div>
                         </div>
@@ -1297,7 +1330,7 @@ export function TaleOfTheTapeView({
                     {breakdown.draftIntel.teamBBannedAgainst.map((b) => (
                       <Link
                         key={b.name}
-                        href={championStatsHref(b.name, "/stats", seasonSlug)}
+                        href={championStatsHref(b.name, "/stats", seasonSlug, selectedDivisionSlug)}
                         prefetch={false}
                         title={`${b.name}: ${b.total} bans (${b.vsRed} on Red Side, ${b.vsBlue} on Blue Side)`}
                         className="group flex items-center justify-between gap-2 bg-black/35 border border-white/10 hover:border-[#f0c020]/70 transition rounded px-2.5 py-2 text-xs"

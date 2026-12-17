@@ -9,6 +9,7 @@ interface AllowlistBlockedWindowProps {
     id: string;
     username: string;
     avatarUrl: string | null;
+    backupAvatarUrl?: string | null;
     discordId: string | null;
   };
 }

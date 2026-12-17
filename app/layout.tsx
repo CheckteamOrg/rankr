@@ -156,6 +156,7 @@ export default async function RootLayout({
                     profile?.avatar_url ??
                     (authUser.user_metadata?.avatar_url as string | undefined) ??
                     null,
+                  backupAvatarUrl: profile?.backup_avatar_url ?? null,
                 }
               : null
           }

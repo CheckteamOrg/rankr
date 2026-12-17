@@ -206,7 +206,9 @@ export async function renderBallotOpenGraphImage(id: string) {
     botIconSrc,
     supIconSrc,
   ] = await Promise.all([
-    resolveOgImageSrc(profile?.avatar_url),
+    (async () =>
+      (await resolveOgImageSrc(profile?.avatar_url)) ??
+      (await resolveOgImageSrc(profile?.backup_avatar_url)))(),
     resolveOgImageSrc(leagueObj?.logo_url),
     resolveOgImageSrc(divLogoRaw),
     resolveOgImageSrc(ROLE_PNG_ICONS.top),

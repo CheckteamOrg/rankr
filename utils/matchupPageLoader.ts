@@ -5,6 +5,7 @@ import { createPublicClient } from "@/utils/supabase/server";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import {
   buildMatchupBreakdown,
+  roundOrderRank,
   type MatchupBreakdown,
   type MatchupSideMode,
 } from "@/utils/matchupAnalysis";
@@ -38,6 +39,31 @@ interface ScheduledMatchRow {
   team_a_id: string | null;
   team_b_id: string | null;
   game1_blue_team_id: string | null;
+}
+
+const PAST_MATCH_GRACE_MS = 6 * 60 * 60 * 1000;
+
+function isPastScheduledMatch(matchRow: ScheduledMatchRow): boolean {
+  if (matchRow.status === "completed") return true;
+  if (matchRow.scheduled_at) {
+    const ts = Date.parse(String(matchRow.scheduled_at));
+    if (!Number.isNaN(ts) && ts + PAST_MATCH_GRACE_MS < Date.now()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveScheduledRoundLabel(matchRow: ScheduledMatchRow): string | null {
+  const explicit = matchRow.round_label?.trim();
+  if (explicit) return explicit;
+  const stage = matchRow.stage?.trim().toLowerCase() || "";
+  const num = typeof matchRow.round_number === "number" ? matchRow.round_number : null;
+  if (stage === "playoffs") {
+    return num !== null ? `Playoffs Round ${num}` : "Playoffs";
+  }
+  if (num !== null) return `Round ${num}`;
+  return null;
 }
 
 async function fetchScheduledMatchContext(matchId: string): Promise<{
@@ -201,7 +227,7 @@ export async function buildMatchupPageMetadata(
       ].filter(Boolean);
       const roundTag = roundParts.length > 0 ? roundParts.join(" • ") : null;
 
-      if (cleanBeforeSeries) {
+      if (cleanBeforeSeries || (matchRow && isPastScheduledMatch(matchRow))) {
         ogTitle = `${teamA.teamName} vs ${teamB.teamName} — Pre-Match Breakdown`;
       } else {
         ogTitle = `${teamA.teamName} vs ${teamB.teamName} — Matchup Breakdown`;
@@ -412,8 +438,13 @@ export async function loadMatchupPageData(
     }
   }
 
+  const enrichedByKey = new Map(ctx.players.map((p) => [p.playerKey, p]));
+  const mergedPlayers = baseCtx.players.map(
+    (p) => enrichedByKey.get(p.playerKey) ?? p
+  );
+
   const [sheetSummary, allSeries] = await Promise.all([
-    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+    fetchScdlSheetStats(mergedPlayers, baseCtx.teams, ctx.sheetConfig).catch(
       () => null
     ),
     fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
@@ -422,12 +453,35 @@ export async function loadMatchupPageData(
   const teamA = ctx.teams.find((t) => t.teamId === teamAId) ?? null;
   const teamB = ctx.teams.find((t) => t.teamId === teamBId) ?? null;
 
+  let effectiveBeforeSeriesKey: string | null = cleanBeforeSeries || null;
+  let effectiveBeforeRoundLabel: string | null = null;
+
   if (!matchRow && cleanBeforeSeries) {
     const targetSeries = allSeries.find(
       (s) => s.seriesKey === cleanBeforeSeries
     );
     sideMode =
       targetSeries && targetSeries.games.length > 1 ? "game1" : "bo1";
+  } else if (matchRow && !effectiveBeforeSeriesKey && isPastScheduledMatch(matchRow) && teamA && teamB) {
+    const scheduledRound = resolveScheduledRoundLabel(matchRow);
+    const targetRank = scheduledRound ? roundOrderRank(scheduledRound) : 999;
+    const normA = teamA.teamName.trim().toLowerCase();
+    const normB = teamB.teamName.trim().toLowerCase();
+    const matchedSeries =
+      targetRank !== 999
+        ? allSeries.find((s) => {
+            const sA = s.teamA.trim().toLowerCase();
+            const sB = s.teamB.trim().toLowerCase();
+            const samePair =
+              (sA === normA && sB === normB) || (sA === normB && sB === normA);
+            return samePair && roundOrderRank(s.roundLabel) === targetRank;
+          })
+        : undefined;
+    if (matchedSeries) {
+      effectiveBeforeSeriesKey = matchedSeries.seriesKey;
+    } else if (scheduledRound) {
+      effectiveBeforeRoundLabel = scheduledRound;
+    }
   }
 
   const breakdownRegular =
@@ -437,9 +491,10 @@ export async function loadMatchupPageData(
           teamB,
           leagueTeams: sheetSummary?.teams ?? [],
           leaguePlayers: sheetSummary?.players ?? [],
-          allSoloPlayers: ctx.players,
+          allSoloPlayers: mergedPlayers,
           allSeries,
-          beforeSeriesKey: cleanBeforeSeries || null,
+          beforeSeriesKey: effectiveBeforeSeriesKey,
+          beforeRoundLabel: effectiveBeforeRoundLabel,
           roundLabel,
           bestOf,
           sideMode,
@@ -458,9 +513,10 @@ export async function loadMatchupPageData(
           teamB,
           leagueTeams: sheetSummary?.teams ?? [],
           leaguePlayers: sheetSummary?.players ?? [],
-          allSoloPlayers: ctx.players,
+          allSoloPlayers: mergedPlayers,
           allSeries,
-          beforeSeriesKey: cleanBeforeSeries || null,
+          beforeSeriesKey: effectiveBeforeSeriesKey,
+          beforeRoundLabel: effectiveBeforeRoundLabel,
           roundLabel,
           bestOf,
           sideMode,

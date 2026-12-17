@@ -188,17 +188,17 @@ function normalizeTeamName(name: string): string {
   return name.trim().toLowerCase();
 }
 
-function roundOrderRank(label: string): number {
+export function roundOrderRank(label: string): number {
   if (isPlayoffMatchLabel(label)) {
     if (/quarter/i.test(label)) return 1001;
     if (/semi/i.test(label)) return 1002;
     if (/third|3rd/i.test(label)) return 1003;
     if (/final/i.test(label)) return 1004;
-    const pm = label.match(/round\s*(\d+)/i);
+    const pm = label.match(/\b(?:round|r)\s*(\d+)\b/i);
     if (pm) return 1000 + Number(pm[1]);
     return 1005;
   }
-  const m = label.match(/round\s*(\d+)/i);
+  const m = label.match(/\b(?:round|week|w|r)\s*(\d+)\b/i);
   if (m) return Number(m[1]);
   return 999;
 }
@@ -688,6 +688,7 @@ export function buildMatchupBreakdown(params: {
   allSoloPlayers: AggregatedPlayerStats[];
   allSeries: ScdlSeriesDetail[];
   beforeSeriesKey?: string | null;
+  beforeRoundLabel?: string | null;
   roundLabel?: string | null;
   bestOf?: number | null;
   sideMode?: MatchupSideMode;
@@ -703,6 +704,7 @@ export function buildMatchupBreakdown(params: {
     allSoloPlayers,
     allSeries,
     beforeSeriesKey = null,
+    beforeRoundLabel = null,
     roundLabel = null,
     bestOf = null,
     sideMode = "bo1",
@@ -735,6 +737,24 @@ export function buildMatchupBreakdown(params: {
           : `Pre-Match Snapshot (Before ${target.roundLabel})`;
     }
   }
+  if (!isPreMatchSnapshot && beforeRoundLabel) {
+    const cleanTarget = beforeRoundLabel.trim();
+    const targetRank = roundOrderRank(cleanTarget);
+    if (cleanTarget && targetRank !== 999) {
+      activeSeries = allSeries.filter(
+        (s) => roundOrderRank(s.roundLabel) < targetRank
+      );
+      isPreMatchSnapshot = true;
+      const priorGamesCount = activeSeries.reduce(
+        (sum, s) => sum + s.games.length,
+        0
+      );
+      snapshotLabel =
+        priorGamesCount === 0
+          ? `Pre-Match Snapshot (${cleanTarget} — Season Opener)`
+          : `Pre-Match Snapshot (Before ${cleanTarget})`;
+    }
+  }
 
   const effectiveLeaguePlayers = isPreMatchSnapshot
     ? buildPreMatchLeaguePlayers(
@@ -745,8 +765,22 @@ export function buildMatchupBreakdown(params: {
 
   // Stage-scoped role-normalized ratings (eliminates dual-bucket mixing while preserving full-season scouting pools)
   const divisionId = soloTeamA.divisionId || soloTeamB.divisionId;
-  const allRegularPlayers = filterPlayersByStage(effectiveLeaguePlayers, "regular");
-  const allPlayoffPlayers = filterPlayersByStage(effectiveLeaguePlayers, "playoffs");
+  const allRegularPlayers = isPreMatchSnapshot
+    ? buildPreMatchLeaguePlayers(
+        allSoloPlayers,
+        activeSeries
+          .filter((s) => !isPlayoffMatchLabel(s.roundLabel))
+          .flatMap((s) => s.games)
+      )
+    : filterPlayersByStage(effectiveLeaguePlayers, "regular");
+  const allPlayoffPlayers = isPreMatchSnapshot
+    ? buildPreMatchLeaguePlayers(
+        allSoloPlayers,
+        activeSeries
+          .filter((s) => isPlayoffMatchLabel(s.roundLabel))
+          .flatMap((s) => s.games)
+      )
+    : filterPlayersByStage(effectiveLeaguePlayers, "playoffs");
   const divRegularPlayers = allRegularPlayers.filter(
     (p) => (!divisionId || p.divisionId === divisionId) && p.games > 0
   );

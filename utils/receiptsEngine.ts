@@ -35,6 +35,7 @@ export interface BallotReceiptGrade {
   rankingId: string;
   username: string;
   avatarUrl: string | null;
+  backupAvatarUrl?: string | null;
   publishedAt: string | null;
   matchedTeams: number;
   mae: number;
@@ -56,6 +57,7 @@ export interface ReceiptsCalloutHolder {
   rankingId: string;
   username: string;
   avatarUrl: string | null;
+  backupAvatarUrl?: string | null;
   valueLabel: string;
   detailLabel: string;
 }
@@ -323,6 +325,7 @@ export function gradeEditionReceipts(params: {
       : ballot.profiles;
     const username = profile?.username ?? "Voter";
     const avatarUrl = profile?.avatar_url ?? null;
+    const backupAvatarUrl = profile?.backup_avatar_url ?? null;
     const entries = Array.isArray(ballot.ranking_entries)
       ? [...ballot.ranking_entries].sort((a, b) => a.rank - b.rank)
       : [];
@@ -399,6 +402,7 @@ export function gradeEditionReceipts(params: {
       rankingId: ballot.id,
       username,
       avatarUrl,
+      backupAvatarUrl,
       publishedAt: ballot.published_at ?? null,
       matchedTeams,
       mae,
@@ -441,6 +445,7 @@ export function gradeEditionReceipts(params: {
       rankingId: b.rankingId,
       username: b.username,
       avatarUrl: b.avatarUrl,
+      backupAvatarUrl: b.backupAvatarUrl,
       valueLabel: `${b.accuracyPct}% Accuracy`,
       detailLabel: `${b.mae.toFixed(2)} avg error`,
     })),
@@ -469,6 +474,7 @@ export function gradeEditionReceipts(params: {
         rankingId: b.rankingId,
         username: b.username,
         avatarUrl: b.avatarUrl,
+        backupAvatarUrl: b.backupAvatarUrl,
         valueLabel: `${b.exactHits}/${b.matchedTeams} Exact`,
         detailLabel: `${b.withinOneHits}/${b.matchedTeams} within ±1`,
       })),
@@ -559,6 +565,7 @@ export function gradeEditionReceipts(params: {
         rankingId: c.ballot.rankingId,
         username: c.ballot.username,
         avatarUrl: c.ballot.avatarUrl,
+        backupAvatarUrl: c.ballot.backupAvatarUrl,
         teamName: c.teamName,
         teamLogoUrl: c.teamLogoUrl,
         predictedRank: c.predictedRank,
