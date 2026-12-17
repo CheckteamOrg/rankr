@@ -233,10 +233,12 @@ export function ReceiptsPanel({
           type="button"
           onClick={handleExportPng}
           disabled={exporting}
+          title="Export receipts graphic as PNG"
+          aria-label="Export receipts graphic as PNG"
           className="xp-btn xp-btn-gold text-xs disabled:opacity-60"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>{exporting ? "Exporting..." : "Receipts PNG"}</span>
+          <span>{exporting ? "Exporting..." : "PNG"}</span>
         </button>
       </div>
 
