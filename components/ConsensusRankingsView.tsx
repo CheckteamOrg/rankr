@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import {
   AlertTriangle,
   Award,
@@ -217,22 +217,20 @@ export function ConsensusRankingsView({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       );
       const exportHeight = Math.ceil(cardRef.current.offsetHeight);
-      const dataUrl = await exportElementToPng(cardRef.current, {
-        cacheBust: true,
+      const dataUrl = await exportElementToPngSafe(cardRef.current, {
         pixelRatio: 2,
         width: cardWidth,
         height: exportHeight,
         style: { margin: "0" },
       });
-      const link = document.createElement("a");
       const safeName = `${selectedSeasonSlug || "rankr"}-${
         selectedDivisionSlug || "div"
       }-${selectedEditionSlug || "ed"}-consensus`
         .toLowerCase()
         .replace(/[^a-z0-9-_]+/g, "-");
-      link.download = `${safeName}.png`;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, `${safeName}.png`);
+    } catch (err) {
+      console.error("Consensus PNG export failed:", err);
     } finally {
       setExporting(false);
     }

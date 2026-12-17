@@ -3,7 +3,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Crown, Download, Flame } from "lucide-react";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import {
@@ -145,14 +145,13 @@ export function AllProSpotlightPanel({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "")}.png`;
-      const dataUrl = await exportElementToPng(exportRef.current, {
+      const dataUrl = await exportElementToPngSafe(exportRef.current, {
         backgroundColor: "#0e1211",
         pixelRatio: 2,
       });
-      const link = document.createElement("a");
-      link.download = filename;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, filename);
+    } catch (err) {
+      console.error("All-Pro PNG export failed:", err);
     } finally {
       setExporting(false);
     }

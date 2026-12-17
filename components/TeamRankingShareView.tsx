@@ -3,7 +3,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
   Check,
@@ -216,44 +216,18 @@ export function TeamRankingShareView({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       );
       const exportHeight = Math.ceil(cardRef.current.offsetHeight);
-      const exportOpts = {
+      const dataUrl = await exportElementToPngSafe(cardRef.current, {
         pixelRatio: 2,
         width: cardWidth,
         height: exportHeight,
         style: { margin: "0" },
-        filter: (node: HTMLElement) => {
-          if (node instanceof HTMLImageElement) {
-            const src = node.getAttribute("src");
-            if (!src || src.trim() === "") return false;
-            if (!node.complete || node.naturalWidth === 0) return false;
-          }
-          return true;
-        },
-      };
-      let dataUrl: string;
-      try {
-        dataUrl = await exportElementToPng(cardRef.current, {
-          ...exportOpts,
-          cacheBust: true,
-        });
-      } catch {
-        dataUrl = await exportElementToPng(cardRef.current, {
-          ...exportOpts,
-          cacheBust: false,
-          skipFonts: true,
-          imagePlaceholder:
-            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
-        });
-      }
-      const link = document.createElement("a");
+      });
       const safeName = `${season?.slug ?? "rankr"}-${
         division?.slug ?? "div"
       }-${edition?.slug ?? "ed"}-${profile?.username ?? "ranking"}`
         .toLowerCase()
         .replace(/[^a-z0-9-_]+/g, "-");
-      link.download = `${safeName}.png`;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, `${safeName}.png`);
     } catch (err) {
       console.warn(
         "PNG export failed:",

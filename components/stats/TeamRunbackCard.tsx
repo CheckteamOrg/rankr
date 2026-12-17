@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Trophy } from "lucide-react";
 import { useDownscaledImage } from "@/hooks/useDownscaledImage";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { playCardFlipSfx } from "@/utils/runbackAudio";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -325,7 +325,7 @@ export function TeamRunbackCard({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
-      const dataUrl = await exportElementToPng(exportRef.current, {
+      const dataUrl = await exportElementToPngSafe(exportRef.current, {
         backgroundColor: "#0c1b12",
         pixelRatio: 2,
         width: 404,
@@ -337,10 +337,9 @@ export function TeamRunbackCard({
           margin: "0",
         },
       });
-      const link = document.createElement("a");
-      link.download = `${slug}.png`;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, `${slug}.png`);
+    } catch (err) {
+      console.error("Team Runback PNG export failed:", err);
     } finally {
       setExporting(false);
     }
@@ -575,6 +574,7 @@ export function TeamRunbackCard({
                               <img
                                 src={rm.icon}
                                 alt={rm.label}
+                                crossOrigin="anonymous"
                                 loading="eager"
                                 decoding="sync"
                                 className="w-3 h-3 object-contain shrink-0 brightness-110"

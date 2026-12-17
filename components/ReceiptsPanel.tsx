@@ -12,7 +12,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { getThemeGradients } from "@/utils/themes";
 import type { DivisionTheme } from "@/types/database";
@@ -72,36 +72,20 @@ export function ReceiptsPanel({
       );
       if (!exportCardRef.current) return;
       const exportHeight = Math.ceil(exportCardRef.current.offsetHeight);
-      const exportOpts = {
+      const dataUrl = await exportElementToPngSafe(exportCardRef.current, {
         pixelRatio: 2,
         width: 820,
         height: exportHeight,
         style: { margin: "0" },
-      };
-      let dataUrl: string;
-      try {
-        dataUrl = await exportElementToPng(exportCardRef.current, {
-          ...exportOpts,
-          cacheBust: true,
-        });
-      } catch {
-        dataUrl = await exportElementToPng(exportCardRef.current, {
-          ...exportOpts,
-          cacheBust: false,
-          skipFonts: true,
-          imagePlaceholder:
-            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
-        });
-      }
-      const link = document.createElement("a");
+      });
       const safeName = `${seasonSlug || "rankr"}-${divisionSlug || "div"}-${
         editionSlug || "ed"
       }-receipts`
         .toLowerCase()
         .replace(/[^a-z0-9-_]+/g, "-");
-      link.download = `${safeName}.png`;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, `${safeName}.png`);
+    } catch (err) {
+      console.error("Receipts PNG export failed:", err);
     } finally {
       setExporting(false);
       setShowExportCard(false);

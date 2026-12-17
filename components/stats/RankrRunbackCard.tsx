@@ -26,7 +26,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useDownscaledImage } from "@/hooks/useDownscaledImage";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { playCardFlipSfx } from "@/utils/runbackAudio";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -766,7 +766,7 @@ export function RankrRunbackCard({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
-      const dataUrl = await exportElementToPng(exportRef.current, {
+      const dataUrl = await exportElementToPngSafe(exportRef.current, {
         backgroundColor: "#0c1b12",
         pixelRatio: 2,
         width: 404,
@@ -778,10 +778,9 @@ export function RankrRunbackCard({
           margin: "0",
         },
       });
-      const link = document.createElement("a");
-      link.download = `${slug}.png`;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, `${slug}.png`);
+    } catch (err) {
+      console.error("Player Runback PNG export failed:", err);
     } finally {
       setExporting(false);
     }
@@ -1010,6 +1009,7 @@ export function RankrRunbackCard({
                           <img
                             src={roleMeta.icon}
                             alt={roleMeta.label}
+                            crossOrigin="anonymous"
                             loading="eager"
                             decoding="sync"
                             className="w-12 h-12 object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,1)] drop-shadow-[0_10px_22px_rgba(0,0,0,0.95)]"

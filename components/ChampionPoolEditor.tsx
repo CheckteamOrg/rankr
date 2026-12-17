@@ -17,7 +17,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { UserAvatar } from "@/components/UserAvatar";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import {
   fitTierLabelPx,
   hyphenateOversizedWords,
@@ -1531,17 +1531,13 @@ export function ChampionPoolEditor({
     if (!exportCardRef.current) return;
     setExportingPng(true);
     try {
-      const dataUrl = await exportElementToPng(exportCardRef.current, {
-        cacheBust: true,
+      const dataUrl = await exportElementToPngSafe(exportCardRef.current, {
         pixelRatio: 2,
       });
-      const link = document.createElement("a");
       const safeTitle = effectiveTitle
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-");
-      link.download = `${safeTitle}.png`;
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, `${safeTitle}.png`);
     } catch (err) {
       setSaveError(
         err instanceof Error ? err.message : "Failed to export PNG."

@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState, useTransition } from "reac
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { exportElementToPng } from "@/utils/exportImage";
+import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { RetroLoadingWindow } from "@/components/RetroLoadingWindow";
 import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import {
@@ -460,21 +460,20 @@ export function StatsDashboard({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       );
       const exportHeight = Math.ceil(leaderboardCardRef.current.offsetHeight);
-      const dataUrl = await exportElementToPng(leaderboardCardRef.current, {
-        cacheBust: true,
+      const dataUrl = await exportElementToPngSafe(leaderboardCardRef.current, {
         pixelRatio: 2,
         width: 800,
         height: exportHeight,
         style: { margin: "0" },
       });
-      const link = document.createElement("a");
       const divPart = selectedDivision?.slug || "league";
       const stagePart = stageBucket === "playoffs" ? "-playoffs" : "";
-      link.download = `${divPart}-scdl-leaderboards${stagePart}.png`
+      const filename = `${divPart}-scdl-leaderboards${stagePart}.png`
         .toLowerCase()
         .replace(/[^a-z0-9-_]+/g, "-");
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, filename);
+    } catch (err) {
+      console.error("Leaderboard PNG export failed:", err);
     } finally {
       setExportingLeaderboard(false);
     }
@@ -489,21 +488,20 @@ export function StatsDashboard({
       );
       const exportWidth = Math.ceil(roleExportCardRef.current.offsetWidth);
       const exportHeight = Math.ceil(roleExportCardRef.current.offsetHeight);
-      const dataUrl = await exportElementToPng(roleExportCardRef.current, {
-        cacheBust: true,
+      const dataUrl = await exportElementToPngSafe(roleExportCardRef.current, {
         pixelRatio: 2,
         width: exportWidth,
         height: exportHeight,
         style: { margin: "0" },
       });
-      const link = document.createElement("a");
       const divPart = selectedDivision?.slug || "league";
       const stagePart = stageBucket === "playoffs" ? "-playoffs" : "";
-      link.download = `${divPart}-${roleFilter}-leaderboard${stagePart}.png`
+      const filename = `${divPart}-${roleFilter}-leaderboard${stagePart}.png`
         .toLowerCase()
         .replace(/[^a-z0-9-_]+/g, "-");
-      link.href = dataUrl;
-      link.click();
+      await triggerPngDownload(dataUrl, filename);
+    } catch (err) {
+      console.error("Role leaderboard PNG export failed:", err);
     } finally {
       setExportingRoleLeaderboard(false);
     }
