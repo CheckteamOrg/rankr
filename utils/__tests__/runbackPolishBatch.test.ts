@@ -3,8 +3,14 @@ import { roundOrderRank } from "@/utils/matchupAnalysis";
 import {
   attributeChampionOwnerForTeam,
   computeRarefiedUniqueChamps,
+  mergeTeamOtherHighlights,
+  pickPlayerHighlights,
+  scoreTeamWinCandidate,
   type TargetBanTeamMember,
+  type TeamWinCandidateInput,
 } from "@/utils/runbackEngine";
+import type { CompactRiotMatch } from "@/utils/riotApi";
+import type { AggregatedPlayerStats } from "@/utils/riotStatsAggregation";
 
 describe("roundOrderRank", () => {
   it("parses Round, Week, W, R, and playoff labels consistently", () => {
@@ -91,5 +97,126 @@ describe("computeRarefiedUniqueChamps", () => {
     expect(computeRarefiedUniqueChamps([], 10)).toBe(0);
     expect(computeRarefiedUniqueChamps([10], 5)).toBeCloseTo(1, 6);
     expect(computeRarefiedUniqueChamps([2, 2, 2], 10)).toBe(3);
+  });
+});
+
+describe("runback highlight game selection", () => {
+  const baseTeamCand = (
+    overrides: Partial<TeamWinCandidateInput>
+  ): TeamWinCandidateInput => ({
+    seriesKey: "s1",
+    roundLabel: "Week 1",
+    gameNumber: 1,
+    seriesGameCount: 2,
+    opponentTeam: "Rivals",
+    myKills: 20,
+    oppKills: 10,
+    durationSec: 28 * 60,
+    goldDiff15: 1000,
+    isChampionTeam: false,
+    isRunnerUpTeam: false,
+    isFinals: false,
+    isSemis: false,
+    isClincherGame: false,
+    isDivisionBloodiest: false,
+    isDivisionFastest: false,
+    isDivisionLongest: false,
+    mySeed: 1,
+    oppSeed: 4,
+    oppIsFinalist: false,
+    ...overrides,
+  });
+
+  it("lets a massive comeback or division record beat a dull clincher while keeping the clincher in other highlights", () => {
+    const dullClincher = scoreTeamWinCandidate(
+      baseTeamCand({
+        seriesKey: "finals",
+        roundLabel: "Finals",
+        gameNumber: 3,
+        seriesGameCount: 3,
+        myKills: 15,
+        oppKills: 4,
+        durationSec: 26 * 60,
+        isChampionTeam: true,
+        isFinals: true,
+        isClincherGame: true,
+      })
+    );
+    const massiveComeback = scoreTeamWinCandidate(
+      baseTeamCand({
+        seriesKey: "w4",
+        roundLabel: "Week 4",
+        gameNumber: 2,
+        seriesGameCount: 2,
+        myKills: 28,
+        oppKills: 14,
+        durationSec: 36 * 60,
+        goldDiff15: -5200,
+        isChampionTeam: true,
+      })
+    );
+    expect(massiveComeback.score).toBeGreaterThan(dullClincher.score);
+    expect(massiveComeback.sig.tag).toBe("Massive Comeback");
+    const others = mergeTeamOtherHighlights(massiveComeback.sig, [], [
+      dullClincher,
+      massiveComeback,
+    ]);
+    expect(others.map((o) => o.title)).toEqual(["Championship Clincher"]);
+  });
+
+  it("picks player bestGame plus up to 2 distinct pop-off otherHighlights with updated copy", () => {
+    const mkMatch = (
+      id: string,
+      overrides: Partial<CompactRiotMatch>
+    ): CompactRiotMatch => ({
+      matchId: id,
+      championName: "Jinx",
+      kills: 10,
+      deaths: 0,
+      assists: 10,
+      win: true,
+      gameDuration: 1800,
+      teamKills: 25,
+      teamDamage: 100000,
+      totalDamageDealtToChampions: 30000,
+      visionScore: 25,
+      teamId: 100,
+      cs: 240,
+      goldEarned: 15000,
+      ...overrides,
+    }) as unknown as CompactRiotMatch;
+
+    const player = {
+      playerKey: "p1",
+      displayName: "Carry",
+      riotId: "Carry#NA1",
+      role: "bot",
+      teamId: "t1",
+      teamName: "Alpha",
+      matches: [
+        mkMatch("g1", { pentaKills: 1, kills: 14, deaths: 1, assists: 6 }),
+        mkMatch("g2", { quadraKills: 1, kills: 11, deaths: 2, assists: 7 }),
+        mkMatch("g3", { kills: 9, deaths: 0, assists: 8 }),
+      ],
+    } as unknown as AggregatedPlayerStats;
+
+    const meta = new Map([
+      ["g1", { seriesKey: "s1", roundLabel: "Week 1", blueTeam: "Alpha", redTeam: "Beta", gameNumber: 1, seriesGameCount: 2 }],
+      ["g2", { seriesKey: "s2", roundLabel: "Week 2", blueTeam: "Alpha", redTeam: "Gamma", gameNumber: 2, seriesGameCount: 2 }],
+      ["g3", { seriesKey: "s3", roundLabel: "Finals", blueTeam: "Alpha", redTeam: "Delta", gameNumber: 3, seriesGameCount: 3 }],
+    ]);
+
+    const { bestGame, otherHighlights } = pickPlayerHighlights(
+      player,
+      meta,
+      new Map()
+    );
+    expect(bestGame?.highlightLabel).toBe("Pentakill");
+    expect(bestGame?.gameNumber).toBe(1);
+    expect(otherHighlights).toHaveLength(2);
+    expect(otherHighlights.map((o) => o.title)).toEqual([
+      "Multi-Kill Masterclass",
+      "Deathless Run",
+    ]);
   });
 });

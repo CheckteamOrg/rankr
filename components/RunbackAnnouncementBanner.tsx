@@ -32,7 +32,7 @@ export function RunbackAnnouncementBanner({
         </span>
 
         <span className="order-2 md:order-3 xp-btn xp-btn-gold text-xs font-extrabold px-3 py-1 inline-flex items-center gap-1.5 shrink-0 group-hover:brightness-110 transition">
-          <span>Run it Back</span>
+          <span>Run it back</span>
           <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
         </span>
       </div>

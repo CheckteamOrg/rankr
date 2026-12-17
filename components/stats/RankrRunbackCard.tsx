@@ -43,6 +43,17 @@ import type {
 
 export const RUNBACK_CARD_DIMENSIONS_CLASS = "w-full max-w-[404px] h-[590px]";
 
+export function formatRunbackRoundWithGame(
+  roundLabel: string,
+  gameNumber?: number,
+  seriesGameCount?: number
+): string {
+  if (seriesGameCount && seriesGameCount > 1 && gameNumber) {
+    return `${roundLabel} G${gameNumber}`;
+  }
+  return roundLabel;
+}
+
 /**
  * Keeps the 404x590 TCG card locked to its exact aspect ratio on narrow
  * viewports (< 404px inner width) while leaving desktop (>= 404px) completely
@@ -1057,7 +1068,11 @@ export function RankrRunbackCard({
                     </div>
 
                     {/* 3. Pokémon-Style Inline Superlative Abilities Box + Pop-Off Line */}
-                    <div className="relative z-10 px-3 pb-2.5 pt-1 flex-1 min-h-0 flex flex-col justify-between gap-1.5">
+                    <div
+                      className={`relative z-10 px-3 pt-1 flex-1 min-h-0 flex flex-col justify-between ${
+                        compactAbilities ? "pb-2 gap-1" : "pb-2.5 gap-1.5"
+                      }`}
+                    >
                       <div className="flex-1 min-h-0 flex flex-col justify-center gap-2">
                         <div className="rounded-[5px] bg-[#0b1c13]/72 border border-[#325e43]/75 divide-y divide-[#3c6f50]/45 overflow-hidden">
                           <SuperlativeAbilityRow
@@ -1099,15 +1114,23 @@ export function RankrRunbackCard({
                       {card.bestGame?.isPopOffWorthy && (
                         <p
                           style={serifFontStyle}
-                          className="text-[10.5px] italic text-[#c4d6c9] leading-snug text-center px-1.5 pt-1 border-t border-white/10 truncate"
+                          className="text-[10px] italic text-[#c4d6c9] leading-[1.28] text-center px-1.5 pt-1 border-t border-white/10 shrink-0"
                         >
-                          {card.bestGame.roundLabel} vs.{" "}
-                          {card.bestGame.opponentTeam} {"\u2014"}{" "}
-                          {card.bestGame.kills}/{card.bestGame.deaths}/
-                          {card.bestGame.assists} (
-                          {card.bestGame.win ? "W" : "L"}) on{" "}
-                          {card.bestGame.champion} {"\u2022"}{" "}
-                          {card.bestGame.highlightLabel}
+                          <span className="block truncate">
+                            {formatRunbackRoundWithGame(
+                              card.bestGame.roundLabel,
+                              card.bestGame.gameNumber,
+                              card.bestGame.seriesGameCount
+                            )}{" "}
+                            vs. {card.bestGame.opponentTeam}
+                          </span>
+                          <span className="block truncate">
+                            {card.bestGame.kills}/{card.bestGame.deaths}/
+                            {card.bestGame.assists} (
+                            {card.bestGame.win ? "W" : "L"}) on{" "}
+                            {card.bestGame.champion} {"\u2022"}{" "}
+                            {card.bestGame.highlightLabel}
+                          </span>
                         </p>
                       )}
                     </div>

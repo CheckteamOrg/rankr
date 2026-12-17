@@ -37,6 +37,7 @@ import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
 import type { DivisionTheme } from "@/types/database";
 import type {
   PlayerRunbackCardData,
+  RunbackHighlightKind,
   RunbackRecordCalloutDetail,
   RunbackSuperlative,
   TeamRunbackCardData,
@@ -595,13 +596,50 @@ function buildSignatureGameBeat(params: {
   };
 }
 
+function HighlightKindIcon({ kind }: { kind: RunbackHighlightKind }) {
+  switch (kind) {
+    case "bloodiest":
+    case "multikill":
+    case "damage":
+      return <Flame className="w-4 h-4 shrink-0" />;
+    case "fastest":
+    case "quick":
+    case "steal":
+      return <Zap className="w-4 h-4 shrink-0" />;
+    case "longest":
+    case "marathon":
+      return <Clock className="w-4 h-4 shrink-0" />;
+    case "clincher":
+      return <Trophy className="w-4 h-4 shrink-0" />;
+    case "comeback":
+    case "laning":
+      return <TrendingUp className="w-4 h-4 shrink-0" />;
+    case "decider":
+    case "solokills":
+      return <Swords className="w-4 h-4 shrink-0" />;
+    case "clinical":
+    case "deathless":
+      return <Shield className="w-4 h-4 shrink-0" />;
+    case "pentakill":
+      return <Sparkles className="w-4 h-4 shrink-0" />;
+    case "playmaking":
+    case "kp":
+      return <Users className="w-4 h-4 shrink-0" />;
+    case "upset":
+    case "standout":
+    default:
+      return <Award className="w-4 h-4 shrink-0" />;
+  }
+}
+
 function buildOtherHighlightsBeat(params: {
   id: string;
+  mode?: "team" | "player";
   sigGame: TeamRunbackSignatureGame | null;
   records: RunbackRecordCalloutDetail[];
   fallbackChamps: string[];
 }): FlashbackBeat | null {
-  const { id, sigGame, records, fallbackChamps } = params;
+  const { id, mode = "team", sigGame, records, fallbackChamps } = params;
   const distinct = records.filter((rec) => {
     if (!sigGame) return true;
     const sameSeries = sigGame.seriesKey === rec.seriesKey;
@@ -609,42 +647,56 @@ function buildOtherHighlightsBeat(params: {
       !sigGame.gameNumber ||
       !rec.gameNumber ||
       sigGame.gameNumber === rec.gameNumber;
-    const isRecordTag =
-      sigGame.tag === "Bloodiest Brawl" ||
-      sigGame.tag === "Speedrun Victory" ||
-      sigGame.tag === "Thrilling Victory";
-    return !(sameSeries && sameGame && isRecordTag);
+    return !(sameSeries && sameGame);
   });
   if (distinct.length === 0) return null;
 
-  const firstChamps =
-    distinct[0].champions && distinct[0].champions.length > 0
-      ? distinct[0].champions
-      : fallbackChamps;
+  const beatTitle =
+    distinct.length === 1
+      ? "Another Highlight-Worthy Game"
+      : "Other Highlight-Worthy Games";
+
+  let backdrop: React.ReactNode;
+  if (mode === "player") {
+    const uniqChamps = [
+      ...new Set(
+        distinct
+          .map((d) => d.champions?.[0])
+          .filter((c): c is string => Boolean(c))
+      ),
+    ];
+    const primaryChamp = uniqChamps[0] ?? fallbackChamps[0] ?? null;
+    const secondaryChamp = uniqChamps[1] ?? null;
+    backdrop = secondaryChamp ? (
+      <DuoChampionBackdrop primary={primaryChamp} secondary={secondaryChamp} />
+    ) : (
+      <SingleChampionBackdrop champion={primaryChamp} />
+    );
+  } else {
+    const firstChamps =
+      distinct[0].champions && distinct[0].champions.length > 0
+        ? distinct[0].champions
+        : fallbackChamps;
+    backdrop = <FiveChampionMosaicBackdrop champions={firstChamps} />;
+  }
 
   return {
     id,
     durationMs: 7000 + (distinct.length - 1) * 2000,
-    backdropKey: `other-${distinct[0].seriesKey}-${distinct[0].gameNumber ?? 0}`,
-    backdrop: <FiveChampionMosaicBackdrop champions={firstChamps} />,
+    backdropKey: `other-${mode}-${distinct[0].seriesKey}-${distinct[0].gameNumber ?? 0}`,
+    backdrop,
     content: (
       <div className="space-y-3.5 max-w-xl mx-auto w-full">
-        <div className={BEAT_TITLE_CLASS}>Other Highlight-Worthy Games</div>
+        <div className={BEAT_TITLE_CLASS}>{beatTitle}</div>
         <div className="space-y-2.5">
           {distinct.map((rec, i) => (
             <div
-              key={`${rec.kind}-${rec.seriesKey}-${rec.gameNumber ?? 0}`}
+              key={`${rec.kind}-${rec.seriesKey}-${rec.gameNumber ?? 0}-${i}`}
               style={{ animationDelay: `${i * 160}ms` }}
               className="runback-chip-stagger rounded-xl border border-[#f0c020]/35 bg-[#0b1711]/84 px-5 py-3.5 max-w-md mx-auto space-y-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
             >
               <div className="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold uppercase tracking-[0.16em] text-[#f0c020]">
-                {rec.kind === "bloodiest" ? (
-                  <Flame className="w-4 h-4 shrink-0" />
-                ) : rec.kind === "fastest" ? (
-                  <Zap className="w-4 h-4 shrink-0" />
-                ) : (
-                  <Clock className="w-4 h-4 shrink-0" />
-                )}
+                <HighlightKindIcon kind={rec.kind} />
                 <span>{rec.title}</span>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-lg font-bold text-[#e8e5d8]">
@@ -1034,7 +1086,15 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
             <div className="space-y-4">
               <div className={BEAT_TITLE_CLASS}>Standout Game</div>
               <div className="flex flex-wrap items-center justify-center gap-2 text-lg sm:text-2xl font-extrabold text-[#e8e5d8]">
-                <span>{bg.roundLabel} vs.</span>
+                <span>
+                  {bg.roundLabel}
+                  {bg.seriesGameCount &&
+                  bg.seriesGameCount > 1 &&
+                  bg.gameNumber
+                    ? ` \u2022 Game ${bg.gameNumber}`
+                    : ""}{" "}
+                  vs.
+                </span>
                 {bg.opponentTeamLogoUrl && (
                   <img
                     src={bg.opponentTeamLogoUrl}
@@ -1059,20 +1119,16 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
         });
       }
 
-      // Beat 7: Team's Most Memorable Game (identical to team beat except title)
-      const playerTeamBeat = buildSignatureGameBeat({
-        id: "team_moment",
-        title: "Team's Most Memorable Game",
-        sigGame: team?.signatureGame ?? null,
-        recordDetail:
-          player.flashback?.recordCalloutDetail ??
-          team?.flashback?.recordCalloutDetail ??
-          null,
-        fallbackChamps: team ? getStarterMosaicChamps(team.starters) : [],
-        durationMs: 7500,
+      // Beat 7: Other Highlight-Worthy Games for the player
+      const playerOtherHighlightsBeat = buildOtherHighlightsBeat({
+        id: "player_other_highlights",
+        mode: "player",
+        sigGame: null,
+        records: player.flashback?.otherPlayerHighlights ?? [],
+        fallbackChamps: [player.signatureChampion.name],
       });
-      if (playerTeamBeat) {
-        out.push(playerTeamBeat);
+      if (playerOtherHighlightsBeat) {
+        out.push(playerOtherHighlightsBeat);
       }
 
       // Final Beat: Reveal Cue

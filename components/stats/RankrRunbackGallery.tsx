@@ -756,6 +756,9 @@ export function RankrRunbackGallery({
                           ddVersion={data.ddVersion}
                           floatDelayMs={650}
                           arriveDelayMs={500}
+                          onPlayTeamFlashback={() =>
+                            selectTeamInline(selectedTeam.teamId)
+                          }
                         />
                       </div>
                     )}
@@ -832,6 +835,9 @@ export function RankrRunbackGallery({
                           card={selectedTeam}
                           divisionThemes={data.divisionThemes}
                           ddVersion={data.ddVersion}
+                          onPlayTeamFlashback={() =>
+                            selectTeamInline(selectedTeam.teamId)
+                          }
                         />
                       </div>
                     )}

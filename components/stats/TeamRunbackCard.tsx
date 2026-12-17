@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Download, Trophy } from "lucide-react";
+import { Download, Play, Trophy } from "lucide-react";
 import { useDownscaledImage } from "@/hooks/useDownscaledImage";
 import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { playCardFlipSfx } from "@/utils/runbackAudio";
@@ -12,6 +12,7 @@ import { deriveLeaguePrefix } from "@/utils/formatters";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import {
+  formatRunbackRoundWithGame,
   RANKR_CARDSTOCK_BG_STYLE,
   RANKR_CARDSTOCK_NOISE_DATA_URI,
   resetHoloVars,
@@ -162,6 +163,7 @@ interface TeamRunbackCardProps {
   compactActions?: boolean;
   floatDelayMs?: number;
   arriveDelayMs?: number;
+  onPlayTeamFlashback?: () => void;
 }
 
 export function TeamRunbackCard({
@@ -169,6 +171,7 @@ export function TeamRunbackCard({
   divisionThemes = [],
   floatDelayMs = 650,
   arriveDelayMs = 0,
+  onPlayTeamFlashback,
 }: TeamRunbackCardProps) {
   const exportRef = useRef<HTMLDivElement>(null);
   const hoverWrapRef = useRef<HTMLDivElement>(null);
@@ -614,7 +617,11 @@ export function TeamRunbackCard({
                     </div>
 
                     {/* 3. Pokémon-Style Inline Superlative Abilities Box + Memorable Game Line */}
-                    <div className="relative z-10 px-3 pb-2.5 pt-1 flex-1 min-h-0 flex flex-col justify-between gap-1.5">
+                    <div
+                      className={`relative z-10 px-3 pt-1 flex-1 min-h-0 flex flex-col justify-between ${
+                        compactAbilities ? "pb-2 gap-1" : "pb-2.5 gap-1.5"
+                      }`}
+                    >
                       <div className="flex-1 min-h-0 flex flex-col justify-center gap-2">
                         <div className="rounded-[5px] bg-[#0b1c13]/72 border border-[#325e43]/75 divide-y divide-[#3c6f50]/45 overflow-hidden">
                           <SuperlativeAbilityRow
@@ -656,13 +663,21 @@ export function TeamRunbackCard({
                       {card.signatureGame && (
                         <p
                           style={serifFontStyle}
-                          className="text-[10.5px] italic text-[#c4d6c9] leading-snug text-center px-1.5 pt-1 border-t border-white/10 truncate"
+                          className="text-[10px] italic text-[#c4d6c9] leading-[1.28] text-center px-1.5 pt-1 border-t border-white/10 shrink-0"
                         >
-                          {card.signatureGame.roundLabel} vs.{" "}
-                          {card.signatureGame.opponentTeam} {"\u2014"}{" "}
-                          {card.signatureGame.scoreline} (
-                          {card.signatureGame.durationText}) {"\u2022"}{" "}
-                          {card.signatureGame.tag}
+                          <span className="block truncate">
+                            {formatRunbackRoundWithGame(
+                              card.signatureGame.roundLabel,
+                              card.signatureGame.gameNumber,
+                              card.signatureGame.seriesGameCount
+                            )}{" "}
+                            vs. {card.signatureGame.opponentTeam}
+                          </span>
+                          <span className="block truncate">
+                            {card.signatureGame.scoreline} (
+                            {card.signatureGame.durationText}) {"\u2022"}{" "}
+                            {card.signatureGame.tag}
+                          </span>
                         </p>
                       )}
                     </div>
@@ -700,7 +715,7 @@ export function TeamRunbackCard({
 
       <div
         style={{ animationDelay: `${arriveDelayMs + 220}ms` }}
-        className="runback-hub-enter w-full flex items-center justify-center"
+        className="runback-hub-enter w-full flex flex-wrap items-center justify-center gap-2"
       >
         <button
           type="button"
@@ -712,6 +727,16 @@ export function TeamRunbackCard({
           <Download className="w-3.5 h-3.5" />
           <span>{exporting ? "Exporting..." : "PNG"}</span>
         </button>
+        {onPlayTeamFlashback && (
+          <button
+            type="button"
+            onClick={onPlayTeamFlashback}
+            className="xp-btn text-xs inline-flex items-center gap-1.5"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>Play Team Flashback</span>
+          </button>
+        )}
       </div>
     </div>
   );

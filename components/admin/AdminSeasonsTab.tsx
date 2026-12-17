@@ -282,20 +282,38 @@ export function AdminSeasonsTab({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={s.name}
-                      onChange={(e) =>
-                        setSeasons((prev) =>
-                          prev.map((item) =>
-                            item.id === s.id
-                              ? { ...item, name: e.target.value }
-                              : item
+                    <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                      <input
+                        type="text"
+                        value={s.name}
+                        onChange={(e) =>
+                          setSeasons((prev) =>
+                            prev.map((item) =>
+                              item.id === s.id
+                                ? { ...item, name: e.target.value }
+                                : item
+                            )
                           )
-                        )
-                      }
-                      className="min-w-[120px] flex-1 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
-                    />
+                        }
+                        className="min-w-0 flex-1 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
+                      />
+                      <select
+                        value={status}
+                        disabled={busy}
+                        onChange={(e) =>
+                          onSetSeasonStatus(
+                            s,
+                            e.target.value as SeasonLifecycleStatus
+                          )
+                        }
+                        className="xp-inset px-2 py-1 text-[11px] font-bold shrink-0"
+                        aria-label={`Status for ${s.name}`}
+                      >
+                        <option value="inactive">Inactive</option>
+                        <option value="active">Active</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </div>
                     <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                       <button
                         type="button"
@@ -306,22 +324,6 @@ export function AdminSeasonsTab({
                       >
                         <Save className="w-3 h-3" />
                       </button>
-                      <select
-                        value={status}
-                        disabled={busy}
-                        onChange={(e) =>
-                          onSetSeasonStatus(
-                            s,
-                            e.target.value as SeasonLifecycleStatus
-                          )
-                        }
-                        className="xp-inset px-2 py-1 text-[11px] font-bold"
-                        aria-label={`Status for ${s.name}`}
-                      >
-                        <option value="inactive">Inactive</option>
-                        <option value="active">Active</option>
-                        <option value="archived">Archived</option>
-                      </select>
                       {s.stats_frozen_at ? (
                         <button
                           type="button"
