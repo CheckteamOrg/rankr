@@ -32,18 +32,25 @@ export function UserAvatar({
     (u, idx, arr): u is string => Boolean(u && arr.indexOf(u) === idx)
   );
   const [idx, setIdx] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const activeSrc = candidates[idx] ?? null;
 
   useEffect(() => {
     setIdx(0);
+    setLoaded(false);
   }, [src, backupSrc]);
 
   useEffect(() => {
+    setLoaded(false);
     const img = imgRef.current;
-    // Catch 404s that completed before React hydrated and attached onError
-    if (img && img.complete && img.naturalWidth === 0) {
-      setIdx((cur) => cur + 1);
+    // Catch 404s or cached loads that completed before React hydrated
+    if (img && img.complete) {
+      if (img.naturalWidth === 0) {
+        setIdx((cur) => cur + 1);
+      } else {
+        setLoaded(true);
+      }
     }
   }, [activeSrc]);
 
@@ -59,17 +66,32 @@ export function UserAvatar({
   }
 
   return (
-    <img
-      ref={imgRef}
-      src={activeSrc}
-      alt={alt}
-      width={width}
-      height={height}
-      loading={loading}
-      decoding="async"
-      crossOrigin={crossOrigin}
-      onError={() => setIdx((cur) => cur + 1)}
-      className={`${sizeClass} ${roundedClass} object-cover ${borderClass} shrink-0`}
-    />
+    <span
+      className={`relative inline-flex items-center justify-center shrink-0 ${sizeClass} ${roundedClass} overflow-hidden`}
+    >
+      {!loaded && (
+        <span
+          aria-hidden="true"
+          className={`absolute inset-0 bg-[#5865f2]/25 border border-[#5865f2]/45 text-[#b5bfff] inline-flex items-center justify-center ${roundedClass}`}
+        >
+          <User className={iconClass} />
+        </span>
+      )}
+      <img
+        ref={imgRef}
+        src={activeSrc}
+        alt={alt}
+        width={width}
+        height={height}
+        loading={loading}
+        decoding="async"
+        crossOrigin={crossOrigin}
+        onLoad={() => setLoaded(true)}
+        onError={() => setIdx((cur) => cur + 1)}
+        className={`w-full h-full object-cover ${borderClass} ${roundedClass} ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </span>
   );
 }
