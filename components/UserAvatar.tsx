@@ -67,16 +67,8 @@ export function UserAvatar({
 
   return (
     <span
-      className={`relative inline-flex items-center justify-center shrink-0 ${sizeClass} ${roundedClass} overflow-hidden`}
+      className={`relative inline-flex items-center justify-center shrink-0 ${sizeClass} ${roundedClass} overflow-hidden bg-white/5`}
     >
-      {!loaded && (
-        <span
-          aria-hidden="true"
-          className={`absolute inset-0 bg-[#5865f2]/25 border border-[#5865f2]/45 text-[#b5bfff] inline-flex items-center justify-center ${roundedClass}`}
-        >
-          <User className={iconClass} />
-        </span>
-      )}
       <img
         ref={imgRef}
         src={activeSrc}
