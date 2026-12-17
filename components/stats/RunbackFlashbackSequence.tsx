@@ -699,27 +699,36 @@ function buildOtherHighlightsBeat(params: {
                 <HighlightKindIcon kind={rec.kind} />
                 <span>{rec.title}</span>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm sm:text-lg font-bold text-[#e8e5d8]">
-                <span>
+              <div className="space-y-1">
+                <div className="text-sm sm:text-base font-bold text-white leading-snug">
                   {rec.metricText}
-                  {rec.roundLabel ? ` \u2022 ${rec.roundLabel}` : ""}
-                  {rec.seriesGameCount &&
-                  rec.seriesGameCount > 1 &&
-                  rec.gameNumber
-                    ? ` Game ${rec.gameNumber}`
-                    : ""}{" "}
-                  vs.
-                </span>
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  {rec.opponentTeamLogoUrl && (
-                    <img
-                      src={rec.opponentTeamLogoUrl}
-                      alt={rec.opponentTeam}
-                      className="w-6 h-6 object-contain shrink-0"
-                    />
-                  )}
-                  <span className="text-white">{rec.opponentTeam}</span>
-                </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#d8d5c8]">
+                  <span>
+                    {rec.roundLabel ? rec.roundLabel : ""}
+                    {rec.seriesGameCount &&
+                    rec.seriesGameCount > 1 &&
+                    rec.gameNumber
+                      ? `${rec.roundLabel ? " " : ""}Game ${rec.gameNumber}`
+                      : ""}
+                    {rec.roundLabel ||
+                    (rec.seriesGameCount &&
+                      rec.seriesGameCount > 1 &&
+                      rec.gameNumber)
+                      ? " vs."
+                      : "vs."}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    {rec.opponentTeamLogoUrl && (
+                      <img
+                        src={rec.opponentTeamLogoUrl}
+                        alt={rec.opponentTeam}
+                        className="w-5 h-5 object-contain shrink-0"
+                      />
+                    )}
+                    <span className="text-white">{rec.opponentTeam}</span>
+                  </span>
+                </div>
               </div>
             </div>
           ))}
