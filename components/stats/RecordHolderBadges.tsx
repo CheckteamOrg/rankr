@@ -1,10 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   Award,
   Ban,
+  ChevronDown,
+  ChevronUp,
   Coins,
   Crosshair,
   Crown,
@@ -327,6 +329,9 @@ function getRecordVisual(recordId: string): RecordVisual {
   }
 }
 
+const MAX_SEASON_RECORDS = 8;
+const COLLAPSED_SEASON_RECORDS = 4;
+
 export function RecordHolderBadges({
   badges,
   ddVersion,
@@ -334,14 +339,21 @@ export function RecordHolderBadges({
   basePath = "/stats",
   divisionAccentColor,
 }: RecordHolderBadgesProps) {
+  const [expanded, setExpanded] = useState(false);
+
   if (!badges || badges.length === 0) return null;
 
+  const cappedBadges = badges.slice(0, MAX_SEASON_RECORDS);
+  const hasOverflow = cappedBadges.length > COLLAPSED_SEASON_RECORDS;
+
   const gridCols =
-    badges.length === 1
-      ? "grid-cols-1 sm:max-w-md"
-      : badges.length === 2
+    cappedBadges.length === 1
+      ? "grid-cols-1 sm:max-w-sm"
+      : cappedBadges.length === 2
       ? "grid-cols-1 sm:grid-cols-2"
-      : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
+      : cappedBadges.length === 3
+      ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
+      : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <div className="xp-panel p-3.5 space-y-2.5 mb-6">
@@ -352,8 +364,8 @@ export function RecordHolderBadges({
         </h3>
       </div>
 
-      <div className={`grid ${gridCols} gap-2.5`}>
-        {badges.map((b) => {
+      <div className={`grid ${gridCols} gap-2`}>
+        {cappedBadges.map((b, idx) => {
           const isTopScope = b.scope === "league" || b.scope === "season";
           const visual = getRecordVisual(b.recordId);
           const href = b.seriesKey
@@ -362,6 +374,10 @@ export function RecordHolderBadges({
                 division: b.divisionSlug ?? undefined,
                 tab: "division",
               })}#hall-of-fame`;
+          const visibilityClass =
+            idx >= COLLAPSED_SEASON_RECORDS && !expanded
+              ? "hidden xl:flex"
+              : "flex";
 
           return (
             <Link
@@ -369,47 +385,47 @@ export function RecordHolderBadges({
               href={href}
               prefetch={false}
               title={b.tooltip}
-              className={`group rounded-md border ${visual.cardClass} p-3 flex flex-col justify-between gap-1.5 transition hover:brightness-115`}
+              className={`group rounded-md border ${visual.cardClass} p-2.5 ${visibilityClass} flex-col justify-between gap-1.5 transition hover:brightness-115 min-w-0`}
             >
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <span
-                  className={`text-[10px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1 truncate ${visual.titleClass}`}
+              <div className="space-y-0.5 min-w-0">
+                <div
+                  className={`text-[10px] font-extrabold uppercase tracking-wide leading-snug flex items-center gap-1 ${visual.titleClass}`}
                 >
                   {visual.icon}
-                  <span className="truncate">{b.title}</span>
-                </span>
-                <span
+                  <span className="leading-tight">{b.title}</span>
+                </div>
+                <div
                   style={
                     !isTopScope && divisionAccentColor
                       ? { color: divisionAccentColor }
                       : undefined
                   }
-                  className={`text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                  className={`text-[9.5px] font-bold uppercase tracking-wider leading-tight ${
                     isTopScope ? "text-[#f0c020]" : "text-[#a6a89e]"
                   }`}
                 >
                   {b.scopeLabel.replace(/\s+record$/i, "")} •{" "}
                   {b.timeframe === "single_game" ? "Single Game" : "Season"}
-                </span>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 min-w-0">
+              <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-baseline gap-1.5 min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 min-w-0">
                     <span
-                      className={`text-xl font-black leading-tight tabular-nums ${visual.valueClass}`}
+                      className={`text-lg font-black leading-tight tabular-nums ${visual.valueClass}`}
                     >
                       {b.valueDisplay}
                     </span>
                     {(b.tiedCount ?? 1) > 1 && (
-                      <span className="text-[11px] font-bold text-[#a6a89e] shrink-0">
+                      <span className="text-[10.5px] font-bold text-[#a6a89e] shrink-0">
                         (Tied)
                       </span>
                     )}
                   </div>
 
                   {b.contextLine && (
-                    <div className="text-[11px] text-[#c7c5b8] group-hover:text-white transition-colors truncate">
+                    <div className="text-[11px] leading-snug text-[#c7c5b8] group-hover:text-white transition-colors">
                       {b.contextLine}
                     </div>
                   )}
@@ -419,7 +435,7 @@ export function RecordHolderBadges({
                   <img
                     src={getChampionIconUrl(b.championName, ddVersion)}
                     alt={b.championName}
-                    className="w-9 h-9 rounded border border-white/15 object-cover shrink-0"
+                    className="w-8 h-8 rounded border border-white/15 object-cover shrink-0"
                   />
                 )}
               </div>
@@ -427,6 +443,29 @@ export function RecordHolderBadges({
           );
         })}
       </div>
+
+      {hasOverflow && (
+        <div className="flex justify-center pt-0.5 xl:hidden">
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            className="xp-btn text-xs font-bold px-3 py-1 inline-flex items-center gap-1.5"
+          >
+            {expanded ? (
+              <>
+                <ChevronUp className="w-3.5 h-3.5" />
+                <span>Show less</span>
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Show all ({cappedBadges.length})</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
