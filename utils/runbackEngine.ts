@@ -424,10 +424,15 @@ function formatClock(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function formatDeltaPct(val: number, mean: number): string {
-  if (!Number.isFinite(mean) || Math.abs(mean) < 1e-6) return "above avg";
+function formatDeltaPct(
+  val: number,
+  mean: number,
+  scope: "role" | "div" = "role"
+): string {
+  const unit = scope === "div" ? "div avg" : "role avg";
+  if (!Number.isFinite(mean) || Math.abs(mean) < 1e-6) return `above ${unit}`;
   const pct = Math.round(((val - mean) / Math.abs(mean)) * 100);
-  return pct >= 0 ? `+${pct}% vs avg` : `${pct}% vs avg`;
+  return pct >= 0 ? `+${pct}% vs ${unit}` : `${pct}% vs ${unit}`;
 }
 
 function formatSignedInt(n: number): string {
@@ -2079,7 +2084,7 @@ export function buildSeasonRunback(
         moneyballCandidates.push({
           label: "Avg GD@15",
           value: formatSignedInt(gd.val),
-          deltaText: `${delta} vs avg`,
+          deltaText: `${delta} vs role avg`,
           z: gd.z,
         });
       }
@@ -2172,7 +2177,7 @@ export function buildSeasonRunback(
           moneyballCandidates.push({
             label: "Vision / Min",
             value: vis.val.toFixed(2),
-            deltaText: `${formatDeltaPct(vis.val, vis.mean).replace("vs avg", "vs role avg")}`,
+            deltaText: formatDeltaPct(vis.val, vis.mean),
             z: vis.z,
           });
         }
@@ -2394,7 +2399,7 @@ export function buildSeasonRunback(
         const depthDelta =
           divMetric.val > divMetric.mean
             ? formatDeltaPct(divMetric.val, divMetric.mean).replace(
-                "vs avg",
+                "vs role avg",
                 "depth vs role avg"
               )
             : `across ${comb.games} games`;
@@ -3615,7 +3620,7 @@ export function buildSeasonRunback(
           superlative: {
             id: "speedrunners",
             title: "Speedrunners",
-            proof: `Avg win ${formatClock(winMin.val * 60)} (${formatClock(Math.max(0, fasterSec))} faster than division avg)`,
+            proof: `Avg win ${formatClock(winMin.val * 60)} (${formatClock(Math.max(0, fasterSec))} faster than div avg)`,
             iconKey: "zap",
             category: "pace",
           },
@@ -3644,7 +3649,7 @@ export function buildSeasonRunback(
           superlative: {
             id: "clown_fiesta",
             title: "Clown Fiesta",
-            proof: `${killsMin.val.toFixed(2)} combined kills/min (${formatDeltaPct(killsMin.val, killsMin.mean)})`,
+            proof: `${killsMin.val.toFixed(2)} combined kills/min (${formatDeltaPct(killsMin.val, killsMin.mean, "div")})`,
             iconKey: "flame",
             category: "action",
           },
@@ -3654,7 +3659,7 @@ export function buildSeasonRunback(
           family: "team_kills",
           label: "Kills / Min",
           value: killsMin.val.toFixed(2),
-          deltaText: formatDeltaPct(killsMin.val, killsMin.mean),
+          deltaText: formatDeltaPct(killsMin.val, killsMin.mean, "div"),
           z: killsMin.z,
         });
       }
@@ -3676,7 +3681,7 @@ export function buildSeasonRunback(
           family: "gd15",
           label: "Team GD@15",
           value: formatSignedInt(gd15.val),
-          deltaText: `${formatSignedInt(gd15.val - gd15.mean)} vs avg`,
+          deltaText: `${formatSignedInt(gd15.val - gd15.mean)} vs div avg`,
           z: gd15.z,
         });
       }
@@ -3690,8 +3695,8 @@ export function buildSeasonRunback(
       if (champs.val !== null && champs.z > 0.35) {
         const depthDeltaText =
           champs.val > champs.mean
-            ? formatDeltaPct(champs.val, champs.mean).replace(
-                "vs avg",
+            ? formatDeltaPct(champs.val, champs.mean, "div").replace(
+                "vs div avg",
                 "depth vs div avg"
               )
             : `across ${tm.games} games`;
@@ -3737,7 +3742,7 @@ export function buildSeasonRunback(
           family: "objectives",
           label: "Dragons / Game",
           value: dpg.toFixed(1),
-          deltaText: formatDeltaPct(obj.val, obj.mean).replace("vs avg", "vs div avg"),
+          deltaText: formatDeltaPct(obj.val, obj.mean, "div"),
           z: obj.z,
         });
       }
@@ -3749,7 +3754,7 @@ export function buildSeasonRunback(
           superlative: {
             id: "all_seeing",
             title: "All-Seeing",
-            proof: `${vis.val.toFixed(1)} team vision/min (${formatDeltaPct(vis.val, vis.mean)})`,
+            proof: `${vis.val.toFixed(1)} team vision/min (${formatDeltaPct(vis.val, vis.mean, "div")})`,
             iconKey: "eye",
             category: "vision",
           },
@@ -3759,7 +3764,7 @@ export function buildSeasonRunback(
           family: "vision",
           label: "Vision / Min",
           value: vis.val.toFixed(1),
-          deltaText: formatDeltaPct(vis.val, vis.mean).replace("vs avg", "vs div avg"),
+          deltaText: formatDeltaPct(vis.val, vis.mean, "div"),
           z: vis.z,
         });
       }
@@ -3771,7 +3776,7 @@ export function buildSeasonRunback(
           superlative: {
             id: "tower_topplers",
             title: "Tower Topplers",
-            proof: `${Math.round(tur.val)} team turret DPM (${formatDeltaPct(tur.val, tur.mean)})`,
+            proof: `${Math.round(tur.val)} team turret DPM (${formatDeltaPct(tur.val, tur.mean, "div")})`,
             iconKey: "tower",
             category: "siege",
           },
@@ -3781,7 +3786,7 @@ export function buildSeasonRunback(
           family: "turret_dpm",
           label: "Turret DPM",
           value: `${Math.round(tur.val)}`,
-          deltaText: formatDeltaPct(tur.val, tur.mean),
+          deltaText: formatDeltaPct(tur.val, tur.mean, "div"),
           z: tur.z,
         });
       }
@@ -4159,10 +4164,10 @@ export function buildSeasonRunback(
         const gameMinDeltaSec = Math.round((tm.avgGameMin - distGameMin.mean) * 60);
         const gameMinDeltaText =
           Math.abs(gameMinDeltaSec) < 15
-            ? "right on division avg"
+            ? "right on div avg"
             : gameMinDeltaSec < 0
-            ? `${formatClock(Math.abs(gameMinDeltaSec))} faster than avg`
-            : `${formatClock(gameMinDeltaSec)} longer than avg`;
+            ? `${formatClock(Math.abs(gameMinDeltaSec))} faster than div avg`
+            : `${formatClock(gameMinDeltaSec)} longer than div avg`;
 
         const primaryTeamSup: RunbackSuperlative = assignedTeamSup.get(tid) ?? {
           id: "making_the_dream_work",
