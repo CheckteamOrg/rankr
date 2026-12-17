@@ -306,8 +306,8 @@ export function TaleOfTheTapeView({
   const hasBothStages = Boolean(
     breakdownRegular &&
       breakdownPlayoffs &&
-      breakdownPlayoffs.teamA.games > 0 &&
-      breakdownPlayoffs.teamB.games > 0
+      breakdownRegular.teamA.playoffGames > 0 &&
+      breakdownRegular.teamB.playoffGames > 0
   );
   const [stageBucket, setStageBucket] = useState<"regular" | "playoffs">(
     hasBothStages && initialBreakdown?.statsStage === "playoffs"
