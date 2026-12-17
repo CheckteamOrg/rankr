@@ -71,6 +71,25 @@ export function ReceiptsPanel({
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       );
       if (!exportCardRef.current) return;
+      const imgs = Array.from(exportCardRef.current.querySelectorAll("img"));
+      if (imgs.length > 0) {
+        await Promise.race([
+          Promise.all(
+            imgs.map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise<void>((res) => {
+                    img.addEventListener("load", () => res(), { once: true });
+                    img.addEventListener("error", () => res(), { once: true });
+                  })
+            )
+          ),
+          new Promise<void>((res) => setTimeout(res, 1500)),
+        ]);
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+      }
       const exportHeight = Math.ceil(exportCardRef.current.offsetHeight);
       const dataUrl = await exportElementToPngSafe(exportCardRef.current, {
         pixelRatio: 2,
