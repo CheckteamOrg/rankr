@@ -211,7 +211,7 @@ describe("runback highlight game selection", () => {
       meta,
       new Map()
     );
-    expect(bestGame?.highlightLabel).toBe("Pentakill");
+    expect(bestGame?.highlightLabel).toBe("Pentakill Pop-Off");
     expect(bestGame?.gameNumber).toBe(1);
     expect(otherHighlights).toHaveLength(2);
     expect(otherHighlights.map((o) => o.title)).toEqual([

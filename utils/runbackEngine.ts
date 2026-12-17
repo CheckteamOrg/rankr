@@ -821,10 +821,10 @@ export function scoreTeamWinCandidate(
 
   if (isChampionTeam && isFinals && isClincherGame) {
     winScore += isExcitingClincher ? 80 : 65;
-    tag = "Championship Clinched";
+    tag = "Championship Clincher";
   } else if (isRunnerUpTeam && isSemis && isClincherGame) {
     winScore += isExcitingClincher ? 70 : 55;
-    tag = "Finals Clinched";
+    tag = "Finals Clincher";
   } else if (isDivisionBloodiest) {
     winScore += 75;
     tag = "Bloodiest Brawl";
@@ -842,10 +842,10 @@ export function scoreTeamWinCandidate(
     tag = "Comeback Victory";
   } else if (isSeriesDecider) {
     winScore += 50;
-    tag = "Series Decider";
+    tag = "Clutch Series Decider";
   } else if (isUpset) {
     winScore += 45;
-    tag = "Upset Victory";
+    tag = "Statement Upset";
   } else if (isFlawless) {
     winScore += 42;
     tag = "Flawless Victory";
@@ -854,10 +854,10 @@ export function scoreTeamWinCandidate(
     tag = "Clinical Victory";
   } else if (dur <= 24 * 60) {
     winScore += 28;
-    tag = "Quick Win";
+    tag = "Sub-24 Speedrun";
   } else if (dur >= 38 * 60) {
     winScore += 24;
-    tag = "Marathon Win";
+    tag = "Late-Game Marathon";
   }
 
   let otherHighlight: ScoredTeamWinCandidate["otherHighlight"] = null;
@@ -896,7 +896,7 @@ export function scoreTeamWinCandidate(
       priority: 2,
       detail: {
         ...baseDetail,
-        title: "Biggest Comeback",
+        title: isMassiveComeback ? "Massive Comeback" : "Comeback Victory",
         metricText: `Overcame -${(Math.abs(goldDiff15) / 1000).toFixed(1)}k @ 15m`,
         kind: "comeback",
       },
@@ -938,7 +938,7 @@ export function scoreTeamWinCandidate(
       priority: 5,
       detail: {
         ...baseDetail,
-        title: "Clinical Shutout",
+        title: "Clinical Victory",
         metricText: `${myK}-${oppK} win (${durText})`,
         kind: "clinical",
       },
@@ -1108,62 +1108,53 @@ export function pickPlayerHighlights(
     const takedowns = m.kills + m.assists;
     const kdaLine = `${m.kills}/${m.deaths}/${m.assists} (${m.win ? "W" : "L"}) on ${champ}`;
 
-    let highlightLabel = `${kda.toFixed(1)} KDA`;
     let otherTitle = "Standout Performance";
     let otherMetric = `${kdaLine} \u2022 ${kda.toFixed(1)} KDA`;
     let otherKind: RunbackHighlightKind = "standout";
 
     if ((m.pentaKills ?? 0) > 0) {
-      highlightLabel = "Pentakill";
       otherTitle = "Pentakill Pop-Off";
       otherMetric = kdaLine;
       otherKind = "pentakill";
     } else if ((m.quadraKills ?? 0) > 0) {
-      highlightLabel = "Quadra Kill";
       otherTitle = "Multi-Kill Masterclass";
       otherMetric = `Quadra Kill \u2022 ${kdaLine}`;
       otherKind = "multikill";
     } else if ((m.tripleKills ?? 0) >= 1 && kda >= 2.5) {
-      highlightLabel = "Triple Kill";
       otherTitle = "Multi-Kill Masterclass";
       otherMetric = `Triple Kill \u2022 ${kdaLine}`;
       otherKind = "multikill";
     } else if (m.deaths === 0) {
-      highlightLabel = "Deathless";
       otherTitle = "Deathless Run";
       otherMetric = kdaLine;
       otherKind = "deathless";
     } else if ((m.soloKills ?? 0) >= 3) {
-      highlightLabel = `${m.soloKills} Solo Kills`;
       otherTitle = "Solo Kill Clinic";
       otherMetric = `${m.soloKills} Solo Kills \u2022 ${kdaLine}`;
       otherKind = "solokills";
     } else if ((m.objectivesStolen ?? 0) >= 1 && m.win) {
-      highlightLabel = "Clutch Steal";
       otherTitle = "Clutch Steal";
       otherMetric = kdaLine;
       otherKind = "steal";
     } else if (isSupport && m.assists >= 15 && m.deaths <= 3) {
-      highlightLabel = `${m.assists} Assists`;
       otherTitle = "Superhero Sidekick";
       otherMetric = `${m.assists} Assists \u2022 ${kdaLine}`;
       otherKind = "playmaking";
     } else if (!isSupport && dmgShare >= 35) {
-      highlightLabel = `${dmgShare}% Team Dmg`;
       otherTitle = "Damage Carry";
       otherMetric = `${dmgShare}% Team Dmg \u2022 ${kdaLine}`;
       otherKind = "damage";
     } else if (kp >= 85 && takedowns >= 12 && m.deaths <= 3) {
-      highlightLabel = `${kp}% KP`;
       otherTitle = "Everywhere on the Map";
       otherMetric = `${kp}% KP \u2022 ${kdaLine}`;
       otherKind = "kp";
     } else if (gd15 >= 2200 && m.win) {
-      highlightLabel = `+${(gd15 / 1000).toFixed(1)}k @ 15m`;
       otherTitle = "Lane Kingdom";
       otherMetric = `+${(gd15 / 1000).toFixed(1)}k @ 15m \u2022 ${kdaLine}`;
       otherKind = "laning";
     }
+
+    const highlightLabel = otherTitle;
 
     const hasMultikillOrLandmark =
       (m.pentaKills ?? 0) > 0 ||
