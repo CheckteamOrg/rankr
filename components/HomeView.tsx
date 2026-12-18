@@ -85,17 +85,17 @@ export function HomeView({ data }: { data: HomeData }) {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
         <div className="md:col-span-5 flex flex-col">
           <RetroWindow title="Start" theme="scdl" className="h-full">
-            <div className="space-y-2.5">
+            <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
               <Link
                 href={rankHref}
-                className="xp-panel p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-start gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
               >
-                <ListOrdered className="w-5 h-5 text-[#f0c020] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                <ListOrdered className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
                     Create
                   </div>
-                  <div className="text-xs text-[#a6a89e] mt-0.5">
+                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
                     Drop your hot takes, then click to share
                   </div>
                 </div>
@@ -103,14 +103,14 @@ export function HomeView({ data }: { data: HomeData }) {
 
               <Link
                 href={browseHref}
-                className="xp-panel p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-start gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
               >
-                <Eye className="w-5 h-5 text-[#f0c020] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                <Eye className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
                     Browse Content
                   </div>
-                  <div className="text-xs text-[#a6a89e] mt-0.5">
+                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
                     Explore everything published on Rankr
                   </div>
                 </div>
@@ -118,14 +118,14 @@ export function HomeView({ data }: { data: HomeData }) {
 
               <Link
                 href={consensusHref}
-                className="xp-panel p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-start gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
               >
-                <Trophy className="w-5 h-5 text-[#f0c020] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                <Trophy className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
                     Consensus
                   </div>
-                  <div className="text-xs text-[#a6a89e] mt-0.5">
+                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
                     See what the hivemind is saying
                   </div>
                 </div>
@@ -133,14 +133,14 @@ export function HomeView({ data }: { data: HomeData }) {
 
               <Link
                 href={statsHref}
-                className="xp-panel p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-start gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
               >
-                <BarChart3 className="w-5 h-5 text-[#f0c020] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                <BarChart3 className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
                     Stats
                   </div>
-                  <div className="text-xs text-[#a6a89e] mt-0.5">
+                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
                     Leaderboards, scouting and more
                   </div>
                 </div>
