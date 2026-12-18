@@ -1,3 +1,4 @@
+import { withOgVersion } from "@/utils/ogFonts";
 import type { Metadata } from "next";
 import { Lock } from "lucide-react";
 import { RankrRunbackGallery } from "@/components/stats/RankrRunbackGallery";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
     description: "Watch your season's flashback and claim your recap cards.",
     images: [
       {
-        url: "/stats/runback/opengraph-image",
+        url: withOgVersion("/stats/runback/opengraph-image"),
         width: 1200,
         height: 630,
         alt: "Rankr Runback — Season Runback Cards",
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Rankr Runback",
     description: "Watch your season's flashback and claim your recap cards.",
-    images: ["/stats/runback/opengraph-image"],
+    images: [withOgVersion("/stats/runback/opengraph-image")],
   },
 };
 

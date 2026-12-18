@@ -1,3 +1,4 @@
+import { withOgVersion } from "@/utils/ogFonts";
 import type { Metadata } from "next";
 import { PlayerStatsContent } from "@/components/PlayerStatsContent";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
@@ -43,13 +44,13 @@ export async function generateMetadata({
       siteName: "Rankr",
       title: ogTitle,
       description,
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: ogTitle }],
+      images: [{ url: withOgVersion(ogUrl), width: 1200, height: 630, alt: ogTitle }],
     },
     twitter: {
       card: "summary_large_image",
       title: ogTitle,
       description,
-      images: [ogUrl],
+      images: [withOgVersion(ogUrl)],
     },
   };
 }

@@ -191,3 +191,8 @@ export function getOgChampionCenteredSplashJpg(championName: string): string {
     ddKey
   )}_0.jpg`;
 }
+
+export function withOgVersion(url: string): string {
+  const v = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev";
+  return `${url}${url.includes("?") ? "&" : "?"}v=${v}`;
+}
