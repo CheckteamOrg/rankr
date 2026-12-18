@@ -19,7 +19,10 @@ import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { OffroleBadge } from "@/components/stats/OffroleBadge";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta } from "@/utils/roles";
-import { deriveLeaguePrefix } from "@/utils/formatters";
+import {
+  deriveLeaguePrefix,
+  formatChampionDisplayName,
+} from "@/utils/formatters";
 import { resolveDivisionTheme } from "@/utils/themes";
 import {
   ALERT_TAG_STYLE,
@@ -1143,19 +1146,19 @@ export function TaleOfTheTapeView({
                         key={b.name}
                         href={championStatsHref(b.name, "/stats", seasonSlug, selectedDivisionSlug)}
                         prefetch={false}
-                        title={`${b.name}: ${b.total} bans (${b.vsBlue} on Blue Side, ${b.vsRed} on Red Side)`}
+                        title={`${formatChampionDisplayName(b.name)}: ${b.total} bans (${b.vsBlue} on Blue Side, ${b.vsRed} on Red Side)`}
                         className="group flex items-center justify-between gap-2 bg-black/35 border border-white/10 hover:border-[#f0c020]/70 transition rounded px-2.5 py-2 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <img
                             src={getChampionIconUrl(b.name, ddVersion)}
-                            alt={b.name}
+                            alt={formatChampionDisplayName(b.name)}
                             width={24}
                             height={24}
                             className="w-6 h-6 rounded object-cover shrink-0"
                           />
                           <span className="font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                            {b.name}
+                            {formatChampionDisplayName(b.name)}
                           </span>
                         </div>
                         <span className="text-base tabular-nums font-black text-[#ff857a] leading-none shrink-0">
@@ -1342,19 +1345,19 @@ export function TaleOfTheTapeView({
                         key={b.name}
                         href={championStatsHref(b.name, "/stats", seasonSlug, selectedDivisionSlug)}
                         prefetch={false}
-                        title={`${b.name}: ${b.total} bans (${b.vsRed} on Red Side, ${b.vsBlue} on Blue Side)`}
+                        title={`${formatChampionDisplayName(b.name)}: ${b.total} bans (${b.vsRed} on Red Side, ${b.vsBlue} on Blue Side)`}
                         className="group flex items-center justify-between gap-2 bg-black/35 border border-white/10 hover:border-[#f0c020]/70 transition rounded px-2.5 py-2 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <img
                             src={getChampionIconUrl(b.name, ddVersion)}
-                            alt={b.name}
+                            alt={formatChampionDisplayName(b.name)}
                             width={24}
                             height={24}
                             className="w-6 h-6 rounded object-cover shrink-0"
                           />
                           <span className="font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                            {b.name}
+                            {formatChampionDisplayName(b.name)}
                           </span>
                         </div>
                         <span className="text-base tabular-nums font-black text-[#ff857a] leading-none shrink-0">
