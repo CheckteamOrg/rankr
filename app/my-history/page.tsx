@@ -291,7 +291,7 @@ export default async function MyRankingsPage() {
                     {dateStr}
                   </div>
 
-                  <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 shrink-0 pointer-events-auto">
+                  <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 min-w-0 lg:shrink-0 pointer-events-auto">
                     <Link
                       href={`/create?type=blog&edit=${blog.id}`}
                       prefetch={false}
@@ -517,11 +517,11 @@ export default async function MyRankingsPage() {
                 </div>
 
                 {/* Footer / Right Column: Date + Edit + Delete */}
-                <div className="flex items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10 shrink-0 pointer-events-none">
+                <div className="flex items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10 min-w-0 lg:shrink-0 pointer-events-none">
                   <span className="text-[11px] text-[#a6a89e] whitespace-nowrap">
                     {dateStr}
                   </span>
-                  <div className="relative flex items-center gap-2 shrink-0 pointer-events-auto">
+                  <div className="relative flex flex-wrap items-center justify-end gap-2 min-w-0 lg:shrink-0 pointer-events-auto">
                     {canEdit ? (
                       <Link
                         href={editHref}
