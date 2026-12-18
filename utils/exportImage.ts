@@ -15,6 +15,23 @@ export async function exportElementToPng(
   return toPng(node, options);
 }
 
+function isWebKit(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  const ios =
+    /iP(hone|ad|od)/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return ios || (/Safari/.test(ua) && !/Chrome|Chromium|Android/.test(ua));
+}
+
+export function isIOS(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (
+    /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
 export async function exportElementToPngSafe(
   node: HTMLElement,
   options?: Options
@@ -30,6 +47,17 @@ export async function exportElementToPngSafe(
   };
 
   try {
+    if (isWebKit()) {
+      // WebKit often renders the first pass with missing images/fonts; warm caches first.
+      try {
+        await exportElementToPng(node, {
+          ...options,
+          filter: safeFilter,
+          pixelRatio: 1,
+          imagePlaceholder: options?.imagePlaceholder ?? TRANSPARENT_PIXEL,
+        });
+      } catch {}
+    }
     return await exportElementToPng(node, {
       ...options,
       filter: safeFilter,
@@ -51,6 +79,28 @@ export async function triggerPngDownload(
   dataUrl: string,
   filename: string
 ): Promise<void> {
+  if (isIOS()) {
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], filename, { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+    }
+    const win = window.open();
+    if (win) {
+      win.document.title = filename;
+      win.document.body.style.cssText = "margin:0;background:#0c1b12";
+      const img = win.document.createElement("img");
+      img.src = dataUrl;
+      img.style.cssText = "width:100%;height:auto;display:block";
+      win.document.body.appendChild(img);
+      return;
+    }
+  }
   const link = document.createElement("a");
   link.download = filename;
   let objectUrl: string | null = null;
