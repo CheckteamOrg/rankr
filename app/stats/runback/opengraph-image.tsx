@@ -97,7 +97,7 @@ export default async function RunbackHubOpenGraphImage() {
               lineHeight: 1.3,
             }}
           >
-            Watch your season's flashback and claim your recap cards.
+            {"Watch your season's flashback and claim your recap cards."}
           </div>
         </div>
 
