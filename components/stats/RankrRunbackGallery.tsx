@@ -1054,8 +1054,13 @@ export function RankrRunbackGallery({
                                         {t.teamName}
                                       </span>
                                       <span className="text-xs text-[#a6a89e] truncate ml-auto">
-                                        {t.divisionName} {"\u2022"} {t.seriesWins}W-
-                                        {t.seriesLosses}L
+                                        {t.divisionName} {"\u2022"}{" "}
+                                        {t.seriesWins >= t.seriesLosses &&
+                                        t.winRate >= 50
+                                          ? `${t.seriesWins}W-${t.seriesLosses}L`
+                                          : t.games === 1
+                                          ? "1 game"
+                                          : `${t.games} games`}
                                       </span>
                                     </button>
                                   ))}
