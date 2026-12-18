@@ -228,8 +228,10 @@ export function ReceiptsPanel({
         <div className="text-[#c7c5b8] tabular-nums min-w-0">
           {receipts.consensusGrade ? (
             <>
+              <div className="sm:inline font-bold text-[#f0c020]">
+                Consensus:{" "}
+              </div>
               <div className="sm:inline">
-                <span className="font-bold text-[#f0c020]">Consensus:</span>{" "}
                 <span className="font-extrabold text-white">
                   {receipts.consensusGrade.accuracyPct}% accuracy
                 </span>{" "}
@@ -353,7 +355,7 @@ export function ReceiptsPanel({
                       </td>
                       <td className="py-2.5 sm:py-3.5 pl-2.5 sm:pl-3 pr-3 sm:pr-4 text-xs sm:text-sm text-[#e8e6dc]">
                         {b.bestCall ? (
-                          <span className="inline-flex items-center gap-2 truncate max-w-[240px]">
+                          <span className="inline-flex items-center gap-2 whitespace-nowrap">
                             {b.bestCall.logoUrl && (
                               <img
                                 src={b.bestCall.logoUrl}
@@ -361,7 +363,7 @@ export function ReceiptsPanel({
                                 className="w-5 h-5 object-contain shrink-0"
                               />
                             )}
-                            <span className="font-bold truncate">
+                            <span className="font-bold">
                               {b.bestCall.teamName} #{b.bestCall.predictedRank}
                             </span>
                             <span className="text-[#7cd438] text-xs font-bold shrink-0">
