@@ -291,20 +291,23 @@ export default async function MyRankingsPage() {
                     {dateStr}
                   </div>
 
-                  <div className="relative z-10 flex flex-wrap items-center justify-end gap-1.5 min-w-0 lg:shrink-0 pointer-events-auto">
+                  <div className="relative z-10 flex items-center justify-end gap-1.5 shrink-0 pointer-events-auto">
                     <Link
                       href={`/create?type=blog&edit=${blog.id}`}
                       prefetch={false}
-                      className="xp-btn text-xs w-[88px] justify-center"
+                      title="Edit"
+                      aria-label="Edit"
+                      className="xp-btn text-xs sm:w-[88px] justify-center"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit</span>
+                      <span className="hidden sm:inline">Edit</span>
                     </Link>
                     {isPublished && (
                       <UnpublishButton
                         kind="blog"
                         id={blog.id}
-                        className="w-[108px] justify-center"
+                        iconOnlyOnMobile
+                        className="sm:w-[108px] justify-center"
                       />
                     )}
                     <DeleteDraftButton
@@ -313,6 +316,7 @@ export default async function MyRankingsPage() {
                       contentKind="blog"
                       status={isPublished ? "published" : "draft"}
                       title={blog.title}
+                      iconOnlyOnMobile
                     />
                   </div>
                 </div>
@@ -517,19 +521,21 @@ export default async function MyRankingsPage() {
                 </div>
 
                 {/* Footer / Right Column: Date + Edit + Delete */}
-                <div className="flex items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10 min-w-0 lg:shrink-0 pointer-events-none">
+                <div className="flex items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-white/10 shrink-0 pointer-events-none">
                   <span className="text-[11px] text-[#a6a89e] whitespace-nowrap">
                     {dateStr}
                   </span>
-                  <div className="relative flex flex-wrap items-center justify-end gap-2 min-w-0 lg:shrink-0 pointer-events-auto">
+                  <div className="relative flex items-center gap-1.5 sm:gap-2 shrink-0 pointer-events-auto">
                     {canEdit ? (
                       <Link
                         href={editHref}
                         prefetch={false}
-                        className="xp-btn text-xs w-[88px] justify-center"
+                        title="Edit"
+                        aria-label="Edit"
+                        className="xp-btn text-xs sm:w-[88px] justify-center"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
+                        <span className="hidden sm:inline">Edit</span>
                       </Link>
                     ) : (
                       (() => {
@@ -541,10 +547,13 @@ export default async function MyRankingsPage() {
                           <span
                             tabIndex={0}
                             title={lockReason}
-                            className="group relative w-[88px] py-1.5 px-2 rounded-xs bg-black/35 border border-white/15 text-[11px] font-bold text-[#a6a89e] inline-flex items-center justify-center gap-1 cursor-help select-none"
+                            aria-label={isArchived ? "Archived" : "Locked"}
+                            className="group relative sm:w-[88px] py-1.5 px-2 rounded-xs bg-black/35 border border-white/15 text-[11px] font-bold text-[#a6a89e] inline-flex items-center justify-center gap-1 cursor-help select-none"
                           >
                             <Lock className="w-3 h-3 shrink-0 text-[#c89b3c]" />
-                            <span>{isArchived ? "Archived" : "Locked"}</span>
+                            <span className="hidden sm:inline">
+                              {isArchived ? "Archived" : "Locked"}
+                            </span>
                             <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute bottom-full right-0 mb-2 w-52 px-2.5 py-1.5 rounded bg-[#121615] border border-[#c89b3c]/70 text-[11px] font-normal text-[#f0ede0] shadow-xl z-30 text-left leading-snug">
                               {lockReason}
                             </span>
@@ -556,7 +565,8 @@ export default async function MyRankingsPage() {
                       <UnpublishButton
                         kind="ranking"
                         id={b.id}
-                        className="w-[108px] justify-center"
+                        iconOnlyOnMobile
+                        className="sm:w-[108px] justify-center"
                       />
                     )}
                     {(!isPublished || auth.isAdmin || canEdit) && (
@@ -565,6 +575,7 @@ export default async function MyRankingsPage() {
                         contentKind={isPlayer ? "tierlist" : "ranking"}
                         status={isPublished ? "published" : "draft"}
                         title={`${edName} (${hasDivision ? divName : "All Divisions"})`}
+                        iconOnlyOnMobile
                       />
                     )}
                   </div>

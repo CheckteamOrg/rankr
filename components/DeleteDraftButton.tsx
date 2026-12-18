@@ -16,6 +16,7 @@ interface DeleteDraftButtonProps {
   status?: "draft" | "published";
   table?: "rankings" | "blogs";
   contentKind?: "ranking" | "tierlist" | "blog";
+  iconOnlyOnMobile?: boolean;
 }
 
 export function DeleteDraftButton({
@@ -24,6 +25,7 @@ export function DeleteDraftButton({
   status = "draft",
   table = "rankings",
   contentKind = "ranking",
+  iconOnlyOnMobile = false,
 }: DeleteDraftButtonProps) {
   const isPublished = status === "published";
   const noun =
@@ -109,9 +111,12 @@ export function DeleteDraftButton({
         }}
         className="xp-btn xp-btn-danger text-xs"
         title={headingLabel}
+        aria-label={headingLabel}
       >
         <Trash2 className="w-3.5 h-3.5" />
-        <span>Delete</span>
+        <span className={iconOnlyOnMobile ? "hidden sm:inline" : undefined}>
+          Delete
+        </span>
       </button>
 
       {confirmOpen &&

@@ -115,6 +115,7 @@ interface UnpublishButtonProps {
   id: string;
   redirectToEdit?: boolean;
   compact?: boolean;
+  iconOnlyOnMobile?: boolean;
   className?: string;
 }
 
@@ -123,6 +124,7 @@ export function UnpublishButton({
   id,
   redirectToEdit = false,
   compact = false,
+  iconOnlyOnMobile = false,
   className = "",
 }: UnpublishButtonProps) {
   const router = useRouter();
@@ -170,12 +172,15 @@ export function UnpublishButton({
           setConfirmOpen(true);
         }}
         title="Move back to Draft so you can edit and republish without deleting"
+        aria-label="Unpublish"
         className={`xp-btn ${compact ? "text-[11px] py-1 px-2" : "text-xs"}${
           className ? ` ${className}` : ""
         }`}
       >
         <ArchiveRestore className="w-3.5 h-3.5 text-[#f0c020]" />
-        <span>Unpublish</span>
+        <span className={iconOnlyOnMobile ? "hidden sm:inline" : undefined}>
+          Unpublish
+        </span>
       </button>
       <RetroConfirmModal
         open={confirmOpen}
