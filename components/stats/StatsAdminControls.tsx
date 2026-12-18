@@ -781,6 +781,20 @@ export function StatsAdminControls({
                       auto-import first, then use the manual form below for any
                       blocked links or custom overrides.
                     </p>
+                    <p className="text-[10px] text-[#a6a89e]">
+                      Bans in the Match History tab are already used, but pick
+                      order only comes from a draft link. Playoff games have no
+                      link in the Schedule tab, so paste each series link (or
+                      Fearless link) into the box below.
+                      {missingDrafts.length > 0 &&
+                        ` Missing picks: ${[
+                          ...new Set(
+                            missingDrafts.map((g) => g.matchLabel.split("_")[0])
+                          ),
+                        ]
+                          .slice(0, 6)
+                          .join(", ")}.`}
+                    </p>
                   </div>
 
                   {/* Step 3A: Auto-Import from Schedule Sheet */}

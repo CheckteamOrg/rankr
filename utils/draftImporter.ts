@@ -400,6 +400,16 @@ export async function importMissingDraftsForSeason(
             `${g.roundNum}::${normTeam(g.blueTeam)}::${normTeam(g.redTeam)}`
           )
         : undefined;
+    if (!url && g.roundNum === 0) {
+      manualReview.push({
+        gameId: g.gameId,
+        matchLabel: g.matchLabel,
+        url: "",
+        reason:
+          "Playoff game: no link in the Schedule tab. Paste its draft link in the box above to get pick order",
+      });
+      continue;
+    }
     if (!url) {
       const pairKey = [normTeam(g.blueTeam), normTeam(g.redTeam)]
         .sort()
