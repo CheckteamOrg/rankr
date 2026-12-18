@@ -442,7 +442,7 @@ function PrimarySuperlativeContent({ sup }: { sup: RunbackSuperlative }) {
   const color = getSuperlativeColor(sup);
   return (
     <div className="space-y-4 max-w-xl mx-auto">
-      <div className={BEAT_TITLE_CLASS}>Top Superlative</div>
+      <div className={BEAT_TITLE_CLASS}>Claim to Fame</div>
       <div className="flex flex-col items-center gap-3">
         <span
           style={{
@@ -480,7 +480,7 @@ function SecondarySuperlativesContent({
 }) {
   return (
     <div className="space-y-3 sm:space-y-4 w-full max-w-lg mx-auto">
-      <div className={BEAT_TITLE_CLASS}>Other Superlatives</div>
+      <div className={BEAT_TITLE_CLASS}>More Honors</div>
       <div className="space-y-2.5 sm:space-y-3">
         {superlatives.map((sup, i) => {
           const color = getSuperlativeColor(sup);

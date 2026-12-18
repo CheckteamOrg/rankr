@@ -1132,8 +1132,8 @@ export function pickPlayerHighlights(
     const takedowns = m.kills + m.assists;
     const kdaLine = `${m.kills}/${m.deaths}/${m.assists} (${m.win ? "W" : "L"}) on ${champ}`;
 
-    let highlightLabel = "Standout Performance";
-    let otherTitle = "Standout Performance";
+    let highlightLabel = "High Impact";
+    let otherTitle = "High Impact";
     let otherMetric = `${kdaLine} \u2022 ${kda.toFixed(1)} KDA`;
     let otherKind: RunbackHighlightKind = "standout";
 
@@ -1162,8 +1162,8 @@ export function pickPlayerHighlights(
       otherMetric = kdaLine;
       otherKind = "deathless";
     } else if ((m.soloKills ?? 0) >= 3) {
-      highlightLabel = `Solo Kill Clinic (${m.soloKills} Solos)`;
-      otherTitle = "Solo Kill Clinic";
+      highlightLabel = `1v1 Clinic (${m.soloKills} Solos)`;
+      otherTitle = "1v1 Clinic";
       otherMetric = `${m.soloKills} Solos \u2022 ${kdaLine}`;
       otherKind = "solokills";
     } else if ((m.objectivesStolen ?? 0) >= 1 && m.win) {
@@ -3213,7 +3213,7 @@ export function buildSeasonRunback(
             ? "Most Thrilling Win of the Season"
             : "Longest Game of the Season",
           metricText: wonLongest
-            ? `${longestGame.durationText} thriller`
+            ? `${longestGame.durationText} win`
             : `${longestGame.durationText} battle`,
           opponentTeam: opp,
           opponentTeamLogoUrl:
