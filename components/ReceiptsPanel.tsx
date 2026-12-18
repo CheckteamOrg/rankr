@@ -377,8 +377,8 @@ export function ReceiptsPanel({
                     </tr>
                     {isExpanded && (
                       <tr>
-                        <td colSpan={7} className="pl-3 sm:pl-14 pr-3 sm:pr-4 py-3">
-                          <div className="flex flex-col gap-1.5 max-w-sm">
+                        <td colSpan={7} className="pl-2 sm:pl-14 pr-2 sm:pr-4 py-2.5 sm:py-3">
+                          <div className="flex flex-col gap-1.5 max-w-[calc(100vw-3.75rem)] sm:max-w-sm">
                             {b.rows.map((r) => (
                               <div
                                 key={`${b.rankingId}-${r.predictedRank}-${r.teamName}`}
