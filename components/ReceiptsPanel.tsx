@@ -224,21 +224,25 @@ export function ReceiptsPanel({
       </div>
 
       {/* Compact Hivemind Benchmark + Export */}
-      <div className="rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="text-[#c7c5b8] tabular-nums">
+      <div className="rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+        <div className="text-[#c7c5b8] tabular-nums min-w-0">
           {receipts.consensusGrade ? (
             <>
-              <span className="font-bold text-[#f0c020]">Consensus:</span>{" "}
-              <span className="font-extrabold text-white">
-                {receipts.consensusGrade.accuracyPct}% accuracy
-              </span>{" "}
-              ({receipts.consensusGrade.mae.toFixed(2)} avg error,{" "}
-              {receipts.consensusGrade.exactHits} exact)
-              <span className="mx-2 text-white/25">•</span>
-              <span className="text-[#7cd438] font-bold">
-                {receipts.votersBeatingConsensus} of {receipts.ballots.length}
-              </span>{" "}
-              beat the Hivemind
+              <div className="sm:inline">
+                <span className="font-bold text-[#f0c020]">Consensus:</span>{" "}
+                <span className="font-extrabold text-white">
+                  {receipts.consensusGrade.accuracyPct}% accuracy
+                </span>{" "}
+                ({receipts.consensusGrade.mae.toFixed(2)} avg error,{" "}
+                {receipts.consensusGrade.exactHits} exact)
+              </div>
+              <div className="sm:inline mt-0.5 sm:mt-0">
+                <span className="hidden sm:inline mx-2 text-white/25">•</span>
+                <span className="text-[#7cd438] font-bold">
+                  {receipts.votersBeatingConsensus} of {receipts.ballots.length}
+                </span>{" "}
+                beat the Hivemind
+              </div>
             </>
           ) : (
             <span>
@@ -254,7 +258,7 @@ export function ReceiptsPanel({
           disabled={exporting}
           title="Export receipts graphic as PNG"
           aria-label="Export receipts graphic as PNG"
-          className="xp-btn xp-btn-gold text-xs disabled:opacity-60"
+          className="xp-btn xp-btn-gold text-xs shrink-0 ml-auto disabled:opacity-60"
         >
           <Download className="w-3.5 h-3.5" />
           <span>{exporting ? "Exporting..." : "PNG"}</span>
@@ -273,7 +277,7 @@ export function ReceiptsPanel({
                 <th className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right sm:w-32">Avg Error</th>
                 <th className="py-2.5 sm:py-3.5 px-1.5 sm:px-3 text-right sm:w-24">Exact</th>
                 <th className="py-2.5 sm:py-3.5 pl-1.5 pr-2.5 sm:px-3 text-right sm:w-20">±1</th>
-                <th className="py-2.5 sm:py-3.5 pl-3 pr-4 hidden sm:table-cell">
+                <th className="py-2.5 sm:py-3.5 pl-2.5 sm:pl-3 pr-3 sm:pr-4">
                   Best Call
                 </th>
               </tr>
@@ -345,7 +349,7 @@ export function ReceiptsPanel({
                       <td className="py-2.5 sm:py-3.5 pl-1.5 pr-2.5 sm:px-3 text-right text-[#c7c5b8] tabular-nums">
                         {b.withinOneHits}
                       </td>
-                      <td className="py-3.5 pl-3 pr-4 hidden sm:table-cell text-sm text-[#e8e6dc]">
+                      <td className="py-2.5 sm:py-3.5 pl-2.5 sm:pl-3 pr-3 sm:pr-4 text-xs sm:text-sm text-[#e8e6dc]">
                         {b.bestCall ? (
                           <span className="inline-flex items-center gap-2 truncate max-w-[240px]">
                             {b.bestCall.logoUrl && (
