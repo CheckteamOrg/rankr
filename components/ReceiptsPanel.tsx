@@ -261,7 +261,9 @@ export function ReceiptsPanel({
           className="xp-btn xp-btn-gold text-xs shrink-0 ml-auto disabled:opacity-60"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>{exporting ? "Exporting..." : "PNG"}</span>
+          <span className="hidden sm:inline">
+            {exporting ? "Exporting..." : "PNG"}
+          </span>
         </button>
       </div>
 
