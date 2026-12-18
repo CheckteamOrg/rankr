@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Rankr",
     title: "Rankr Runback",
-    description: "Claim your season Runback cards on Rankr.",
+    description: "Watch your season's flashback and claim your recap cards.",
     images: [
       {
         url: "/stats/runback/opengraph-image",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Rankr Runback",
-    description: "Claim your season Runback cards on Rankr.",
+    description: "Watch your season's flashback and claim your recap cards.",
     images: ["/stats/runback/opengraph-image"],
   },
 };
