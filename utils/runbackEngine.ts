@@ -2163,42 +2163,48 @@ export function buildSeasonRunback(
       }
 
       // I Can See Everything
+      // Roles that value vision in Rankr Rating (support & jungle) keep full priority;
+      // laners (top/mid/bot) require a stronger outlier and get dampened so role-core stats win first.
+      const isVisionValuedRole = role === "support" || role === "jungle";
+      const visionMinZ = isVisionValuedRole ? 0.45 : 1.1;
+      const visionScoreMult = isVisionValuedRole ? 1.0 : 0.65;
+
       const vis = evalMetric((d) => d.visionPerMin);
-      if (vis.val !== null && vis.z > 0.45) {
+      if (vis.val !== null && vis.z > visionMinZ) {
         addCand(
           "vision_all",
           "I Can See Everything",
           `${vis.val.toFixed(2)} vision/min (${formatDeltaPct(vis.val, vis.mean)})`,
           "eye",
           "vision",
-          vis.z
+          vis.z * visionScoreMult
         );
         if (role !== "support") {
           moneyballCandidates.push({
             label: "Vision / Min",
             value: vis.val.toFixed(2),
             deltaText: formatDeltaPct(vis.val, vis.mean),
-            z: vis.z,
+            z: vis.z * visionScoreMult,
           });
         }
       }
 
       // Ward Warden
       const cw = evalMetric((d) => (d.hasControlWardsData ? d.controlWardsPerGame : null));
-      if (comb.hasControlWardsData && cw.val !== null && cw.val >= 2 && cw.z > 0.45) {
+      if (comb.hasControlWardsData && cw.val !== null && cw.val >= 2 && cw.z > visionMinZ) {
         addCand(
           "ward_warden",
           "Ward Warden",
           `${cw.val.toFixed(1)} control wards/game`,
           "eye",
           "vision",
-          cw.z
+          cw.z * visionScoreMult
         );
         moneyballCandidates.push({
           label: "Control Wards",
           value: `${cw.val.toFixed(1)}/g`,
           deltaText: formatDeltaPct(cw.val, cw.mean),
-          z: cw.z,
+          z: cw.z * visionScoreMult,
         });
       }
 
@@ -2604,7 +2610,12 @@ export function buildSeasonRunback(
             iconKey: "eye",
             category: "vision",
           },
-          score: role === "support" ? comb.visionPerMin / 2.0 : comb.visionPerMin / 1.1,
+          score:
+            role === "support"
+              ? comb.visionPerMin / 2.0
+              : role === "jungle"
+              ? comb.visionPerMin / 1.1
+              : comb.visionPerMin / 2.4,
         });
       }
       if (comb.uniqueChamps >= 3) {
