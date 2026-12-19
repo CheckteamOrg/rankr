@@ -91,15 +91,9 @@ export function AllProSpotlightPanel({
     effectiveMode === "season_all_pro" &&
     (isRegularInProgress || isPlayoffsInProgress);
 
-  const preliminaryBadgeText = isRegularInProgress
-    ? latestRegularRound
-      ? `PRELIMINARY — THROUGH ROUND ${latestRegularRound}`
-      : "PRELIMINARY — REGULAR SEASON IN PROGRESS"
-    : isPlayoffsInProgress
-    ? "PRELIMINARY — PLAYOFFS IN PROGRESS"
-    : statsStage === "playoffs"
-    ? "FINAL — PLAYOFFS"
-    : "FINAL — REGULAR SEASON";
+  const preliminaryBadgeText = isPreliminary
+    ? "PRELIMINARY — IN PROGRESS"
+    : "FINAL";
 
   function resolveSignatureChamp(
     playerKey: string,

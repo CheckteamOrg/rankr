@@ -435,8 +435,16 @@ const BEAT_TITLE_CLASS =
 
 function PrimarySuperlativeContent({ sup }: { sup: RunbackSuperlative }) {
   const color = getSuperlativeColor(sup);
+  const displayTitle = sup.title.replace(/-/g, "\u2011");
+  const titleLen = sup.title.trim().length;
+  const titleSizeClass =
+    titleLen >= 22
+      ? "text-2xl sm:text-4xl"
+      : titleLen >= 16
+      ? "text-[26px] sm:text-[42px]"
+      : "text-3xl sm:text-5xl";
   return (
-    <div className="space-y-4 max-w-xl mx-auto">
+    <div className="space-y-4 w-full max-w-3xl mx-auto px-2">
       <div className={BEAT_TITLE_CLASS}>Claim to Fame</div>
       <div className="flex flex-col items-center gap-3">
         <span
@@ -454,9 +462,9 @@ function PrimarySuperlativeContent({ sup }: { sup: RunbackSuperlative }) {
         </span>
         <div
           style={{ color }}
-          className="wow-heading text-3xl sm:text-5xl font-extrabold drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]"
+          className={`wow-heading ${titleSizeClass} font-extrabold leading-tight text-balance drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]`}
         >
-          {sup.title}
+          {displayTitle}
         </div>
       </div>
       {sup.proof && (
@@ -815,7 +823,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
 
   const beats = useMemo<FlashbackBeat[]>(() => {
     const out: FlashbackBeat[] = [];
-    const ddVer = props.ddVersion ?? "15.1.1";
+    const ddVer = props.ddVersion ?? "16.24.1";
 
     if (props.mode === "player") {
       const { player, team } = props;
@@ -859,35 +867,30 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-              <div className="inline-flex items-center gap-2.5">
+            <div className="flex flex-col items-center justify-center gap-2">
+              <div className="inline-flex items-center justify-center gap-2.5 max-w-full">
                 <img
                   src={roleMeta.icon}
                   alt={roleMeta.label}
                   className="w-9 h-9 sm:w-11 sm:h-11 object-contain shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]"
                 />
-                <span className="wow-heading text-3xl sm:text-5xl font-extrabold text-white">
+                <span className="wow-heading text-3xl sm:text-5xl font-extrabold text-white leading-tight">
                   {player.displayName}
                 </span>
               </div>
               {player.teamName && (
-                <>
-                  <span className="hidden sm:inline text-2xl sm:text-3xl text-[#5a6c60] font-bold">
-                    {"\u2022"}
+                <div className="inline-flex items-center justify-center gap-2.5 max-w-full">
+                  {player.teamLogoUrl && (
+                    <img
+                      src={player.teamLogoUrl}
+                      alt={player.teamName}
+                      className="w-8 h-8 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]"
+                    />
+                  )}
+                  <span className="wow-heading text-2xl sm:text-4xl font-extrabold text-[#f5f2e6] leading-tight">
+                    {player.teamName}
                   </span>
-                  <div className="inline-flex items-center gap-2.5">
-                    {player.teamLogoUrl && (
-                      <img
-                        src={player.teamLogoUrl}
-                        alt={player.teamName}
-                        className="w-9 h-9 sm:w-11 sm:h-11 object-contain shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]"
-                      />
-                    )}
-                    <span className="wow-heading text-3xl sm:text-5xl font-extrabold text-[#f5f2e6]">
-                      {player.teamName}
-                    </span>
-                  </div>
-                </>
+                </div>
               )}
             </div>
 

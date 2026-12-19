@@ -157,14 +157,20 @@ export async function getLatestDdragonVersion(): Promise<string> {
   } catch {
     // fallback below
   }
-  return cachedDdVersion?.version ?? "15.22.1";
+  return cachedDdVersion?.version ?? "16.24.1";
 }
 
 export function getChampionIconUrl(
   championName: string,
-  ddVersion: string
+  ddVersion = "16.24.1"
 ): string {
   const normalized = toDDragonChampionId(championName);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (supabaseUrl) {
+    return `${supabaseUrl}/storage/v1/object/public/champion-icons/${encodeURIComponent(
+      normalized
+    )}.png`;
+  }
   return `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/img/champion/${encodeURIComponent(
     normalized
   )}.png`;

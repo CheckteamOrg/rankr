@@ -205,7 +205,7 @@ export function TeamMatchHub({
   teamStatsMap,
   playerKeyByName,
   playedSeries = [],
-  ddVersion = "15.1.1",
+  ddVersion = "16.24.1",
   divisionThemes = [],
   isOperatorOrAdmin = false,
 }: TeamMatchHubProps) {

@@ -474,7 +474,7 @@ export async function ingestRiotMatchById(
   }
 
   // Upsert match_drafts
-  const ddVer = await getLatestDdragonVersion().catch(() => "15.1.1");
+  const ddVer = await getLatestDdragonVersion().catch(() => "16.24.1");
   const champIdMap = await getChampionIdToNameMap(ddVer).catch(
     () => new Map<number, string>()
   );

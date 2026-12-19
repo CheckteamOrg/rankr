@@ -31,7 +31,6 @@ import {
   Trophy,
   User,
   Users,
-  X,
   Zap,
 } from "lucide-react";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
@@ -47,6 +46,7 @@ const StatsAdminControls = dynamic(
   { ssr: false }
 );
 import { AllProSpotlightPanel } from "@/components/stats/AllProSpotlightPanel";
+import { ShareableLeaderboardPicker } from "@/components/stats/ShareableLeaderboardPicker";
 import { StatsDivisionTab } from "@/components/stats/StatsDivisionTab";
 import {
   PLAYER_TABLE_COLUMNS,
@@ -270,11 +270,6 @@ export function StatsDashboard({
   const [shareableCardKeys, setShareableCardKeys] = useState<(string | null)[]>(
     DEFAULT_SHAREABLE_CARD_KEYS
   );
-  const [draggedPill, setDraggedPill] = useState<{
-    title: string;
-    fromSlot: number | null;
-  } | null>(null);
-  const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
   const [openDropdown, setOpenDropdown] = useState<
     "league" | "division" | null
   >(null);
@@ -2448,141 +2443,14 @@ export function StatsDashboard({
                 <div className="space-y-3">
                   {/* Mini 2x3 Drag-and-Drop Array + Stat Pill Tray + Reset / Export PNG */}
                   <div className="xp-panel p-3 space-y-3">
-                    <div className="flex flex-col sm:flex-row gap-4 flex-1 min-w-0">
-                      <div className="space-y-1.5 shrink-0 sm:w-[270px]">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#c7c5b8]">
-                          Shareable 2×3 Layout (
-                          <strong className="text-[#f0c020]">
-                            {selectedShareableCards.length}/6
-                          </strong>
-                          )
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5 bg-black/35 p-2 rounded border border-white/10">
-                          {shareableCardKeys.map((slotKey, slotIdx) => {
-                            const isOver = dragOverSlot === slotIdx;
-                            return (
-                              <div
-                                key={slotIdx}
-                                onDragOver={(e) => {
-                                  e.preventDefault();
-                                  if (dragOverSlot !== slotIdx) {
-                                    setDragOverSlot(slotIdx);
-                                  }
-                                }}
-                                onDragLeave={() => {
-                                  if (dragOverSlot === slotIdx) {
-                                    setDragOverSlot(null);
-                                  }
-                                }}
-                                onDrop={(e) => {
-                                  e.preventDefault();
-                                  setDragOverSlot(null);
-                                  if (draggedPill) {
-                                    placePillInSlot(
-                                      draggedPill.title,
-                                      slotIdx,
-                                      draggedPill.fromSlot
-                                    );
-                                    setDraggedPill(null);
-                                  }
-                                }}
-                                className={`min-h-[30px] rounded border flex items-center justify-between gap-1 px-1.5 py-1 transition ${
-                                  isOver
-                                    ? "border-[#f0c020] bg-[#f0c020]/15"
-                                    : slotKey
-                                    ? "border-[#c89b3c]/60 bg-[#1b221e]"
-                                    : "border-dashed border-white/20 bg-black/30"
-                                }`}
-                              >
-                                {slotKey ? (
-                                  <>
-                                    <div
-                                      draggable
-                                      onDragStart={() =>
-                                        setDraggedPill({
-                                          title: slotKey,
-                                          fromSlot: slotIdx,
-                                        })
-                                      }
-                                      onDragEnd={() => {
-                                        setDraggedPill(null);
-                                        setDragOverSlot(null);
-                                      }}
-                                      title="Drag to swap slots or drag out to remove"
-                                      className="text-[10px] font-bold text-[#f0ede0] truncate cursor-grab active:cursor-grabbing flex-1"
-                                    >
-                                      {slotKey}
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        removePillFromSlot(slotIdx)
-                                      }
-                                      title="Remove from slot"
-                                      className="text-[#a6a89e] hover:text-[#ff857a] shrink-0 cursor-pointer"
-                                    >
-                                      <X className="w-3 h-3" />
-                                    </button>
-                                  </>
-                                ) : (
-                                  <span className="text-[9px] text-[#7c8078] mx-auto select-none">
-                                    Slot {slotIdx + 1}
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          if (draggedPill && draggedPill.fromSlot !== null) {
-                            removePillFromSlot(draggedPill.fromSlot);
-                          }
-                          setDraggedPill(null);
-                          setDragOverSlot(null);
-                        }}
-                        className="space-y-1.5 flex-1 min-w-0"
-                      >
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#c7c5b8]">
-                          Available Stat Cards - Drag and Drop
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 p-2 rounded border border-white/10 bg-black/25 min-h-[58px] items-start content-start">
-                          {availableShareableCards.length > 0 ? (
-                            availableShareableCards.map((card) => (
-                              <button
-                                key={card.title}
-                                type="button"
-                                draggable
-                                onDragStart={() =>
-                                  setDraggedPill({
-                                    title: card.title,
-                                    fromSlot: null,
-                                  })
-                                }
-                                onDragEnd={() => {
-                                  setDraggedPill(null);
-                                  setDragOverSlot(null);
-                                }}
-                                onClick={() => addPillToFirstEmpty(card.title)}
-                                title="Drag into a 2×3 slot, or click to fill next empty slot"
-                                className="xp-btn text-[10px] px-2 py-1 cursor-grab active:cursor-grabbing"
-                              >
-                                {card.title}
-                              </button>
-                            ))
-                          ) : (
-                            <span className="text-[10px] text-[#7c8078] italic">
-                              All available stats placed or drag a slot pill here
-                              to remove it.
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                    <ShareableLeaderboardPicker
+                      shareableCardKeys={shareableCardKeys}
+                      selectedCount={selectedShareableCards.length}
+                      availableCards={availableShareableCards}
+                      onPlacePillInSlot={placePillInSlot}
+                      onRemovePillFromSlot={removePillFromSlot}
+                      onAddPillToFirstEmpty={addPillToFirstEmpty}
+                    />
 
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <button
