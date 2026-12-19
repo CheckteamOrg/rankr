@@ -303,7 +303,7 @@ function DraftStrip({
           </div>
           {draft.blueBans.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase text-[#7f8377] w-10 shrink-0">
+              <span className="text-[11px] font-semibold uppercase text-[#a6a89e] w-10 shrink-0">
                 Bans
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -331,7 +331,7 @@ function DraftStrip({
           )}
           {draft.bluePicks.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase text-[#7f8377] w-10 shrink-0">
+              <span className="text-[11px] font-semibold uppercase text-[#a6a89e] w-10 shrink-0">
                 Picks
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -368,7 +368,7 @@ function DraftStrip({
           </div>
           {draft.redBans.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase text-[#7f8377] w-10 shrink-0">
+              <span className="text-[11px] font-semibold uppercase text-[#a6a89e] w-10 shrink-0">
                 Bans
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -396,7 +396,7 @@ function DraftStrip({
           )}
           {draft.redPicks.length > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase text-[#7f8377] w-10 shrink-0">
+              <span className="text-[11px] font-semibold uppercase text-[#a6a89e] w-10 shrink-0">
                 Picks
               </span>
               <div className="flex flex-wrap items-center gap-1.5">

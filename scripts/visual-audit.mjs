@@ -20,7 +20,7 @@ import {
 
 const cfg = parseAuditArgs(process.argv.slice(2), {
   outDir: "temp/visual-audit",
-  widths: [1920, 1440, 1280, 1024, 980, 768, 430, 412, 390, 360],
+  widths: [1920, 1440, 1280, 1024, 980, 768, 430, 412, 393, 390, 375, 360],
   screenshots: "all",
 });
 
@@ -32,7 +32,7 @@ if (cfg.help) {
       `  Sections (--sections=):    layout,readability,aesthetics,assets,interactive,auth`,
       `  Metrics (--metrics=):      overflow,broken-images,overlap,clipping,contrast,`,
       `                             typography,cohesion,asset-reuse,tap-targets,alignment,breakpoints`,
-      `  Default widths:            1920,1440,1280,1024,980,768,430,412,390,360`,
+      `  Default widths:            1920,1440,1280,1024,980,768,430,412,393,390,375,360`,
     ])
   );
   process.exit(0);
@@ -831,6 +831,7 @@ async function main() {
       { alias: "browse", path: "/browse" },
       { alias: "consensus", path: "/consensus" },
       { alias: "stats", path: "/stats", statsTabs: true },
+      { alias: "stats-runback", path: "/stats/runback", runbackInteractive: true },
       ...(entities.teamHref ? [{ alias: "stats-team", path: entities.teamHref }] : []),
       ...(entities.playerHref ? [{ alias: "stats-player", path: entities.playerHref }] : []),
       ...(entities.matchHref ? [{ alias: "stats-match", path: entities.matchHref }] : []),
@@ -904,6 +905,73 @@ async function main() {
                 await seasonTrig.click().catch(() => {});
               }
             }
+          } else if (target.runbackInteractive) {
+            await runCaptureAndInspect(page, {
+              suite: "SignedOut",
+              alias: target.alias,
+              label: "search",
+              width,
+              role: "signed-out",
+            });
+            if (hasSection(cfg, "interactive")) {
+              const searchInput = page
+                .locator('input[placeholder*="Search player or team" i]')
+                .first();
+              if ((await searchInput.count().catch(() => 0)) > 0) {
+                await searchInput.click();
+                await searchInput.fill("a");
+                await page.waitForTimeout(250);
+                await runCaptureAndInspect(page, {
+                  suite: "SignedOut",
+                  alias: target.alias,
+                  label: "search-dropdown",
+                  width,
+                  role: "signed-out",
+                });
+                const firstHit = page
+                  .locator("main div.absolute.left-0.right-0.top-full button")
+                  .first();
+                if ((await firstHit.count().catch(() => 0)) > 0) {
+                  await firstHit.click().catch(() => {});
+                  await page.waitForTimeout(450);
+                  await runCaptureAndInspect(page, {
+                    suite: "SignedOut",
+                    alias: target.alias,
+                    label: "flashback",
+                    width,
+                    role: "signed-out",
+                  });
+                  const skipBtn = page
+                    .locator("button", { hasText: /Skip/i })
+                    .first();
+                  if ((await skipBtn.count().catch(() => 0)) > 0) {
+                    await skipBtn.click().catch(() => {});
+                    await page.waitForTimeout(800);
+                    await runCaptureAndInspect(page, {
+                      suite: "SignedOut",
+                      alias: target.alias,
+                      label: "reveal",
+                      width,
+                      role: "signed-out",
+                    });
+                    const cardFlip = page
+                      .locator('[role="button"][aria-label*="Reveal" i]')
+                      .first();
+                    if ((await cardFlip.count().catch(() => 0)) > 0) {
+                      await cardFlip.click().catch(() => {});
+                      await page.waitForTimeout(750);
+                      await runCaptureAndInspect(page, {
+                        suite: "SignedOut",
+                        alias: target.alias,
+                        label: "card-flipped",
+                        width,
+                        role: "signed-out",
+                      });
+                    }
+                  }
+                }
+              }
+            }
           } else {
             await runCaptureAndInspect(page, {
               suite: "SignedOut",
@@ -912,6 +980,27 @@ async function main() {
               width,
               role: "signed-out",
             });
+            if (
+              target.alias === "home" &&
+              width <= 1024 &&
+              hasSection(cfg, "interactive")
+            ) {
+              const menuBtn = page
+                .locator("header button", { hasText: /Menu/i })
+                .first();
+              if ((await menuBtn.count().catch(() => 0)) > 0) {
+                await menuBtn.click().catch(() => {});
+                await page.waitForTimeout(180);
+                await runCaptureAndInspect(page, {
+                  suite: "SignedOut",
+                  alias: target.alias,
+                  label: "mobile-menu",
+                  width,
+                  role: "signed-out",
+                });
+                await menuBtn.click().catch(() => {});
+              }
+            }
           }
 
           const errs = stopErr();
@@ -934,7 +1023,7 @@ async function main() {
     // Authenticated multi-role visual checks
     const authWidths = cfg.widthsExplicit
       ? cfg.widths
-      : cfg.widths.filter((w) => [1440, 768, 390].includes(w));
+      : cfg.widths.filter((w) => [1440, 768, 393, 360].includes(w));
     const effectiveAuthWidths = authWidths.length > 0 ? authWidths : [cfg.widths[0]];
 
     if (savedAuth && hasSection(cfg, "auth")) {
@@ -1028,6 +1117,7 @@ async function main() {
               { alias: "admin-stats", path: "/admin/stats" },
               { alias: "admin-users", path: "/admin/users" },
               { alias: "admin-publishings", path: "/admin/publishings" },
+              { alias: "stats-runback", path: "/stats/runback" },
             ]) {
               if (!matchesPageFilter(cfg, subAdmin.alias, subAdmin.path)) continue;
               await page.goto(`${cfg.baseUrl}${subAdmin.path}`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});

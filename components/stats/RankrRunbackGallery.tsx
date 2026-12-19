@@ -613,7 +613,10 @@ export function RankrRunbackGallery({
                     className="xp-btn text-xs px-2 sm:px-3 whitespace-nowrap"
                   >
                     <Search className="w-3.5 h-3.5 shrink-0" />
-                    <span>Search Another</span>
+                    <span>
+                      Search
+                      <span className="hidden sm:inline"> Another</span>
+                    </span>
                   </button>
                   <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <button
@@ -637,7 +640,10 @@ export function RankrRunbackGallery({
                       className="xp-btn text-xs px-2 sm:px-3 whitespace-nowrap"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span>Replay Flashback</span>
+                      <span>
+                      Replay
+                      <span className="hidden sm:inline"> Flashback</span>
+                    </span>
                     </button>
                   </div>
                 </>
@@ -1000,7 +1006,7 @@ export function RankrRunbackGallery({
                       type="button"
                       onClick={() => setSearchQuery("")}
                       aria-label="Clear search"
-                      className="absolute right-4 text-[#a6a89e] hover:text-white transition"
+                      className="absolute right-2.5 inline-flex items-center justify-center w-8 h-8 rounded-full text-[#a6a89e] hover:text-white transition"
                     >
                       <X className="w-4 h-4" />
                     </button>

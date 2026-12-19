@@ -483,7 +483,7 @@ export function ChampionStatsContent({
                         <button
                           type="button"
                           onClick={() => handleSort("games")}
-                          className="inline-flex items-center gap-0.5 hover:text-[#f0c020]"
+                          className="inline-flex items-center gap-0.5 px-1 py-1.5 hover:text-[#f0c020]"
                         >
                           G <ArrowUpDown className="w-3 h-3" />
                         </button>
@@ -495,7 +495,7 @@ export function ChampionStatsContent({
                         <button
                           type="button"
                           onClick={() => handleSort("winRate")}
-                          className="inline-flex items-center gap-0.5 hover:text-[#f0c020]"
+                          className="inline-flex items-center gap-0.5 px-1 py-1.5 hover:text-[#f0c020]"
                         >
                           WR <ArrowUpDown className="w-3 h-3" />
                         </button>
@@ -507,7 +507,7 @@ export function ChampionStatsContent({
                         <button
                           type="button"
                           onClick={() => handleSort("kda")}
-                          className="inline-flex items-center gap-0.5 hover:text-[#f0c020]"
+                          className="inline-flex items-center gap-0.5 px-1 py-1.5 hover:text-[#f0c020]"
                         >
                           KDA <ArrowUpDown className="w-3 h-3" />
                         </button>
@@ -519,7 +519,7 @@ export function ChampionStatsContent({
                         <button
                           type="button"
                           onClick={() => handleSort("dpm")}
-                          className="inline-flex items-center gap-1 hover:text-[#f0c020]"
+                          className="inline-flex items-center gap-1 px-1 py-1.5 hover:text-[#f0c020]"
                         >
                           DPM <ArrowUpDown className="w-3 h-3" />
                         </button>
@@ -531,7 +531,7 @@ export function ChampionStatsContent({
                         <button
                           type="button"
                           onClick={() => handleSort("damageShare")}
-                          className="inline-flex items-center gap-1 hover:text-[#f0c020]"
+                          className="inline-flex items-center gap-1 px-1 py-1.5 hover:text-[#f0c020]"
                         >
                           DMG% <ArrowUpDown className="w-3 h-3" />
                         </button>
@@ -543,7 +543,7 @@ export function ChampionStatsContent({
                         <button
                           type="button"
                           onClick={() => handleSort("csPerMin")}
-                          className="inline-flex items-center gap-1 hover:text-[#f0c020]"
+                          className="inline-flex items-center gap-1 px-1 py-1.5 hover:text-[#f0c020]"
                         >
                           CS/m <ArrowUpDown className="w-3 h-3" />
                         </button>
