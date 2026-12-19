@@ -216,8 +216,8 @@ export function AllProSpotlightPanel({
     effectiveMode === "season_all_pro"
       ? "First Team All-Pro"
       : effectiveMode === "weekly_all_pro"
-      ? "Weekly All-Pro"
-      : "Top 5 of the Week";
+      ? "Weekly All-Pro Team"
+      : "Top 5 Players of the Week";
 
   const exportPillText =
     effectiveMode === "season_all_pro"
