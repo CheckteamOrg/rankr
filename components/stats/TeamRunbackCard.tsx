@@ -451,7 +451,7 @@ export function TeamRunbackCard({
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
                       }}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         {card.logoUrl ? (
                           <span className="relative w-7 h-7 inline-flex items-center justify-center shrink-0">
                             <span
@@ -484,7 +484,7 @@ export function TeamRunbackCard({
                         )}
                         <div
                           style={serifFontStyle}
-                          className={`${getTeamNameplateClass(
+                          className={`min-w-0 flex-1 ${getTeamNameplateClass(
                             card.teamName
                           )} font-bold text-[#fffdf7] truncate`}
                         >
@@ -600,7 +600,7 @@ export function TeamRunbackCard({
                                 className="w-3 h-3 object-contain shrink-0 brightness-110"
                               />
                               <span
-                                className={`${pillTextClass} font-extrabold text-white truncate leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]`}
+                                className={`${pillTextClass} font-extrabold text-white whitespace-nowrap leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]`}
                               >
                                 {st.displayName}
                               </span>
@@ -637,7 +637,7 @@ export function TeamRunbackCard({
                       </div>
 
                       <ScrollRibbon edition={card.edition}>
-                        <span className="text-[10px] font-bold tracking-wide text-white tabular-nums truncate">
+                        <span className="block w-full text-center text-[10px] font-bold tracking-wide text-white tabular-nums truncate">
                           {teamRibbonText}
                         </span>
                       </ScrollRibbon>
@@ -711,7 +711,7 @@ export function TeamRunbackCard({
 
                     {/* 4. Retro Card Footer */}
                     <div className="relative z-10 px-3 py-1.5 bg-[#0a1710]/95 border-t border-[#07110b] flex items-center justify-between gap-3 text-[9.5px] tracking-wider text-[#9eb2a4] shrink-0">
-                      <span className="truncate font-semibold text-[#cdd9d0]">
+                      <span className="min-w-0 flex-1 truncate font-semibold text-[#cdd9d0]">
                         {leaguePrefix}: {card.seasonName}
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-extrabold uppercase text-[#eef4ef] shrink-0">

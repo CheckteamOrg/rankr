@@ -1006,7 +1006,7 @@ export function RankrRunbackCard({
                           "linear-gradient(180deg, rgba(58,116,80,0.88) 0%, rgba(25,56,37,0.92) 100%)",
                       }}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         {card.teamLogoUrl ? (
                           <span className="relative w-7 h-7 inline-flex items-center justify-center shrink-0">
                             <span
@@ -1037,7 +1037,7 @@ export function RankrRunbackCard({
                             />
                           </span>
                         )}
-                        <div className="min-w-0 flex flex-col">
+                        <div className="min-w-0 flex-1 flex flex-col">
                           <div
                             style={serifFontStyle}
                             className={`${playerNameSizeClass} font-bold text-[#fffdf7] leading-[1.2] pb-[1px] truncate`}
@@ -1153,10 +1153,10 @@ export function RankrRunbackCard({
                         {/* Lower-Left Champion #1 Pill */}
                         <div className="absolute bottom-2 left-2 z-20 max-w-[47%]">
                           <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full">
-                            <span className="text-[10px] font-extrabold text-white leading-tight truncate">
+                            <span className="text-[10px] font-extrabold text-white leading-tight whitespace-nowrap">
                               {leftChamp.name}
                             </span>
-                            <span className="text-[9px] font-bold text-[#c7d6cb] tabular-nums leading-tight shrink-0">
+                            <span className="text-[9px] font-bold text-[#c7d6cb] tabular-nums leading-tight shrink-0 whitespace-nowrap">
                               {formatChampPillMeta(leftChamp)}
                             </span>
                           </div>
@@ -1166,10 +1166,10 @@ export function RankrRunbackCard({
                         {rightChamp && (
                           <div className="absolute bottom-2 right-2 z-20 max-w-[47%]">
                             <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full">
-                              <span className="text-[10px] font-extrabold text-white leading-tight truncate">
+                              <span className="text-[10px] font-extrabold text-white leading-tight whitespace-nowrap">
                                 {rightChamp.name}
                               </span>
-                              <span className="text-[9px] font-bold text-[#c7d6cb] tabular-nums leading-tight shrink-0">
+                              <span className="text-[9px] font-bold text-[#c7d6cb] tabular-nums leading-tight shrink-0 whitespace-nowrap">
                                 {formatChampPillMeta(rightChamp)}
                               </span>
                             </div>
@@ -1179,7 +1179,7 @@ export function RankrRunbackCard({
 
                       <ScrollRibbon edition={card.edition}>
                         <span
-                          className={`${
+                          className={`block w-full text-center ${
                             playerRibbonText.length > 52
                               ? "text-[9px]"
                               : "text-[10px]"
@@ -1260,7 +1260,7 @@ export function RankrRunbackCard({
 
                     {/* 4. Retro Card Footer */}
                     <div className="relative z-10 px-3 py-1.5 bg-[#0a1710]/95 border-t border-[#07110b] flex items-center justify-between gap-3 text-[9.5px] tracking-wider text-[#9eb2a4] shrink-0">
-                      <span className="truncate font-semibold text-[#cdd9d0]">
+                      <span className="min-w-0 flex-1 truncate font-semibold text-[#cdd9d0]">
                         {leaguePrefix}: {card.seasonName}
                       </span>
                       <span className="inline-flex items-center gap-1.5 font-extrabold uppercase text-[#eef4ef] shrink-0">
