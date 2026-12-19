@@ -43,24 +43,36 @@ function ManaOrb({
 }) {
   return (
     <span
-      style={{ borderColor: ringColor }}
-      className="w-6 h-6 rounded-full bg-[#0b1911] border flex items-center justify-center overflow-hidden shrink-0 shadow-[0_1px_4px_rgba(0,0,0,0.75)]"
+      className="relative w-6 h-6 inline-flex items-center justify-center shrink-0"
       title={alt}
     >
-      {src ? (
-        <img
-          src={src}
-          alt={alt}
-          crossOrigin="anonymous"
-          loading="eager"
-          decoding="sync"
-          className="w-full h-full object-contain p-[1px]"
-        />
-      ) : (
-        <span className="text-[8px] font-black uppercase text-[#f0ede0]">
-          {fallbackText}
-        </span>
-      )}
+      <span
+        aria-hidden="true"
+        className="absolute -inset-0.5 rounded-full pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(0,0,0,0.55) 45%, transparent 74%)",
+        }}
+      />
+      <span
+        style={{ borderColor: ringColor }}
+        className="relative z-10 w-6 h-6 rounded-full bg-[#0b1911] border flex items-center justify-center overflow-hidden"
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={alt}
+            crossOrigin="anonymous"
+            loading="eager"
+            decoding="sync"
+            className="w-full h-full object-contain p-[1px]"
+          />
+        ) : (
+          <span className="text-[8px] font-black uppercase text-[#f0ede0]">
+            {fallbackText}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

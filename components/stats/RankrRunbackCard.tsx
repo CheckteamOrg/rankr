@@ -304,15 +304,23 @@ export function SuperlativeAbilityRow({
           : "px-3 py-1.5"
       }`}
     >
-      <div className="w-9 flex items-center justify-center shrink-0">
+      <div className="relative w-9 flex items-center justify-center shrink-0">
+        {isPrimary && (
+          <span
+            aria-hidden="true"
+            className="absolute -inset-1.5 rounded-full pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, ${color}38 0%, ${color}14 48%, transparent 74%)`,
+            }}
+          />
+        )}
         <span
           style={{
             color,
             borderColor: isPrimary ? `${color}77` : `${color}55`,
             backgroundColor: isPrimary ? `${color}20` : `${color}16`,
-            boxShadow: isPrimary ? `0 0 12px ${color}33` : undefined,
           }}
-          className={`rounded-full border flex items-center justify-center shrink-0 ${
+          className={`relative z-10 rounded-full border flex items-center justify-center shrink-0 ${
             isPrimary ? "w-9 h-9" : "w-6 h-6"
           }`}
         >
@@ -643,24 +651,36 @@ function ManaOrb({
 }) {
   return (
     <span
-      style={{ borderColor: ringColor }}
-      className="w-6 h-6 rounded-full bg-[#0b1911] border flex items-center justify-center overflow-hidden shrink-0 shadow-[0_1px_4px_rgba(0,0,0,0.75)]"
+      className="relative w-6 h-6 inline-flex items-center justify-center shrink-0"
       title={alt}
     >
-      {src ? (
-        <img
-          src={src}
-          alt={alt}
-          crossOrigin="anonymous"
-          loading="eager"
-          decoding="sync"
-          className="w-full h-full object-contain p-[1px]"
-        />
-      ) : (
-        <span className="text-[8px] font-black uppercase text-[#f0ede0]">
-          {fallbackText}
-        </span>
-      )}
+      <span
+        aria-hidden="true"
+        className="absolute -inset-0.5 rounded-full pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(0,0,0,0.55) 45%, transparent 74%)",
+        }}
+      />
+      <span
+        style={{ borderColor: ringColor }}
+        className="relative z-10 w-6 h-6 rounded-full bg-[#0b1911] border flex items-center justify-center overflow-hidden"
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={alt}
+            crossOrigin="anonymous"
+            loading="eager"
+            decoding="sync"
+            className="w-full h-full object-contain p-[1px]"
+          />
+        ) : (
+          <span className="text-[8px] font-black uppercase text-[#f0ede0]">
+            {fallbackText}
+          </span>
+        )}
+      </span>
     </span>
   );
 }
