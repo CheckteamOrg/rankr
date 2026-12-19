@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -37,6 +44,9 @@ import {
   teamStatsHref,
 } from "@/utils/statsLinks";
 import type { LoadedSeasonRunback } from "@/utils/runbackServer";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 interface RankrRunbackGalleryProps {
   data: LoadedSeasonRunback;
@@ -208,6 +218,77 @@ export function RankrRunbackGallery({
   const revealTimersRef = useRef<number[]>([]);
   const hasDualRevealRef = useRef(false);
   const revealEditionRef = useRef<RunbackEdition>("standard");
+  const frameRef = useRef<HTMLDivElement>(null);
+  const prevFrameHeightRef = useRef<number | null>(null);
+  const heightCleanupRef = useRef<(() => void) | null>(null);
+
+  const transitionPhase = useCallback((nextPhase: RunbackPhase) => {
+    const el = frameRef.current;
+    if (el) {
+      prevFrameHeightRef.current = el.getBoundingClientRect().height;
+    }
+    setPhase(nextPhase);
+  }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    const fromHeight = prevFrameHeightRef.current;
+    prevFrameHeightRef.current = null;
+    if (fromHeight === null) return;
+
+    const el = frameRef.current;
+    if (!el) return;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    heightCleanupRef.current?.();
+    heightCleanupRef.current = null;
+
+    el.style.transition = "";
+    el.style.height = "";
+    el.style.overflowY = "";
+
+    const toHeight = el.getBoundingClientRect().height;
+    if (Math.abs(toHeight - fromHeight) < 2) {
+      return;
+    }
+
+    el.style.height = `${fromHeight}px`;
+    el.style.overflowY = "hidden";
+    void el.offsetHeight;
+
+    el.style.transition = "height 600ms cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.height = `${toHeight}px`;
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      el.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(fallbackTimer);
+      el.style.transition = "";
+      el.style.height = "";
+      el.style.overflowY = "";
+      if (heightCleanupRef.current === finish) {
+        heightCleanupRef.current = null;
+      }
+    };
+
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === "height") {
+        finish();
+      }
+    };
+
+    el.addEventListener("transitionend", onEnd);
+    const fallbackTimer = window.setTimeout(finish, 680);
+    heightCleanupRef.current = finish;
+
+    return () => {
+      finish();
+    };
+  }, [phase]);
 
   const isFinalistEdition = (edition?: string | null) =>
     edition === "champion" || edition === "runner_up";
@@ -259,12 +340,12 @@ export function RankrRunbackGallery({
       const sp = new URLSearchParams(window.location.search);
       const nextSel = resolveInitialSelection(sp.get("player"), sp.get("team"));
       setSelection(nextSel);
-      setPhase(nextSel ? "reveal" : "search");
+      transitionPhase(nextSel ? "reveal" : "search");
       setRosterExpanded(false);
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [resolveInitialSelection]);
+  }, [resolveInitialSelection, transitionPhase]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -427,10 +508,10 @@ export function RankrRunbackGallery({
       isFinalistEdition(matchedTeam?.edition);
     if (matchedPlayer) {
       setFlashbackRunId((n) => n + 1);
-      setPhase("flashback");
+      transitionPhase("flashback");
       triggerRunbackTrack(finalist, true);
     } else {
-      setPhase("reveal");
+      transitionPhase("reveal");
       triggerRunbackTrack(finalist, true);
     }
     if (typeof window !== "undefined") {
@@ -452,7 +533,7 @@ export function RankrRunbackGallery({
     const finalist = isFinalistEdition(matchedTeam?.edition);
     setSelection({ type: "team", teamId });
     setFlashbackRunId((n) => n + 1);
-    setPhase("flashback");
+    transitionPhase("flashback");
     triggerRunbackTrack(finalist, true);
     if (typeof window !== "undefined") {
       window.history.pushState(
@@ -466,7 +547,7 @@ export function RankrRunbackGallery({
   function returnToSearch() {
     clearRevealTimers();
     setSelection(null);
-    setPhase("search");
+    transitionPhase("search");
     setExitingFlashback(false);
     setAnimateHubMount(false);
     setRosterExpanded(false);
@@ -483,7 +564,7 @@ export function RankrRunbackGallery({
     clearRevealTimers();
     setExitingFlashback(false);
     setFlashbackRunId((n) => n + 1);
-    setPhase("flashback");
+    transitionPhase("flashback");
     triggerRunbackTrack(isSelectionFinalist, true);
   }
 
@@ -492,7 +573,7 @@ export function RankrRunbackGallery({
     setExitingFlashback(true);
     const t1 = window.setTimeout(() => {
       setExitingFlashback(false);
-      setPhase("reveal");
+      transitionPhase("reveal");
       playCardArriveSfx(revealEditionRef.current);
       if (hasDualRevealRef.current) {
         const t2 = window.setTimeout(() => {
@@ -502,7 +583,7 @@ export function RankrRunbackGallery({
       }
     }, 560);
     revealTimersRef.current.push(t1);
-  }, [clearRevealTimers]);
+  }, [clearRevealTimers, transitionPhase]);
 
   // Determine active division subtitle for the unified stacked header
   const activeDivisionName =
@@ -565,7 +646,10 @@ export function RankrRunbackGallery({
       )}
 
       {/* Consensus-Style Award Spotlight Frame */}
-      <div className="relative overflow-x-clip rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+      <div
+        ref={frameRef}
+        className="relative overflow-x-clip rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"

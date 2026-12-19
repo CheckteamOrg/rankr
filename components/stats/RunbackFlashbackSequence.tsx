@@ -1558,7 +1558,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
       onClick={handleAdvance}
       className={`${
         props.exiting ? "runback-flashback-exit" : "runback-flashback-enter"
-      } relative h-[460px] sm:h-[520px] px-4 sm:px-8 py-4 sm:py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
+      } relative h-[480px] sm:h-[560px] lg:h-[min(640px,calc(100svh-160px))] lg:min-h-[540px] px-4 sm:px-8 py-4 sm:py-6 flex flex-col justify-between cursor-pointer select-none overflow-hidden rounded-2xl`}
     >
       {/* Crossfading Backdrops (deduplicated by backdropKey so identical consecutive beats stay steady) */}
       <div
