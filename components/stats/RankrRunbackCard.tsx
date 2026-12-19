@@ -785,14 +785,21 @@ export function RankrRunbackCard({
       ? "Season + Playoffs"
       : "Season";
   const playerRibbonParts: string[] = [card.divisionName];
-  if (card.teamPlacementLine) {
-    playerRibbonParts.push(card.teamPlacementLine);
+  if (card.isSub) {
+    playerRibbonParts.push(roleMeta.label);
+    playerRibbonParts.push(
+      card.games === 1 ? "1 Game" : `${card.games} Games`
+    );
+  } else {
+    if (card.teamPlacementLine) {
+      playerRibbonParts.push(card.teamPlacementLine);
+    }
+    playerRibbonParts.push(
+      showRoleRank
+        ? `#${displayRoleRank} ${roleMeta.label} (${displayRoleStageLabel})`
+        : roleMeta.label
+    );
   }
-  playerRibbonParts.push(
-    showRoleRank
-      ? `#${displayRoleRank} ${roleMeta.label} (${displayRoleStageLabel})`
-      : roleMeta.label
-  );
   const playerRibbonText = playerRibbonParts.join(" \u2022 ");
 
   const playerNameLen = card.displayName.trim().length;
@@ -882,7 +889,10 @@ export function RankrRunbackCard({
       if (typeof document !== "undefined" && "fonts" in document) {
         await document.fonts.ready;
       }
-      const slug = `rankr-runback-${card.displayName}-${card.seasonSlug ?? "season"}`
+      const rawSlug = card.isSub
+        ? `rankr-runback-${card.displayName}-${card.divisionName}-${card.role}-${card.seasonSlug ?? "season"}`
+        : `rankr-runback-${card.displayName}-${card.seasonSlug ?? "season"}`;
+      const slug = rawSlug
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");

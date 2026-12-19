@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { roundOrderRank } from "@/utils/matchupAnalysis";
 import {
   attributeChampionOwnerForTeam,
+  buildSubRunbackUrlKey,
   computeRarefiedUniqueChamps,
+  doesSubQualifyForRunback,
   formatMultikillCounts,
   mergeTeamOtherHighlights,
   pickPlayerHighlights,
@@ -226,5 +228,108 @@ describe("runback highlight game selection", () => {
     expect(formatMultikillCounts(2, 1)).toBe("2 Quadras & 1 Triple");
     expect(formatMultikillCounts(0, 2)).toBe("2 Triples");
     expect(formatMultikillCounts(1, 0)).toBe("1 Quadra");
+  });
+});
+
+describe("Sub player Runback qualification & URL keys", () => {
+  it("applies relative regular-season and playoff-series thresholds", () => {
+    // 7-game regular season (60% -> 5 games)
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 5,
+        poGames: 0,
+        maxPlayoffSeriesGames: 0,
+        divisionMedianRegGames: 7,
+      })
+    ).toBe(true);
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 4,
+        poGames: 0,
+        maxPlayoffSeriesGames: 0,
+        divisionMedianRegGames: 7,
+      })
+    ).toBe(false);
+
+    // 14-game regular season (60% -> 9 games; a 3-game Bo3 regular sub should not qualify)
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 3,
+        poGames: 0,
+        maxPlayoffSeriesGames: 0,
+        divisionMedianRegGames: 14,
+      })
+    ).toBe(false);
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 9,
+        poGames: 0,
+        maxPlayoffSeriesGames: 0,
+        divisionMedianRegGames: 14,
+      })
+    ).toBe(true);
+
+    // Playoff-only sub: 2 games in a series does not qualify; >= 3 games in a Bo5 series qualifies
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 0,
+        poGames: 2,
+        maxPlayoffSeriesGames: 2,
+        divisionMedianRegGames: 7,
+      })
+    ).toBe(false);
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 0,
+        poGames: 3,
+        maxPlayoffSeriesGames: 3,
+        divisionMedianRegGames: 14,
+      })
+    ).toBe(true);
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 0,
+        poGames: 4,
+        maxPlayoffSeriesGames: 2,
+        divisionMedianRegGames: 14,
+      })
+    ).toBe(true);
+  });
+
+  it("generates clean collision-safe sub URL keys", () => {
+    const used = new Set<string>();
+    expect(
+      buildSubRunbackUrlKey({
+        displayName: "Sinsuedo",
+        divisionSlug: "dragon-division",
+        role: "support",
+        includeDivision: true,
+        usedKeys: used,
+        riotId: "Sinsuedo#TTV",
+      })
+    ).toBe("sub-sinsuedo-dragon-support");
+
+    // Same name in same division+role disambiguates cleanly via tag then numeric suffix
+    expect(
+      buildSubRunbackUrlKey({
+        displayName: "Sinsuedo",
+        divisionSlug: "dragon-division",
+        role: "support",
+        includeDivision: true,
+        usedKeys: used,
+        riotId: "Sinsuedo#NA1",
+      })
+    ).toBe("sub-sinsuedo-dragon-support-na1");
+
+    // Single-division season omits division slug
+    expect(
+      buildSubRunbackUrlKey({
+        displayName: "Sideclick",
+        divisionSlug: "main-division",
+        role: "support",
+        includeDivision: false,
+        usedKeys: used,
+      })
+    ).toBe("sub-sideclick-support");
   });
 });

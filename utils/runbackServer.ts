@@ -135,11 +135,57 @@ const loadCachedSeasonRunback = unstable_cache(
       ),
       fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
     ]);
+
+    // Lightweight mastery_top4 lookup for unrostered subs (free for previously synced or mastery-synced subs)
+    const subMasteryByKey: Record<string, ChampionMasteryEntry[]> = {};
+    const subLookupKeys = [
+      ...new Set(
+        (sheetSummary?.subPlayers ?? [])
+          .filter((s) => s.games > 0)
+          .flatMap((s) => {
+            const raw = (s.riotId || "").trim().toLowerCase();
+            const norm = raw.replace(/\s+#/g, "#");
+            return norm && norm !== raw ? [norm, raw] : norm ? [norm] : [];
+          })
+      ),
+    ];
+    if (subLookupKeys.length > 0) {
+      const pub = createPublicClient();
+      const SUB_BATCH = 25;
+      const subBatches: string[][] = [];
+      for (let i = 0; i < subLookupKeys.length; i += SUB_BATCH) {
+        subBatches.push(subLookupKeys.slice(i, i + SUB_BATCH));
+      }
+      const subRiotRows = (
+        await Promise.all(
+          subBatches.map((batch) =>
+            pub
+              .from("riot_player_stats")
+              .select("player_key, mastery_top4")
+              .in("player_key", batch)
+              .then((res) => res.data ?? [], () => [])
+          )
+        )
+      ).flat();
+      for (const row of subRiotRows) {
+        if (row.player_key && Array.isArray(row.mastery_top4)) {
+          const k = String(row.player_key).toLowerCase();
+          subMasteryByKey[k] = (row.mastery_top4 as ChampionMasteryEntry[]).map(
+            (m) => ({
+              ...m,
+              championName: formatChampionDisplayName(m.championName),
+            })
+          );
+        }
+      }
+    }
+
     const bundle = buildSeasonRunback(
       ctx,
       sheetSummary,
       allSeries,
-      soloChampsByKey
+      soloChampsByKey,
+      subMasteryByKey
     );
 
     const isSeasonArchived = Boolean(ctx.isSeasonArchived);
@@ -162,7 +208,7 @@ const loadCachedSeasonRunback = unstable_cache(
       bundle,
     };
   },
-  ["season-runback-v40"],
+  ["season-runback-v41"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 

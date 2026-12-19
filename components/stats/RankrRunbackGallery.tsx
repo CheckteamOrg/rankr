@@ -16,6 +16,7 @@ import {
   Info,
   RotateCcw,
   Search,
+  User,
   Volume2,
   VolumeX,
   X,
@@ -167,12 +168,14 @@ export function RankrRunbackGallery({
     (pParam?: string | null, tParam?: string | null): RunbackSelection | null => {
       if (pParam) {
         const needle = pParam.trim().toLowerCase();
-        const match = searchablePlayers.find(
-          (p) =>
-            p.playerKey === needle ||
-            p.displayName.toLowerCase() === needle ||
-            p.riotId.toLowerCase() === needle
-        );
+        const match =
+          searchablePlayers.find((p) => p.urlKey?.toLowerCase() === needle) ??
+          searchablePlayers.find(
+            (p) =>
+              p.playerKey.toLowerCase() === needle ||
+              p.displayName.toLowerCase() === needle ||
+              p.riotId.toLowerCase() === needle
+          );
         if (match) return { type: "player", playerKey: match.playerKey };
       }
       if (tParam) {
@@ -471,7 +474,7 @@ export function RankrRunbackGallery({
   const selectedTeam =
     selection?.type === "team"
       ? data.bundle.allTeams.find((t) => t.teamId === selection.teamId) ?? null
-      : selectedPlayer?.teamId
+      : selectedPlayer?.teamId && !selectedPlayer.isSub
       ? data.bundle.allTeams.find((t) => t.teamId === selectedPlayer.teamId) ??
         null
       : null;
@@ -496,13 +499,15 @@ export function RankrRunbackGallery({
 
   const selectedTeamAllPlayers = useMemo(() => {
     if (selection?.type !== "team" || !selectedTeam) return [];
-    return searchablePlayers.filter((p) => p.teamId === selectedTeam.teamId);
+    return searchablePlayers.filter(
+      (p) => !p.isSub && p.teamId === selectedTeam.teamId
+    );
   }, [selection, selectedTeam, searchablePlayers]);
 
   const teamRosterCards = useMemo(() => {
     if (selection?.type !== "team" || !selectedTeam) return [];
     return data.bundle.allPlayers
-      .filter((p) => p.teamId === selectedTeam.teamId)
+      .filter((p) => !p.isSub && p.teamId === selectedTeam.teamId)
       .sort(
         (a, b) =>
           (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) ||
@@ -520,10 +525,11 @@ export function RankrRunbackGallery({
     const matchedPlayer = data.bundle.allPlayers.find(
       (p) => p.playerKey === playerKey
     );
-    const matchedTeam = matchedPlayer?.teamId
-      ? data.bundle.allTeams.find((t) => t.teamId === matchedPlayer.teamId) ??
-        null
-      : null;
+    const matchedTeam =
+      matchedPlayer?.teamId && !matchedPlayer.isSub
+        ? data.bundle.allTeams.find((t) => t.teamId === matchedPlayer.teamId) ??
+          null
+        : null;
     const finalist =
       isFinalistEdition(matchedPlayer?.edition) ||
       isFinalistEdition(matchedTeam?.edition);
@@ -539,7 +545,7 @@ export function RankrRunbackGallery({
       window.history.pushState(
         null,
         "",
-        playerRunbackHref(playerKey, data.seasonSlug)
+        playerRunbackHref(matchedPlayer?.urlKey ?? playerKey, data.seasonSlug)
       );
     }
   }
@@ -802,28 +808,45 @@ export function RankrRunbackGallery({
                   >
                     <div className="w-full flex flex-col items-center gap-7">
                       <div className="flex flex-col items-center gap-1 text-center">
-                        <Link
-                          href={playerStatsHref(
-                            selectedPlayer.playerKey,
-                            "/stats",
-                            data.seasonSlug
-                          )}
-                          prefetch={false}
-                          className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
-                        >
-                          <img
-                            src={
-                              getRoleMeta(selectedPlayer.role as LeagueRole)
-                                .icon
-                            }
-                            alt={
-                              getRoleMeta(selectedPlayer.role as LeagueRole)
-                                .label
-                            }
-                            className="w-5 h-5 object-contain shrink-0"
-                          />
-                          <span>{selectedPlayer.displayName}</span>
-                        </Link>
+                        {selectedPlayer.isSub ? (
+                          <div className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2">
+                            <img
+                              src={
+                                getRoleMeta(selectedPlayer.role as LeagueRole)
+                                  .icon
+                              }
+                              alt={
+                                getRoleMeta(selectedPlayer.role as LeagueRole)
+                                  .label
+                              }
+                              className="w-5 h-5 object-contain shrink-0"
+                            />
+                            <span>{selectedPlayer.displayName}</span>
+                          </div>
+                        ) : (
+                          <Link
+                            href={playerStatsHref(
+                              selectedPlayer.playerKey,
+                              "/stats",
+                              data.seasonSlug
+                            )}
+                            prefetch={false}
+                            className="wow-heading text-xl sm:text-2xl font-extrabold text-white inline-flex items-center justify-center gap-2 hover:text-[#f0c020] hover:underline underline-offset-4 transition"
+                          >
+                            <img
+                              src={
+                                getRoleMeta(selectedPlayer.role as LeagueRole)
+                                  .icon
+                              }
+                              alt={
+                                getRoleMeta(selectedPlayer.role as LeagueRole)
+                                  .label
+                              }
+                              className="w-5 h-5 object-contain shrink-0"
+                            />
+                            <span>{selectedPlayer.displayName}</span>
+                          </Link>
+                        )}
                         <div className="text-xs font-extrabold uppercase tracking-wider text-[#a6a89e]">
                           Your Player Card
                         </div>
@@ -1208,13 +1231,15 @@ export function RankrRunbackGallery({
                                         {p.displayName}
                                       </span>
                                       <span className="inline-flex items-center gap-1.5 text-xs text-[#a6a89e] min-w-0 ml-auto shrink-0 max-w-[55%]">
-                                        {p.teamLogoUrl && (
+                                        {p.teamLogoUrl ? (
                                           <img
                                             src={p.teamLogoUrl}
                                             alt={p.teamName}
                                             className="w-4 h-4 object-contain shrink-0"
                                           />
-                                        )}
+                                        ) : p.isSub ? (
+                                          <User className="w-3.5 h-3.5 text-[#a6a89e] shrink-0" />
+                                        ) : null}
                                         <span className="truncate">
                                           {p.teamName}
                                           {!focusedDivision && p.divisionName

@@ -16,6 +16,7 @@ import {
   Swords,
   TrendingUp,
   Trophy,
+  User,
   Users,
   Volume2,
   VolumeX,
@@ -880,13 +881,17 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               </div>
               {player.teamName && (
                 <div className="inline-flex items-center justify-center gap-2.5 max-w-full">
-                  {player.teamLogoUrl && (
+                  {player.teamLogoUrl ? (
                     <img
                       src={player.teamLogoUrl}
                       alt={player.teamName}
                       className="w-8 h-8 sm:w-10 sm:h-10 object-contain shrink-0 drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]"
                     />
-                  )}
+                  ) : player.isSub ? (
+                    <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0b1911]/90 border border-[#5a916f] inline-flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4 sm:w-5 sm:h-5 text-[#d8e9dd]" />
+                    </span>
+                  ) : null}
                   <span className="wow-heading text-2xl sm:text-4xl font-extrabold text-[#f5f2e6] leading-tight">
                     {player.teamName}
                   </span>
@@ -894,7 +899,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
               )}
             </div>
 
-            {team && (
+            {team ? (
               <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-black/45 text-base sm:text-lg font-extrabold text-[#e8e5d8] tabular-nums">
                 {isChampion && (
                   <Trophy className="w-5 h-5 text-[#f0c020] shrink-0" />
@@ -904,7 +909,16 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
                 )}
                 <span>{formatTeamCurtainSummary(team, player.games)}</span>
               </div>
-            )}
+            ) : player.isSub ? (
+              <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-black/45 text-base sm:text-lg font-extrabold text-[#e8e5d8] tabular-nums">
+                <span>
+                  Substitute {"\u2022"}{" "}
+                  {player.games === 1
+                    ? "1 Game Played"
+                    : `${player.games} Games Played`}
+                </span>
+              </div>
+            ) : null}
           </div>
         ),
       });
@@ -1146,7 +1160,7 @@ export function RunbackFlashbackSequence(props: RunbackFlashbackSequenceProps) {
           <div className="space-y-4">
             <RankrLogoIcon className="w-14 h-12 text-[#f0c020] mx-auto drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]" />
             <div className="wow-heading text-2xl sm:text-4xl font-extrabold text-white">
-              Now loading your cards...
+              {team ? "Now loading your cards..." : "Now loading your card..."}
             </div>
           </div>
         ),
