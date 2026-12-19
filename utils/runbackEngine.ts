@@ -2010,14 +2010,15 @@ export function buildSeasonRunback(
       }
 
       if (comb.steals >= 1) {
+        const isMultiSteal = comb.steals >= 2;
         addCand(
           "smite_thief",
           "Smite Thief",
           `${comb.steals} stolen objective${comb.steals === 1 ? "" : "s"}`,
           "zap",
           "objectives",
-          4.4 + comb.steals * 0.8,
-          true
+          isMultiSteal ? 4.4 + comb.steals * 0.8 : 1.5,
+          isMultiSteal
         );
       }
 
@@ -2367,13 +2368,13 @@ export function buildSeasonRunback(
       const pct2 = topC2
         ? Math.round((topC2.count / Math.max(1, comb.games)) * 100)
         : 0;
-      const showC2 = Boolean(topC2 && topC2.count >= 3 && pct2 >= 40);
-      if (topC1 && topC1.count >= 3 && pct1 >= 40) {
+      const showC2 = Boolean(topC2 && topC2.count >= 3 && pct2 >= 50);
+      if (topC1 && topC1.count >= 3 && pct1 >= 50) {
         const c1Name = formatChampionDisplayName(topC1.name);
         const proof = showC2 && topC2
           ? `${c1Name} (${pct1}%) & ${formatChampionDisplayName(topC2.name)} (${pct2}%) banned in games played`
           : `${c1Name} banned in ${pct1}% of games (${topC1.count}/${comb.games})`;
-        const tbScore = 1.0 + (pct1 / 100) * 1.5 + (showC2 ? (pct2 / 100) * 0.5 : 0);
+        const tbScore = 0.7 + (pct1 / 100) * 0.9 + (showC2 ? (pct2 / 100) * 0.35 : 0);
         addCand(
           "target_banned",
           "Target Banned",
@@ -3287,6 +3288,7 @@ export function buildSeasonRunback(
       redGames: number;
       redWins: number;
       cleanSweeps: number;
+      playoffSweeps: number;
       topChampions: { name: string; games: number; wins: number }[];
       signatureGame: TeamRunbackSignatureGame | null;
       winCandidates: ScoredTeamWinCandidate[];
@@ -3331,7 +3333,10 @@ export function buildSeasonRunback(
       let totalAssists = 0;
 
       const champMap = new Map<string, { games: number; wins: number }>();
-      const seriesBuckets = new Map<string, { w: number; l: number }>();
+      const seriesBuckets = new Map<
+        string,
+        { w: number; l: number; isPlayoff: boolean }
+      >();
 
       const winCandidates: ScoredTeamWinCandidate[] = [];
       let bestTeamWin: ScoredTeamWinCandidate | null = null;
@@ -3362,7 +3367,12 @@ export function buildSeasonRunback(
         }
 
         const sKey = sample.matchLabel?.trim() || gid;
-        const sb = seriesBuckets.get(sKey) ?? { w: 0, l: 0 };
+        const sb = seriesBuckets.get(sKey) ?? {
+          w: 0,
+          l: 0,
+          isPlayoff: isMatchPlayoff(sample),
+        };
+        if (isMatchPlayoff(sample)) sb.isPlayoff = true;
         if (isWin) sb.w += 1;
         else sb.l += 1;
         seriesBuckets.set(sKey, sb);
@@ -3456,10 +3466,14 @@ export function buildSeasonRunback(
       let seriesWins = 0;
       let seriesLosses = 0;
       let cleanSweeps = 0;
+      let playoffSweeps = 0;
       for (const sb of seriesBuckets.values()) {
         if (sb.w > sb.l) {
           seriesWins += 1;
-          if (sb.w >= 2 && sb.l === 0) cleanSweeps += 1;
+          if (sb.w >= 2 && sb.l === 0) {
+            cleanSweeps += 1;
+            if (sb.isPlayoff) playoffSweeps += 1;
+          }
         } else if (sb.l > sb.w) {
           seriesLosses += 1;
         }
@@ -3500,6 +3514,7 @@ export function buildSeasonRunback(
         redGames,
         redWins,
         cleanSweeps,
+        playoffSweeps,
         topChampions: [...champMap.entries()]
           .map(([name, val]) => ({ name: formatChampionDisplayName(name), ...val }))
           .sort((a, b) => b.games - a.games || b.wins - a.wins)
@@ -3819,18 +3834,24 @@ export function buildSeasonRunback(
         });
       }
 
-      if (tm.cleanSweeps >= 2) {
+      if (tm.cleanSweeps >= 2 || tm.playoffSweeps >= 1) {
         const sweepRate = tm.cleanSweeps / Math.max(1, tm.seriesWins + tm.seriesLosses);
+        const proof =
+          tm.cleanSweeps >= 2
+            ? `${tm.cleanSweeps} clean series sweeps`
+            : tm.playoffSweeps === 1
+            ? "Clean playoff series sweep"
+            : `${tm.playoffSweeps} clean playoff sweeps`;
         teamCandidates.push({
           teamId: tid,
           superlative: {
             id: "flawless_victory",
             title: "Flawless Victory",
-            proof: `${tm.cleanSweeps} clean series sweeps`,
+            proof,
             iconKey: "trophy",
             category: "dominance",
           },
-          score: 0.9 + sweepRate * 1.2,
+          score: tm.cleanSweeps >= 2 ? 0.9 + sweepRate * 1.2 : 1.15,
         });
       }
 
@@ -3963,12 +3984,15 @@ export function buildSeasonRunback(
           score: evalTeamMetric(regTm, tm, (x) => x.visionPerMin, distVis).z,
         });
       }
-      if (tm.topChampions.length >= 2) {
-        const names = tm.topChampions.slice(0, 3).map((c) => c.name);
+      const repeatedChamps = tm.topChampions.filter((c) => c.games >= 3);
+      if (repeatedChamps.length >= 2) {
+        const picked = repeatedChamps
+          .slice(0, 3)
+          .map((c) => `${c.name} (${c.games}g)`);
         const listStr =
-          names.length === 3
-            ? `${names[0]}, ${names[1]} & ${names[2]}`
-            : `${names[0]} & ${names[1]}`;
+          picked.length === 3
+            ? `${picked[0]}, ${picked[1]} & ${picked[2]}`
+            : `${picked[0]} & ${picked[1]}`;
         opts.push({
           sup: {
             id: "signature_picks",
@@ -3989,12 +4013,18 @@ export function buildSeasonRunback(
             s.label.toLowerCase().includes("kda")
           );
           const kdaNum = kdaTile ? Number.parseFloat(kdaTile.value) : 0;
-          if (Number.isFinite(kdaNum) && kdaNum >= 2.0) {
+          const leaderProof =
+            bestLeader.roleRating > 50
+              ? `${bestLeader.displayName} led the roster (${bestLeader.roleRating.toFixed(1)} rating)`
+              : Number.isFinite(kdaNum) && kdaNum >= 2.0
+              ? `${bestLeader.displayName} led the roster (${kdaTile!.value} KDA)`
+              : null;
+          if (leaderProof) {
             opts.push({
               sup: {
                 id: "squad_leader",
                 title: "Squad Leader",
-                proof: `${bestLeader.displayName} led the roster (${kdaTile!.value} KDA)`,
+                proof: leaderProof,
                 iconKey: "crown",
                 category: "carry",
               },
@@ -4069,13 +4099,26 @@ export function buildSeasonRunback(
       return opts;
     };
 
+    const getRosterCardsForTeam = (tid: string): PlayerRunbackCardData[] =>
+      [...playerCards, ...ineligibleCards]
+        .filter((p) => p.teamId === tid)
+        .sort(
+          (a, b) =>
+            (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) ||
+            b.games - a.games
+        );
+
     // Positive-volume/style fallback for teams that cleared 0 standard superlatives
     const usedFallbackTeamSupIds = new Map<string, number>();
     for (const tid of remainingTeams) {
       const tm = teamMetricsList.find((x) => x.team.teamId === tid);
       if (!tm) continue;
       const regTm = teamRegMetricsById.get(tid) ?? null;
-      const fallbackOptions = buildTeamIdentityFallbacks(tm, regTm);
+      const fallbackOptions = buildTeamIdentityFallbacks(
+        tm,
+        regTm,
+        getRosterCardsForTeam(tid)
+      );
       fallbackOptions.sort(
         (a, b) =>
           b.score -
