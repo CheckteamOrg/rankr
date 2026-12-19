@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { toDDragonChampionId } from "@/utils/formatters";
 
 type OgFont = {
   name: string;
@@ -185,8 +186,7 @@ export async function resolveOgImageSrc(
 }
 
 export function getOgChampionCenteredSplashJpg(championName: string): string {
-  const clean = championName.trim();
-  const ddKey = clean.toLowerCase() === "fiddlesticks" ? "FiddleSticks" : clean;
+  const ddKey = toDDragonChampionId(championName);
   return `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${encodeURIComponent(
     ddKey
   )}_0.jpg`;

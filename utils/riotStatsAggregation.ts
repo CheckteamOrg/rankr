@@ -2,7 +2,10 @@ import type {
   ChampionMasteryEntry,
   CompactRiotMatch,
 } from "@/utils/riotApi";
-import { formatChampionDisplayName } from "@/utils/formatters";
+import {
+  formatChampionDisplayName,
+  normalizeChampionKey,
+} from "@/utils/formatters";
 import { LEAGUE_ROLES } from "@/utils/roles";
 import { getRoleArchetypePathWeights } from "@/utils/championArchetypes";
 
@@ -470,8 +473,10 @@ export function sortLeagueChampionsBySignature<
 ): T[] {
   if (champs.length <= 1) return [...champs];
 
-  let soloTopLower = opts?.soloTopPrioChamp?.toLowerCase() ?? "";
-  if (!soloTopLower && opts?.soloMatches && opts.soloMatches.length > 0 && opts.role) {
+  let soloTopKey = opts?.soloTopPrioChamp
+    ? normalizeChampionKey(opts.soloTopPrioChamp)
+    : "";
+  if (!soloTopKey && opts?.soloMatches && opts.soloMatches.length > 0 && opts.role) {
     const soloChamps = getRoleFilteredSoloChampions(
       opts.soloMatches,
       opts.role,
@@ -480,7 +485,7 @@ export function sortLeagueChampionsBySignature<
     const soloPrio = getPriorityPickRanks(soloChamps, opts.masteryTop4, "solo");
     for (const [champ, rank] of soloPrio.entries()) {
       if (rank === 1) {
-        soloTopLower = champ.toLowerCase();
+        soloTopKey = normalizeChampionKey(champ);
         break;
       }
     }
@@ -488,7 +493,7 @@ export function sortLeagueChampionsBySignature<
 
   const masteryPoints = new Map<string, number>();
   for (const m of opts?.masteryTop4 ?? []) {
-    masteryPoints.set(m.championName.toLowerCase(), m.championPoints);
+    masteryPoints.set(normalizeChampionKey(m.championName), m.championPoints);
   }
 
   return [...champs].sort((a, b) => {
@@ -497,13 +502,12 @@ export function sortLeagueChampionsBySignature<
       (b.games > 0 ? b.wins / b.games : 0) -
       (a.games > 0 ? a.wins / a.games : 0);
     if (Math.abs(wrDiff) > 1e-6) return wrDiff;
-    const aSolo = soloTopLower && a.name.toLowerCase() === soloTopLower ? 1 : 0;
-    const bSolo = soloTopLower && b.name.toLowerCase() === soloTopLower ? 1 : 0;
+    const aKey = normalizeChampionKey(a.name);
+    const bKey = normalizeChampionKey(b.name);
+    const aSolo = soloTopKey && aKey === soloTopKey ? 1 : 0;
+    const bSolo = soloTopKey && bKey === soloTopKey ? 1 : 0;
     if (bSolo !== aSolo) return bSolo - aSolo;
-    return (
-      (masteryPoints.get(b.name.toLowerCase()) ?? 0) -
-      (masteryPoints.get(a.name.toLowerCase()) ?? 0)
-    );
+    return (masteryPoints.get(bKey) ?? 0) - (masteryPoints.get(aKey) ?? 0);
   });
 }
 
@@ -1360,7 +1364,7 @@ export function getPriorityPickRanks(
 
   const masteryMap = new Map<string, number>();
   for (const m of masteryTop4 ?? []) {
-    masteryMap.set(m.championName.toLowerCase(), m.championPoints);
+    masteryMap.set(normalizeChampionKey(m.championName), m.championPoints);
   }
 
   const scored: { name: string; score: number }[] = [];
@@ -1373,7 +1377,7 @@ export function getPriorityPickRanks(
 
     const relToMedian = median > 0 ? c.games / median : 1;
     const wrScore = (wr - 0.5) * 1.5;
-    const pts = masteryMap.get(c.name.toLowerCase()) ?? 0;
+    const pts = masteryMap.get(normalizeChampionKey(c.name)) ?? 0;
     const masteryBonus =
       pts >= 100_000
         ? Math.min(0.25, 0.1 + Math.max(0, Math.log10(pts / 100_000)) * 0.15)
