@@ -565,7 +565,7 @@ export function RankrRunbackGallery({
       )}
 
       {/* Consensus-Style Award Spotlight Frame */}
-      <div className="relative rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+      <div className="relative overflow-x-clip rounded-2xl border border-[#c89b3c]/50 bg-[#0d1412] shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"

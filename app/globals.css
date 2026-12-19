@@ -58,6 +58,7 @@
 html {
   color-scheme: dark;
   background-color: #0e1311;
+  overflow-x: clip;
   overflow-y: scroll;
   scrollbar-width: thin;
   scrollbar-color: #39443f #0e1311;
