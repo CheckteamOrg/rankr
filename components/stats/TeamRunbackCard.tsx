@@ -619,8 +619,18 @@ export function TeamRunbackCard({
                               className="w-20 h-20 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,1)] drop-shadow-[0_12px_26px_rgba(0,0,0,0.98)]"
                             />
                           ) : (
-                            <div className="w-16 h-16 rounded-full bg-[#0b1911]/85 border border-white/20 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.95)]">
-                              <Trophy className="w-8 h-8 text-[#c7c5b8]" />
+                            <div className="relative w-16 h-16 flex items-center justify-center">
+                              <span
+                                aria-hidden="true"
+                                className="absolute -inset-3 rounded-full pointer-events-none"
+                                style={{
+                                  background:
+                                    "radial-gradient(circle, rgba(0,0,0,0.85) 36%, rgba(0,0,0,0.4) 58%, transparent 76%)",
+                                }}
+                              />
+                              <div className="relative z-10 w-16 h-16 rounded-full bg-[#0b1911]/85 border border-white/20 flex items-center justify-center">
+                                <Trophy className="w-8 h-8 text-[#c7c5b8]" />
+                              </div>
                             </div>
                           )}
                         </div>
