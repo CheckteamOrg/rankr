@@ -432,7 +432,10 @@ export function RankrRunbackGallery({
       .sort(
         (a, b) =>
           b.score - a.score ||
-          a.item.displayName.localeCompare(b.item.displayName)
+          Number(Boolean(a.item.isSub)) - Number(Boolean(b.item.isSub)) ||
+          a.item.displayName.localeCompare(b.item.displayName) ||
+          a.item.divisionName.localeCompare(b.item.divisionName) ||
+          a.item.role.localeCompare(b.item.role)
       )
       .slice(0, 6);
   }, [searchQuery, searchablePlayers]);
@@ -1242,7 +1245,7 @@ export function RankrRunbackGallery({
                                         ) : null}
                                         <span className="truncate">
                                           {p.teamName}
-                                          {!focusedDivision && p.divisionName
+                                          {divisions.length > 1 && p.divisionName
                                             ? ` \u2022 ${p.divisionName}`
                                             : ""}
                                         </span>

@@ -98,7 +98,9 @@ for (const c of Object.values(champData.data ?? {})) {
 
 const { data: seasons } = await supabase
   .from("seasons")
-  .select("id, name, is_active, created_at")
+  .select(
+    "id, name, is_active, created_at, stats_provider, stats_sheet_id, stats_sheet_gids"
+  )
   .order("created_at", { ascending: false });
 const activeSeason =
   (seasons ?? []).find((s) => s.is_active) ?? (seasons ?? [])[0] ?? null;
@@ -541,34 +543,139 @@ if (activeSeason?.id) {
     }
   }
 
-  const { data: partRows, error: partErr } = await supabase
-    .from("league_game_participants")
-    .select("player_name, role")
-    .eq("season_id", activeSeason.id)
-    .limit(5000);
-
-  if (partErr) {
-    console.warn("[warn] failed to load unrostered subs for mastery sync:", partErr.message);
-  } else {
-    const subCounts = new Map();
-    for (const row of partRows ?? []) {
-      const rawName = String(row.player_name ?? "").trim();
-      if (!rawName || !rawName.includes("#")) continue;
-      const normKey = rawName.replace(/\s+#/g, "#").toLowerCase();
-      const disp = normKey.split("#")[0].trim();
-      if (rosteredKeySet.has(normKey) || rosteredDisplaySet.has(disp)) continue;
-      const cur = subCounts.get(normKey) ?? {
-        playerKey: normKey,
-        riotId: rawName.replace(/\s+#/g, "#"),
-        games: 0,
-        roleCounts: new Map(),
-      };
-      cur.games += 1;
-      const rk = String(row.role ?? "").toLowerCase();
-      if (rk) cur.roleCounts.set(rk, (cur.roleCounts.get(rk) ?? 0) + 1);
-      subCounts.set(normKey, cur);
+  function parseSimpleCsv(csvText) {
+    const rows = [];
+    let row = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < csvText.length; i++) {
+      const ch = csvText[i];
+      if (ch === '"') {
+        if (inQuotes && csvText[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === "," && !inQuotes) {
+        row.push(cur);
+        cur = "";
+      } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
+        if (ch === "\r" && csvText[i + 1] === "\n") i++;
+        row.push(cur);
+        cur = "";
+        if (row.some((c) => c.trim().length > 0)) rows.push(row);
+        row = [];
+      } else {
+        cur += ch;
+      }
     }
+    if (cur.length > 0 || row.length > 0) {
+      row.push(cur);
+      if (row.some((c) => c.trim().length > 0)) rows.push(row);
+    }
+    return rows;
+  }
 
+  const subCounts = new Map();
+  const seenSubGameKeys = new Set();
+  const recordSubAppearance = (rawName, rawRole, rawGameId) => {
+    const cleanName = String(rawName ?? "").trim();
+    if (!cleanName || !cleanName.includes("#")) return;
+    const normKey = cleanName.replace(/\s+#/g, "#").toLowerCase();
+    const disp = normKey.split("#")[0].trim();
+    if (rosteredKeySet.has(normKey) || rosteredDisplaySet.has(disp)) return;
+    const gid = String(rawGameId ?? "").trim();
+    if (gid) {
+      const dedupKey = `${gid}::${normKey}`;
+      if (seenSubGameKeys.has(dedupKey)) return;
+      seenSubGameKeys.add(dedupKey);
+    }
+    const cur = subCounts.get(normKey) ?? {
+      playerKey: normKey,
+      riotId: cleanName.replace(/\s+#/g, "#"),
+      games: 0,
+      roleCounts: new Map(),
+    };
+    cur.games += 1;
+    const rk = String(rawRole ?? "").trim().toLowerCase();
+    if (rk) cur.roleCounts.set(rk, (cur.roleCounts.get(rk) ?? 0) + 1);
+    subCounts.set(normKey, cur);
+  };
+
+  // 1) Paginate league_game_participants in 1,000-row chunks (avoid PostgREST 1,000-row cap)
+  const PAGE_SIZE = 1000;
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data: partRows, error: partErr } = await supabase
+      .from("league_game_participants")
+      .select("game_id, player_name, role")
+      .eq("season_id", activeSeason.id)
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (partErr) {
+      console.warn(
+        "[warn] failed to load unrostered subs from league_game_participants:",
+        partErr.message
+      );
+      break;
+    }
+    const batch = partRows ?? [];
+    for (const row of batch) {
+      recordSubAppearance(row.player_name, row.role, row.game_id);
+    }
+    if (batch.length < PAGE_SIZE) break;
+  }
+
+  // 2) Also scan Google Sheet CSV tabs when stats_provider === "google_sheet"
+  if (
+    activeSeason.stats_provider === "google_sheet" &&
+    activeSeason.stats_sheet_id &&
+    Array.isArray(activeSeason.stats_sheet_gids) &&
+    activeSeason.stats_sheet_gids.length > 0
+  ) {
+    const SHEETS_HOST = ["https:", "", "docs.google.com"].join("/");
+    for (const gid of activeSeason.stats_sheet_gids) {
+      const cleanGid = String(gid ?? "").trim();
+      if (!cleanGid) continue;
+      try {
+        const csvRes = await fetch(
+          `${SHEETS_HOST}/spreadsheets/d/${encodeURIComponent(
+            activeSeason.stats_sheet_id
+          )}/export?format=csv&gid=${encodeURIComponent(cleanGid)}`
+        );
+        if (!csvRes.ok) {
+          console.warn(`[warn] sheet gid ${cleanGid} HTTP ${csvRes.status}`);
+          continue;
+        }
+        const rows = parseSimpleCsv(await csvRes.text());
+        if (rows.length < 2) continue;
+        const hdr = rows[0].map((x) => x.trim().toLowerCase());
+        const pIdx = hdr.findIndex(
+          (x) => x.includes("player") || x.includes("summoner") || x === "name"
+        );
+        const rIdx = hdr.findIndex((x) => x === "role" || x === "position");
+        const gIdx = hdr.findIndex(
+          (x) => x.includes("game id") || x === "game_id" || x === "gameid"
+        );
+        if (pIdx === -1) continue;
+        for (let i = 1; i < rows.length; i++) {
+          const cols = rows[i];
+          recordSubAppearance(
+            cols[pIdx],
+            rIdx !== -1 ? cols[rIdx] : "",
+            gIdx !== -1 ? cols[gIdx] : `sheet_${cleanGid}_${i}`
+          );
+        }
+      } catch (sheetErr) {
+        console.warn(
+          `[warn] failed to scan sheet gid ${cleanGid} for subs:`,
+          sheetErr.message
+        );
+      }
+    }
+  }
+
+  {
     const subsToSync = [...subCounts.values()]
       .filter((s) => s.games >= 2)
       .sort(

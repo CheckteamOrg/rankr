@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { roundOrderRank } from "@/utils/matchupAnalysis";
 import {
   attributeChampionOwnerForTeam,
+  buildSeasonRunback,
   buildSubRunbackUrlKey,
   computeRarefiedUniqueChamps,
   doesSubQualifyForRunback,
@@ -13,7 +14,14 @@ import {
   type TeamWinCandidateInput,
 } from "@/utils/runbackEngine";
 import type { CompactRiotMatch } from "@/utils/riotApi";
-import type { AggregatedPlayerStats } from "@/utils/riotStatsAggregation";
+import {
+  aggregatePlayerStats,
+  type AggregatedPlayerStats,
+  type AggregatedTeamStats,
+  type RiotPlayerStatRow,
+} from "@/utils/riotStatsAggregation";
+import type { LoadedStatsContext } from "@/utils/riotStatsServer";
+import type { SheetSyncSummary } from "@/utils/leagueStats";
 
 describe("roundOrderRank", () => {
   it("parses Round, Week, W, R, and playoff labels consistently", () => {
@@ -233,15 +241,7 @@ describe("runback highlight game selection", () => {
 
 describe("Sub player Runback qualification & URL keys", () => {
   it("applies relative regular-season and playoff-series thresholds", () => {
-    // 7-game regular season (60% -> 5 games)
-    expect(
-      doesSubQualifyForRunback({
-        regGames: 5,
-        poGames: 0,
-        maxPlayoffSeriesGames: 0,
-        divisionMedianRegGames: 7,
-      })
-    ).toBe(true);
+    // 7-game regular season (50% -> 4 games)
     expect(
       doesSubQualifyForRunback({
         regGames: 4,
@@ -249,9 +249,17 @@ describe("Sub player Runback qualification & URL keys", () => {
         maxPlayoffSeriesGames: 0,
         divisionMedianRegGames: 7,
       })
+    ).toBe(true);
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 3,
+        poGames: 0,
+        maxPlayoffSeriesGames: 0,
+        divisionMedianRegGames: 7,
+      })
     ).toBe(false);
 
-    // 14-game regular season (60% -> 9 games; a 3-game Bo3 regular sub should not qualify)
+    // 14-game regular season (50% -> 7 games; a 3-game Bo3 regular sub should not qualify)
     expect(
       doesSubQualifyForRunback({
         regGames: 3,
@@ -262,7 +270,15 @@ describe("Sub player Runback qualification & URL keys", () => {
     ).toBe(false);
     expect(
       doesSubQualifyForRunback({
-        regGames: 9,
+        regGames: 6,
+        poGames: 0,
+        maxPlayoffSeriesGames: 0,
+        divisionMedianRegGames: 14,
+      })
+    ).toBe(false);
+    expect(
+      doesSubQualifyForRunback({
+        regGames: 7,
         poGames: 0,
         maxPlayoffSeriesGames: 0,
         divisionMedianRegGames: 14,
@@ -331,5 +347,280 @@ describe("Sub player Runback qualification & URL keys", () => {
         usedKeys: used,
       })
     ).toBe("sub-sideclick-support");
+  });
+
+  it("keeps rostered cards, ratings, awards, superlatives, records, and team cards invariant when subs are present", () => {
+    const mkGame = (
+      idx: number,
+      teamName: string,
+      role: string,
+      opts: Partial<CompactRiotMatch> = {}
+    ): CompactRiotMatch =>
+      ({
+        matchId: `SCDL_${idx}`,
+        gameCreation: idx,
+        gameDuration: 1800,
+        queueId: 0,
+        win: idx % 2 === 1,
+        championName: idx % 2 === 1 ? "Orianna" : "Ahri",
+        teamId: 100,
+        teamPosition: role.toUpperCase(),
+        kills: 6,
+        deaths: 2,
+        assists: 8,
+        cs: 220,
+        totalDamageDealtToChampions: 24000,
+        totalDamageTaken: 16000,
+        damageSelfMitigated: 12000,
+        damageDealtToObjectives: 8000,
+        damageDealtToTurrets: 4000,
+        timeCCingOthers: 25,
+        goldEarned: 13500,
+        visionScore: 30,
+        wardsPlaced: 12,
+        wardsKilled: 4,
+        controlWardsBought: 3,
+        teamKills: 20,
+        teamDamage: 90000,
+        teamGold: 62000,
+        goldDiff15: 300,
+        matchLabel: `Round ${idx}`,
+        isPlayoff: false,
+        teamName,
+        ...opts,
+      }) as CompactRiotMatch;
+
+    const buildAgg = (
+      playerKey: string,
+      riotId: string,
+      role: string,
+      teamId: string | null,
+      teamName: string,
+      matches: CompactRiotMatch[],
+      isSub = false
+    ): AggregatedPlayerStats => {
+      const row: RiotPlayerStatRow = {
+        player_key: playerKey,
+        riot_id: riotId,
+        puuid: null,
+        season_id: "s1",
+        division_id: "div1",
+        team_id: teamId,
+        role,
+        solo_tier: null,
+        solo_rank: null,
+        solo_lp: null,
+        solo_wins: null,
+        solo_losses: null,
+        matches,
+        sync_error: null,
+        synced_at: "2026-12-01T00:00:00Z",
+      };
+      return aggregatePlayerStats(row, {
+        playerKey,
+        riotId,
+        teamId,
+        teamName,
+        teamLogoUrl: teamId ? `/logos/${teamId}.png` : null,
+        divisionId: "div1",
+        divisionName: "Baron Division",
+        role,
+        isSub,
+      });
+    };
+
+    const roles = ["top", "jungle", "mid", "bot", "support"] as const;
+    const rosteredPlayers: AggregatedPlayerStats[] = [];
+    for (const [tIdx, team] of [
+      { id: "t1", name: "Alpha" },
+      { id: "t2", name: "Beta" },
+    ].entries()) {
+      for (const role of roles) {
+        const pk = `${team.id}_${role}#na1`;
+        const matches = [1, 2, 3, 4, 5, 6, 7].map((g) =>
+          mkGame(g, team.name, role, {
+            kills: 4 + tIdx * 3,
+            deaths: 2,
+            assists: 7 + (role === "support" ? 8 : 0),
+            win: tIdx === 0 ? g <= 5 : g <= 2,
+            championName:
+              role === "top"
+                ? "Gnar"
+                : role === "jungle"
+                ? "Vi"
+                : role === "mid"
+                ? "Orianna"
+                : role === "bot"
+                ? "Jinx"
+                : "Thresh",
+          })
+        );
+        rosteredPlayers.push(
+          buildAgg(pk, pk, role, team.id, team.name, matches, false)
+        );
+      }
+    }
+
+    const teams: AggregatedTeamStats[] = [
+      {
+        teamId: "t1",
+        teamName: "Alpha",
+        logoUrl: "/logos/t1.png",
+        divisionId: "div1",
+        divisionName: "Baron Division",
+        players: rosteredPlayers.filter((p) => p.teamId === "t1"),
+        avgRating: 58,
+        totalKills: 140,
+        totalDeaths: 80,
+        totalAssists: 220,
+        avgKda: 4.5,
+        avgCsPerMin: 7.2,
+        avgDpm: 620,
+        avgGpm: 420,
+        avgVisionPerMin: 1.3,
+        games: 7,
+        wins: 5,
+        losses: 2,
+        winRate: (5 / 7) * 100,
+      } as unknown as AggregatedTeamStats,
+      {
+        teamId: "t2",
+        teamName: "Beta",
+        logoUrl: "/logos/t2.png",
+        divisionId: "div1",
+        divisionName: "Baron Division",
+        players: rosteredPlayers.filter((p) => p.teamId === "t2"),
+        avgRating: 44,
+        totalKills: 100,
+        totalDeaths: 140,
+        totalAssists: 160,
+        avgKda: 1.9,
+        avgCsPerMin: 6.5,
+        avgDpm: 500,
+        avgGpm: 380,
+        avgVisionPerMin: 1.1,
+        games: 7,
+        wins: 2,
+        losses: 5,
+        winRate: (2 / 7) * 100,
+      } as unknown as AggregatedTeamStats,
+    ];
+
+    const ctx = {
+      leagueName: "Test League",
+      leagueLogoUrl: null,
+      seasonName: "Season 1",
+      seasonSlug: "season-1",
+      seasonStructure: "regular_only",
+      divisions: [
+        {
+          id: "div1",
+          name: "Baron Division",
+          slug: "baron-division",
+          logo_url: null,
+          theme_key: "baron",
+        },
+      ],
+      players: rosteredPlayers,
+      teams,
+    } as unknown as LoadedStatsContext;
+
+    const baseSummary: SheetSyncSummary = {
+      players: rosteredPlayers,
+      subPlayers: [],
+      teams,
+      unrosteredPlayers: [],
+      missingDraftGames: [],
+      incompleteDataGames: [],
+      draftIntegrityIssues: [],
+      playoffSeries: [],
+      fetchedAt: "2026-12-01T00:00:00Z",
+      rowCount: 70,
+      matchCount: 7,
+    };
+
+    const singleTeamQualSub = buildAgg(
+      "sub::terryy#na1::div1::top",
+      "A Wild Terryy#NA1",
+      "top",
+      null,
+      "",
+      [1, 2, 3, 4].map((g) =>
+        mkGame(100 + g, "Alpha", "top", {
+          kills: 15,
+          deaths: 0,
+          assists: 12,
+          win: true,
+          championName: "Aatrox",
+          goldDiff15: 2500,
+        })
+      ),
+      true
+    );
+    const multiTeamQualSub = buildAgg(
+      "sub::duoowl#na1::div1::bot",
+      "Duolingo Owl#NA1",
+      "bot",
+      null,
+      "",
+      [1, 2, 3, 4, 5].map((g) =>
+        mkGame(200 + g, g <= 3 ? "Alpha" : "Beta", "bot", {
+          kills: 8,
+          deaths: 2,
+          assists: 6,
+          win: g <= 3,
+          championName: "Kai'Sa",
+        })
+      ),
+      true
+    );
+    const nonQualSub = buildAgg(
+      "sub::cameo#na1::div1::mid",
+      "Cameo#NA1",
+      "mid",
+      null,
+      "",
+      [1, 2].map((g) => mkGame(300 + g, "Beta", "mid")),
+      true
+    );
+
+    const withoutSubs = buildSeasonRunback(ctx, baseSummary, []);
+    const withSubs = buildSeasonRunback(
+      ctx,
+      {
+        ...baseSummary,
+        subPlayers: [singleTeamQualSub, multiTeamQualSub, nonQualSub],
+      },
+      []
+    );
+
+    // Every rostered player card, team card, and division record must be strictly identical
+    const rosteredOnlyAfter = withSubs.allPlayers.filter((p) => !p.isSub);
+    expect(rosteredOnlyAfter).toEqual(withoutSubs.allPlayers);
+    expect(withSubs.allIneligiblePlayers).toEqual(withoutSubs.allIneligiblePlayers);
+    expect(withSubs.allTeams).toEqual(withoutSubs.allTeams);
+    expect(withSubs.divisions[0].records).toEqual(withoutSubs.divisions[0].records);
+
+    // Qualifying subs appear with isolated attributes; 2-game cameo is excluded
+    const subCards = withSubs.allPlayers.filter((p) => p.isSub);
+    expect(subCards).toHaveLength(2);
+    expect(subCards.find((p) => p.displayName === "Cameo")).toBeUndefined();
+
+    const terry = subCards.find((p) => p.displayName === "A Wild Terryy")!;
+    expect(terry.urlKey).toBe("sub-a-wild-terryy-top");
+    expect(terry.teamId).toBeNull();
+    expect(terry.teamName).toBe("Sub • Alpha");
+    expect(terry.teamLogoUrl).toBe("/logos/t1.png");
+    expect(terry.edition).toBe("standard");
+    expect(terry.isAllPro).toBeNull();
+    expect(terry.superlative.id).not.toMatch(/mvp|all_pro|target_banned|ironman/);
+
+    const owl = subCards.find((p) => p.displayName === "Duolingo Owl")!;
+    expect(owl.urlKey).toBe("sub-duolingo-owl-bot");
+    expect(owl.teamId).toBeNull();
+    expect(owl.teamName).toBe("Sub • 2 Teams");
+    expect(owl.teamLogoUrl).toBeNull();
+    expect(owl.subTeamCount).toBe(2);
+    expect(owl.edition).toBe("standard");
   });
 });
