@@ -125,10 +125,40 @@ export function AllProSpotlightPanel({
   }
 
   async function handleExportPng() {
-    if (!exportRef.current || exporting) return;
+    if (exporting) return;
     setExporting(true);
     try {
-      await new Promise((r) => setTimeout(r, 40));
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+      const node = exportRef.current;
+      if (!node) return;
+
+      const imgs = Array.from(node.querySelectorAll("img"));
+      if (imgs.length > 0) {
+        await Promise.race([
+          Promise.all(
+            imgs.map(
+              (img) =>
+                img.complete
+                  ? Promise.resolve()
+                  : new Promise<void>((resolve) => {
+                      const done = () => resolve();
+                      img.addEventListener("load", done, { once: true });
+                      img.addEventListener("error", done, { once: true });
+                    })
+            )
+          ),
+          new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+        ]);
+      }
+
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve())
+      );
+
+      const exportWidth = Math.ceil(node.offsetWidth);
+      const exportHeight = Math.ceil(node.offsetHeight);
       const slugBase =
         effectiveMode === "season_all_pro"
           ? `rankr-all-pro-${statsStage}`
@@ -139,9 +169,12 @@ export function AllProSpotlightPanel({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "")}.png`;
-      const dataUrl = await exportElementToPngSafe(exportRef.current, {
+      const dataUrl = await exportElementToPngSafe(node, {
         backgroundColor: "#0e1211",
         pixelRatio: 2,
+        width: exportWidth,
+        height: exportHeight,
+        style: { margin: "0" },
       });
       await triggerPngDownload(dataUrl, filename);
     } catch (err) {
@@ -167,14 +200,21 @@ export function AllProSpotlightPanel({
 
   const titleText =
     effectiveMode === "season_all_pro"
-      ? exporting && isPlayoffsStage
+      ? "First Team All-Pro"
+      : effectiveMode === "weekly_all_pro"
+      ? "Weekly All-Pro"
+      : "Top 5 of the Week";
+
+  const exportTitleText =
+    effectiveMode === "season_all_pro"
+      ? isPlayoffsStage
         ? "Playoffs First Team All-Pro"
         : "First Team All-Pro"
       : effectiveMode === "weekly_all_pro"
-      ? exporting && activeBucket?.label
+      ? activeBucket?.label
         ? `Weekly All-Pro — ${activeBucket.label}`
         : "Weekly All-Pro"
-      : exporting && activeBucket?.label
+      : activeBucket?.label
       ? `Top 5 of the Week — ${activeBucket.label}`
       : "Top 5 of the Week";
 
@@ -185,132 +225,245 @@ export function AllProSpotlightPanel({
       ? activeBucket?.top5 ?? []
       : [];
 
-  return (
-    <div
-      ref={exportRef}
-      style={
-        exporting
-          ? undefined
-          : selectedDivisionTheme
-          ? {
-              borderColor: `${selectedDivisionTheme.primary_color}66`,
-              borderTopWidth: "3px",
-              borderTopColor: selectedDivisionTheme.primary_color,
+  const cards =
+    effectiveMode === "season_all_pro"
+      ? firstTeamAllPro.map(({ roleMeta, player }) => ({
+          key: roleMeta.key,
+          roleMeta,
+          playerKey: player.playerKey,
+          displayName: player.displayName,
+          teamName: player.teamName,
+          teamLogoUrl: player.teamLogoUrl,
+          rating: player.leagueRating,
+          isSub: Boolean(player.isSub),
+          rankNumber: null as number | null,
+          fetchPriorityHigh: true,
+          signatureChamp: resolveSignatureChamp(
+            player.playerKey,
+            player.topChampions
+          ),
+        }))
+      : weeklyPlayers.map((p, idx) => ({
+          key: `${p.playerKey}-${idx}`,
+          roleMeta: getRoleMeta(p.role as LeagueRole),
+          playerKey: p.playerKey,
+          displayName: p.displayName,
+          teamName: p.teamName,
+          teamLogoUrl: p.teamLogoUrl,
+          rating: p.leagueRating,
+          isSub: false,
+          rankNumber: effectiveMode === "weekly_top5" ? idx + 1 : null,
+          fetchPriorityHigh: false,
+          signatureChamp:
+            resolveSignatureChamp(p.playerKey, p.topChampions) ??
+            p.topChampion,
+        }));
+
+  function renderCardContent(
+    card: (typeof cards)[number],
+    isExport = false
+  ) {
+    return (
+      <>
+        {card.signatureChamp && (
+          <img
+            src={getChampionCenteredSplashUrl(card.signatureChamp)}
+            alt={card.signatureChamp}
+            crossOrigin="anonymous"
+            fetchPriority={
+              !isExport && card.fetchPriorityHigh ? "high" : undefined
             }
-          : undefined
-      }
-      className={
-        exporting
-          ? "mb-6 rounded-xl border-[3px] border-[#c89b3c] bg-[#101513] overflow-hidden shadow-2xl"
-          : "mb-6 xp-panel overflow-hidden"
-      }
-    >
-      {/* Header Bar */}
+            className={
+              isExport
+                ? "absolute inset-0 w-full h-full object-cover object-top opacity-70"
+                : "absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
+            }
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
+
+        <div className="relative z-10 flex items-start justify-between gap-1">
+          <div className="flex flex-col items-start gap-1 min-w-0">
+            <span
+              className={
+                isExport
+                  ? "inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-[#e8e5d8] whitespace-nowrap"
+                  : "inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[9.5px] lg:text-[10px] font-extrabold uppercase tracking-normal lg:tracking-wider text-[#e8e5d8] whitespace-nowrap"
+              }
+            >
+              <img
+                src={card.roleMeta.icon}
+                alt={card.roleMeta.label}
+                className={
+                  isExport
+                    ? "w-3.5 h-3.5 object-contain shrink-0"
+                    : "w-3 h-3 lg:w-3.5 lg:h-3.5 object-contain shrink-0"
+                }
+              />
+              <span>{card.roleMeta.label}</span>
+            </span>
+            {card.rankNumber != null && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-black/75 border border-[#f0c020]/50 text-[10px] font-black tabular-nums text-[#f0c020] leading-none">
+                #{card.rankNumber}
+              </span>
+            )}
+          </div>
+          <span
+            className={
+              isExport
+                ? "px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[11px] font-black tabular-nums text-[#f0c020] shrink-0 whitespace-nowrap"
+                : "px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[10px] lg:text-[11px] font-black tabular-nums text-[#f0c020] shrink-0 whitespace-nowrap"
+            }
+          >
+            {card.rating.toFixed(1)}
+            {isExport ? (
+              <span> rating</span>
+            ) : (
+              <span className="hidden xl:inline"> rating</span>
+            )}
+          </span>
+        </div>
+
+        <div className="relative z-10 min-w-0">
+          <div
+            className={
+              isExport
+                ? "font-extrabold text-base text-white truncate drop-shadow flex items-center gap-1.5"
+                : "font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow flex items-center gap-1.5"
+            }
+          >
+            <span className="truncate">{card.displayName}</span>
+            {card.isSub && (
+              <span className="px-1 py-0.5 rounded bg-black/75 border border-white/25 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
+                SUB
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+            {card.teamLogoUrl && (
+              <img
+                src={card.teamLogoUrl}
+                alt={card.teamName}
+                crossOrigin="anonymous"
+                className="w-3.5 h-3.5 object-contain shrink-0"
+              />
+            )}
+            <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
+              {card.teamName}
+            </span>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
       <div
         style={
           selectedDivisionTheme
             ? {
-                background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, #121615 70%)`,
+                borderColor: `${selectedDivisionTheme.primary_color}66`,
+                borderTopWidth: "3px",
+                borderTopColor: selectedDivisionTheme.primary_color,
               }
             : undefined
         }
-        className="bg-[#121615] border-b border-white/10 px-3 sm:px-4 py-2.5 min-h-[52px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+        className="mb-6 xp-panel overflow-hidden"
       >
-        <h2 className="order-1 flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
-          {effectiveMode === "weekly_top5" ? (
-            <Flame className="w-4 h-4 shrink-0" />
-          ) : (
-            <Crown className="w-4 h-4 shrink-0" />
-          )}
-          <span className="truncate">{titleText}</span>
-        </h2>
-
-        {exporting ? (
-          <div className="order-2 shrink-0 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#d7d4c8]">
-            <span>
-              {leagueName} {seasonName}
-              {divisionName ? ` • ${divisionName}` : ""}
-            </span>
-          </div>
-        ) : (
-          <>
-            {weeklyBuckets.length > 0 && (
-              <div
-                className="order-3 sm:order-2 w-full sm:w-auto xp-seg grid grid-cols-3 sm:inline-flex"
-                role="tablist"
-                aria-label="All-Pro spotlight mode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "season_all_pro"}
-                  onClick={() => setMode("season_all_pro")}
-                  className={`xp-seg-item ${
-                    effectiveMode === "season_all_pro" ? "xp-seg-active" : ""
-                  }`}
-                >
-                  <span className="sm:hidden">{stageAllProShort}</span>
-                  <span className="hidden sm:inline">{stageAllProLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "weekly_all_pro"}
-                  onClick={() => setMode("weekly_all_pro")}
-                  className={`xp-seg-item ${
-                    effectiveMode === "weekly_all_pro" ? "xp-seg-active" : ""
-                  }`}
-                >
-                  <span className="sm:hidden">Weekly</span>
-                  <span className="hidden sm:inline">Weekly All-Pro</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveMode === "weekly_top5"}
-                  onClick={() => setMode("weekly_top5")}
-                  className={`xp-seg-item ${
-                    effectiveMode === "weekly_top5" ? "xp-seg-active" : ""
-                  }`}
-                >
-                  <span className="sm:hidden">Top 5</span>
-                  <span className="hidden sm:inline">Top 5 Week</span>
-                </button>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleExportPng}
-              disabled={exporting}
-              title="Export spotlight graphic as PNG"
-              aria-label="Export spotlight graphic as PNG"
-              className="order-2 sm:order-3 shrink-0 xp-btn xp-btn-gold text-[11px] py-1 px-2 min-w-[32px]"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">PNG</span>
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Fixed-height Context Sub-bar (h-[38px] in all modes/stages so cards never bounce vertically) */}
-      {effectiveMode === "season_all_pro" && (
+        {/* Header Bar */}
         <div
-          className={`h-[38px] px-3 sm:px-4 text-[10px] font-extrabold uppercase tracking-wider border-b flex items-center justify-between gap-2 ${
-            isPreliminary
-              ? "bg-[#2b1215]/95 text-[#ff8e86] border-[#d94f4f]/35"
-              : "bg-[#132219] text-[#7ee288] border-white/10"
-          }`}
+          style={
+            selectedDivisionTheme
+              ? {
+                  background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, #121615 70%)`,
+                }
+              : undefined
+          }
+          className="bg-[#121615] border-b border-white/10 px-3 sm:px-4 py-2.5 min-h-[52px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
         >
-          <span className="truncate">{preliminaryBadgeText}</span>
-        </div>
-      )}
+          <h2 className="order-1 flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
+            {effectiveMode === "weekly_top5" ? (
+              <Flame className="w-4 h-4 shrink-0" />
+            ) : (
+              <Crown className="w-4 h-4 shrink-0" />
+            )}
+            <span className="truncate">{titleText}</span>
+          </h2>
 
-      {/* Week Selector Sub-bar (same exact h-[38px] height; hidden during PNG export) */}
-      {effectiveMode !== "season_all_pro" &&
-        weeklyBuckets.length > 0 &&
-        !exporting && (
+          {weeklyBuckets.length > 0 && (
+            <div
+              className="order-3 sm:order-2 w-full sm:w-auto xp-seg grid grid-cols-3 sm:inline-flex"
+              role="tablist"
+              aria-label="All-Pro spotlight mode"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "season_all_pro"}
+                onClick={() => setMode("season_all_pro")}
+                className={`xp-seg-item ${
+                  effectiveMode === "season_all_pro" ? "xp-seg-active" : ""
+                }`}
+              >
+                <span className="sm:hidden">{stageAllProShort}</span>
+                <span className="hidden sm:inline">{stageAllProLabel}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "weekly_all_pro"}
+                onClick={() => setMode("weekly_all_pro")}
+                className={`xp-seg-item ${
+                  effectiveMode === "weekly_all_pro" ? "xp-seg-active" : ""
+                }`}
+              >
+                <span className="sm:hidden">Weekly</span>
+                <span className="hidden sm:inline">Weekly All-Pro</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === "weekly_top5"}
+                onClick={() => setMode("weekly_top5")}
+                className={`xp-seg-item ${
+                  effectiveMode === "weekly_top5" ? "xp-seg-active" : ""
+                }`}
+              >
+                <span className="sm:hidden">Top 5</span>
+                <span className="hidden sm:inline">Top 5 Week</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportPng}
+            disabled={exporting}
+            title="Export spotlight graphic as PNG"
+            aria-label="Export spotlight graphic as PNG"
+            className="order-2 sm:order-3 shrink-0 xp-btn xp-btn-gold text-[11px] py-1 px-2 min-w-[32px] disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">PNG</span>
+          </button>
+        </div>
+
+        {/* Fixed-height Context Sub-bar (h-[38px] in all modes/stages so cards never bounce vertically) */}
+        {effectiveMode === "season_all_pro" && (
+          <div
+            className={`h-[38px] px-3 sm:px-4 text-[10px] font-extrabold uppercase tracking-wider border-b flex items-center justify-between gap-2 ${
+              isPreliminary
+                ? "bg-[#2b1215]/95 text-[#ff8e86] border-[#d94f4f]/35"
+                : "bg-[#132219] text-[#7ee288] border-white/10"
+            }`}
+          >
+            <span className="truncate">{preliminaryBadgeText}</span>
+          </div>
+        )}
+
+        {/* Week Selector Sub-bar (same exact h-[38px] height) */}
+        {effectiveMode !== "season_all_pro" && weeklyBuckets.length > 0 && (
           <div className="h-[38px] px-3 sm:px-4 bg-[#101513] border-b border-white/10 flex items-center justify-between sm:justify-end gap-2">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#a6a89e] shrink-0">
               Week
@@ -358,133 +511,92 @@ export function AllProSpotlightPanel({
           </div>
         )}
 
-      {/* Cards Grid */}
-      <div className="p-3">
-        {(() => {
-          const cards =
-            effectiveMode === "season_all_pro"
-              ? firstTeamAllPro.map(({ roleMeta, player }) => ({
-                  key: roleMeta.key,
-                  roleMeta,
-                  playerKey: player.playerKey,
-                  displayName: player.displayName,
-                  teamName: player.teamName,
-                  teamLogoUrl: player.teamLogoUrl,
-                  rating: player.leagueRating,
-                  isSub: Boolean(player.isSub),
-                  rankNumber: null as number | null,
-                  fetchPriorityHigh: true,
-                  signatureChamp: resolveSignatureChamp(
-                    player.playerKey,
-                    player.topChampions
-                  ),
-                }))
-              : weeklyPlayers.map((p, idx) => ({
-                  key: `${p.playerKey}-${idx}`,
-                  roleMeta: getRoleMeta(p.role as LeagueRole),
-                  playerKey: p.playerKey,
-                  displayName: p.displayName,
-                  teamName: p.teamName,
-                  teamLogoUrl: p.teamLogoUrl,
-                  rating: p.leagueRating,
-                  isSub: false,
-                  rankNumber: effectiveMode === "weekly_top5" ? idx + 1 : null,
-                  fetchPriorityHigh: false,
-                  signatureChamp:
-                    resolveSignatureChamp(p.playerKey, p.topChampions) ??
-                    p.topChampion,
-                }));
+        {/* Cards Grid */}
+        <div className="p-3">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2 md:gap-2.5 pb-1.5 [scrollbar-width:thin] md:grid md:grid-cols-5 md:overflow-visible md:pb-0">
+            {cards.map((card) => {
+              const baseCardClass =
+                "relative w-[168px] md:w-auto min-w-0 h-[165px] md:h-[180px] shrink-0 md:shrink snap-start rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2 lg:p-2.5";
 
-          return (
-            <div className="flex overflow-x-auto snap-x snap-mandatory gap-2 md:gap-2.5 pb-1.5 [scrollbar-width:thin] md:grid md:grid-cols-5 md:overflow-visible md:pb-0">
-              {cards.map((card) => {
-                const baseCardClass =
-                  "relative w-[168px] md:w-auto min-w-0 h-[165px] md:h-[180px] shrink-0 md:shrink snap-start rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2 lg:p-2.5";
-
-                const cardContent = (
-                  <>
-                    {card.signatureChamp && (
-                      <img
-                        src={getChampionCenteredSplashUrl(card.signatureChamp)}
-                        alt={card.signatureChamp}
-                        crossOrigin="anonymous"
-                        fetchPriority={card.fetchPriorityHigh ? "high" : undefined}
-                        className="absolute inset-0 w-full h-full object-cover object-top opacity-70 group-hover:opacity-85 group-hover:scale-105 transition duration-300"
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0b100e]/90 via-[#0b100e]/40 to-transparent" />
-
-                    <div className="relative z-10 flex items-start justify-between gap-1">
-                      <div className="flex flex-col items-start gap-1 min-w-0">
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/65 border border-white/15 text-[9.5px] lg:text-[10px] font-extrabold uppercase tracking-normal lg:tracking-wider text-[#e8e5d8] whitespace-nowrap">
-                          <img
-                            src={card.roleMeta.icon}
-                            alt={card.roleMeta.label}
-                            className="w-3 h-3 lg:w-3.5 lg:h-3.5 object-contain shrink-0"
-                          />
-                          <span>{card.roleMeta.label}</span>
-                        </span>
-                        {card.rankNumber != null && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-black/75 border border-[#f0c020]/50 text-[10px] font-black tabular-nums text-[#f0c020] leading-none">
-                            #{card.rankNumber}
-                          </span>
-                        )}
-                      </div>
-                      <span className="px-1.5 py-0.5 rounded bg-black/70 border border-[#f0c020]/50 text-[10px] lg:text-[11px] font-black tabular-nums text-[#f0c020] shrink-0 whitespace-nowrap">
-                        {card.rating.toFixed(1)}
-                        <span className="hidden xl:inline"> rating</span>
-                      </span>
-                    </div>
-
-                    <div className="relative z-10 min-w-0">
-                      <div className="font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow flex items-center gap-1.5">
-                        <span className="truncate">{card.displayName}</span>
-                        {card.isSub && (
-                          <span className="px-1 py-0.5 rounded bg-black/75 border border-white/25 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
-                            SUB
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                        {card.teamLogoUrl && (
-                          <img
-                            src={card.teamLogoUrl}
-                            alt={card.teamName}
-                            crossOrigin="anonymous"
-                            className="w-3.5 h-3.5 object-contain shrink-0"
-                          />
-                        )}
-                        <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
-                          {card.teamName}
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                );
-
-                if (card.isSub) {
-                  return (
-                    <div key={card.key} className={baseCardClass}>
-                      {cardContent}
-                    </div>
-                  );
-                }
-
+              if (card.isSub) {
                 return (
-                  <Link
-                    key={card.key}
-                    prefetch={false}
-                    href={playerHref(card.playerKey)}
-                    className={`group ${baseCardClass} hover:border-[#f0c020]/80 transition`}
-                  >
-                    {cardContent}
-                  </Link>
+                  <div key={card.key} className={baseCardClass}>
+                    {renderCardContent(card, false)}
+                  </div>
                 );
-              })}
-            </div>
-          );
-        })()}
+              }
+
+              return (
+                <Link
+                  key={card.key}
+                  prefetch={false}
+                  href={playerHref(card.playerKey)}
+                  className={`group ${baseCardClass} hover:border-[#f0c020]/80 transition`}
+                >
+                  {renderCardContent(card, false)}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* Dedicated fixed-width 5-column offscreen card for PNG export (prevents mobile horizontal-scroll clipping) */}
+      {exporting && (
+        <div
+          aria-hidden="true"
+          className="fixed -left-[9999px] top-0 pointer-events-none"
+        >
+          <div ref={exportRef} className="w-[1040px] bg-[#0e1211] p-2">
+            <div className="rounded-xl border-[3px] border-[#c89b3c] bg-[#101513] overflow-hidden">
+              <div
+                style={
+                  selectedDivisionTheme
+                    ? {
+                        background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, #121615 70%)`,
+                      }
+                    : undefined
+                }
+                className="bg-[#121615] border-b border-white/10 px-4 py-2.5 min-h-[52px] flex items-center justify-between gap-3"
+              >
+                <div className="flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
+                  {effectiveMode === "weekly_top5" ? (
+                    <Flame className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <Crown className="w-4 h-4 shrink-0" />
+                  )}
+                  <span className="truncate">{exportTitleText}</span>
+                </div>
+                <div className="shrink-0 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#d7d4c8]">
+                  <span>
+                    {leagueName} {seasonName}
+                    {divisionName ? ` • ${divisionName}` : ""}
+                  </span>
+                </div>
+              </div>
+
+              {effectiveMode === "season_all_pro" && isPreliminary && (
+                <div className="h-[38px] px-4 text-[10px] font-extrabold uppercase tracking-wider border-b flex items-center justify-between gap-2 bg-[#2b1215]/95 text-[#ff8e86] border-[#d94f4f]/35">
+                  <span className="truncate">{preliminaryBadgeText}</span>
+                </div>
+              )}
+
+              <div className="p-3">
+                <div className="grid grid-cols-5 gap-2.5">
+                  {cards.map((card) => (
+                    <div
+                      key={card.key}
+                      className="relative min-w-0 h-[188px] rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5"
+                    >
+                      {renderCardContent(card, true)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
