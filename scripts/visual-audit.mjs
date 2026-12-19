@@ -946,7 +946,7 @@ async function main() {
                     .first();
                   if ((await skipBtn.count().catch(() => 0)) > 0) {
                     await skipBtn.click().catch(() => {});
-                    await page.waitForTimeout(800);
+                    await page.waitForTimeout(1300);
                     await runCaptureAndInspect(page, {
                       suite: "SignedOut",
                       alias: target.alias,

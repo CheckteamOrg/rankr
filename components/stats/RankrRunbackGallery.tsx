@@ -258,15 +258,24 @@ export function RankrRunbackGallery({
     el.style.overflowY = "hidden";
     void el.offsetHeight;
 
-    el.style.transition = "height 600ms cubic-bezier(0.22, 1, 0.36, 1)";
-    el.style.height = `${toHeight}px`;
-
     let settled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let fallbackTimer = 0;
+
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === "height") {
+        finish();
+      }
+    };
+
     const finish = () => {
       if (settled) return;
       settled = true;
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
       el.removeEventListener("transitionend", onEnd);
-      window.clearTimeout(fallbackTimer);
       el.style.transition = "";
       el.style.height = "";
       el.style.overflowY = "";
@@ -275,15 +284,22 @@ export function RankrRunbackGallery({
       }
     };
 
-    const onEnd = (e: TransitionEvent) => {
-      if (e.target === el && e.propertyName === "height") {
-        finish();
-      }
-    };
-
-    el.addEventListener("transitionend", onEnd);
-    const fallbackTimer = window.setTimeout(finish, 680);
     heightCleanupRef.current = finish;
+
+    // Defer starting the height transition until after the new phase's first paint
+    // so heavy reveals (e.g. dual TCG cards) don't consume the transition clock.
+    raf1 = window.requestAnimationFrame(() => {
+      raf1 = 0;
+      if (settled) return;
+      raf2 = window.requestAnimationFrame(() => {
+        raf2 = 0;
+        if (settled) return;
+        el.addEventListener("transitionend", onEnd);
+        el.style.transition = "height 600ms cubic-bezier(0.22, 1, 0.36, 1)";
+        el.style.height = `${toHeight}px`;
+        fallbackTimer = window.setTimeout(finish, 720);
+      });
+    });
 
     return () => {
       finish();
