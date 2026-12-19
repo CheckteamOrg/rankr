@@ -385,7 +385,7 @@ export function StatsQuickSearch({
                 router.push(firstHitHref);
               }
             }}
-            placeholder="Quick search..."
+            placeholder="Players, teams, champions..."
             aria-label="Quick search players, teams, champions, and matches"
             className="w-full bg-transparent text-sm font-extrabold text-white placeholder:text-[#7e8781] focus:outline-none truncate"
           />
