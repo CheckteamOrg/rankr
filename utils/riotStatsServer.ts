@@ -11,6 +11,7 @@ import type {
 import { createClient, createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import { normalizeRoster } from "@/utils/roles";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import { getLatestDdragonVersion } from "@/utils/riotApi";
 import {
   aggregatePlayerStats,
@@ -215,7 +216,7 @@ const loadCachedPublicStatsContext = unstable_cache(
       }
     );
   },
-  ["public-stats-context-v4"],
+  ["public-stats-context-v5"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -249,19 +250,28 @@ const loadCachedSoloPrioForKeys = unstable_cache(
       const key = String(r.player_key ?? "").toLowerCase();
       if (!key) continue;
       const masteryTop4 = Array.isArray(r.mastery_top4)
-        ? (r.mastery_top4 as { championName: string; championPoints: number }[])
+        ? (
+            r.mastery_top4 as { championName: string; championPoints: number }[]
+          ).map((m) => ({
+            ...m,
+            championName: formatChampionDisplayName(m.championName),
+          }))
         : undefined;
       const rawByRole = r.solo_top_prio_by_role;
-      const byRole: Record<string, string | null> =
-        rawByRole && typeof rawByRole === "object" && !Array.isArray(rawByRole)
-          ? (rawByRole as Record<string, string | null>)
-          : {};
+      const byRole: Record<string, string | null> = {};
+      if (rawByRole && typeof rawByRole === "object" && !Array.isArray(rawByRole)) {
+        for (const [rk, rv] of Object.entries(
+          rawByRole as Record<string, string | null>
+        )) {
+          byRole[rk] = rv ? formatChampionDisplayName(rv) : null;
+        }
+      }
 
       index[key] = { masteryTop4, byRole };
     }
     return index;
   },
-  ["public-solo-prio-keys-v5"],
+  ["public-solo-prio-keys-v6"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

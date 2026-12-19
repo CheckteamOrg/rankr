@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/utils/supabase/server";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import {
   loadPublicStatsContext,
   type StatsSeasonOption,
@@ -93,7 +94,10 @@ const loadCachedSeasonRunback = unstable_cache(
               String(row.player_key).toLowerCase();
             masteryByKey.set(
               mappedPk,
-              row.mastery_top4 as ChampionMasteryEntry[]
+              (row.mastery_top4 as ChampionMasteryEntry[]).map((m) => ({
+                ...m,
+                championName: formatChampionDisplayName(m.championName),
+              }))
             );
           }
         }
@@ -117,7 +121,7 @@ const loadCachedSeasonRunback = unstable_cache(
             String(row.player_key).toLowerCase();
           if (!soloChampsByKey[mappedPk]) soloChampsByKey[mappedPk] = [];
           soloChampsByKey[mappedPk].push({
-            name: String(row.champion_name),
+            name: formatChampionDisplayName(String(row.champion_name)),
             teamPosition: String(row.team_position || ""),
             games: Number(row.games) || 0,
             wins: Number(row.wins) || 0,
@@ -158,7 +162,7 @@ const loadCachedSeasonRunback = unstable_cache(
       bundle,
     };
   },
-  ["season-runback-v35"],
+  ["season-runback-v36"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 

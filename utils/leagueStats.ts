@@ -3,7 +3,10 @@ import { unstable_cache } from "next/cache";
 import { fetchAllPages } from "@/utils/supabasePagination";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { CompactRiotMatch } from "@/utils/riotApi";
-import { normalizeChampionKey } from "@/utils/formatters";
+import {
+  formatChampionDisplayName,
+  normalizeChampionKey,
+} from "@/utils/formatters";
 import draftsData from "@/data/scdl_drafts.json";
 import {
   aggregatePlayerStats,
@@ -151,6 +154,21 @@ function canonicalChampKey(raw: string): string {
   return k;
 }
 
+function formatDraftRecord(draft: DraftRecord): DraftRecord {
+  const blueBans = (draft.blueBans ?? []).map(formatChampionDisplayName).filter(Boolean);
+  const redBans = (draft.redBans ?? []).map(formatChampionDisplayName).filter(Boolean);
+  const bluePicks = (draft.bluePicks ?? []).map(formatChampionDisplayName).filter(Boolean);
+  const redPicks = (draft.redPicks ?? []).map(formatChampionDisplayName).filter(Boolean);
+  return {
+    ...draft,
+    blueBans,
+    redBans,
+    bluePicks,
+    redPicks,
+    bans: [...blueBans, ...redBans],
+  };
+}
+
 function buildSheetFallbackDraft(gRows: ParsedSheetRow[]): DraftRecord | null {
   const blueBans: string[] = [];
   const redBans: string[] = [];
@@ -159,10 +177,10 @@ function buildSheetFallbackDraft(gRows: ParsedSheetRow[]): DraftRecord | null {
   for (const r of gRows) {
     if (r.side === "Blue") {
       if (r.teamName) blueTeam = r.teamName;
-      if (r.ban) blueBans.push(r.ban);
+      if (r.ban) blueBans.push(formatChampionDisplayName(r.ban));
     } else if (r.side === "Red") {
       if (r.teamName) redTeam = r.teamName;
-      if (r.ban) redBans.push(r.ban);
+      if (r.ban) redBans.push(formatChampionDisplayName(r.ban));
     }
   }
   if (blueBans.length === 0 && redBans.length === 0) return null;
@@ -379,7 +397,7 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
       gameId,
       teamName: teamRaw,
       playerName,
-      champion,
+      champion: formatChampionDisplayName(champion),
       role: normalizeRoleKey(roleRaw),
       kills: parseNum(killsRaw),
       deaths: parseNum(deathsRaw),
@@ -452,8 +470,12 @@ const fetchMergedDraftsFromDb = unstable_cache(
     seasonId?: string,
     seasonSlug?: string
   ): Promise<Record<string, DraftRecord>> => {
-    const merged: Record<string, DraftRecord> =
-      !seasonId || seasonSlug === "season-4-5" ? { ...DRAFTS_BY_GAME_ID } : {};
+    const merged: Record<string, DraftRecord> = {};
+    if (!seasonId || seasonSlug === "season-4-5") {
+      for (const [k, v] of Object.entries(DRAFTS_BY_GAME_ID)) {
+        merged[k] = formatDraftRecord(v);
+      }
+    }
     const sb = getSnapshotClient(false);
     if (!sb) return merged;
     try {
@@ -478,16 +500,20 @@ const fetchMergedDraftsFromDb = unstable_cache(
           b.trim().length > 0 &&
           !/^(nothing|none|no\s*ban|-|—|n\/a)$/i.test(b.trim());
         const blueBans = Array.isArray(row.blue_bans)
-          ? (row.blue_bans as unknown[]).filter(isRealBan)
+          ? (row.blue_bans as unknown[])
+              .filter(isRealBan)
+              .map(formatChampionDisplayName)
           : [];
         const redBans = Array.isArray(row.red_bans)
-          ? (row.red_bans as unknown[]).filter(isRealBan)
+          ? (row.red_bans as unknown[])
+              .filter(isRealBan)
+              .map(formatChampionDisplayName)
           : [];
         const bluePicks = Array.isArray(row.blue_picks)
-          ? (row.blue_picks as string[])
+          ? (row.blue_picks as string[]).map(formatChampionDisplayName)
           : [];
         const redPicks = Array.isArray(row.red_picks)
-          ? (row.red_picks as string[])
+          ? (row.red_picks as string[]).map(formatChampionDisplayName)
           : [];
         merged[gameId] = {
           blueTeam: String(row.blue_team ?? "Blue"),
@@ -505,7 +531,7 @@ const fetchMergedDraftsFromDb = unstable_cache(
     }
     return merged;
   },
-  ["merged-match-drafts"],
+  ["merged-match-drafts-v2"],
   { revalidate: 3600, tags: ["public-stats", "match-drafts"] }
 );
 
@@ -538,7 +564,7 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
           gameId: String(r.game_id ?? ""),
           teamName: String(r.team_name ?? ""),
           playerName: String(r.player_name ?? ""),
-          champion: String(r.champion ?? ""),
+          champion: formatChampionDisplayName(String(r.champion ?? "")),
           role: normalizeRoleKey(String(r.role ?? "mid")),
           kills: Number(r.kills ?? 0),
           deaths: Number(r.deaths ?? 0),
@@ -582,7 +608,7 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
       return [];
     }
   },
-  ["supabase-native-rows-v2"],
+  ["supabase-native-rows-v3"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

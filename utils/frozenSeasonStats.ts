@@ -1,8 +1,10 @@
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/utils/supabase/server";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import {
   computeStageRatingsMatrix,
   RANKR_RATING_VERSION,
+  type AggregatedPlayerStats,
   type FrozenRatingsMatrix,
 } from "@/utils/riotStatsAggregation";
 export {
@@ -25,6 +27,89 @@ export interface FrozenSeasonPayload {
   weeklySpotlightsByDiv: Record<string, WeeklySpotlightBucket[]>;
 }
 
+function normalizeFrozenPlayer(
+  p: AggregatedPlayerStats
+): AggregatedPlayerStats {
+  return {
+    ...p,
+    topChampions: (p.topChampions ?? []).map((c) => ({
+      ...c,
+      name: formatChampionDisplayName(c.name),
+    })),
+    masteryTop4: (p.masteryTop4 ?? []).map((m) => ({
+      ...m,
+      championName: formatChampionDisplayName(m.championName),
+    })),
+    matches: (p.matches ?? []).map((m) => ({
+      ...m,
+      championName: formatChampionDisplayName(m.championName),
+      ...(m.opponentChampion
+        ? { opponentChampion: formatChampionDisplayName(m.opponentChampion) }
+        : {}),
+      ...(Array.isArray(m.bans)
+        ? { bans: m.bans.map(formatChampionDisplayName) }
+        : {}),
+    })),
+  };
+}
+
+function normalizeFrozenSeries(
+  allSeries: ScdlSeriesDetail[]
+): ScdlSeriesDetail[] {
+  return allSeries.map((s) => ({
+    ...s,
+    games: (s.games ?? []).map((g) => ({
+      ...g,
+      draft: g.draft
+        ? {
+            ...g.draft,
+            blueBans: (g.draft.blueBans ?? []).map(formatChampionDisplayName),
+            redBans: (g.draft.redBans ?? []).map(formatChampionDisplayName),
+            bluePicks: (g.draft.bluePicks ?? []).map(formatChampionDisplayName),
+            redPicks: (g.draft.redPicks ?? []).map(formatChampionDisplayName),
+            bans: (g.draft.bans ?? []).map(formatChampionDisplayName),
+          }
+        : null,
+      players: (g.players ?? []).map((gp) => ({
+        ...gp,
+        champion: formatChampionDisplayName(gp.champion),
+      })),
+    })),
+  }));
+}
+
+function normalizeFrozenWeeklySpotlights(
+  byDiv: Record<string, WeeklySpotlightBucket[]>
+): Record<string, WeeklySpotlightBucket[]> {
+  const out: Record<string, WeeklySpotlightBucket[]> = {};
+  for (const [divId, buckets] of Object.entries(byDiv)) {
+    out[divId] = (buckets ?? []).map((b) => ({
+      ...b,
+      allProByRole: (b.allProByRole ?? []).map((wp) => ({
+        ...wp,
+        topChampion: wp.topChampion
+          ? formatChampionDisplayName(wp.topChampion)
+          : wp.topChampion,
+        topChampions: (wp.topChampions ?? []).map((c) => ({
+          ...c,
+          name: formatChampionDisplayName(c.name),
+        })),
+      })),
+      top5: (b.top5 ?? []).map((wp) => ({
+        ...wp,
+        topChampion: wp.topChampion
+          ? formatChampionDisplayName(wp.topChampion)
+          : wp.topChampion,
+        topChampions: (wp.topChampions ?? []).map((c) => ({
+          ...c,
+          name: formatChampionDisplayName(c.name),
+        })),
+      })),
+    }));
+  }
+  return out;
+}
+
 const loadFrozenSeasonStatsCached = unstable_cache(
   async (seasonId: string): Promise<FrozenSeasonPayload | null> => {
     if (!seasonId) return null;
@@ -38,19 +123,28 @@ const loadFrozenSeasonStatsCached = unstable_cache(
       if (error || !data || !data.payload) return null;
       const raw = data.payload as Partial<FrozenSeasonPayload>;
       if (!raw.sheetSummary || !Array.isArray(raw.allSeries)) return null;
+      const normalizedSummary: SheetSyncSummary = {
+        ...raw.sheetSummary,
+        players: (raw.sheetSummary.players ?? []).map(normalizeFrozenPlayer),
+        subPlayers: (raw.sheetSummary.subPlayers ?? []).map(
+          normalizeFrozenPlayer
+        ),
+      };
       return {
         ratingVersion: String(data.rating_version || raw.ratingVersion || "v2"),
         frozenAt: String(data.frozen_at || raw.frozenAt || ""),
-        sheetSummary: raw.sheetSummary,
-        allSeries: raw.allSeries,
+        sheetSummary: normalizedSummary,
+        allSeries: normalizeFrozenSeries(raw.allSeries),
         frozenRatings: raw.frozenRatings ?? {},
-        weeklySpotlightsByDiv: raw.weeklySpotlightsByDiv ?? {},
+        weeklySpotlightsByDiv: normalizeFrozenWeeklySpotlights(
+          raw.weeklySpotlightsByDiv ?? {}
+        ),
       };
     } catch {
       return null;
     }
   },
-  ["season-frozen-stats-v1"],
+  ["season-frozen-stats-v2"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

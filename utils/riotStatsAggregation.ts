@@ -2,6 +2,7 @@ import type {
   ChampionMasteryEntry,
   CompactRiotMatch,
 } from "@/utils/riotApi";
+import { formatChampionDisplayName } from "@/utils/formatters";
 import { LEAGUE_ROLES } from "@/utils/roles";
 import { getRoleArchetypePathWeights } from "@/utils/championArchetypes";
 
@@ -161,7 +162,17 @@ export function aggregatePlayerStats(
     isSub?: boolean;
   }
 ): AggregatedPlayerStats {
-  const matches = Array.isArray(row?.matches) ? row.matches : [];
+  const rawMatches = Array.isArray(row?.matches) ? row.matches : [];
+  const matches = rawMatches.map((m) => ({
+    ...m,
+    championName: formatChampionDisplayName(m.championName),
+    ...(m.opponentChampion
+      ? { opponentChampion: formatChampionDisplayName(m.opponentChampion) }
+      : {}),
+    ...(Array.isArray(m.bans)
+      ? { bans: m.bans.map(formatChampionDisplayName) }
+      : {}),
+  }));
   const games = matches.length;
   const wins = matches.filter((m) => m.win).length;
   const losses = games - wins;
@@ -322,7 +333,12 @@ export function aggregatePlayerStats(
     ccPerMin: totalMinutes > 0 ? ccScore / totalMinutes : 0,
     leagueRating: 0,
     topChampions,
-    masteryTop4: Array.isArray(row?.mastery_top4) ? row.mastery_top4 : [],
+    masteryTop4: Array.isArray(row?.mastery_top4)
+      ? row.mastery_top4.map((m) => ({
+          ...m,
+          championName: formatChampionDisplayName(m.championName),
+        }))
+      : [],
     matches,
     syncedAt: row?.synced_at ?? null,
     deepSyncedAt: row?.deep_synced_at ?? null,
@@ -423,10 +439,11 @@ export function getRoleFilteredSoloChampions(
 
   const champMap = new Map<string, { games: number; wins: number }>();
   for (const m of scoped) {
-    const cur = champMap.get(m.championName) ?? { games: 0, wins: 0 };
+    const champName = formatChampionDisplayName(m.championName);
+    const cur = champMap.get(champName) ?? { games: 0, wins: 0 };
     cur.games += 1;
     if (m.win) cur.wins += 1;
-    champMap.set(m.championName, cur);
+    champMap.set(champName, cur);
   }
 
   return [...champMap.entries()]
