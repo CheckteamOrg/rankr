@@ -353,9 +353,9 @@ export function StatsDivisionTab({
                   key={c.name}
                   href={champHref(displayName)}
                   prefetch={false}
-                  title={`${displayName}: ${c.games} games (${c.winRate.toFixed(
-                    0
-                  )}% WR)`}
+                  title={`${displayName}: ${c.games} ${
+                    c.games === 1 ? "game" : "games"
+                  } (${c.winRate.toFixed(0)}% WR)`}
                   className="rounded border border-white/15 bg-[#121615] hover:border-[#f0c020]/70 transition overflow-hidden flex flex-col"
                 >
                   <img

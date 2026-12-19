@@ -1433,6 +1433,8 @@ export function buildSeasonRunback(
       allRosterPlayers.some((p) => p.divisionId === d.id)
   ).length;
   const scopeNoun = activeDivisionCount > 1 ? "division" : "league";
+  const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+  const gamesWordTitle = (n: number) => `${n} ${n === 1 ? "Game" : "Games"}`;
 
   for (const div of ctx.divisions) {
     const divTeamsRaw = sheetSummary.teams.filter((t) => t.divisionId === div.id);
@@ -2398,7 +2400,7 @@ export function buildSeasonRunback(
         moneyballCandidates.push({
           label: "Target Banned",
           value: `${c1Name} ${pct1}%`,
-          deltaText: `${topC1.count} of ${comb.games} games`,
+          deltaText: `${topC1.count} of ${gamesWord(comb.games)}`,
           z: tbScore,
         });
       }
@@ -2414,11 +2416,11 @@ export function buildSeasonRunback(
                 "vs role avg",
                 "depth vs role avg"
               )
-            : `across ${comb.games} games`;
+            : `across ${gamesWord(comb.games)}`;
         addCand(
           "champ_ocean",
           "Champ Ocean",
-          `${comb.uniqueChamps} unique champions across ${comb.games} games`,
+          `${comb.uniqueChamps} unique champions across ${gamesWord(comb.games)}`,
           "users",
           "draft",
           divMetric.z
@@ -2495,7 +2497,7 @@ export function buildSeasonRunback(
         addCand(
           "ironman",
           "Ironman",
-          `Played every round (${comb.games} games)`,
+          `Played every round (${gamesWord(comb.games)})`,
           "shield",
           "clutch",
           0.46
@@ -2515,8 +2517,8 @@ export function buildSeasonRunback(
       } else {
         moneyballByPlayerKey.set(pk, {
           label: "Champ Pool",
-          value: `${comb.uniqueChamps} champs`,
-          deltaText: `${comb.games} games`,
+          value: `${comb.uniqueChamps} ${comb.uniqueChamps === 1 ? "champ" : "champs"}`,
+          deltaText: gamesWord(comb.games),
         });
       }
     }
@@ -2564,7 +2566,6 @@ export function buildSeasonRunback(
           : Math.round((p.killsPerGame + p.assistsPerGame) * p.games)
         : 0;
 
-    const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
     const buildPersonalFallbackOptions = (
       comb: PlayerDerivedMetrics,
       role: string,
@@ -2806,7 +2807,7 @@ export function buildSeasonRunback(
           ? {
               label: "Kill Part.",
               value: `${Math.round(comb.kpPct)}%`,
-              subtext: `of team kills (${comb.games} games)`,
+              subtext: `of team kills (${gamesWord(comb.games)})`,
             }
           : w.base.role !== "support" && comb.turretDpm >= 120 && thirdStat.label !== "Turret DPM"
           ? {
@@ -2861,8 +2862,8 @@ export function buildSeasonRunback(
         title: "Consistency is Key",
         proof:
           comb.kda >= 2.5
-            ? `${comb.kda.toFixed(1)} KDA across ${comb.games} games`
-            : `${totalTakedowns} takedowns • ${comb.uniqueChamps} champs across ${comb.games} games`,
+            ? `${comb.kda.toFixed(1)} KDA across ${gamesWord(comb.games)}`
+            : `${totalTakedowns} takedowns • ${comb.uniqueChamps} ${comb.uniqueChamps === 1 ? "champ" : "champs"} across ${gamesWord(comb.games)}`,
         iconKey: "award",
         category: "fallback",
       };
@@ -3004,8 +3005,8 @@ export function buildSeasonRunback(
         coreStats,
         moneyballStat: moneyballByPlayerKey.get(pk) ?? {
           label: "Champ Pool",
-          value: `${comb.uniqueChamps} champs`,
-          deltaText: `${comb.games} games`,
+          value: `${comb.uniqueChamps} ${comb.uniqueChamps === 1 ? "champ" : "champs"}`,
+          deltaText: gamesWord(comb.games),
         },
         bestGame,
         flashback:
@@ -3730,7 +3731,7 @@ export function buildSeasonRunback(
                 "vs div avg",
                 "depth vs div avg"
               )
-            : `across ${tm.games} games`;
+            : `across ${gamesWord(tm.games)}`;
         const deltaSuffix =
           champs.val > champs.mean ? ` (${depthDeltaText})` : "";
         teamCandidates.push({
@@ -3953,7 +3954,7 @@ export function buildSeasonRunback(
           sup: {
             id: "deep_draft_bag",
             title: "Wide Pools",
-            proof: `${tm.uniqueChamps} unique champions played across ${tm.games} games`,
+            proof: `${tm.uniqueChamps} unique champions played across ${gamesWord(tm.games)}`,
             iconKey: "users",
             category: "draft",
           },
@@ -3994,7 +3995,7 @@ export function buildSeasonRunback(
           sup: {
             id: "map_watchers",
             title: "We Can See Everything",
-            proof: `${tm.visionPerMin.toFixed(1)} team vision/min across ${tm.games} games`,
+            proof: `${tm.visionPerMin.toFixed(1)} team vision/min across ${gamesWord(tm.games)}`,
             iconKey: "eye",
             category: "vision",
           },
@@ -4055,7 +4056,7 @@ export function buildSeasonRunback(
           sup: {
             id: "tower_pressure",
             title: "Tower Pressure",
-            proof: `${Math.round(tm.turretDpm)} turret dmg/min across ${tm.games} games`,
+            proof: `${Math.round(tm.turretDpm)} turret dmg/min across ${gamesWord(tm.games)}`,
             iconKey: "tower",
             category: "siege",
           },
@@ -4070,7 +4071,7 @@ export function buildSeasonRunback(
             proof:
               tm.lateGames >= 2
                 ? `${tm.lateGames} games past 35 min \u2022 avg ${formatClock(tm.avgGameMin * 60)}`
-                : `Avg game ${formatClock(tm.avgGameMin * 60)} across ${tm.games} games`,
+                : `Avg game ${formatClock(tm.avgGameMin * 60)} across ${gamesWord(tm.games)}`,
             iconKey: "clock",
             category: "pace",
           },
@@ -4081,7 +4082,7 @@ export function buildSeasonRunback(
           sup: {
             id: "fast_paced",
             title: "Fast-Paced",
-            proof: `Avg game ${formatClock(tm.avgGameMin * 60)} across ${tm.games} games`,
+            proof: `Avg game ${formatClock(tm.avgGameMin * 60)} across ${gamesWord(tm.games)}`,
             iconKey: "zap",
             category: "pace",
           },
@@ -4231,7 +4232,7 @@ export function buildSeasonRunback(
         const primaryTeamSup: RunbackSuperlative = assignedTeamSup.get(tid) ?? {
           id: "making_the_dream_work",
           title: "Making the Dream Work",
-          proof: `${tm.totalKills} team kills • ${tm.uniqueChamps} unique champs across ${tm.games} games`,
+          proof: `${tm.totalKills} team kills • ${tm.uniqueChamps} unique champs across ${gamesWord(tm.games)}`,
           iconKey: "users",
           category: "fallback",
         };
@@ -4292,7 +4293,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Win Rate",
               value: `${Math.round(tm.winRate)}%`,
-              subtext: `${tm.wins}W-${Math.max(0, tm.games - tm.wins)}L across ${tm.games} games`,
+              subtext: `${tm.wins}W-${Math.max(0, tm.games - tm.wins)}L across ${gamesWord(tm.games)}`,
             },
           });
         }
@@ -4312,7 +4313,7 @@ export function buildSeasonRunback(
             tile: {
               label: "Champ Pool",
               value: `${tm.uniqueChamps} champs`,
-              subtext: `across ${tm.games} games`,
+              subtext: `across ${gamesWord(tm.games)}`,
             },
           });
         }
@@ -4406,7 +4407,7 @@ export function buildSeasonRunback(
               return {
                 label: unusedTile.tile.label,
                 value: unusedTile.tile.value,
-                deltaText: unusedTile.tile.subtext ?? `${tm.games} games`,
+                deltaText: unusedTile.tile.subtext ?? `${gamesWord(tm.games)}`,
               };
             }
             return {
@@ -4523,14 +4524,14 @@ export function buildSeasonRunback(
                 ed.edition === "runner_up" ||
                 (seed !== null && seed <= Math.ceil(divisionTeamCount / 2));
               if (!showPlacement && tm.winRate < 50) {
-                return `${div.name} • ${tm.games} Games Played`;
+                return `${div.name} • ${gamesWordTitle(tm.games)} Played`;
               }
               if (tm.seriesWins >= tm.seriesLosses) {
                 return `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`;
               }
               return showPlacement
                 ? placementLine
-                : `${div.name} • ${tm.games} Games Played`;
+                : `${div.name} • ${gamesWordTitle(tm.games)} Played`;
             })(),
           },
         };
