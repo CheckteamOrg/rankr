@@ -18,6 +18,7 @@ import {
   resetHoloVars,
   RunbackCardBack,
   RunbackCardScaleFrame,
+  RunbackEditionArrivalFx,
   ScrollRibbon,
   SuperlativeAbilityRow,
   updateHoloVars,
@@ -352,13 +353,17 @@ export function TeamRunbackCard({
     <div className="w-full max-w-[404px] mx-auto flex flex-col items-center gap-6">
       <RunbackCardScaleFrame>
         <div
-          className="runback-card-arrive w-full h-full"
+          className="runback-card-arrive relative w-full h-full"
           style={
             arriveDelayMs
               ? { animationDelay: `${arriveDelayMs}ms` }
               : undefined
           }
         >
+          <RunbackEditionArrivalFx
+            edition={card.edition}
+            arriveDelayMs={arriveDelayMs}
+          />
         <div
           ref={hoverWrapRef}
           role="button"
@@ -699,11 +704,8 @@ export function TeamRunbackCard({
               {/* BACK FACE */}
               <div className="runback-card-face runback-card-back">
                 <RunbackCardBack
-                  outerFrameStyle={{
-                    background: `linear-gradient(145deg, ${divTheme.primary_color} 0%, #193624 48%, ${divTheme.secondary_color} 100%)`,
-                    boxShadow:
-                      "0 24px 50px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7)",
-                  }}
+                  outerFrameStyle={outerFrameStyle}
+                  edition={card.edition}
                   serifFontStyle={serifFontStyle}
                 />
               </div>

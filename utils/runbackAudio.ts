@@ -395,12 +395,95 @@ export function playBeatTickSfx(): void {
   shimmer.stop(now + 0.15);
 }
 
-export function playCardArriveSfx(): void {
+function playFormantChoir(
+  ctx: AudioContext,
+  start: number,
+  duration: number,
+  chord: number[],
+  peakGain: number
+): void {
+  const bus = ctx.createGain();
+  bus.gain.setValueAtTime(0.0001, start);
+  bus.gain.linearRampToValueAtTime(peakGain, start + 0.28);
+  bus.gain.setValueAtTime(peakGain * 0.88, start + duration * 0.42);
+  bus.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  bus.connect(ctx.destination);
+
+  const formants = [
+    { freq: 730, q: 4.8, gain: 1.0 },
+    { freq: 1090, q: 6.2, gain: 0.68 },
+    { freq: 2440, q: 8.5, gain: 0.26 },
+  ];
+  const filters = formants.map((f) => {
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(f.freq, start);
+    bp.Q.setValueAtTime(f.q, start);
+    const fg = ctx.createGain();
+    fg.gain.setValueAtTime(f.gain, start);
+    bp.connect(fg);
+    fg.connect(bus);
+    return bp;
+  });
+
+  const vibrato = ctx.createOscillator();
+  const vibratoDepth = ctx.createGain();
+  vibrato.type = "sine";
+  vibrato.frequency.setValueAtTime(5.4, start);
+  vibratoDepth.gain.setValueAtTime(3.0, start);
+  vibrato.connect(vibratoDepth);
+  vibrato.start(start);
+  vibrato.stop(start + duration + 0.05);
+
+  for (const freq of chord) {
+    for (const detune of [-7, 7]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(freq, start);
+      o.detune.setValueAtTime(detune, start);
+      vibratoDepth.connect(o.frequency);
+      g.gain.setValueAtTime(0.11, start);
+      o.connect(g);
+      for (const bp of filters) g.connect(bp);
+      o.start(start);
+      o.stop(start + duration + 0.05);
+    }
+  }
+}
+
+function playBellNotes(
+  ctx: AudioContext,
+  start: number,
+  notes: { freq: number; offset: number; dur: number; peak: number; type?: OscillatorType }[]
+): void {
+  for (const n of notes) {
+    const t = start + n.offset;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = n.type ?? "sine";
+    o.frequency.setValueAtTime(n.freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(n.peak, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + n.dur + 0.02);
+  }
+}
+
+export function playCardArriveSfx(edition: RunbackEdition = "standard"): void {
   if (getRunbackMuted()) return;
   const ctx = getAudioContext();
   if (!ctx) return;
   if (ctx.state === "suspended") {
-    void ctx.resume();
+    void ctx.resume().then(() => {
+      if (ctx.state === "running") {
+        playCardArriveSfx(edition);
+      }
+    });
+    return;
   }
   if (ctx.state !== "running") return;
   const now = ctx.currentTime;
@@ -430,6 +513,27 @@ export function playCardArriveSfx(): void {
   subGain.connect(ctx.destination);
   sub.start(now);
   sub.stop(now + 0.24);
+
+  const start = now + 0.05;
+  if (edition === "champion") {
+    playFormantChoir(ctx, start + 0.18, 1.55, [329.63, 392.0, 523.25, 659.25], 0.16);
+    playBellNotes(ctx, start, [
+      { freq: 523.25, offset: 0.0, dur: 0.42, peak: 0.065, type: "triangle" },
+      { freq: 659.25, offset: 0.06, dur: 0.44, peak: 0.06, type: "triangle" },
+      { freq: 783.99, offset: 0.12, dur: 0.48, peak: 0.055, type: "triangle" },
+      { freq: 1046.5, offset: 0.18, dur: 0.55, peak: 0.05 },
+      { freq: 1318.5, offset: 0.24, dur: 0.6, peak: 0.042 },
+      { freq: 1567.98, offset: 0.3, dur: 0.7, peak: 0.036 },
+      { freq: 2093.0, offset: 0.37, dur: 0.8, peak: 0.03 },
+    ]);
+  } else if (edition === "runner_up") {
+    playFormantChoir(ctx, start, 1.65, [293.66, 369.99, 440.0, 587.33], 0.14);
+    playBellNotes(ctx, start, [
+      { freq: 1567.98, offset: 0.14, dur: 0.45, peak: 0.032 },
+      { freq: 2093.0, offset: 0.28, dur: 0.55, peak: 0.028 },
+      { freq: 2637.02, offset: 0.44, dur: 0.65, peak: 0.022 },
+    ]);
+  }
 }
 
 export function playCardFlipSfx(_edition: RunbackEdition = "standard"): void {

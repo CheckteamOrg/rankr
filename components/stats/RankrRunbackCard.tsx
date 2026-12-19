@@ -349,6 +349,96 @@ export function SuperlativeAbilityRow({
   );
 }
 
+const EDITION_SPARKLES: {
+  top: string;
+  left: string;
+  size: number;
+  delay: number;
+  dx: number;
+  dy: number;
+}[] = [
+  { top: "-5%", left: "17%", size: 13, delay: 120, dx: -11, dy: -16 },
+  { top: "-3%", left: "63%", size: 10, delay: 310, dx: 7, dy: -19 },
+  { top: "6%", left: "96%", size: 14, delay: 190, dx: 13, dy: -14 },
+  { top: "14%", left: "-4%", size: 9, delay: 440, dx: -14, dy: -8 },
+  { top: "33%", left: "104%", size: 11, delay: 260, dx: 15, dy: -6 },
+  { top: "48%", left: "-6%", size: 13, delay: 520, dx: -12, dy: -11 },
+  { top: "69%", left: "101%", size: 10, delay: 390, dx: 12, dy: 7 },
+  { top: "82%", left: "-3%", size: 11, delay: 610, dx: -10, dy: 9 },
+  { top: "97%", left: "29%", size: 9, delay: 480, dx: -5, dy: 13 },
+  { top: "95%", left: "84%", size: 12, delay: 560, dx: 11, dy: 11 },
+];
+
+export function RunbackEditionArrivalFx({
+  edition,
+  arriveDelayMs = 0,
+}: {
+  edition: RunbackEdition;
+  arriveDelayMs?: number;
+}) {
+  const [showSparkles, setShowSparkles] = useState(
+    edition === "champion" || edition === "runner_up"
+  );
+
+  useEffect(() => {
+    if (edition !== "champion" && edition !== "runner_up") return;
+    setShowSparkles(true);
+    const id = window.setTimeout(() => {
+      setShowSparkles(false);
+    }, arriveDelayMs + 2600);
+    return () => window.clearTimeout(id);
+  }, [edition, arriveDelayMs]);
+
+  if (edition !== "champion" && edition !== "runner_up") return null;
+  const isChampion = edition === "champion";
+  const primary = isChampion ? "#fde047" : "#f1f5f9";
+  const spotlightGradient = isChampion
+    ? "radial-gradient(ellipse 68% 58% at 50% 42%, rgba(253, 224, 71, 0.42) 0%, rgba(240, 192, 32, 0.2) 42%, rgba(200, 155, 60, 0) 76%)"
+    : "radial-gradient(ellipse 68% 58% at 50% 42%, rgba(241, 245, 249, 0.36) 0%, rgba(203, 213, 225, 0.16) 42%, rgba(148, 163, 184, 0) 76%)";
+  const beamGradient = isChampion
+    ? "conic-gradient(from 180deg at 50% 0%, transparent 152deg, rgba(254, 240, 138, 0.28) 172deg, rgba(253, 224, 71, 0.36) 180deg, rgba(254, 240, 138, 0.28) 188deg, transparent 208deg)"
+    : "conic-gradient(from 180deg at 50% 0%, transparent 152deg, rgba(226, 232, 240, 0.24) 172deg, rgba(248, 250, 252, 0.32) 180deg, rgba(226, 232, 240, 0.24) 188deg, transparent 208deg)";
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <div
+        className="runback-edition-spotlight absolute -inset-x-16 -top-24 -bottom-12"
+        style={{
+          backgroundImage: `${beamGradient}, ${spotlightGradient}`,
+          animationDelay: `${arriveDelayMs}ms`,
+        }}
+      />
+      {showSparkles &&
+        EDITION_SPARKLES.map((s, idx) => (
+          <svg
+            key={idx}
+            width={s.size}
+            height={s.size}
+            viewBox="0 0 24 24"
+            className="runback-edition-sparkle absolute z-30"
+            style={
+              {
+                top: s.top,
+                left: s.left,
+                animationDelay: `${arriveDelayMs + s.delay}ms`,
+                "--sp-dx": `${s.dx}px`,
+                "--sp-dy": `${s.dy}px`,
+              } as React.CSSProperties
+            }
+          >
+            <path
+              d="M12 1.5L14.4 9.6L22.5 12L14.4 14.4L12 22.5L9.6 14.4L1.5 12L9.6 9.6L12 1.5Z"
+              fill={idx % 2 === 0 ? primary : "#ffffff"}
+            />
+          </svg>
+        ))}
+    </div>
+  );
+}
+
 export function RunbackCardBack({
   outerFrameStyle,
   serifFontStyle,
@@ -705,12 +795,6 @@ export function RankrRunbackCard({
   const isChampion = card.edition === "champion";
   const isRunnerUp = card.edition === "runner_up";
 
-  const backFrameStyle: React.CSSProperties = {
-    background: `linear-gradient(145deg, ${divTheme.primary_color} 0%, #193624 48%, ${divTheme.secondary_color} 100%)`,
-    boxShadow:
-      "0 24px 50px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7)",
-  };
-
   const outerFrameStyle: React.CSSProperties = isChampion
     ? {
         background:
@@ -725,7 +809,11 @@ export function RankrRunbackCard({
         boxShadow:
           "0 24px 52px rgba(0, 0, 0, 0.85), 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 22px rgba(203, 213, 225, 0.18)",
       }
-    : backFrameStyle;
+    : {
+        background: `linear-gradient(145deg, ${divTheme.primary_color} 0%, #193624 48%, ${divTheme.secondary_color} 100%)`,
+        boxShadow:
+          "0 24px 50px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.7)",
+      };
 
   const orbAccentColor = isChampion
     ? "#f0c020"
@@ -802,13 +890,17 @@ export function RankrRunbackCard({
     <div className="w-full max-w-[404px] mx-auto flex flex-col items-center gap-6">
       <RunbackCardScaleFrame>
         <div
-          className="runback-card-arrive w-full h-full"
+          className="runback-card-arrive relative w-full h-full"
           style={
             arriveDelayMs
               ? { animationDelay: `${arriveDelayMs}ms` }
               : undefined
           }
         >
+          <RunbackEditionArrivalFx
+            edition={card.edition}
+            arriveDelayMs={arriveDelayMs}
+          />
         <div
           ref={hoverWrapRef}
           role="button"
@@ -1153,7 +1245,8 @@ export function RankrRunbackCard({
               {/* BACK FACE */}
               <div className="runback-card-face runback-card-back">
                 <RunbackCardBack
-                  outerFrameStyle={backFrameStyle}
+                  outerFrameStyle={outerFrameStyle}
+                  edition={card.edition}
                   serifFontStyle={serifFontStyle}
                 />
               </div>

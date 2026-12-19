@@ -21,6 +21,7 @@ import {
   startRunbackMusic,
   stopRunbackMusic,
 } from "@/utils/runbackAudio";
+import type { RunbackEdition } from "@/utils/runbackEngine";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
@@ -206,6 +207,7 @@ export function RankrRunbackGallery({
   const [musicArtist, setMusicArtist] = useState<string | null>(null);
   const revealTimersRef = useRef<number[]>([]);
   const hasDualRevealRef = useRef(false);
+  const revealEditionRef = useRef<RunbackEdition>("standard");
 
   const isFinalistEdition = (edition?: string | null) =>
     edition === "champion" || edition === "runner_up";
@@ -387,6 +389,8 @@ export function RankrRunbackGallery({
   hasDualRevealRef.current = Boolean(
     selection?.type === "player" && selectedQualifiedPlayer && selectedTeam
   );
+  revealEditionRef.current =
+    selectedPlayer?.edition ?? selectedTeam?.edition ?? "standard";
 
   const selectedTeamAllPlayers = useMemo(() => {
     if (selection?.type !== "team" || !selectedTeam) return [];
@@ -489,10 +493,10 @@ export function RankrRunbackGallery({
     const t1 = window.setTimeout(() => {
       setExitingFlashback(false);
       setPhase("reveal");
-      playCardArriveSfx();
+      playCardArriveSfx(revealEditionRef.current);
       if (hasDualRevealRef.current) {
         const t2 = window.setTimeout(() => {
-          playCardArriveSfx();
+          playCardArriveSfx("standard");
         }, 500);
         revealTimersRef.current.push(t2);
       }
