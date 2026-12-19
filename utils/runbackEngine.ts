@@ -2072,11 +2072,10 @@ export function buildSeasonRunback(
       // Laning Phase Larry
       const gd = evalMetric((d) => d.avgGoldDiff15);
       if (gd.val !== null && gd.val > 250 && gd.z > 0.45) {
-        const delta = formatSignedInt(gd.val - gd.mean);
         addCand(
           "laning_larry",
           "Laning Phase Larry",
-          `${formatSignedInt(gd.val)} avg GD@15 (${delta} vs role avg)`,
+          `${formatSignedInt(gd.val)} avg GD@15`,
           "trending_up",
           "laning",
           gd.z
@@ -2084,7 +2083,7 @@ export function buildSeasonRunback(
         moneyballCandidates.push({
           label: "Avg GD@15",
           value: formatSignedInt(gd.val),
-          deltaText: `${delta} vs role avg`,
+          deltaText: "gold diff @ 15 min",
           z: gd.z,
         });
       }
@@ -2310,7 +2309,7 @@ export function buildSeasonRunback(
         moneyballCandidates.push({
           label: "Post-15 GD/m",
           value: `+${Math.round(p15Gd.val)}`,
-          deltaText: `${p15Gd.mean !== null ? `${Math.round(p15Gd.val - p15Gd.mean) >= 0 ? "+" : ""}${Math.round(p15Gd.val - p15Gd.mean)} vs role avg` : "above role avg"}`,
+          deltaText: "gold diff / min post-15",
           z: p15Gd.z,
         });
       }
@@ -3681,7 +3680,7 @@ export function buildSeasonRunback(
           family: "gd15",
           label: "Team GD@15",
           value: formatSignedInt(gd15.val),
-          deltaText: `${formatSignedInt(gd15.val - gd15.mean)} vs div avg`,
+          deltaText: "team gold diff @ 15 min",
           z: gd15.z,
         });
       }
