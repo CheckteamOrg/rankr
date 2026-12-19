@@ -162,7 +162,7 @@ const loadCachedSeasonRunback = unstable_cache(
       bundle,
     };
   },
-  ["season-runback-v38"],
+  ["season-runback-v39"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 

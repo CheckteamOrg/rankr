@@ -1427,6 +1427,12 @@ export function buildSeasonRunback(
   const divisionsWithFinalsWinner = new Set<string>();
 
   const divisionBundles: DivisionRunbackBundle[] = [];
+  const activeDivisionCount = ctx.divisions.filter(
+    (d) =>
+      sheetSummary.teams.some((t) => t.divisionId === d.id) ||
+      allRosterPlayers.some((p) => p.divisionId === d.id)
+  ).length;
+  const scopeNoun = activeDivisionCount > 1 ? "division" : "league";
 
   for (const div of ctx.divisions) {
     const divTeamsRaw = sheetSummary.teams.filter((t) => t.divisionId === div.id);
@@ -1946,7 +1952,7 @@ export function buildSeasonRunback(
         addCand(
           "reg_mvp",
           "Regular Season MVP",
-          `#1 overall rating (${regRating.toFixed(1)}) in ${div.name}`,
+          `#1 overall rating (${regRating.toFixed(1)}) in ${scopeNoun}`,
           "crown",
           "prestige",
           7.2,
@@ -1956,7 +1962,7 @@ export function buildSeasonRunback(
         addCand(
           "po_mvp",
           "Playoffs MVP",
-          `#1 playoffs rating (${poRating.toFixed(1)}) in ${div.name}`,
+          `#1 playoffs rating (${poRating.toFixed(1)}) in ${scopeNoun}`,
           "crown",
           "prestige",
           7.2,
@@ -1978,7 +1984,7 @@ export function buildSeasonRunback(
         addCand(
           "total_all_pro",
           "Total All-Pro",
-          `#1 ${roleLabel} in ${div.name} (${regRating.toFixed(1)} reg / ${poRating.toFixed(1)} PO)`,
+          `#1 ${roleLabel} in ${scopeNoun} (${regRating.toFixed(1)} reg / ${poRating.toFixed(1)} PO)`,
           "award",
           "prestige",
           5.8,
@@ -1989,7 +1995,7 @@ export function buildSeasonRunback(
           addCand(
             "reg_all_pro",
             "Regular Season All-Pro",
-            `#1 ${roleLabel} in ${div.name} (${regRating.toFixed(1)} rating)`,
+            `#1 ${roleLabel} in ${scopeNoun} (${regRating.toFixed(1)} rating)`,
             "award",
             "prestige",
             5.2,
@@ -2000,7 +2006,7 @@ export function buildSeasonRunback(
           addCand(
             "po_all_pro",
             "Playoffs All-Pro",
-            `#1 playoffs ${roleLabel} in ${div.name} (${poRating.toFixed(1)} rating)`,
+            `#1 playoffs ${roleLabel} in ${scopeNoun} (${poRating.toFixed(1)} rating)`,
             "award",
             "prestige",
             5.0,
