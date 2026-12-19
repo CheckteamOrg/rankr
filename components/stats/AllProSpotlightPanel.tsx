@@ -2,10 +2,18 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Crown, Download, Flame } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Download,
+  Flame,
+  Medal,
+} from "lucide-react";
 import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
+import { getThemeGradients } from "@/utils/themes";
 import {
   resolveSignatureChampion,
   type AggregatedPlayerStats,
@@ -27,8 +35,11 @@ interface AllProSpotlightPanelProps {
   weeklyBuckets: WeeklySpotlightBucket[];
   selectedDivisionTheme?: DivisionTheme | null;
   divisionName?: string | null;
+  divisionLogoUrl?: string | null;
   leagueName: string;
+  leagueLogoUrl?: string | null;
   seasonName: string;
+  bannerGradient?: string;
   statsStage: "regular" | "playoffs";
   isSeasonArchived?: boolean;
   isPlayoffsComplete?: boolean;
@@ -46,8 +57,11 @@ export function AllProSpotlightPanel({
   weeklyBuckets,
   selectedDivisionTheme,
   divisionName,
+  divisionLogoUrl = null,
   leagueName,
+  leagueLogoUrl = null,
   seasonName,
+  bannerGradient,
   statsStage,
   isSeasonArchived = false,
   isPlayoffsComplete = false,
@@ -205,18 +219,28 @@ export function AllProSpotlightPanel({
       ? "Weekly All-Pro"
       : "Top 5 of the Week";
 
-  const exportTitleText =
+  const exportPillText =
     effectiveMode === "season_all_pro"
       ? isPlayoffsStage
-        ? "Playoffs First Team All-Pro"
-        : "First Team All-Pro"
-      : effectiveMode === "weekly_all_pro"
-      ? activeBucket?.label
-        ? `Weekly All-Pro — ${activeBucket.label}`
-        : "Weekly All-Pro"
-      : activeBucket?.label
-      ? `Top 5 of the Week — ${activeBucket.label}`
-      : "Top 5 of the Week";
+        ? "Playoffs"
+        : "Regular Season"
+      : activeBucket?.label ?? null;
+
+  const resolvedBannerGradient =
+    bannerGradient ??
+    (selectedDivisionTheme
+      ? getThemeGradients(selectedDivisionTheme).bannerGradient
+      : "linear-gradient(135deg, #1b3626 0%, #121615 100%)");
+
+  function renderModeIcon(sizeClass: string) {
+    if (effectiveMode === "weekly_top5") {
+      return <Flame className={`${sizeClass} text-[#fb923c] shrink-0`} />;
+    }
+    if (effectiveMode === "weekly_all_pro") {
+      return <Medal className={`${sizeClass} text-[#38bdf8] shrink-0`} />;
+    }
+    return <Crown className={`${sizeClass} text-[#f0c020] shrink-0`} />;
+  }
 
   const weeklyPlayers: WeeklySpotlightPlayer[] =
     effectiveMode === "weekly_all_pro"
@@ -383,11 +407,7 @@ export function AllProSpotlightPanel({
           className="bg-[#121615] border-b border-white/10 px-3 sm:px-4 py-2.5 min-h-[52px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
         >
           <h2 className="order-1 flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
-            {effectiveMode === "weekly_top5" ? (
-              <Flame className="w-4 h-4 shrink-0" />
-            ) : (
-              <Crown className="w-4 h-4 shrink-0" />
-            )}
+            {renderModeIcon("w-4 h-4")}
             <span className="truncate">{titleText}</span>
           </h2>
 
@@ -541,52 +561,73 @@ export function AllProSpotlightPanel({
         </div>
       </div>
 
-      {/* Dedicated fixed-width 5-column offscreen card for PNG export (prevents mobile horizontal-scroll clipping) */}
+      {/* Dedicated fixed-width 5-column offscreen card for PNG export (matches broadcast-card export aesthetic) */}
       {exporting && (
         <div
           aria-hidden="true"
           className="fixed -left-[9999px] top-0 pointer-events-none"
         >
-          <div ref={exportRef} className="w-[1040px] bg-[#0e1211] p-2">
-            <div className="rounded-xl border-[3px] border-[#c89b3c] bg-[#101513] overflow-hidden">
+          <div ref={exportRef} className="w-[1040px] bg-[#0e1211] p-2.5">
+            <div
+              style={{ borderRadius: "36px" }}
+              className="w-full rounded-[36px] border-[6px] border-[#c89b3c]/85 bg-[#171b19] overflow-hidden"
+            >
+              {/* Unified Export Header Banner */}
               <div
-                style={
-                  selectedDivisionTheme
-                    ? {
-                        background: `linear-gradient(90deg, ${selectedDivisionTheme.primary_color}45 0%, #121615 70%)`,
-                      }
-                    : undefined
-                }
-                className="bg-[#121615] border-b border-white/10 px-4 py-2.5 min-h-[52px] flex items-center justify-between gap-3"
+                style={{ background: resolvedBannerGradient }}
+                className="border-b-2 border-[#4d5652] text-white flex flex-row items-center justify-between gap-4 px-7 py-4"
               >
-                <div className="flex-1 min-w-0 text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
-                  {effectiveMode === "weekly_top5" ? (
-                    <Flame className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <Crown className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {leagueLogoUrl && (
+                    <img
+                      src={leagueLogoUrl}
+                      alt={leagueName}
+                      crossOrigin="anonymous"
+                      className="w-16 h-12 object-contain drop-shadow shrink-0"
+                    />
                   )}
-                  <span className="truncate">{exportTitleText}</span>
+                  {divisionLogoUrl && (
+                    <img
+                      src={divisionLogoUrl}
+                      alt={divisionName ?? leagueName}
+                      crossOrigin="anonymous"
+                      className="w-12 h-12 object-contain drop-shadow shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs uppercase tracking-wider font-bold text-[#e8e6b8]/85">
+                      {leagueName} &middot; {seasonName}
+                    </div>
+                    <div className="wow-heading text-2xl font-extrabold text-white leading-tight truncate">
+                      {titleText}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold text-white/90">
+                      {divisionName && <span>{divisionName}</span>}
+                      {exportPillText && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight">
+                          {exportPillText}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="shrink-0 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#d7d4c8]">
-                  <span>
-                    {leagueName} {seasonName}
-                    {divisionName ? ` • ${divisionName}` : ""}
-                  </span>
+                <div className="shrink-0 opacity-95 drop-shadow">
+                  {renderModeIcon("w-10 h-10")}
                 </div>
               </div>
 
               {effectiveMode === "season_all_pro" && isPreliminary && (
-                <div className="h-[38px] px-4 text-[10px] font-extrabold uppercase tracking-wider border-b flex items-center justify-between gap-2 bg-[#2b1215]/95 text-[#ff8e86] border-[#d94f4f]/35">
+                <div className="h-[34px] px-7 text-[10px] font-extrabold uppercase tracking-wider border-b flex items-center justify-between gap-2 bg-[#2b1215]/95 text-[#ff8e86] border-[#d94f4f]/35">
                   <span className="truncate">{preliminaryBadgeText}</span>
                 </div>
               )}
 
-              <div className="p-3">
+              <div className="p-4">
                 <div className="grid grid-cols-5 gap-2.5">
                   {cards.map((card) => (
                     <div
                       key={card.key}
-                      className="relative min-w-0 h-[188px] rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5"
+                      className="relative min-w-0 h-[188px] rounded-xl border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2.5"
                     >
                       {renderCardContent(card, true)}
                     </div>

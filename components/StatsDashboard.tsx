@@ -1718,8 +1718,11 @@ export function StatsDashboard({
               }
               selectedDivisionTheme={selectedDivisionTheme}
               divisionName={selectedDivision?.name ?? null}
+              divisionLogoUrl={selectedDivision?.logo_url ?? null}
               leagueName={leagueName}
+              leagueLogoUrl={leagueLogoUrl}
               seasonName={seasonName}
+              bannerGradient={bannerGradient}
               statsStage={stageBucket}
               isSeasonArchived={isSeasonArchived}
               isPlayoffsComplete={Boolean(
