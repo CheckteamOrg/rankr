@@ -72,15 +72,9 @@ function downscaleImageToBlobUrl(
         finalCtx.imageSmoothingQuality = "high";
         finalCtx.drawImage(curCanvas, 0, 0, curW, curH, 0, 0, outW, outH);
 
-        finalCanvas.toBlob((blob) => {
-          if (!blob) {
-            resolve(null);
-            return;
-          }
-          const url = URL.createObjectURL(blob);
-          downscaledCache.set(key, url);
-          resolve(url);
-        }, "image/png");
+        const url = finalCanvas.toDataURL("image/png");
+        downscaledCache.set(key, url);
+        resolve(url);
       } catch {
         resolve(null);
       }
