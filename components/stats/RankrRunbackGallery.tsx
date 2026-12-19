@@ -286,6 +286,11 @@ export function RankrRunbackGallery({
 
     heightCleanupRef.current = finish;
 
+    const isCoarsePointer = window.matchMedia(
+      "(hover: none), (pointer: coarse)"
+    ).matches;
+    const durationMs = isCoarsePointer ? 340 : 600;
+
     // Defer starting the height transition until after the new phase's first paint
     // so heavy reveals (e.g. dual TCG cards) don't consume the transition clock.
     raf1 = window.requestAnimationFrame(() => {
@@ -295,9 +300,9 @@ export function RankrRunbackGallery({
         raf2 = 0;
         if (settled) return;
         el.addEventListener("transitionend", onEnd);
-        el.style.transition = "height 600ms cubic-bezier(0.22, 1, 0.36, 1)";
+        el.style.transition = `height ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
         el.style.height = `${toHeight}px`;
-        fallbackTimer = window.setTimeout(finish, 720);
+        fallbackTimer = window.setTimeout(finish, durationMs + 120);
       });
     });
 
