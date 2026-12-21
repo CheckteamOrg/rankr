@@ -145,6 +145,9 @@ export function AllProSpotlightPanel({
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       );
+      if (typeof document !== "undefined" && "fonts" in document) {
+        await document.fonts.ready;
+      }
       const node = exportRef.current;
       if (!node) return;
 
@@ -352,11 +355,11 @@ export function AllProSpotlightPanel({
           <div
             className={
               isExport
-                ? "font-extrabold text-base text-white truncate drop-shadow flex items-center gap-1.5"
-                : "font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors truncate drop-shadow flex items-center gap-1.5"
+                ? "font-extrabold text-base text-white drop-shadow flex items-center gap-1.5 min-w-0"
+                : "font-extrabold text-sm sm:text-base text-white group-hover:text-[#f0c020] transition-colors drop-shadow flex items-center gap-1.5 min-w-0"
             }
           >
-            <span className="truncate">{card.displayName}</span>
+            <span className="min-w-0 flex-1 truncate">{card.displayName}</span>
             {card.isSub && (
               <span className="px-1 py-0.5 rounded bg-black/75 border border-white/25 text-[9px] font-bold uppercase text-[#c7c5b8] shrink-0">
                 SUB
@@ -372,7 +375,7 @@ export function AllProSpotlightPanel({
                 className="w-3.5 h-3.5 object-contain shrink-0"
               />
             )}
-            <span className="text-[11px] font-semibold text-[#c7c5b8] truncate">
+            <span className="min-w-0 flex-1 text-[11px] font-semibold text-[#c7c5b8] truncate">
               {card.teamName}
             </span>
           </div>

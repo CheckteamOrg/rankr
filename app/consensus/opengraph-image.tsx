@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
 
-export const alt = "Rankr — Consensus Rankings";
+export const alt = "Rankr — Consensus Power Ranking";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -80,7 +80,7 @@ export default async function ConsensusOpenGraphImage() {
               lineHeight: 1.15,
             }}
           >
-            Consensus Rankings
+            Consensus Power Ranking
           </div>
         </div>
 

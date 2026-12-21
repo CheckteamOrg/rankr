@@ -980,7 +980,7 @@ export function TeamRankingEditor({
   return (
     <div className="space-y-4">
       <RetroWindow
-        title="Team Power Rankings Editor"
+        title="Team Power Ranking Editor"
         theme={windowTheme}
         customTheme={currentDivision ? activeTheme : undefined}
         iconSrc={

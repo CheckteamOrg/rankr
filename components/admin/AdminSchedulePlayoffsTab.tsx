@@ -1195,7 +1195,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
           <div className="w-[215px]">
             <label
               className="block text-[10px] font-bold text-[#c7c5b8]"
-              title="Uses your browser's local timezone; stored in UTC and automatically converted to each viewer's local timezone on Team Hub."
+              title="Uses your browser's local timezone; stored in UTC and automatically converted to each viewer's local timezone on Schedules."
             >
               Date &amp; Time ({localTzLabel})
             </label>

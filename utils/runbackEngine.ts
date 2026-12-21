@@ -4967,7 +4967,6 @@ export function buildSeasonRunback(
           const matchedSubMastery =
             subMasteryByKey?.[normSubRiot] ??
             subMasteryByKey?.[sub.riotId.trim().toLowerCase()] ??
-            subMasteryByKey?.[sub.displayName.trim().toLowerCase()] ??
             sub.masteryTop4;
 
           const subCombPlayer: AggregatedPlayerStats = {

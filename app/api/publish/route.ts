@@ -452,7 +452,7 @@ export async function POST(request: Request) {
         isPlayer,
         title:
           existing.title ||
-          (isPlayer ? "Player Tier List" : "Team Power Rankings"),
+          (isPlayer ? "Player Tier List" : "Team Power Ranking"),
         username: perm.profile.username,
         discordId: perm.discordId,
         leagueNameSnapshot: existing.league_name_snapshot ?? null,

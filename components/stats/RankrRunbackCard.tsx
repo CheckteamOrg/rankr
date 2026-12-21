@@ -1152,7 +1152,7 @@ export function RankrRunbackCard({
 
                         {/* Lower-Left Champion #1 Pill */}
                         <div className="absolute bottom-2 left-2 z-20 max-w-[47%]">
-                          <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full">
+                          <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full overflow-hidden">
                             <span className="text-[10px] font-extrabold text-white leading-tight whitespace-nowrap">
                               {leftChamp.name}
                             </span>
@@ -1165,7 +1165,7 @@ export function RankrRunbackCard({
                         {/* Lower-Right Champion #2 Pill */}
                         {rightChamp && (
                           <div className="absolute bottom-2 right-2 z-20 max-w-[47%]">
-                            <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full">
+                            <div className="inline-flex items-center gap-1.5 bg-[#0b1911]/88 border border-white/15 rounded px-2 py-0.5 max-w-full overflow-hidden">
                               <span className="text-[10px] font-extrabold text-white leading-tight whitespace-nowrap">
                                 {rightChamp.name}
                               </span>

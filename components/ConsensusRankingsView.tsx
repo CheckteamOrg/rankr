@@ -709,7 +709,7 @@ export function ConsensusRankingsView({
           <div className="rounded-xl border border-white/10 bg-black/30 p-10 text-center space-y-2">
             <Trophy className="w-8 h-8 text-[#c89b3c]/60 mx-auto" />
             <div className="text-sm font-bold text-white">
-              No Published Team Rankings Yet
+              No Published Team Power Rankings Yet
             </div>
             <p className="text-xs text-[#a6a89e] max-w-md mx-auto">
               Once players publish Team Power Rankings for{" "}

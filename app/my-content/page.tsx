@@ -16,7 +16,7 @@ import { Award, Edit3, FileText, Lock, User } from "lucide-react";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "My History | Rankr",
+  title: "My Content | Rankr",
   robots: {
     index: false,
     follow: false,
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function MyRankingsPage() {
+export default async function MyContentPage() {
   const [auth, supabase] = await Promise.all([
     getServerAuthContext(),
     createClient(),
@@ -41,8 +41,8 @@ export default async function MyRankingsPage() {
 
     return (
       <SignInRequiredWindow
-        title="My History"
-        message="Sign in with Discord to view your ranking history."
+        title="My Content"
+        message="Sign in with Discord to view your saved and published content."
         requireAllowlist={Boolean(appSettings?.require_allowlist)}
       />
     );
@@ -69,7 +69,7 @@ export default async function MyRankingsPage() {
   if (!canAccessCreator) {
     return (
       <AllowlistBlockedWindow
-        title="My History — Invite Only"
+        title="My Content — Invite Only"
         user={{
           id: user.id,
           username: profile?.username ?? "Discord User",
@@ -137,7 +137,7 @@ export default async function MyRankingsPage() {
   const hasBlogs = Boolean(blogs && blogs.length > 0);
 
   return (
-    <RetroWindow title="My History" theme="scdl">
+    <RetroWindow title="My Content" theme="scdl">
       <ChampionPoolHistoryCard
         userId={user.id}
         legacyUpdatedAt={championPool?.updated_at ?? null}
@@ -441,7 +441,7 @@ export default async function MyRankingsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <span className="wow-heading text-base font-bold text-[#f0ede0] leading-tight truncate">
-                        {isPlayer ? "Player Tier List" : "Power Rankings"}
+                        {isPlayer ? "Player Tier List" : "Power Ranking"}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0 lg:hidden">
                         {displayLogo ? (
@@ -455,7 +455,7 @@ export default async function MyRankingsPage() {
                         )}
                         <span
                           title={
-                            isPlayer ? "Player Tier List" : "Team Power Rankings"
+                            isPlayer ? "Player Tier List" : "Team Power Ranking"
                           }
                           className="w-5 h-5 rounded bg-[#2a2210] border border-[#c89b3c]/70 inline-flex items-center justify-center shrink-0"
                         >
@@ -500,7 +500,7 @@ export default async function MyRankingsPage() {
                   )}
                   <span
                     title={
-                      isPlayer ? "Player Tier List" : "Team Power Rankings"
+                      isPlayer ? "Player Tier List" : "Team Power Ranking"
                     }
                     className="w-6 h-6 rounded bg-[#2a2210] border border-[#c89b3c]/70 inline-flex items-center justify-center shrink-0"
                   >

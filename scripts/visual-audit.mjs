@@ -844,7 +844,7 @@ async function main() {
       ...(entities.rankingHref ? [{ alias: "ranking", path: entities.rankingHref }] : []),
       ...(entities.tierlistHref ? [{ alias: "tierlist", path: entities.tierlistHref }] : []),
       ...(entities.blogHref ? [{ alias: "blog", path: entities.blogHref }] : []),
-      { alias: "team-hub", path: "/team-hub" },
+      { alias: "schedules", path: "/schedules" },
       { alias: "legal", path: "/terms" },
     ].filter((p) => matchesPageFilter(cfg, p.alias, p.path));
 
@@ -1076,11 +1076,11 @@ async function main() {
               });
             }
 
-            if (matchesPageFilter(cfg, "my-history", "/my-history")) {
-              await page.goto(`${cfg.baseUrl}/my-history`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
+            if (matchesPageFilter(cfg, "my-content", "/my-content")) {
+              await page.goto(`${cfg.baseUrl}/my-content`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
               await runCaptureAndInspect(page, {
                 suite: "AdminVisual",
-                alias: "my-history",
+                alias: "my-content",
                 label: "full",
                 width: w,
                 role: "admin",
@@ -1116,7 +1116,7 @@ async function main() {
             for (const subAdmin of [
               { alias: "admin-stats", path: "/admin/stats" },
               { alias: "admin-users", path: "/admin/users" },
-              { alias: "admin-publishings", path: "/admin/publishings" },
+              { alias: "admin-published-content", path: "/admin/published-content" },
               { alias: "stats-runback", path: "/stats/runback" },
             ]) {
               if (!matchesPageFilter(cfg, subAdmin.alias, subAdmin.path)) continue;
@@ -1142,7 +1142,7 @@ async function main() {
             await page.setViewportSize({ width: w, height: 900 });
             for (const p of [
               { alias: "admin", path: "/admin" },
-              { alias: "team-hub", path: "/team-hub" },
+              { alias: "schedules", path: "/schedules" },
             ]) {
               if (!matchesPageFilter(cfg, p.alias, p.path)) continue;
               await page.goto(`${cfg.baseUrl}${p.path}`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
@@ -1165,11 +1165,11 @@ async function main() {
           });
           for (const w of effectiveAuthWidths) {
             await page.setViewportSize({ width: w, height: 900 });
-            if (matchesPageFilter(cfg, "team-hub", "/team-hub")) {
-              await page.goto(`${cfg.baseUrl}/team-hub`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
+            if (matchesPageFilter(cfg, "schedules", "/schedules")) {
+              await page.goto(`${cfg.baseUrl}/schedules`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
               await runCaptureAndInspect(page, {
                 suite: "CaptainVisual",
-                alias: "team-hub",
+                alias: "schedules",
                 label: "full",
                 width: w,
                 role: "captain",
@@ -1184,7 +1184,7 @@ async function main() {
             await page.setViewportSize({ width: w, height: 900 });
             for (const p of [
               { alias: "create", path: "/create" },
-              { alias: "team-hub", path: "/team-hub" },
+              { alias: "schedules", path: "/schedules" },
               { alias: "admin", path: "/admin" },
             ]) {
               if (!matchesPageFilter(cfg, p.alias, p.path)) continue;

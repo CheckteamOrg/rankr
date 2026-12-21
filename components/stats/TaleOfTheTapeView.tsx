@@ -407,14 +407,14 @@ export function TaleOfTheTapeView({
           href={
             breakdown?.beforeSeriesKey
               ? matchStatsHref(breakdown.beforeSeriesKey, "/stats", seasonSlug)
-              : `/team-hub${seasonSlug ? `?season=${encodeURIComponent(seasonSlug)}` : ""}`
+              : `/schedules${seasonSlug ? `?season=${encodeURIComponent(seasonSlug)}` : ""}`
           }
           prefetch={false}
           className="xp-btn text-xs shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>
-            {breakdown?.beforeSeriesKey ? "Back to Match Box Score" : "Back to Team Hub"}
+            {breakdown?.beforeSeriesKey ? "Back to Match Box Score" : "Back to Schedules"}
           </span>
         </Link>
 

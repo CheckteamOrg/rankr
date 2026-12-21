@@ -589,7 +589,7 @@ export function TeamRunbackCard({
                           return (
                             <div
                               key={`pill-${st.playerKey}`}
-                              className={`absolute ${slotCfg.labelPosClass} z-20 inline-flex items-center ${pillPadClass} rounded bg-[#09150e]/92 border border-white/35 max-w-[132px] shadow-[0_2px_6px_rgba(0,0,0,0.85)]`}
+                              className={`absolute ${slotCfg.labelPosClass} z-20 inline-flex items-center ${pillPadClass} rounded bg-[#09150e]/92 border border-white/35 max-w-[132px] overflow-hidden shadow-[0_2px_6px_rgba(0,0,0,0.85)]`}
                             >
                               <img
                                 src={rm.icon}

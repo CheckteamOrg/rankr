@@ -824,7 +824,7 @@ export function BlogEditor({
                     );
                     return;
                   }
-                  router.push("/my-history");
+                  router.push("/my-content");
                   router.refresh();
                 }}
                 className="xp-btn text-xs text-[#ff857a]"

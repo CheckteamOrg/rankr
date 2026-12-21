@@ -116,18 +116,27 @@ const { data: teams } = await supabase
   .select("id, division_id, roster, captain");
 const seasonTeams = (teams ?? []).filter((t) => divIds.has(t.division_id));
 
-const { data: existingRows, error: existingErr } = await supabase
-  .from("riot_player_stats")
-  .select("player_key, deep_synced_at");
-if (existingErr) {
-  console.warn("[warn] failed to load deep_synced_at list:", existingErr.message);
+const deepSyncedAtByKey = new Map();
+const STATS_PAGE_SIZE = 1000;
+for (let from = 0; ; from += STATS_PAGE_SIZE) {
+  const { data: existingRows, error: existingErr } = await supabase
+    .from("riot_player_stats")
+    .select("player_key, deep_synced_at")
+    .order("player_key", { ascending: true })
+    .range(from, from + STATS_PAGE_SIZE - 1);
+  if (existingErr) {
+    console.warn("[warn] failed to load deep_synced_at list:", existingErr.message);
+    break;
+  }
+  const batch = existingRows ?? [];
+  for (const r of batch) {
+    deepSyncedAtByKey.set(
+      r.player_key,
+      r.deep_synced_at ? Date.parse(r.deep_synced_at) : 0
+    );
+  }
+  if (batch.length < STATS_PAGE_SIZE) break;
 }
-const deepSyncedAtByKey = new Map(
-  (existingRows ?? []).map((r) => [
-    r.player_key,
-    r.deep_synced_at ? Date.parse(r.deep_synced_at) : 0,
-  ])
-);
 
 const players = [];
 for (const team of seasonTeams) {
@@ -530,15 +539,12 @@ if (activeSeason?.id) {
   const RIOT_PLATFORM = ["https:", "", "na1.api.riotgames.com"].join("/");
 
   const rosteredKeySet = new Set();
-  const rosteredDisplaySet = new Set();
   for (const p of players) {
-    rosteredKeySet.add(p.playerKey);
-    rosteredDisplaySet.add(p.riotId.split("#")[0].trim().toLowerCase());
+    rosteredKeySet.add(p.playerKey.replace(/\s+#/g, "#"));
     for (const alt of p.altAccounts ?? []) {
-      const cleanAlt = alt.trim().toLowerCase();
+      const cleanAlt = alt.trim().replace(/\s+#/g, "#").toLowerCase();
       if (cleanAlt) {
         rosteredKeySet.add(cleanAlt);
-        rosteredDisplaySet.add(cleanAlt.split("#")[0].trim());
       }
     }
   }
@@ -583,8 +589,7 @@ if (activeSeason?.id) {
     const cleanName = String(rawName ?? "").trim();
     if (!cleanName || !cleanName.includes("#")) return;
     const normKey = cleanName.replace(/\s+#/g, "#").toLowerCase();
-    const disp = normKey.split("#")[0].trim();
-    if (rosteredKeySet.has(normKey) || rosteredDisplaySet.has(disp)) return;
+    if (rosteredKeySet.has(normKey)) return;
     const gid = String(rawGameId ?? "").trim();
     if (gid) {
       const dedupKey = `${gid}::${normKey}`;
@@ -603,36 +608,14 @@ if (activeSeason?.id) {
     subCounts.set(normKey, cur);
   };
 
-  // 1) Paginate league_game_participants in 1,000-row chunks (avoid PostgREST 1,000-row cap)
-  const PAGE_SIZE = 1000;
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data: partRows, error: partErr } = await supabase
-      .from("league_game_participants")
-      .select("game_id, player_name, role")
-      .eq("season_id", activeSeason.id)
-      .order("id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
-    if (partErr) {
-      console.warn(
-        "[warn] failed to load unrostered subs from league_game_participants:",
-        partErr.message
-      );
-      break;
-    }
-    const batch = partRows ?? [];
-    for (const row of batch) {
-      recordSubAppearance(row.player_name, row.role, row.game_id);
-    }
-    if (batch.length < PAGE_SIZE) break;
-  }
-
-  // 2) Also scan Google Sheet CSV tabs when stats_provider === "google_sheet"
-  if (
+  const useGoogleSheet =
     activeSeason.stats_provider === "google_sheet" &&
-    activeSeason.stats_sheet_id &&
+    Boolean(activeSeason.stats_sheet_id) &&
     Array.isArray(activeSeason.stats_sheet_gids) &&
-    activeSeason.stats_sheet_gids.length > 0
-  ) {
+    activeSeason.stats_sheet_gids.length > 0;
+
+  if (useGoogleSheet) {
+    // Scan Google Sheet CSV tabs for google_sheet seasons
     const SHEETS_HOST = ["https:", "", "docs.google.com"].join("/");
     for (const gid of activeSeason.stats_sheet_gids) {
       const cleanGid = String(gid ?? "").trim();
@@ -673,106 +656,127 @@ if (activeSeason?.id) {
         );
       }
     }
+  } else {
+    // Paginate league_game_participants in 1,000-row chunks (avoid PostgREST 1,000-row cap)
+    const PAGE_SIZE = 1000;
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data: partRows, error: partErr } = await supabase
+        .from("league_game_participants")
+        .select("game_id, player_name, role")
+        .eq("season_id", activeSeason.id)
+        .order("id", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (partErr) {
+        console.warn(
+          "[warn] failed to load unrostered subs from league_game_participants:",
+          partErr.message
+        );
+        break;
+      }
+      const batch = partRows ?? [];
+      for (const row of batch) {
+        recordSubAppearance(row.player_name, row.role, row.game_id);
+      }
+      if (batch.length < PAGE_SIZE) break;
+    }
   }
 
-  {
-    const subsToSync = [...subCounts.values()]
-      .filter((s) => s.games >= 2)
-      .sort(
-        (a, b) =>
-          (deepSyncedAtByKey.get(a.playerKey) ?? 0) -
-          (deepSyncedAtByKey.get(b.playerKey) ?? 0)
-      );
+  const subsToSync = [...subCounts.values()]
+    .filter((s) => s.games >= 2)
+    .sort(
+      (a, b) =>
+        (deepSyncedAtByKey.get(a.playerKey) ?? 0) -
+        (deepSyncedAtByKey.get(b.playerKey) ?? 0)
+    );
 
-    if (subsToSync.length > 0) {
-      console.log(
-        `Starting mastery-only sync for ${subsToSync.length} unrostered sub(s) (>= 2 games)...`
-      );
-      for (let i = 0; i < subsToSync.length; i++) {
-        const sub = subsToSync[i];
-        const nowIso = new Date().toISOString();
-        const { gameName, tagLine } = parseRiotId(sub.riotId);
-        const topRole =
-          [...sub.roleCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
-          null;
-        try {
-          const account = await riotFetch(
-            `${RIOT_REGIONAL}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(
-              gameName
-            )}/${encodeURIComponent(tagLine)}`
-          );
-          const puuid = account.puuid;
-          const masteryRaw = await riotFetch(
-            `${RIOT_PLATFORM}/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(
-              puuid
-            )}/top?count=4`
-          ).catch((mErr) => {
-            if (mErr instanceof RiotAuthError) throw mErr;
-            return [];
-          });
-          const mastery_top4 = (Array.isArray(masteryRaw) ? masteryRaw : [])
-            .map((m) => ({
-              championName: champIdMap.get(Number(m.championId)) ?? null,
-              championLevel: m.championLevel ?? 0,
-              championPoints: m.championPoints ?? 0,
-            }))
-            .filter((m) => Boolean(m.championName));
+  if (subsToSync.length > 0) {
+    console.log(
+      `Starting mastery-only sync for ${subsToSync.length} unrostered sub(s) (>= 2 games)...`
+    );
+    for (let i = 0; i < subsToSync.length; i++) {
+      const sub = subsToSync[i];
+      const nowIso = new Date().toISOString();
+      const { gameName, tagLine } = parseRiotId(sub.riotId);
+      const topRole =
+        [...sub.roleCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+        null;
+      try {
+        const account = await riotFetch(
+          `${RIOT_REGIONAL}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(
+            gameName
+          )}/${encodeURIComponent(tagLine)}`
+        );
+        const puuid = account.puuid;
+        const masteryRaw = await riotFetch(
+          `${RIOT_PLATFORM}/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(
+            puuid
+          )}/top?count=4`
+        ).catch((mErr) => {
+          if (mErr instanceof RiotAuthError) throw mErr;
+          return [];
+        });
+        const mastery_top4 = (Array.isArray(masteryRaw) ? masteryRaw : [])
+          .map((m) => ({
+            championName: champIdMap.get(Number(m.championId)) ?? null,
+            championLevel: m.championLevel ?? 0,
+            championPoints: m.championPoints ?? 0,
+          }))
+          .filter((m) => Boolean(m.championName));
 
-          const { data: existingRow } = await supabase
+        const { data: existingRow } = await supabase
+          .from("riot_player_stats")
+          .select("player_key")
+          .eq("player_key", sub.playerKey)
+          .maybeSingle();
+
+        if (existingRow) {
+          const { error: updErr } = await supabase
             .from("riot_player_stats")
-            .select("player_key")
-            .eq("player_key", sub.playerKey)
-            .maybeSingle();
-
-          if (existingRow) {
-            const { error: updErr } = await supabase
-              .from("riot_player_stats")
-              .update({
+            .update({
+              puuid,
+              mastery_top4,
+              deep_synced_at: nowIso,
+              synced_at: nowIso,
+            })
+            .eq("player_key", sub.playerKey);
+          if (updErr) throw new Error(updErr.message);
+        } else {
+          const { error: insErr } = await supabase
+            .from("riot_player_stats")
+            .upsert(
+              {
+                player_key: sub.playerKey,
+                riot_id: `${account.gameName}#${account.tagLine}`,
                 puuid,
+                season_id: activeSeason.id,
+                division_id: null,
+                team_id: null,
+                role: topRole,
+                matches: [],
                 mastery_top4,
                 deep_synced_at: nowIso,
+                sync_error: null,
                 synced_at: nowIso,
-              })
-              .eq("player_key", sub.playerKey);
-            if (updErr) throw new Error(updErr.message);
-          } else {
-            const { error: insErr } = await supabase
-              .from("riot_player_stats")
-              .upsert(
-                {
-                  player_key: sub.playerKey,
-                  riot_id: `${account.gameName}#${account.tagLine}`,
-                  puuid,
-                  season_id: activeSeason.id,
-                  division_id: null,
-                  team_id: null,
-                  role: topRole,
-                  matches: [],
-                  mastery_top4,
-                  deep_synced_at: nowIso,
-                  sync_error: null,
-                  synced_at: nowIso,
-                },
-                { onConflict: "player_key" }
-              );
-            if (insErr) throw new Error(insErr.message);
-          }
-          console.log(
-            `[sub ${i + 1}/${subsToSync.length}] ${sub.riotId} (${sub.games}G) OK — mastery ${mastery_top4
-              .map((m) => m.championName)
-              .join("/")}`
-          );
-        } catch (err) {
-          if (err instanceof RiotAuthError) {
-            console.error(
-              "::error::RIOT_API_KEY expired or unauthorized (HTTP 401/403)."
+              },
+              { onConflict: "player_key" }
             );
-            process.exit(1);
-          }
-          console.error(
-            `[sub ${i + 1}/${subsToSync.length}] ${sub.riotId} ERR: ${err.message}`
-          );
+          if (insErr) throw new Error(insErr.message);
         }
+        console.log(
+          `[sub ${i + 1}/${subsToSync.length}] ${sub.riotId} (${sub.games} games) OK — mastery ${mastery_top4
+            .map((m) => m.championName)
+            .join("/")}`
+        );
+      } catch (err) {
+        if (err instanceof RiotAuthError) {
+          console.error(
+            "::error::RIOT_API_KEY expired or unauthorized (HTTP 401/403)."
+          );
+          process.exit(1);
+        }
+        console.error(
+          `[sub ${i + 1}/${subsToSync.length}] ${sub.riotId} ERR: ${err.message}`
+        );
       }
     }
   }

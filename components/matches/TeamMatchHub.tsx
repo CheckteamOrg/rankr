@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
+import { DivisionScheduleView } from "@/components/matches/DivisionScheduleView";
 import {
   CAPTAIN_ICON,
   getRoleMeta,
@@ -182,6 +183,7 @@ interface TeamMatchHubProps {
   accessibleTeamIds: string[];
   codeAccessTeamIds: string[];
   defaultTeamId?: string;
+  defaultDivisionId?: string;
   matches: SeasonMatch[];
   initialCodes: TournamentCode[];
   teamStatsMap: Record<string, MatchHubTeamStatInfo>;
@@ -200,6 +202,7 @@ export function TeamMatchHub({
   accessibleTeamIds,
   codeAccessTeamIds,
   defaultTeamId,
+  defaultDivisionId,
   matches,
   initialCodes,
   teamStatsMap,
@@ -222,8 +225,18 @@ export function TeamMatchHub({
   const [selectedTeamId, setSelectedTeamId] = useState<string>(() =>
     defaultTeamId && accessibleTeams.some((t) => t.id === defaultTeamId)
       ? defaultTeamId
-      : accessibleTeams[0]?.id ?? ""
+      : ""
   );
+  const [selectedDivisionId, setSelectedDivisionId] = useState<string>(() => {
+    if (defaultTeamId) {
+      const t = accessibleTeams.find((x) => x.id === defaultTeamId);
+      if (t) return t.division_id;
+    }
+    if (defaultDivisionId && divisions.some((d) => d.id === defaultDivisionId)) {
+      return defaultDivisionId;
+    }
+    return divisions[0]?.id ?? "";
+  });
   const [showPastSeasons, setShowPastSeasons] = useState(
     () =>
       seasons.filter((s) => !s.is_archived).length === 0 ||
@@ -231,12 +244,23 @@ export function TeamMatchHub({
   );
 
   useEffect(() => {
-    const nextDefault =
+    const nextTeam =
       defaultTeamId && accessibleTeams.some((t) => t.id === defaultTeamId)
         ? defaultTeamId
-        : accessibleTeams[0]?.id ?? "";
-    setSelectedTeamId(nextDefault);
-  }, [defaultTeamId, accessibleTeams]);
+        : "";
+    setSelectedTeamId(nextTeam);
+    if (nextTeam) {
+      const t = accessibleTeams.find((x) => x.id === nextTeam);
+      if (t) setSelectedDivisionId(t.division_id);
+    } else if (
+      defaultDivisionId &&
+      divisions.some((d) => d.id === defaultDivisionId)
+    ) {
+      setSelectedDivisionId(defaultDivisionId);
+    } else if (divisions[0]) {
+      setSelectedDivisionId(divisions[0].id);
+    }
+  }, [defaultTeamId, defaultDivisionId, accessibleTeams, divisions]);
   const [codes, setCodes] = useState<TournamentCode[]>(initialCodes);
   const [generatingKey, setGeneratingKey] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -265,10 +289,9 @@ export function TeamMatchHub({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  const myTeam =
-    accessibleTeams.find((t) => t.id === selectedTeamId) ??
-    accessibleTeams[0] ??
-    null;
+  const myTeam = selectedTeamId
+    ? accessibleTeams.find((t) => t.id === selectedTeamId) ?? null
+    : null;
 
   const teamById = useMemo(
     () => new Map(teams.map((t) => [t.id, t])),
@@ -288,7 +311,7 @@ export function TeamMatchHub({
     [seasons, selectedSeasonSlug]
   );
 
-  if (!myTeam) {
+  if (accessibleTeams.length === 0 && matches.length === 0) {
     return (
       <div className="space-y-4">
         {seasons.length > 1 && (
@@ -298,7 +321,7 @@ export function TeamMatchHub({
                 key={s.id}
                 type="button"
                 onClick={() =>
-                  router.push(`/team-hub?season=${encodeURIComponent(s.slug)}`)
+                  router.push(`/schedules?season=${encodeURIComponent(s.slug)}`)
                 }
                 className={`xp-btn text-xs ${
                   s.slug === selectedSeasonSlug ? "xp-btn-primary" : ""
@@ -310,18 +333,22 @@ export function TeamMatchHub({
             ))}
           </div>
         )}
-        <RetroWindow title="Team Hub" theme="scdl">
+        <RetroWindow title="Season Schedule" theme="scdl">
           <div className="p-6 text-center text-xs text-[#a6a89e]">
-            No active teams found for this season.
+            No active teams or scheduled matches found for this season.
           </div>
         </RetroWindow>
       </div>
     );
   }
 
-  const canManageCodes = codeAccessSet.has(myTeam.id);
+  const canManageCodes = myTeam ? codeAccessSet.has(myTeam.id) : false;
 
-  const myDiv = divisionById.get(myTeam.division_id) ?? null;
+  const myDiv =
+    (myTeam ? divisionById.get(myTeam.division_id) : null) ??
+    divisionById.get(selectedDivisionId) ??
+    divisions[0] ??
+    null;
   const divTheme = resolveDivisionTheme(
     myDiv?.theme_key ?? "scdl",
     divisionThemes
@@ -335,7 +362,7 @@ export function TeamMatchHub({
     ? `?season=${encodeURIComponent(mySeason.slug)}`
     : "";
 
-  const myTeamNameLower = myTeam.name.trim().toLowerCase();
+  const myTeamNameLower = myTeam ? myTeam.name.trim().toLowerCase() : "";
   const teamByNameLower = new Map(
     teams.map((t) => [t.name.trim().toLowerCase(), t])
   );
@@ -381,20 +408,22 @@ export function TeamMatchHub({
     return candidates[0] ?? null;
   }
 
-  const myMatches = matches
-    .filter((m) => m.team_a_id === myTeam.id || m.team_b_id === myTeam.id)
-    .sort((a, b) => {
-      if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
-      if (a.scheduled_at && b.scheduled_at) {
-        const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
-        if (!Number.isNaN(diff) && diff !== 0) return diff;
-      } else if (a.scheduled_at && !b.scheduled_at) {
-        return -1;
-      } else if (!a.scheduled_at && b.scheduled_at) {
-        return 1;
-      }
-      return a.round_number - b.round_number;
-    });
+  const myMatches = myTeam
+    ? matches
+        .filter((m) => m.team_a_id === myTeam.id || m.team_b_id === myTeam.id)
+        .sort((a, b) => {
+          if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
+          if (a.scheduled_at && b.scheduled_at) {
+            const diff = Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at);
+            if (!Number.isNaN(diff) && diff !== 0) return diff;
+          } else if (a.scheduled_at && !b.scheduled_at) {
+            return -1;
+          } else if (!a.scheduled_at && b.scheduled_at) {
+            return 1;
+          }
+          return a.round_number - b.round_number;
+        })
+    : [];
 
   function isMatchPastOrDone(m: SeasonMatch, idx: number): boolean {
     if (m.status === "completed") return true;
@@ -475,16 +504,18 @@ export function TeamMatchHub({
     return ids;
   })();
 
-  const myPlayedSeries = playedSeries
-    .filter(
-      (s) =>
-        s.teamA.trim().toLowerCase() === myTeamNameLower ||
-        s.teamB.trim().toLowerCase() === myTeamNameLower
-    )
-    .sort((a, b) => {
-      if (a.isPlayoffs !== b.isPlayoffs) return a.isPlayoffs ? -1 : 1;
-      return b.roundOrder - a.roundOrder;
-    });
+  const myPlayedSeries = myTeam
+    ? playedSeries
+        .filter(
+          (s) =>
+            s.teamA.trim().toLowerCase() === myTeamNameLower ||
+            s.teamB.trim().toLowerCase() === myTeamNameLower
+        )
+        .sort((a, b) => {
+          if (a.isPlayoffs !== b.isPlayoffs) return a.isPlayoffs ? -1 : 1;
+          return b.roundOrder - a.roundOrder;
+        })
+    : [];
   const pastUnlinkedMatches: SeasonMatch[] = [];
   myMatches.forEach((m, idx) => {
     if (!isMatchPastOrDone(m, idx)) return;
@@ -521,10 +552,11 @@ export function TeamMatchHub({
     return b.scheduledAtMs - a.scheduledAtMs;
   });
 
-  const myRoster = normalizeRoster(myTeam.roster, myTeam.captain);
-  const myStat = teamStatsMap[myTeam.id];
+  const myRoster = myTeam ? normalizeRoster(myTeam.roster, myTeam.captain) : [];
+  const myStat = myTeam ? teamStatsMap[myTeam.id] : undefined;
 
   function resolveOpponent(match: SeasonMatch): Team | null {
+    if (!myTeam) return null;
     const oppId =
       match.team_a_id === myTeam.id ? match.team_b_id : match.team_a_id;
     return oppId ? teamById.get(oppId) ?? null : null;
@@ -580,6 +612,9 @@ export function TeamMatchHub({
     setSelectedTeamId(teamId);
     setPreferredTeamCookie(teamId);
     const selectedTeamObj = teamById.get(teamId);
+    if (selectedTeamObj) {
+      setSelectedDivisionId(selectedTeamObj.division_id);
+    }
     const selectedDivObj = selectedTeamObj
       ? divisionById.get(selectedTeamObj.division_id)
       : undefined;
@@ -591,7 +626,30 @@ export function TeamMatchHub({
       const params = new URLSearchParams();
       if (slug) params.set("season", slug);
       params.set("team", teamId);
-      window.history.replaceState(null, "", `/team-hub?${params.toString()}`);
+      window.history.replaceState(null, "", `/schedules?${params.toString()}`);
+    }
+  }
+
+  function selectDivisionScheduleAndSyncUrl(divisionId: string) {
+    setSelectedTeamId("");
+    if (divisionId) {
+      setSelectedDivisionId(divisionId);
+      const divObj = divisionById.get(divisionId);
+      if (divObj?.slug) {
+        setPreferredDivisionCookie(divObj.slug);
+      }
+    }
+    if (typeof window !== "undefined") {
+      const slug = mySeason?.slug ?? selectedSeasonSlug;
+      const divObj = divisionId ? divisionById.get(divisionId) : myDiv;
+      const params = new URLSearchParams();
+      if (slug) params.set("season", slug);
+      if (availableDivisions.length > 1 && divObj?.slug) {
+        params.set("division", divObj.slug);
+      } else {
+        params.set("team", "all");
+      }
+      window.history.replaceState(null, "", `/schedules?${params.toString()}`);
     }
   }
 
@@ -600,8 +658,14 @@ export function TeamMatchHub({
     const slug = mySeason?.slug ?? selectedSeasonSlug;
     const params = new URLSearchParams();
     if (slug) params.set("season", slug);
-    params.set("team", myTeam.id);
-    const url = `${window.location.origin}/team-hub?${params.toString()}`;
+    if (myTeam) {
+      params.set("team", myTeam.id);
+    } else if (availableDivisions.length > 1 && myDiv?.slug) {
+      params.set("division", myDiv.slug);
+    } else {
+      params.set("team", "all");
+    }
+    const url = `${window.location.origin}/schedules?${params.toString()}`;
     navigator.clipboard?.writeText(url).catch(() => {});
     setCopiedHubLink(true);
     setTimeout(() => setCopiedHubLink(false), 1800);
@@ -616,10 +680,48 @@ export function TeamMatchHub({
   const availableDivisions = divisions.filter((d) =>
     accessibleTeams.some((t) => t.division_id === d.id)
   );
+  const activeDivId = myTeam?.division_id ?? myDiv?.id ?? "";
   const divFilteredTeams =
-    availableDivisions.length > 1
-      ? accessibleTeams.filter((t) => t.division_id === myTeam.division_id)
+    availableDivisions.length > 1 && activeDivId
+      ? accessibleTeams.filter((t) => t.division_id === activeDivId)
       : accessibleTeams;
+  const isMultiDivision = availableDivisions.length > 1;
+  const divisionScheduleLabel = isMultiDivision
+    ? "Division Schedule"
+    : "Season Schedule";
+  const windowTitle = myTeam ? "Team Schedule" : divisionScheduleLabel;
+
+  const scopeMatches =
+    isMultiDivision && activeDivId
+      ? matches.filter((m) => m.division_id === activeDivId)
+      : matches;
+  const scopeTeamNamesLower = new Set(
+    divFilteredTeams.map((t) => t.name.trim().toLowerCase())
+  );
+  const scopePlayedSeries =
+    isMultiDivision && scopeTeamNamesLower.size > 0
+      ? playedSeries.filter(
+          (s) =>
+            scopeTeamNamesLower.has(s.teamA.trim().toLowerCase()) ||
+            scopeTeamNamesLower.has(s.teamB.trim().toLowerCase())
+        )
+      : playedSeries;
+  const scopeWeekGroups = (() => {
+    const activeSeasonObj = seasons.find((s) => s.slug === selectedSeasonSlug);
+    const customGroups = resolveWeekGroupsForDivision(
+      activeSeasonObj?.stats_week_groups,
+      activeDivId || null
+    );
+    if (customGroups.length > 0) return customGroups;
+    return deriveWeekGroupsFromSchedule(
+      scopeMatches.map((m) => ({
+        division_id: m.division_id,
+        stage: m.stage,
+        round_number: m.round_number,
+        scheduled_at: m.scheduled_at,
+      }))
+    );
+  })();
   const activeSeasonLeague = mySeason
     ? Array.isArray(mySeason.leagues)
       ? mySeason.leagues[0]
@@ -645,7 +747,7 @@ export function TeamMatchHub({
           seasonSlug={mySeason.slug}
           seasonName={mySeason.name}
           leagueShortName={activeLeagueShortName}
-          activePage="team-hub"
+          activePage="schedules"
         />
       )}
       {/* Consensus/Stats-Style Season, Division & Team Selectors */}
@@ -711,7 +813,7 @@ export function TeamMatchHub({
                             setOpenDropdown(null);
                             if (!isSelected) {
                               router.push(
-                                `/team-hub?season=${encodeURIComponent(s.slug)}`
+                                `/schedules?season=${encodeURIComponent(s.slug)}`
                               );
                             }
                           }}
@@ -783,7 +885,7 @@ export function TeamMatchHub({
                                     setOpenDropdown(null);
                                     if (!isSelected) {
                                       router.push(
-                                        `/team-hub?season=${encodeURIComponent(s.slug)}`
+                                        `/schedules?season=${encodeURIComponent(s.slug)}`
                                       );
                                     }
                                   }}
@@ -893,17 +995,22 @@ export function TeamMatchHub({
                       divisionThemes
                     );
                     const dLogo = d.logo_url ?? dTheme.default_logo_url ?? null;
-                    const isSelected = d.id === myTeam.division_id;
+                    const isSelected = d.id === activeDivId;
                     return (
                       <button
                         key={d.id}
                         type="button"
                         onClick={() => {
                           setOpenDropdown(null);
-                          const firstTeam = accessibleTeams.find(
-                            (t) => t.division_id === d.id
-                          );
-                          if (firstTeam) selectTeamAndSyncUrl(firstTeam.id);
+                          if (!myTeam) {
+                            selectDivisionScheduleAndSyncUrl(d.id);
+                          } else {
+                            const firstTeam = accessibleTeams.find(
+                              (t) => t.division_id === d.id
+                            );
+                            if (firstTeam) selectTeamAndSyncUrl(firstTeam.id);
+                            else selectDivisionScheduleAndSyncUrl(d.id);
+                          }
                         }}
                         className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
                           isSelected
@@ -957,9 +1064,9 @@ export function TeamMatchHub({
           )}
         </div>
 
-        {/* Viewing Team Selector Card */}
+        {/* Viewing Team / Schedule Scope Selector Card */}
         <div className="relative">
-          {divFilteredTeams.length > 1 ? (
+          {divFilteredTeams.length > 0 ? (
             <>
               <button
                 type="button"
@@ -969,21 +1076,25 @@ export function TeamMatchHub({
                 className="w-full text-left rounded-xl border border-white/15 bg-[#151d1a]/95 hover:border-[#c89b3c]/70 px-3.5 py-3 flex items-center justify-between gap-3 transition shadow-md cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {myTeam.logo_url ? (
-                    <img
-                      src={myTeam.logo_url}
-                      alt={myTeam.name}
-                      className="w-10 h-10 object-contain shrink-0"
-                    />
+                  {myTeam ? (
+                    myTeam.logo_url ? (
+                      <img
+                        src={myTeam.logo_url}
+                        alt={myTeam.name}
+                        className="w-10 h-10 object-contain shrink-0"
+                      />
+                    ) : (
+                      <Users className="w-8 h-8 text-[#c89b3c] shrink-0" />
+                    )
                   ) : (
-                    <Users className="w-8 h-8 text-[#c89b3c] shrink-0" />
+                    <Calendar className="w-8 h-8 text-[#f0c020] shrink-0" />
                   )}
                   <div className="min-w-0">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                      Team
+                      {myTeam ? "Team" : "Schedule View"}
                     </div>
                     <div className="text-sm font-extrabold text-white truncate">
-                      {myTeam.name}
+                      {myTeam ? myTeam.name : divisionScheduleLabel}
                     </div>
                   </div>
                 </div>
@@ -991,8 +1102,31 @@ export function TeamMatchHub({
               </button>
               {openDropdown === "team" && (
                 <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenDropdown(null);
+                      selectDivisionScheduleAndSyncUrl(activeDivId);
+                    }}
+                    className={`w-full text-left rounded-lg px-2.5 py-2 flex items-center gap-2.5 transition cursor-pointer ${
+                      !myTeam
+                        ? "bg-[#2a2210] border border-[#c89b3c]/70 text-[#f0c020]"
+                        : "hover:bg-white/5 text-[#e8e5d8]"
+                    }`}
+                  >
+                    <Calendar className="w-5 h-5 text-[#f0c020] shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold truncate">
+                        {divisionScheduleLabel}
+                      </div>
+                      <div className="text-[10px] text-[#a6a89e] truncate">
+                        All Teams · {isMultiDivision ? myDiv?.name ?? "Division" : mySeason?.name ?? "Season"}
+                      </div>
+                    </div>
+                  </button>
+                  <div className="border-t border-white/10 my-1" />
                   {divFilteredTeams.map((t) => {
-                    const isSelected = t.id === myTeam.id;
+                    const isSelected = myTeam?.id === t.id;
                     const tStat = teamStatsMap[t.id];
                     return (
                       <button
@@ -1033,19 +1167,13 @@ export function TeamMatchHub({
             </>
           ) : (
             <div className="w-full rounded-xl border border-white/15 bg-[#151d1a]/95 px-3.5 py-3 flex items-center gap-3 shadow-md">
-              {myTeam.logo_url && (
-                <img
-                  src={myTeam.logo_url}
-                  alt={myTeam.name}
-                  className="w-10 h-10 object-contain shrink-0"
-                />
-              )}
+              <Calendar className="w-8 h-8 text-[#f0c020] shrink-0" />
               <div className="min-w-0">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-                  Team
+                  Schedule View
                 </div>
                 <div className="text-sm font-extrabold text-white truncate">
-                  {myTeam.name}
+                  {divisionScheduleLabel}
                 </div>
               </div>
             </div>
@@ -1054,11 +1182,31 @@ export function TeamMatchHub({
       </div>
 
       <RetroWindow
-        title="Team Hub"
+        title={windowTitle}
         theme={windowTheme}
         customTheme={divTheme}
         statusText={errorMsg ?? undefined}
       >
+        {!myTeam ? (
+          <DivisionScheduleView
+            scopeName={
+              isMultiDivision
+                ? myDiv?.name ?? "this division"
+                : mySeason?.name ?? "this season"
+            }
+            selectedSeasonSlug={selectedSeasonSlug}
+            seasonQuery={seasonQuery}
+            ddVersion={ddVersion}
+            matches={scopeMatches}
+            playedSeries={scopePlayedSeries}
+            teams={divFilteredTeams}
+            teamStatsMap={teamStatsMap}
+            weekGroups={scopeWeekGroups}
+            findPlayedSeriesForMatch={findPlayedSeriesForMatch}
+            onCopyLink={handleCopyHubLink}
+            copiedLink={copiedHubLink}
+          />
+        ) : (
         <div className="space-y-4">
 
         {/* Block 1: Next Match Spotlight + Block 2: My Team */}
@@ -1347,8 +1495,8 @@ export function TeamMatchHub({
                 type="button"
                 onClick={handleCopyHubLink}
                 className="xp-btn text-[11px] px-2 py-0.5 shrink-0 min-w-[30px]"
-                title="Copy shareable link to this team's hub"
-                aria-label="Copy shareable link to this team's hub"
+                title="Copy shareable link to this team's schedule"
+                aria-label="Copy shareable link to this team's schedule"
               >
                 {copiedHubLink ? (
                   <>
@@ -1481,6 +1629,15 @@ export function TeamMatchHub({
                 Schedule ({upcomingMatches.length})
               </h2>
             </div>
+            <button
+              type="button"
+              onClick={() => selectDivisionScheduleAndSyncUrl(myTeam.division_id)}
+              className="xp-btn text-[11px] !px-2.5 !py-1 shrink-0"
+              title={`View full ${divisionScheduleLabel.toLowerCase()}`}
+            >
+              <Calendar className="w-3 h-3 text-[#f0c020] shrink-0" />
+              <span>{divisionScheduleLabel}</span>
+            </button>
           </div>
 
           {upcomingMatches.length === 0 ? (
@@ -1917,6 +2074,7 @@ export function TeamMatchHub({
           )}
         </div>
       </div>
+        )}
     </RetroWindow>
     </div>
   );

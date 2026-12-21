@@ -129,6 +129,10 @@ const loadFrozenSeasonStatsCached = unstable_cache(
         subPlayers: (raw.sheetSummary.subPlayers ?? []).map(
           normalizeFrozenPlayer
         ),
+        teams: (raw.sheetSummary.teams ?? []).map((t) => ({
+          ...t,
+          players: (t.players ?? []).map(normalizeFrozenPlayer),
+        })),
       };
       return {
         ratingVersion: String(data.rating_version || raw.ratingVersion || "v2"),
@@ -144,7 +148,7 @@ const loadFrozenSeasonStatsCached = unstable_cache(
       return null;
     }
   },
-  ["season-frozen-stats-v2"],
+  ["season-frozen-stats-v3"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 

@@ -10,12 +10,12 @@ import { createClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 
 export const metadata: Metadata = {
-  title: "Admin Publishings | Rankr",
+  title: "Admin Published Content | Rankr",
 };
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPublishingsPage() {
+export default async function AdminPublishedContentPage() {
   const [auth, supabase] = await Promise.all([
     getServerAuthContext(),
     createClient(),
@@ -70,7 +70,7 @@ export default async function AdminPublishingsPage() {
   ]);
 
   return (
-    <RetroWindow title="Admin Console — Published Rankings Log" theme="xp">
+    <RetroWindow title="Admin Console — Published Content Log" theme="xp">
       <AdminPublishingsLog
         initialBallots={
           (publishedBallots ?? []) as unknown as AdminLogBallot[]

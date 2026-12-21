@@ -31,16 +31,16 @@ import {
 } from "@/utils/supabase/serverAuth";
 
 export const metadata: Metadata = {
-  title: "Team Hub | Rankr",
-  alternates: { canonical: "/team-hub" },
+  title: "Schedules | Rankr",
+  alternates: { canonical: "/schedules" },
 };
 
 export const dynamic = "force-dynamic";
 
-export default async function TeamHubPage({
+export default async function SchedulesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ season?: string; team?: string }>;
+  searchParams: Promise<{ season?: string; division?: string; team?: string }>;
 }) {
   const [
     params,
@@ -161,25 +161,34 @@ export default async function TeamHubPage({
 
   const accessibleTeamIds = seasonTeams.map((t) => t.id);
   const requestedTeamId = params.team?.trim() ?? "";
+  const requestedDivSlug = params.division?.trim() ?? "";
+  const isExplicitAllTeams =
+    requestedTeamId.toLowerCase() === "all" ||
+    (Boolean(requestedDivSlug) && !requestedTeamId);
   const rememberedTeamId = preferredTeamId ?? "";
   const defaultDiv =
+    (requestedDivSlug
+      ? seasonDivisions.find(
+          (d) =>
+            d.slug.toLowerCase() === requestedDivSlug.toLowerCase() ||
+            d.id === requestedDivSlug
+        )
+      : undefined) ??
     (preferredDivisionSlug
       ? seasonDivisions.find((d) => d.slug === preferredDivisionSlug)
-      : undefined) ?? seasonDivisions[0];
-  const defaultTeam =
-    (requestedTeamId
-      ? seasonTeams.find((t) => t.id === requestedTeamId)
       : undefined) ??
-    (rememberedTeamId
-      ? seasonTeams.find((t) => t.id === rememberedTeamId)
-      : undefined) ??
-    seasonTeams.find((t) => captainTeamSet.has(t.id)) ??
-    (defaultDiv
-      ? seasonTeams.find((t) => t.division_id === defaultDiv.id)
-      : undefined) ??
-    seasonTeams.find((t) => codeAccessTeamSet.has(t.id)) ??
-    seasonTeams[0];
+    seasonDivisions[0];
+  const defaultTeam = isExplicitAllTeams
+    ? undefined
+    : (requestedTeamId
+        ? seasonTeams.find((t) => t.id === requestedTeamId)
+        : undefined) ??
+      seasonTeams.find((t) => captainTeamSet.has(t.id)) ??
+      (rememberedTeamId
+        ? seasonTeams.find((t) => t.id === rememberedTeamId)
+        : undefined);
   const defaultTeamId = defaultTeam?.id ?? "";
+  const defaultDivisionId = defaultTeam?.division_id ?? defaultDiv?.id ?? "";
 
   const statsCtx = await loadPublicStatsContext(selectedSeason?.slug, {
     includeRiotStats: false,
@@ -314,6 +323,7 @@ export default async function TeamHubPage({
       accessibleTeamIds={accessibleTeamIds}
       codeAccessTeamIds={codeAccessTeamIds}
       defaultTeamId={defaultTeamId}
+      defaultDivisionId={defaultDivisionId}
       matches={seasonMatches}
       initialCodes={codeList}
       teamStatsMap={teamStatsMap}

@@ -206,7 +206,7 @@ export function ContentCard({
             <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="flex items-center gap-1.5 min-w-0">
                 <span className="wow-heading text-base font-bold text-[#f0ede0] leading-tight truncate">
-                  {isPlayer ? "Player Tier List" : "Power Rankings"}
+                  {isPlayer ? "Player Tier List" : "Power Ranking"}
                 </span>
               </span>
               {hasPreview && (
@@ -248,7 +248,7 @@ export function ContentCard({
                   <Award className="w-4 h-4 text-[#7cd438] shrink-0" />
                 )}
                 <span
-                  title={isPlayer ? "Player Tier List" : "Team Power Rankings"}
+                  title={isPlayer ? "Player Tier List" : "Team Power Ranking"}
                   className="w-5 h-5 rounded bg-[#2a2210] border border-[#c89b3c]/70 inline-flex items-center justify-center shrink-0"
                 >
                   {isPlayer ? (
@@ -286,7 +286,7 @@ export function ContentCard({
             <Award className="w-5 h-5 text-[#7cd438] shrink-0" />
           )}
           <span
-            title={isPlayer ? "Player Tier List" : "Team Power Rankings"}
+            title={isPlayer ? "Player Tier List" : "Team Power Ranking"}
             className="w-6 h-6 rounded bg-[#2a2210] border border-[#c89b3c]/70 inline-flex items-center justify-center shrink-0"
           >
             {isPlayer ? (
@@ -404,7 +404,7 @@ export function ContentCard({
           <Award className="w-5 h-5 text-[#7cd438] shrink-0" />
         )}
         <span
-          title={isPlayer ? "Player Tier List" : "Team Power Rankings"}
+          title={isPlayer ? "Player Tier List" : "Team Power Ranking"}
           className="w-6 h-6 rounded bg-[#2a2210] border border-[#c89b3c]/70 flex items-center justify-center shrink-0"
         >
           {isPlayer ? (
@@ -435,7 +435,7 @@ export function ContentCard({
         <div className="min-w-0 flex-1 flex flex-col justify-center py-0.5">
           <div className="flex items-center gap-1.5 min-w-0 pr-12">
             <span className="wow-heading text-[15px] sm:text-base font-bold text-[#f0ede0] leading-tight truncate">
-              {isPlayer ? "Player Tier List" : "Power Rankings"}
+              {isPlayer ? "Player Tier List" : "Power Ranking"}
             </span>
           </div>
           <div

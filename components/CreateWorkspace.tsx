@@ -180,7 +180,7 @@ export function CreateWorkspace({
               contentType === "team" ? "text-[#f0c020]" : "text-[#f0ede0]"
             }`}
           >
-            Team Power Rankings
+            Team Power Ranking
           </span>
         </button>
 

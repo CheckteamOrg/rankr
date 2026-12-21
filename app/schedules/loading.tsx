@@ -1,5 +1,5 @@
 import { RetroLoadingWindow } from "@/components/RetroLoadingWindow";
 
 export default function TeamHubLoading() {
-  return <RetroLoadingWindow title="Loading Team Hub..." />;
+  return <RetroLoadingWindow title="Loading Schedules..." />;
 }

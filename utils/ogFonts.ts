@@ -186,7 +186,9 @@ export async function resolveOgImageSrc(
 }
 
 export function getOgChampionCenteredSplashJpg(championName: string): string {
-  const ddKey = toDDragonChampionId(championName);
+  const baseKey = toDDragonChampionId(championName);
+  // DDragon centered splash art requires capital-S "FiddleSticks_0.jpg"
+  const ddKey = baseKey === "Fiddlesticks" ? "FiddleSticks" : baseKey;
   return `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${encodeURIComponent(
     ddKey
   )}_0.jpg`;

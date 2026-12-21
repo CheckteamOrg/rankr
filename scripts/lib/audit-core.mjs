@@ -9,13 +9,13 @@ export const PAGE_ALIAS_MAP = {
   browse: ["/browse"],
   consensus: ["/consensus"],
   stats: ["/stats"],
-  "team-hub": ["/team-hub", "/matches"],
+  schedules: ["/schedules"],
   create: ["/create", "/rank"],
-  "my-history": ["/my-history", "/my-rankings"],
+  "my-content": ["/my-content"],
   admin: ["/admin"],
   "admin-stats": ["/admin/stats"],
   "admin-users": ["/admin/users"],
-  "admin-publishings": ["/admin/publishings"],
+  "admin-published-content": ["/admin/published-content"],
   "stats-player": ["/stats/player/"],
   "stats-team": ["/stats/team/"],
   "stats-match": ["/stats/match/"],
@@ -162,7 +162,7 @@ export function formatCommonHelp(scriptName, extraLines = []) {
     ``,
     `Scope & Filters (maxed by default when omitted):`,
     `  --pages=<csv>              Filter by route path or alias (home,browse,consensus,stats,`,
-    `                             team-hub,create,my-history,admin,admin-stats,admin-users,`,
+    `                             schedules,create,my-content,admin,admin-stats,admin-users,`,
     `                             admin-publishings,stats-player,stats-team,stats-match,`,
     `                             stats-champion,ranking,tierlist,blog,legal)`,
     `  --sections=<csv>           Run only named check sections (or "all")`,
@@ -399,10 +399,10 @@ export async function discoverSiteEntities(browser, baseUrl) {
       await harvestLinks();
     }
 
-    // 6. Team Hub for scheduled matchup breakdown link (/stats/matchup/[matchId])
+    // 6. Schedules for scheduled matchup breakdown link (/stats/matchup/[matchId])
     if (!entities.scheduledMatchupHref) {
       await page
-        .goto(`${baseUrl}/team-hub`, { waitUntil: "networkidle", timeout: 45000 })
+        .goto(`${baseUrl}/schedules`, { waitUntil: "networkidle", timeout: 45000 })
         .catch(() => {});
       await harvestLinks();
     }

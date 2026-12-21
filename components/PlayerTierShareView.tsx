@@ -828,7 +828,7 @@ export function PlayerTierShareView({
                         )}&edition=${encodeURIComponent(edition.slug)}`}
                         prefetch={false}
                         className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight hover:bg-[#f0c020]/25 hover:border-[#f0c020] transition-colors"
-                        title="View consensus rankings for this edition"
+                        title="View consensus power ranking for this edition"
                       >
                         {editionName}
                       </Link>

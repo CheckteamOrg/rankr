@@ -545,7 +545,7 @@ export function AdminDashboard({
           teamId: team.id,
           label: team.name,
         };
-        redirectTo = "/team-hub";
+        redirectTo = "/schedules";
       } else {
         payload = { mode: "public", label: "Regular User" };
         redirectTo = "/";
@@ -2727,7 +2727,7 @@ export function AdminDashboard({
                   ? "xp-btn-primary"
                   : "border-[#c89b3c]/50 text-[#f0ede0]"
               }`}
-              title="Site-wide admin controls (Kill Switch, Global Allowlist, Users & Publishings)"
+              title="Site-wide admin controls (Kill Switch, Global Allowlist, Users & Published Content)"
             >
               <ShieldAlert className="w-3.5 h-3.5 text-[#f0c020]" />
               <span>Site Admin</span>

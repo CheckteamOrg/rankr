@@ -122,11 +122,11 @@ export default async function PastSeasonsPage() {
                       Consensus
                     </Link>
                     <Link
-                      href={`/team-hub?season=${encodeURIComponent(s.slug)}`}
+                      href={`/schedules?season=${encodeURIComponent(s.slug)}`}
                       prefetch={false}
                       className="xp-btn text-[11px] px-2.5 py-1"
                     >
-                      Team Hubs
+                      Schedules
                     </Link>
                     <Link
                       href={`/browse?season=${encodeURIComponent(s.slug)}`}

@@ -21,8 +21,7 @@ export const updateSession = async (request: NextRequest) => {
     .some((c) => c.name.startsWith("sb-"));
   const requiresSessionCheck =
     pathname.startsWith("/admin") ||
-    pathname.startsWith("/team-hub") ||
-    pathname.startsWith("/matches");
+    pathname.startsWith("/schedules");
 
   if (!hasAuthCookie && !requiresSessionCheck) {
     return NextResponse.next({

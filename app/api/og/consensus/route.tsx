@@ -112,7 +112,7 @@ export async function GET(request: Request) {
                   lineHeight: 1.2,
                 }}
               >
-                {data.divisionName} Team Power Rankings
+                {data.divisionName} Consensus Power Ranking
               </span>
             </div>
           </div>
@@ -199,7 +199,7 @@ export async function GET(request: Request) {
                 color: "#a6a89e",
               }}
             >
-              No published team rankings yet for this edition.
+              No published team power rankings yet for this edition.
             </div>
           ) : (
             top3.map((row, idx) => {

@@ -296,11 +296,11 @@ export function HomeView({ data }: { data: HomeData }) {
                             Consensus
                           </Link>
                           <Link
-                            href={`/team-hub?season=${encodeURIComponent(season.slug)}`}
+                            href={`/schedules?season=${encodeURIComponent(season.slug)}`}
                             prefetch={false}
                             className="xp-btn text-[10px] px-2 py-0.5"
                           >
-                            Hubs
+                            Schedules
                           </Link>
                         </div>
                       </div>

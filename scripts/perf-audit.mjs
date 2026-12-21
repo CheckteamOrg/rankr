@@ -628,7 +628,7 @@ async function main() {
       { alias: "browse", path: "/browse", auth: false },
       { alias: "consensus", path: "/consensus", auth: false },
       { alias: "stats", path: "/stats", auth: false },
-      { alias: "team-hub", path: "/team-hub", auth: false },
+      { alias: "schedules", path: "/schedules", auth: false },
       { alias: "stats-matchup", path: "/stats/matchup", auth: false },
       ...(entities.scheduledMatchupHref
         ? [{ alias: "stats-matchup-scheduled", path: entities.scheduledMatchupHref, auth: false }]
@@ -646,11 +646,11 @@ async function main() {
         ? [
             { alias: "create", path: "/create", auth: true },
             { alias: "broadcast", path: "/broadcast", auth: true },
-            { alias: "my-history", path: "/my-history", auth: true },
+            { alias: "my-content", path: "/my-content", auth: true },
             { alias: "admin", path: "/admin", auth: true },
             { alias: "admin-stats", path: "/admin/stats", auth: true },
             { alias: "admin-users", path: "/admin/users", auth: true },
-            { alias: "admin-publishings", path: "/admin/publishings", auth: true },
+            { alias: "admin-published-content", path: "/admin/published-content", auth: true },
           ]
         : []),
     ].filter((r) => matchesPageFilter(cfg, r.alias, r.path));
@@ -960,7 +960,7 @@ async function main() {
           browser,
           [
             { path: "/create" },
-            { path: "/my-history" },
+            { path: "/my-content" },
             { path: "/admin" },
           ].filter((t) => matchesPageFilter(cfg, t.path.slice(1), t.path)),
           savedAuth

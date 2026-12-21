@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Calendar,
   Eye,
-  History,
+  FolderOpen,
   ListOrdered,
   Menu,
   Shield,
   Trophy,
-  Users,
   X,
 } from "lucide-react";
 
@@ -103,14 +103,14 @@ export function HeaderNav({
           <BarChart3 className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Stats</span>
         </Link>
-        <Link href="/team-hub" className={desktopLinkClass("/team-hub")}>
-          <Users className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
-          <span>Team Hubs</span>
+        <Link href="/schedules" className={desktopLinkClass("/schedules")}>
+          <Calendar className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+          <span>Schedules</span>
         </Link>
         {isLoggedIn && (
-          <Link href="/my-history" className={desktopLinkClass("/my-history")}>
-            <History className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
-            <span>My History</span>
+          <Link href="/my-content" className={desktopLinkClass("/my-content")}>
+            <FolderOpen className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+            <span>My Content</span>
           </Link>
         )}
         {(isAdmin || isOperator) && (
@@ -175,21 +175,21 @@ export function HeaderNav({
               <span>Stats</span>
             </Link>
             <Link
-              href="/team-hub"
+              href="/schedules"
               onClick={() => setMobileMenuOpen(false)}
-              className={mobileLinkClass("/team-hub")}
+              className={mobileLinkClass("/schedules")}
             >
-              <Users className="w-4 h-4 text-[#f0c020] shrink-0" />
-              <span>Team Hubs</span>
+              <Calendar className="w-4 h-4 text-[#f0c020] shrink-0" />
+              <span>Schedules</span>
             </Link>
             {isLoggedIn && (
               <Link
-                href="/my-history"
+                href="/my-content"
                 onClick={() => setMobileMenuOpen(false)}
-                className={mobileLinkClass("/my-history")}
+                className={mobileLinkClass("/my-content")}
               >
-                <History className="w-4 h-4 text-[#f0c020] shrink-0" />
-                <span>My History</span>
+                <FolderOpen className="w-4 h-4 text-[#f0c020] shrink-0" />
+                <span>My Content</span>
               </Link>
             )}
             {(isAdmin || isOperator) && (

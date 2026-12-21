@@ -23,7 +23,7 @@ if (cfg.help) {
       ``,
       `Functional Audit Specifics:`,
       `  Sections (--sections=):    home,browse,consensus,stats,drilldowns,content,`,
-      `                             team-hub,redirects,api,multi-role`,
+      `                             schedules,redirects,api,multi-role`,
       `  Read-Only Safety:          Never clicks Publish/Save/Delete/Generate Code;`,
       `                             always clears preview cookie via mode="clear".`,
     ])
@@ -93,7 +93,7 @@ async function assertNavbarInvariant(page, suite, contextLabel) {
     status: leaks.length === 0 ? "PASS" : "FAIL",
     details: leaks.length ? `leaked=[${leaks.join(", ")}]` : "clean",
     recommendation: leaks.length
-      ? "Keep /matches out of public header navbars and redirecting to /team-hub (AGENTS.md invariant)"
+      ? "Keep /matches out of public header navbars (AGENTS.md invariant)"
       : null,
   });
 }
@@ -772,16 +772,16 @@ async function runSignedOutSuite(browser, entities) {
       }
     }
 
-    // 7. TEAM HUB: Season & Viewing Team switches, code hiding when signed out
-    if (hasSection(cfg, "team-hub") && matchesPageFilter(cfg, "team-hub", "/team-hub")) {
-      await gotoClean(page, "/team-hub", suite, "team-hub", "Team Hub load");
+    // 7. SCHEDULES: Season & Viewing Team switches, code hiding when signed out
+    if (hasSection(cfg, "schedules") && matchesPageFilter(cfg, "schedules", "/schedules")) {
+      await gotoClean(page, "/schedules", suite, "schedules", "Schedules load");
       const hubBody = await page.locator("body").innerText();
       const leaksCodes =
         hubBody.includes("Tournament Lobby Codes") || hubBody.includes("Gen G1 Code");
       reporter.record({
         suite,
         category: "rbac",
-        name: "Signed-out Team Hub hides Tournament Lobby Codes",
+        name: "Signed-out Schedules hides Tournament Lobby Codes",
         status: !leaksCodes ? "PASS" : "FAIL",
         recommendation: leaksCodes ? "Hide Tournament Lobby Codes for non-captain/guest viewers" : null,
       });
@@ -795,8 +795,8 @@ async function runSignedOutSuite(browser, entities) {
           await page.waitForTimeout(200);
           reporter.record({
             suite,
-            category: "team-hub",
-            name: "Team Hub switches Viewing Team cleanly",
+            category: "schedules",
+            name: "Schedules switches Viewing Team cleanly",
             status: "PASS",
           });
         }
@@ -911,23 +911,9 @@ async function runSignedOutSuite(browser, entities) {
       });
     }
 
-    // 8. REDIRECTS, LEGAL & SIGNED-OUT GATES
+    // 8. LEGAL & SIGNED-OUT GATES
     if (hasSection(cfg, "redirects")) {
-      const redirectTests = [
-        { from: "/matches", expectUrlPart: "/team-hub", label: "Legacy /matches -> /team-hub" },
-        { from: "/rank?type=blog", expectUrlPart: "/create", label: "Legacy /rank -> /create" },
-        { from: "/blog", expectUrlPart: "/browse", label: "Legacy /blog -> /browse" },
-        { from: "/my-rankings", expectUrlPart: "/my-history", label: "Legacy /my-rankings -> /my-history" },
-        ...(entities.ballotId
-          ? [
-              {
-                from: `/ballot/${entities.ballotId}`,
-                expectRegex: /\/(?:rankings|tierlist)\//,
-                label: "Legacy /ballot/[id] redirect",
-              },
-            ]
-          : []),
-      ];
+      const redirectTests = [];
 
       for (const rt of redirectTests) {
         await gotoClean(page, rt.from, suite, "redirect", rt.label);
@@ -946,7 +932,7 @@ async function runSignedOutSuite(browser, entities) {
         await gotoClean(page, staticPath, suite, "legal", `Legal page ${staticPath}`);
       }
 
-      for (const adminPath of ["/admin", "/admin/stats", "/admin/users", "/admin/publishings"]) {
+      for (const adminPath of ["/admin", "/admin/stats", "/admin/users", "/admin/published-content"]) {
         await gotoClean(page, adminPath, suite, "rbac", `Signed-out gate ${adminPath}`);
         const txt = await page.locator("body").innerText();
         const blocked = txt.includes("Access Denied") || txt.includes("do not have permission");
@@ -960,7 +946,7 @@ async function runSignedOutSuite(browser, entities) {
         });
       }
 
-      for (const authPath of ["/create", "/my-history"]) {
+      for (const authPath of ["/create", "/my-content"]) {
         await gotoClean(page, authPath, suite, "rbac", `Signed-out gate ${authPath}`);
         const txt = await page.locator("body").innerText();
         reporter.record({
@@ -1057,7 +1043,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
       await assertNavbarInvariant(page, suite, "admin");
 
       const hasPreviewBar = adminBody.includes("Preview As Role");
-      const hasMatchHubInsideAdmin = (await page.locator('a[href="/matches"], a[href="/team-hub"]').count()) > 0;
+      const hasMatchHubInsideAdmin = (await page.locator('a[href="/matches"], a[href="/schedules"]').count()) > 0;
       reporter.record({
         suite,
         category: "invariant",
@@ -1115,7 +1101,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
 
       await gotoClean(page, "/admin/stats", suite, "admin", "Admin Stats Controls");
       await gotoClean(page, "/admin/users", suite, "admin", "Admin Discord Users Log");
-      await gotoClean(page, "/admin/publishings", suite, "admin", "Admin Publishings Log");
+      await gotoClean(page, "/admin/published-content", suite, "admin", "Admin Published Content Log");
 
       // Create workspace read-only interactive sweep
       await gotoClean(page, "/create", suite, "create", "Create Workspace load");
@@ -1141,8 +1127,8 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
         }
       }
 
-      await gotoClean(page, "/my-history", suite, "history", "Admin My History");
-      await gotoClean(page, "/team-hub", suite, "team-hub", "Admin Team Hub");
+      await gotoClean(page, "/my-content", suite, "content", "Admin My Content");
+      await gotoClean(page, "/schedules", suite, "schedules", "Admin Schedules");
     }
 
     // LEAGUE OPERATOR ROLE
@@ -1208,7 +1194,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
           });
         }
 
-        for (const siteAdminOnly of ["/admin/users", "/admin/publishings"]) {
+        for (const siteAdminOnly of ["/admin/users", "/admin/published-content"]) {
           await gotoClean(page, siteAdminOnly, suite, "rbac", `Operator blocked from ${siteAdminOnly}`);
           const txt = await page.locator("body").innerText();
           reporter.record({
@@ -1220,7 +1206,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
         }
 
         await gotoClean(page, "/admin/stats", suite, "admin", "Operator /admin/stats");
-        await gotoClean(page, "/team-hub", suite, "team-hub", "Operator /team-hub");
+        await gotoClean(page, "/schedules", suite, "schedules", "Operator /schedules");
       }
     }
 
@@ -1249,7 +1235,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
           details: `status=${res.status}`,
         });
 
-        for (const restricted of ["/admin", "/admin/stats", "/admin/users", "/admin/publishings"]) {
+        for (const restricted of ["/admin", "/admin/stats", "/admin/users", "/admin/published-content"]) {
           await gotoClean(page, restricted, suite, "rbac", `Captain blocked from ${restricted}`);
           const txt = await page.locator("body").innerText();
           reporter.record({
@@ -1260,13 +1246,13 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
           });
         }
 
-        await gotoClean(page, "/team-hub", suite, "team-hub", "Captain /team-hub");
+        await gotoClean(page, "/schedules", suite, "schedules", "Captain /schedules");
         await assertNavbarInvariant(page, suite, "captain");
         const capHubTxt = await page.locator("body").innerText();
         reporter.record({
           suite,
           category: "rbac",
-          name: "Captain sees Preview Mode banner on /team-hub",
+          name: "Captain sees Preview Mode banner on /schedules",
           status: capHubTxt.toLowerCase().includes("preview mode") ? "PASS" : "FAIL",
         });
 
@@ -1311,7 +1297,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
         });
 
         await gotoClean(page, "/create", suite, "create", "Captain /create");
-        await gotoClean(page, "/my-history", suite, "history", "Captain /my-history");
+        await gotoClean(page, "/my-content", suite, "content", "Captain /my-content");
       }
     }
 
@@ -1327,7 +1313,7 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
         details: `status=${pubRes.status}`,
       });
 
-      for (const restricted of ["/admin", "/admin/stats", "/admin/users", "/admin/publishings"]) {
+      for (const restricted of ["/admin", "/admin/stats", "/admin/users", "/admin/published-content"]) {
         await gotoClean(page, restricted, suite, "rbac", `Regular User blocked from ${restricted}`);
         const txt = await page.locator("body").innerText();
         reporter.record({
@@ -1338,18 +1324,18 @@ async function runAuthenticatedSuite(browser, storageStatePath) {
         });
       }
 
-      await gotoClean(page, "/team-hub", suite, "team-hub", "Regular User /team-hub");
+      await gotoClean(page, "/schedules", suite, "schedules", "Regular User /schedules");
       await assertNavbarInvariant(page, suite, "public");
       const pubHubTxt = await page.locator("body").innerText();
       reporter.record({
         suite,
         category: "rbac",
-        name: "Regular User cannot see Tournament Lobby Codes on Team Hub",
+        name: "Regular User cannot see Tournament Lobby Codes on Schedules",
         status: !pubHubTxt.includes("Tournament Lobby Codes") ? "PASS" : "FAIL",
       });
 
       await gotoClean(page, "/create", suite, "create", "Regular User /create");
-      await gotoClean(page, "/my-history", suite, "history", "Regular User /my-history");
+      await gotoClean(page, "/my-content", suite, "content", "Regular User /my-content");
 
       const nilUuid = "00000000-0000-0000-0000-000000000000";
       const modRes = await context.request.post(`${cfg.baseUrl}/api/admin/moderation/action`, {

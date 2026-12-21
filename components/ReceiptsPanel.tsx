@@ -250,7 +250,7 @@ export function ReceiptsPanel({
             <span>
               Graded against final regular-season standings (
               {receipts.ballots.length}{" "}
-              {receipts.ballots.length === 1 ? "ballot" : "ballots"})
+              {receipts.ballots.length === 1 ? "ranking" : "rankings"})
             </span>
           )}
         </div>

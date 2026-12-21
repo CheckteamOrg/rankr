@@ -418,7 +418,7 @@ export const AdminWeekGroupsEditor = forwardRef<
             {isMultiDiv && activeDivName ? ` for ${activeDivName}` : ""} (not
             yet saved). Groups multiple rounds or matches into a single Week /
             Stat Edition for{" "}
-            <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
+            <strong className="text-[#f0ede0]">Schedules</strong> and{" "}
             <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
             <code>/stats</code>. Edit any row and click{" "}
             <strong className="text-[#f0ede0]">
@@ -430,7 +430,7 @@ export const AdminWeekGroupsEditor = forwardRef<
           <>
             Group rounds or matches into a single Week / Stat Edition (e.g.{" "}
             <code>Week 1 → 1, 2, 3</code>) for{" "}
-            <strong className="text-[#f0ede0]">Team Hub</strong> and{" "}
+            <strong className="text-[#f0ede0]">Schedules</strong> and{" "}
             <strong className="text-[#f0ede0]">Players of the Week</strong> on{" "}
             <code>/stats</code>, regardless of when games were played. Leave
             empty to auto-group from schedule dates.

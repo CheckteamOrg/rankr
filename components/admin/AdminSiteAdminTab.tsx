@@ -444,7 +444,7 @@ export function AdminSiteAdminTab({
           </h2>
         </div>
         <Link
-          href="/admin/publishings"
+          href="/admin/published-content"
           prefetch={false}
           className="xp-btn text-xs"
         >

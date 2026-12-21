@@ -320,7 +320,7 @@ export function TeamRankingShareView({
   return (
     <div className="space-y-4">
       <RetroWindow
-        title={isDraftPreview ? "Private Draft — Team Power Ranking" : "Published Ranking"}
+        title={isDraftPreview ? "Private Draft — Team Power Ranking" : "Published Power Ranking"}
         theme="scdl"
       >
         {isDraftPreview && <PrivateDraftBanner />}
@@ -559,7 +559,7 @@ export function TeamRankingShareView({
                       isNarrowCard ? "text-2xl" : "text-3xl"
                     } font-extrabold text-white leading-tight`}
                   >
-                    Team Power Rankings
+                    Team Power Ranking
                   </h1>
                   <div
                     className={`mt-1 flex flex-wrap items-center gap-2 ${
@@ -576,7 +576,7 @@ export function TeamRankingShareView({
                         )}&edition=${encodeURIComponent(edition.slug)}`}
                         prefetch={false}
                         className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight hover:bg-[#f0c020]/25 hover:border-[#f0c020] transition-colors"
-                        title="View consensus rankings for this edition"
+                        title="View consensus power ranking for this edition"
                       >
                         {editionName}
                       </Link>

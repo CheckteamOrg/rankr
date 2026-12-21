@@ -5,7 +5,7 @@ interface ArchivedSeasonBannerProps {
   seasonSlug: string;
   seasonName: string;
   leagueShortName?: string | null;
-  activePage: "stats" | "consensus" | "team-hub" | "browse" | "runback";
+  activePage: "stats" | "consensus" | "schedules" | "browse" | "runback";
 }
 
 const ARCHIVE_LINKS: {
@@ -16,7 +16,7 @@ const ARCHIVE_LINKS: {
   { key: "stats", label: "Stats", path: "/stats" },
   { key: "runback", label: "Season Runback", path: "/stats/runback" },
   { key: "consensus", label: "Consensus", path: "/consensus" },
-  { key: "team-hub", label: "Team Hubs", path: "/team-hub" },
+  { key: "schedules", label: "Schedules", path: "/schedules" },
   { key: "browse", label: "Browse", path: "/browse" },
 ];
 
@@ -27,8 +27,8 @@ export function ArchivedSeasonBanner({
   activePage,
 }: ArchivedSeasonBannerProps) {
   const liveHref =
-    activePage === "team-hub"
-      ? "/team-hub?season=all"
+    activePage === "schedules"
+      ? "/schedules?season=all"
       : activePage === "consensus"
       ? "/consensus?season=all"
       : activePage === "browse"
