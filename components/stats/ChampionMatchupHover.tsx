@@ -121,11 +121,11 @@ export function ChampionMatchupPopover({
         <div className="space-y-2.5">
           <div>
             <p className="text-[10px] font-black uppercase tracking-wider text-[#7cd438] mb-1">
-              Counters (&gt;51% WR)
+              Counters
             </p>
             {data.counters.length === 0 ? (
               <p className="text-[11px] text-[#7c808b] italic">
-                No &gt;51% matchups found
+                No matchup data found
               </p>
             ) : (
               <div className="space-y-1">
@@ -158,11 +158,11 @@ export function ChampionMatchupPopover({
 
           <div className="pt-1.5 border-t border-white/10">
             <p className="text-[10px] font-black uppercase tracking-wider text-[#ff857a] mb-1">
-              Countered By (&lt;49% WR)
+              Countered By
             </p>
             {data.counteredBy.length === 0 ? (
               <p className="text-[11px] text-[#7c808b] italic">
-                No &lt;49% matchups found
+                No matchup data found
               </p>
             ) : (
               <div className="space-y-1">

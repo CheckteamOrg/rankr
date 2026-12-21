@@ -325,6 +325,18 @@ export function SeasonHighlightsMosaic({
     const card = spec.card!;
     const primary = card.holders[0];
     const isTied = card.holders.length > 1;
+    const uniqueEntityKeys = new Set(
+      card.holders.map((h) =>
+        h.entityType === "team" ? (h.teamId ?? h.name) : (h.playerKey ?? h.name)
+      )
+    );
+    const sameEntityTie = isTied && uniqueEntityKeys.size === 1;
+    const tiedChampions = card.holders
+      .map((h) => h.championName)
+      .filter((c): c is string => Boolean(c));
+    const tiedTooltip = card.holders
+      .map((h) => (h.championName ? `${h.name} (${h.championName})` : h.name))
+      .join(", ");
     const tone = TONE_STYLES[spec.tone];
     const splash =
       !isTied && spec.useSplash && primary.championName
@@ -422,10 +434,10 @@ export function SeasonHighlightsMosaic({
               )}
             </div>
 
-            {isTied ? (
+            {isTied && !sameEntityTie ? (
               <div className="min-w-0">
                 <span
-                  title={card.holders.map((h) => h.name).join(", ")}
+                  title={tiedTooltip}
                   className="text-sm font-extrabold text-white cursor-help underline decoration-dotted decoration-white/40 underline-offset-2"
                 >
                   {primary.entityType === "team"
@@ -445,7 +457,7 @@ export function SeasonHighlightsMosaic({
                   />
                 )}
                 {renderHolderName(primary, isTall)}
-                {splash && primary.championName && (
+                {!isTied && splash && primary.championName && (
                   <Link
                     href={cHref(primary.championName)}
                     prefetch={false}
@@ -457,7 +469,27 @@ export function SeasonHighlightsMosaic({
               </div>
             )}
 
-            {!isTied && card.id === "most_target_banned" && primary.championName ? (
+            {sameEntityTie &&
+            card.id === "most_target_banned" &&
+            tiedChampions.length > 0 ? (
+              <div className="text-[11px] text-[#d6d3c4] leading-snug">
+                {tiedChampions.map((champ, idx) => (
+                  <React.Fragment key={champ}>
+                    {idx > 0 ? ", " : ""}
+                    <Link
+                      href={cHref(champ)}
+                      prefetch={false}
+                      className="text-white font-bold hover:text-[#f0c020]"
+                    >
+                      {champ}
+                    </Link>
+                  </React.Fragment>
+                ))}
+                {primary.detail ? ` • ${primary.detail}` : ""}
+              </div>
+            ) : !isTied &&
+              card.id === "most_target_banned" &&
+              primary.championName ? (
               <div className="text-[11px] text-[#d6d3c4] leading-snug">
                 <Link
                   href={cHref(primary.championName)}

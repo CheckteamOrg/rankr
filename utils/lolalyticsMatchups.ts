@@ -90,6 +90,36 @@ function decodeQwikMatchups(html: string): {
   return results;
 }
 
+const MIN_MATCHUP_SHARE = 0.0075; // Require >= 0.75% of lane games to exclude off-meta noise
+const MIN_MATCHUP_GAMES_FLOOR = 50;
+
+export function selectTopMatchups(
+  entries: MatchupStatEntry[],
+  limit = 6
+): { counters: MatchupStatEntry[]; counteredBy: MatchupStatEntry[] } {
+  const totalGames = entries.reduce((sum, e) => sum + e.games, 0);
+  const shareThreshold = Math.round(totalGames * MIN_MATCHUP_SHARE);
+  const minGames = Math.max(MIN_MATCHUP_GAMES_FLOOR, shareThreshold);
+
+  let pool = entries.filter((e) => e.games >= minGames);
+  if (pool.length < limit * 2) {
+    const fallbackPool = entries.filter(
+      (e) => e.games >= MIN_MATCHUP_GAMES_FLOOR
+    );
+    pool = fallbackPool.length >= limit ? fallbackPool : entries;
+  }
+
+  const counters = [...pool]
+    .sort((a, b) => b.winRate - a.winRate || b.games - a.games)
+    .slice(0, limit);
+
+  const counteredBy = [...pool]
+    .sort((a, b) => a.winRate - b.winRate || b.games - a.games)
+    .slice(0, limit);
+
+  return { counters, counteredBy };
+}
+
 export async function getChampionMatchups(
   championId: string,
   role: LeagueRole
@@ -142,23 +172,7 @@ export async function getChampionMatchups(
     });
   }
 
-  const minGames =
-    entries.filter((e) => e.games >= 50).length >= 10
-      ? 50
-      : entries.filter((e) => e.games >= 20).length >= 10
-      ? 20
-      : 5;
-
-  const significant = entries.filter((e) => e.games >= minGames);
-  const pool = significant.length >= 6 ? significant : entries;
-
-  const counters = [...pool]
-    .sort((a, b) => b.winRate - a.winRate || b.games - a.games)
-    .slice(0, 6);
-
-  const counteredBy = [...pool]
-    .sort((a, b) => a.winRate - b.winRate || b.games - a.games)
-    .slice(0, 6);
+  const { counters, counteredBy } = selectTopMatchups(entries, 6);
 
   return {
     championId: validChamp.id,
