@@ -34,28 +34,6 @@ import type {
 } from "@/utils/leagueStats";
 import type { AggregatedPlayerStats } from "@/utils/riotStatsAggregation";
 
-const MIGRATION_SQL = `create table if not exists public.riot_player_stats (
-  player_key text primary key,
-  riot_id text not null,
-  puuid text,
-  season_id uuid references public.seasons(id) on delete set null,
-  division_id uuid references public.divisions(id) on delete set null,
-  team_id uuid references public.teams(id) on delete set null,
-  role text,
-  solo_tier text,
-  solo_rank text,
-  solo_lp integer,
-  solo_wins integer,
-  solo_losses integer,
-  matches jsonb not null default '[]'::jsonb,
-  sync_error text,
-  synced_at timestamptz not null default now()
-);
-alter table public.riot_player_stats enable row level security;
-create policy "Admins can manage riot_player_stats" on public.riot_player_stats for all
-  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true))
-  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin = true));`;
-
 export interface AdminControlsSheetSummary {
   rowCount: number;
   matchCount: number;
@@ -1083,14 +1061,12 @@ export function StatsAdminControls({
             <div className="flex items-start gap-2 text-[#f0c020] font-bold">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Run migration{" "}
-                <code>supabase/migrations/017_riot_stats_cache.sql</code> in
-                your Supabase SQL Editor to cache Riot API stats:
+                The <code>riot_player_stats</code> table is missing. Apply the
+                Supabase migrations (starting with{" "}
+                <code>supabase/migrations/017_riot_stats_cache.sql</code>) via
+                the Supabase CLI or dashboard.
               </span>
             </div>
-            <pre className="xp-inset p-3 text-[11px] overflow-x-auto text-[#7cd438] tabular-nums">
-              {MIGRATION_SQL}
-            </pre>
           </div>
         </RetroWindow>
       )}

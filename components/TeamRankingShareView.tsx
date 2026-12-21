@@ -198,8 +198,6 @@ export function TeamRankingShareView({
     edition?.name ?? ballot.edition_name_snapshot ?? "Edition";
 
   const theme = divisionTheme === "dragon" ? "dragon" : "baron";
-  const displayTitle =
-    ballot.title || `${divisionName} Power Rankings — ${editionName}`;
 
   async function handleCopyLink() {
     await navigator.clipboard.writeText(window.location.href);
@@ -311,11 +309,6 @@ export function TeamRankingShareView({
     : showChange
     ? "grid-cols-[58px_76px_1fr]"
     : "grid-cols-[58px_1fr]";
-
-  const headerAccentBg =
-    theme === "dragon"
-      ? "from-[#6b1a1c] via-[#3b1c4a] to-[#1e1024]"
-      : "from-[#4a1c6b] via-[#2d1645] to-[#0e1726]";
 
   return (
     <div className="space-y-4">

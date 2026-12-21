@@ -470,7 +470,7 @@ export async function captureEntitySnapshot(
   const riotMap = new Map<
     string,
     {
-      id: string;
+      player_key: string;
       season_id: string | null;
       division_id: string | null;
       team_id: string | null;
@@ -483,22 +483,29 @@ export async function captureEntitySnapshot(
   ] as const) {
     const rows = await safeSelectIn(
       adminDb,
-      "riot_player_stats_cache",
+      "riot_player_stats",
       col,
       ids,
-      "id, season_id, division_id, team_id",
+      "player_key, season_id, division_id, team_id",
       true
     );
     for (const r of rows) {
-      riotMap.set(String(r.id), {
-        id: String(r.id),
+      const pk = String(r.player_key ?? "");
+      if (!pk) continue;
+      riotMap.set(pk, {
+        player_key: pk,
         season_id: r.season_id ? String(r.season_id) : null,
         division_id: r.division_id ? String(r.division_id) : null,
         team_id: r.team_id ? String(r.team_id) : null,
       });
     }
   }
-  payload.links.riot_player_stats_cache = [...riotMap.values()];
+  payload.links.riot_player_stats_cache = [...riotMap.values()].map((r) => ({
+    id: r.player_key,
+    season_id: r.season_id,
+    division_id: r.division_id,
+    team_id: r.team_id,
+  }));
 
   const summary: RecoverySnapshotSummary = {
     seasons: payload.seasons.length,
@@ -868,16 +875,16 @@ export async function restoreEntitySnapshot(
       }
     }
 
-    for (const rc of payload.links.riot_player_stats_cache) {
+    for (const rc of payload.links.riot_player_stats_cache ?? []) {
       const patch: Record<string, string | null> = {};
       if (rc.season_id) patch.season_id = rc.season_id;
       if (rc.division_id) patch.division_id = rc.division_id;
       if (rc.team_id) patch.team_id = rc.team_id;
-      if (Object.keys(patch).length > 0) {
+      if (rc.id && Object.keys(patch).length > 0) {
         await adminDb
-          .from("riot_player_stats_cache")
+          .from("riot_player_stats")
           .update(patch)
-          .eq("id", rc.id);
+          .eq("player_key", rc.id);
       }
     }
 

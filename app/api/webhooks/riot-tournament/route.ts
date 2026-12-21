@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getServiceRoleClient } from "@/utils/moderationServer";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
 import { ingestRiotMatchById } from "@/utils/riotMatchIngest";
 
 function safeSecretEqual(a: string, b: string): boolean {
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const adminDb = getServiceRoleClient();
+    const adminDb = tryCreateServiceClient();
     if (!adminDb) {
       return NextResponse.json(
         { error: "Webhook service role not configured" },

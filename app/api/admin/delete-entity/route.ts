@@ -1,7 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { getServiceRoleClient } from "@/utils/moderationServer";
-import { getServerAuthContext } from "@/utils/supabase/serverAuth";
+import { parseJsonBody, requireAdminOrOperator } from "@/utils/apiAuth";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
 import {
   captureEntitySnapshot,
   type RecoveryEntityType,
@@ -27,21 +27,14 @@ const TABLE_BY_TYPE: Record<
 };
 
 export async function POST(request: Request) {
-  const auth = await getServerAuthContext();
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.isBanned) {
-    return NextResponse.json({ error: "Account banned." }, { status: 403 });
-  }
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const guard = await requireAdminOrOperator();
+  if (!guard.ok) return guard.response;
+  const { auth } = guard;
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     entityType?: string;
     entityId?: string;
-  } | null;
+  }>(request, "admin/delete-entity");
 
   const entityType = body?.entityType as RecoveryEntityType | undefined;
   const entityId = typeof body?.entityId === "string" ? body.entityId.trim() : "";
@@ -65,7 +58,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) {
     return NextResponse.json(
       { error: "Server configuration missing service role client." },

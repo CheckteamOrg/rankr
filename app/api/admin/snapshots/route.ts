@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { getServiceRoleClient } from "@/utils/moderationServer";
+import { parseJsonBody } from "@/utils/apiAuth";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import {
   captureEntitySnapshot,
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) {
     return NextResponse.json(
       { error: "Server configuration missing service role client." },
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) {
     return NextResponse.json(
       { error: "Server configuration missing service role client." },
@@ -124,11 +125,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     action?: string;
     seasonId?: string;
     snapshotId?: string;
-  } | null;
+  }>(request, "admin/snapshots");
 
   if (body?.action === "backup_stats") {
     const seasonId =
@@ -304,7 +305,7 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) {
     return NextResponse.json(
       { error: "Server configuration missing service role client." },
@@ -312,9 +313,9 @@ export async function DELETE(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     snapshotId?: string;
-  } | null;
+  }>(request, "admin/snapshots");
   const snapshotId =
     typeof body?.snapshotId === "string" ? body.snapshotId.trim() : "";
   if (!snapshotId) {

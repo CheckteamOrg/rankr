@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { AdminAccessDenied } from "@/components/AdminAccessDenied";
 import {
-  AdminPublishingsLog,
-  type AdminLogBallot,
-} from "@/components/AdminPublishingsLog";
+  AdminPublishedContentLog,
+  type AdminLogRanking,
+} from "@/components/AdminPublishedContentLog";
 import { RetroWindow } from "@/components/RetroWindow";
 import type { Division, Edition, League, Season } from "@/types/database";
 import { createClient } from "@/utils/supabase/server";
@@ -29,7 +29,7 @@ export default async function AdminPublishedContentPage() {
     { data: seasons },
     { data: divisions },
     { data: editions },
-    { data: publishedBallots },
+    { data: publishedRankings },
   ] = await Promise.all([
     supabase
       .from("seasons")
@@ -71,9 +71,9 @@ export default async function AdminPublishedContentPage() {
 
   return (
     <RetroWindow title="Admin Console — Published Content Log" theme="xp">
-      <AdminPublishingsLog
-        initialBallots={
-          (publishedBallots ?? []) as unknown as AdminLogBallot[]
+      <AdminPublishedContentLog
+        initialRankings={
+          (publishedRankings ?? []) as unknown as AdminLogRanking[]
         }
         seasons={(seasons ?? []) as (Season & { leagues?: League | null })[]}
         divisions={(divisions ?? []) as Division[]}

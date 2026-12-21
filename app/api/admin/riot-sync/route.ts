@@ -1,16 +1,13 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { parseJsonBody, requireAdminOrOperator } from "@/utils/apiAuth";
 import { checkRateLimit } from "@/utils/rateLimit";
 import {
   RiotRateLimitError,
   syncPlayerFromRiot,
   type SyncedPlayerInput,
 } from "@/utils/riotApi";
-import { createClient } from "@/utils/supabase/server";
-import {
-  assertSeasonOperatorAccess,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { assertSeasonOperatorAccess } from "@/utils/supabase/serverAuth";
 
 export async function POST(request: Request) {
   const apiKey = process.env.RIOT_API_KEY?.trim();
@@ -21,22 +18,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const [auth, supabase] = await Promise.all([
-    getServerAuthContext(),
-    createClient(),
-  ]);
-
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (auth.isBanned) {
-    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
-  }
-
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const guard = await requireAdminOrOperator();
+  if (!guard.ok) return guard.response;
+  const { auth, supabase } = guard;
 
   const rl = checkRateLimit(`riot-sync:${auth.user.id}`, 20, 60_000);
   if (!rl.ok) {
@@ -46,11 +30,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     seasonId?: string;
     players?: SyncedPlayerInput[];
     matchCount?: number;
-  } | null;
+  }>(request, "admin/riot-sync");
 
   const seasonId = body?.seasonId?.trim() || null;
   if (!auth.isAdmin) {
@@ -78,11 +62,18 @@ export async function POST(request: Request) {
 
   let players = rawPlayers;
   if (!auth.isAdmin && seasonId) {
-    const [{ data: seasonDivs }, { data: seasonTeams }] = await Promise.all([
-      supabase.from("divisions").select("id").eq("season_id", seasonId),
-      supabase.from("teams").select("id").eq("season_id", seasonId),
-    ]);
+    const { data: seasonDivs } = await supabase
+      .from("divisions")
+      .select("id")
+      .eq("season_id", seasonId);
     const allowedDivIds = new Set((seasonDivs ?? []).map((d) => String(d.id)));
+    const { data: seasonTeams } =
+      allowedDivIds.size > 0
+        ? await supabase
+            .from("teams")
+            .select("id")
+            .in("division_id", [...allowedDivIds])
+        : { data: [] };
     const allowedTeamIds = new Set((seasonTeams ?? []).map((t) => String(t.id)));
 
     for (const p of rawPlayers) {

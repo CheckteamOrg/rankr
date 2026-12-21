@@ -26,23 +26,17 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  Check,
   CheckCircle2,
-  Dices,
   Download,
   Eye,
   EyeClosed,
   EyeOff,
   KeyRound,
   Lock,
-  Plus,
   RotateCcw,
   Save,
-  Search,
   Settings,
-  ShieldCheck,
   Trash2,
-  Unlock,
   X,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
@@ -499,8 +493,10 @@ function DroppableTierRow({
             />
             {showColorPicker && (
               <>
-                <div
-                  className="fixed inset-0 z-20"
+                <button
+                  type="button"
+                  aria-label="Close color picker"
+                  className="fixed inset-0 z-20 cursor-default bg-transparent border-0 p-0"
                   onClick={() => setShowColorPicker(false)}
                 />
                 <div className="absolute left-0 top-7 z-30 p-2 rounded-md bg-[#181c24] border border-white/20 shadow-2xl grid grid-cols-5 gap-1.5 w-[154px]">
@@ -1149,33 +1145,6 @@ export function ChampionPoolEditor({
     }
   }
 
-  function performLockPool() {
-    clearStoredPassphrase(storageUserKey);
-    setActivePassphrase("");
-    setUnlocked(false);
-    setStayUnlocked(false);
-    setPool({ version: 1, title: "", roles: {} });
-    setDirty(false);
-  }
-
-  function handleLockPool() {
-    if (dirty) {
-      setConfirmModal({
-        title: "Unsaved Changes",
-        message:
-          "You have unsaved changes. Lock anyway and discard unsaved edits?",
-        confirmLabel: "Lock & Discard",
-        danger: true,
-        onConfirm: () => {
-          setConfirmModal(null);
-          performLockPool();
-        },
-      });
-      return;
-    }
-    performLockPool();
-  }
-
   async function savePoolWithPassphrase(passToUse: string | null) {
     setSaving(true);
     setSaveError(null);
@@ -1497,33 +1466,6 @@ export function ChampionPoolEditor({
           champions: [...blindList, ...genList],
         };
       });
-    });
-  }
-
-  function handleRandomizeRoleTest() {
-    const roleChamps = (catalog?.champions ?? []).filter((c) =>
-      c.roles.includes(activeRole)
-    );
-    if (roleChamps.length === 0) return;
-
-    const shuffled = [...roleChamps].sort(() => Math.random() - 0.5);
-    const sample = shuffled.slice(0, Math.min(14, shuffled.length));
-
-    updateActiveRoleTiers((tiers) => {
-      if (tiers.length === 0) return tiers;
-      const buckets: ChampionPoolTierItem[][] = tiers.map(() => []);
-      sample.forEach((c) => {
-        const tierIdx = Math.floor(Math.random() * tiers.length);
-        buckets[tierIdx].push({
-          championId: c.id,
-          name: c.name,
-          isBlindable: Math.random() < 0.3,
-        });
-      });
-      return tiers.map((t, idx) => ({
-        ...t,
-        champions: buckets[idx],
-      }));
     });
   }
 

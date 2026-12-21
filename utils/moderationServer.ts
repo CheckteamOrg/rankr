@@ -1,4 +1,4 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
 
 export type ModerationContentType = "ranking" | "tierlist" | "blog";
 export type ModerationAction =
@@ -6,15 +6,6 @@ export type ModerationAction =
   | "auto_unpublished"
   | "flagged"
   | "media_review";
-
-export function getServiceRoleClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-  return createSupabaseClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 export async function logModerationEvent(entry: {
   userId: string;
@@ -27,7 +18,7 @@ export async function logModerationEvent(entry: {
   matchedTerms: string[];
   titleSnapshot?: string | null;
 }): Promise<void> {
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) return;
   try {
     await adminDb.from("moderation_events").insert({
@@ -82,6 +73,7 @@ export async function sendModerationWebhook(payload: {
 
   await fetch(webhookUrl, {
     method: "POST",
+    signal: AbortSignal.timeout(5000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       ...(pingUserIds.length > 0

@@ -1,33 +1,20 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getServiceRoleClient } from "@/utils/moderationServer";
-import { createClient } from "@/utils/supabase/server";
-import {
-  assertSeasonOperatorAccess,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { requireAdminOrOperator } from "@/utils/apiAuth";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
+import { assertSeasonOperatorAccess } from "@/utils/supabase/serverAuth";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
 import {
-  fetchAllScdlSeries,
-  fetchScdlSheetStats,
+  fetchAllLeagueSeries,
+  fetchLeagueSheetStats,
 } from "@/utils/leagueStats";
 import { buildFrozenSeasonPayload } from "@/utils/frozenSeasonStats";
 import { RANKR_RATING_VERSION } from "@/utils/riotStatsAggregation";
 
 export async function POST(req: Request) {
-  const [auth, supabase] = await Promise.all([
-    getServerAuthContext(),
-    createClient(),
-  ]);
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.isBanned) {
-    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
-  }
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const guard = await requireAdminOrOperator();
+  if (!guard.ok) return guard.response;
+  const { auth, supabase } = guard;
 
   try {
     const body = (await req.json()) as {
@@ -53,7 +40,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getServiceRoleClient() ?? supabase;
+    const db = tryCreateServiceClient() ?? supabase;
 
     if (action === "unfreeze") {
       const { error: delErr } = await db
@@ -104,8 +91,8 @@ export async function POST(req: Request) {
 
     const liveConfig = { ...ctx.sheetConfig, skipFrozen: true };
     const [sheetSummary, allSeries, scheduleRes] = await Promise.all([
-      fetchScdlSheetStats(ctx.players, ctx.teams, liveConfig),
-      fetchAllScdlSeries(liveConfig),
+      fetchLeagueSheetStats(ctx.players, ctx.teams, liveConfig),
+      fetchAllLeagueSeries(liveConfig),
       db
         .from("season_matches")
         .select("division_id, stage, round_number, scheduled_at")
@@ -127,6 +114,12 @@ export async function POST(req: Request) {
       weekOpts: {
         manualWeekGroups: ctx.statsWeekGroups,
         scheduleMatches,
+      },
+      rulesMetadata: {
+        seasonStructure: ctx.seasonStructure ?? null,
+        rosterType: ctx.rosterType ?? null,
+        defaultBestOf: ctx.defaultBestOf ?? null,
+        regularSeasonRounds: ctx.sheetConfig?.regularSeasonRounds ?? null,
       },
       frozenAt,
     });

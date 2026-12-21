@@ -58,7 +58,10 @@ export default async function TeamOpenGraphImage({
   }
 
   const [ctx, fonts] = await Promise.all([
-    loadPublicStatsContext(undefined, { teamIdFilter: decodedId }),
+    loadPublicStatsContext(undefined, {
+      teamIdFilter: decodedId,
+      includeRiotStats: false,
+    }),
     loadOgFonts(),
   ]);
 

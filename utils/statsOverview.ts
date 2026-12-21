@@ -2,7 +2,7 @@ import type { DivisionOverviewStats } from "@/components/stats/StatsDivisionTab"
 import type { StatsWeekGroup } from "@/types/database";
 import type {
   PlayoffSeriesMatchup,
-  ScdlSeriesDetail,
+  LeagueSeriesDetail,
   SheetSyncSummary,
 } from "@/utils/leagueStats";
 import type { FrozenRatingsMatrix, FrozenStageRatings } from "@/utils/frozenSeasonStats";
@@ -633,7 +633,7 @@ export function compactSheetSummaryForDashboard(
   weekOpts?: {
     manualWeekGroups?: StatsWeekGroup[] | null;
     scheduleMatches?: ScheduleRoundHint[] | null;
-    allSeries?: ScdlSeriesDetail[] | null;
+    allSeries?: LeagueSeriesDetail[] | null;
   }
 ): CompactSheetDashboardData {
   const scopes = ["all", ...divisions.map((d) => d.id)];

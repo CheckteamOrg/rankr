@@ -5,7 +5,7 @@ import {
   type ModerationFieldInput,
   type ModerationResult,
 } from "@/utils/contentModeration";
-import { getServiceRoleClient } from "@/utils/moderationServer";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
 
 interface DbModerationRule {
   term: string;
@@ -107,7 +107,7 @@ function applyAllowlist(text: string, allowTerms: string[]): string {
 }
 
 async function loadDbRules(): Promise<DbModerationRule[]> {
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) return [];
   try {
     const { data, error } = await adminDb

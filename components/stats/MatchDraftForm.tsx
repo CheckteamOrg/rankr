@@ -379,7 +379,7 @@ export function MatchDraftForm({
     const rCount = redBans.length;
     const pCount = bluePicks.length + redPicks.length;
     try {
-      const res = await fetch("/api/admin/scdl-sheet-stats", {
+      const res = await fetch("/api/admin/league-sheet-stats", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

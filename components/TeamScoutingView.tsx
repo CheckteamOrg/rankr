@@ -20,8 +20,8 @@ import {
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
 } from "@/utils/riotStatsAggregation";
-import type { ScdlSeriesDetail } from "@/utils/leagueStats";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import type { LeagueSeriesDetail } from "@/utils/leagueStats";
+import { resolveDivisionTheme } from "@/utils/themes";
 import {
   deriveLeaguePrefix,
   formatChampionDisplayName,
@@ -45,7 +45,7 @@ interface TeamScoutingViewProps {
   divisionThemes?: DivisionTheme[];
   team: AggregatedTeamStats;
   leagueTeam: AggregatedTeamStats | null;
-  seriesHistory: ScdlSeriesDetail[];
+  seriesHistory: LeagueSeriesDetail[];
   teamLogoMap: Record<string, string | null>;
   roleRankByPlayerKey: Record<string, { rank: number; total: number }>;
   soloChampsByPlayerKey?: Record<

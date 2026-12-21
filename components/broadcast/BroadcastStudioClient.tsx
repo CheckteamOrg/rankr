@@ -21,6 +21,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { RetroWindow } from "@/components/RetroWindow";
+import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { LiveOverlayCanvas } from "@/components/broadcast/LiveOverlayCanvas";
 import { CasterSetupGuide } from "@/components/broadcast/CasterSetupGuide";
@@ -73,6 +74,7 @@ export function BroadcastStudioClient({
   );
   const [newTitle, setNewTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [payload, setPayload] = useState<BroadcastOverlayPayload | null>(
@@ -143,18 +145,24 @@ export function BroadcastStudioClient({
       skippedInitialPayloadKeyRef.current = null;
       return;
     }
+    const channelSeasonId = activeChannel?.season_id ?? null;
+    const channelDivisionId = activeChannel?.division_id ?? null;
+    const channelTeamAId = activeChannel?.team_a_id ?? null;
+    const channelTeamBId = activeChannel?.team_b_id ?? null;
+    const channelRoundLabel = activeChannel?.round_label ?? null;
+    const channelBestOf = activeChannel?.best_of ?? null;
     let cancelled = false;
     async function loadPayload() {
-      if (!activeChannel) return;
+      if (!channelSeasonId && !channelTeamAId && !channelTeamBId) return;
       setLoadingPayload(true);
       try {
         const qs = new URLSearchParams();
-        if (activeChannel.season_id) qs.set("seasonId", activeChannel.season_id);
-        if (activeChannel.division_id) qs.set("divisionId", activeChannel.division_id);
-        if (activeChannel.team_a_id) qs.set("teamAId", activeChannel.team_a_id);
-        if (activeChannel.team_b_id) qs.set("teamBId", activeChannel.team_b_id);
-        if (activeChannel.round_label) qs.set("roundLabel", activeChannel.round_label);
-        if (activeChannel.best_of) qs.set("bestOf", String(activeChannel.best_of));
+        if (channelSeasonId) qs.set("seasonId", channelSeasonId);
+        if (channelDivisionId) qs.set("divisionId", channelDivisionId);
+        if (channelTeamAId) qs.set("teamAId", channelTeamAId);
+        if (channelTeamBId) qs.set("teamBId", channelTeamBId);
+        if (channelRoundLabel) qs.set("roundLabel", channelRoundLabel);
+        if (channelBestOf) qs.set("bestOf", String(channelBestOf));
 
         const res = await fetch(`/api/broadcast/payload?${qs.toString()}`, {
           cache: "no-store",
@@ -352,11 +360,13 @@ export function BroadcastStudioClient({
     }
   }
 
-  async function handleDeleteChannel() {
+  function handleDeleteChannel() {
     if (demoMode || !activeChannel) return;
-    if (!window.confirm(`Delete broadcast channel "${activeChannel.title}"?`)) {
-      return;
-    }
+    setConfirmDeleteOpen(true);
+  }
+
+  async function executeDeleteChannel() {
+    if (demoMode || !activeChannel) return;
     setBusy(true);
     try {
       const res = await fetch("/api/broadcast/channel", {
@@ -368,6 +378,7 @@ export function BroadcastStudioClient({
       const remaining = channels.filter((c) => c.id !== activeChannel.id);
       setChannels(remaining);
       setActiveId(remaining[0]?.id ?? "");
+      setConfirmDeleteOpen(false);
     } finally {
       setBusy(false);
     }
@@ -676,20 +687,6 @@ export function BroadcastStudioClient({
   const isMatchLockedForUser = Boolean(
     !demoMode && activeChannel?.is_match_locked && !canManageSharingAndLock
   );
-  const activeSceneLabel =
-    activeChannel?.active_scene === "overview"
-      ? "overview"
-      : activeChannel?.active_scene === "lanes"
-      ? currentLaneFocus === "all"
-        ? "matchups"
-        : "spotlights"
-      : activeChannel?.active_scene === "draft"
-      ? "draft"
-      : activeChannel?.active_scene === "standings"
-      ? currentStandingsView === "bracket"
-        ? "bracket"
-        : "standings"
-      : "hidden";
   const subbedOutKeys = useMemo(
     () => activeChannel?.scene_config?.subbedOut ?? [],
     [activeChannel?.scene_config?.subbedOut]
@@ -1668,6 +1665,16 @@ export function BroadcastStudioClient({
         )}
       </div>
     </RetroWindow>
+    <RetroConfirmModal
+      open={confirmDeleteOpen && Boolean(activeChannel)}
+      title="Delete Broadcast Channel"
+      message={`Delete broadcast channel "${activeChannel?.title ?? ""}"? Any OBS browser source pointing to its URL will stop updating.`}
+      confirmLabel="Delete Channel"
+      danger
+      loading={busy}
+      onConfirm={() => void executeDeleteChannel()}
+      onCancel={() => setConfirmDeleteOpen(false)}
+    />
     </div>
   );
 }

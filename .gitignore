@@ -8,3 +8,6 @@
 next-env.d.ts
 /AGENTS.md
 /ROADMAP.md
+/.agents/
+/supabase/.temp/
+/.igotchu/research.json

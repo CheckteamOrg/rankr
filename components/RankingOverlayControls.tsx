@@ -1,7 +1,8 @@
 "use client";
 
-import type { PointerEvent } from "react";
+import { useState, type PointerEvent } from "react";
 import { ImagePlus, Save, Trash2, X } from "lucide-react";
+import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import type { RankingOverlay } from "@/types/database";
 
 export function OverlayTriggerButton({
@@ -68,6 +69,8 @@ export function OverlayEditorBanner({
   onCancel: () => void;
   onSave: () => void;
 }) {
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
   return (
     <>
       {overlayError && !editingOverlays && (
@@ -104,11 +107,7 @@ export function OverlayEditorBanner({
             {overlayCount > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm("Remove all overlays from this graphic?")) {
-                    onClearAll();
-                  }
-                }}
+                onClick={() => setConfirmClearOpen(true)}
                 className="xp-btn xp-btn-danger text-xs"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -141,6 +140,19 @@ export function OverlayEditorBanner({
           )}
         </div>
       )}
+
+      <RetroConfirmModal
+        open={confirmClearOpen}
+        title="Remove Overlays"
+        message="Remove all overlays from this graphic?"
+        confirmLabel="Clear All"
+        danger
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          onClearAll();
+        }}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </>
   );
 }

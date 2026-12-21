@@ -53,12 +53,6 @@ export function BlogView({
     : "Blog Post";
   const seasonLogo = hasSeason ? league?.logo_url ?? null : null;
 
-  const truncatedTitle =
-    blog.title.length > 42 ? `${blog.title.slice(0, 42)}...` : blog.title;
-  const windowTitle = hasSeason
-    ? `${scopeLabel} Blog Post - ${truncatedTitle}`
-    : `Blog Post - ${truncatedTitle}`;
-
   const publishedDate = blog.published_at
     ? new Date(blog.published_at).toLocaleDateString("en-US", {
         timeZone: "America/New_York",

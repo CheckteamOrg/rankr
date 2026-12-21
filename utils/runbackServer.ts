@@ -6,7 +6,7 @@ import {
   type StatsSeasonOption,
 } from "@/utils/riotStatsServer";
 import type { ChampionMasteryEntry } from "@/utils/riotApi";
-import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries, fetchLeagueSheetStats } from "@/utils/leagueStats";
 import {
   buildSeasonRunback,
   type SeasonRunbackBundle,
@@ -130,10 +130,10 @@ const loadCachedSeasonRunback = unstable_cache(
       }
     }
     const [sheetSummary, allSeries] = await Promise.all([
-      fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+      fetchLeagueSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
         () => null
       ),
-      fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+      fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
     ]);
 
     // Lightweight mastery_top4 lookup for unrostered subs (free for previously synced or mastery-synced subs)

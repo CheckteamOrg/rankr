@@ -1,10 +1,10 @@
 import {
-  BALLOT_OG_SIZE,
-  renderBallotOpenGraphImage,
+  RANKING_OG_SIZE,
+  renderRankingOpenGraphImage,
 } from "@/utils/rankingOgImage";
 
 export const alt = "Rankr — Published Ranking";
-export const size = BALLOT_OG_SIZE;
+export const size = RANKING_OG_SIZE;
 export const contentType = "image/png";
 
 export default async function RankingOpenGraphImage({
@@ -13,5 +13,5 @@ export default async function RankingOpenGraphImage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return renderBallotOpenGraphImage(id);
+  return renderRankingOpenGraphImage(id);
 }

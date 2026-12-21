@@ -102,14 +102,26 @@ const { data: seasons } = await supabase
     "id, name, is_active, created_at, stats_provider, stats_sheet_id, stats_sheet_gids"
   )
   .order("created_at", { ascending: false });
-const activeSeason =
-  (seasons ?? []).find((s) => s.is_active) ?? (seasons ?? [])[0] ?? null;
+const activeSeasons = (seasons ?? []).filter(
+  (s) => Boolean(s.is_active) && !Boolean(s.is_archived)
+);
+const targetSeasons =
+  activeSeasons.length > 0
+    ? activeSeasons
+    : (seasons ?? []).slice(0, 1);
+const targetSeasonIds = targetSeasons.map((s) => s.id).filter(Boolean);
 
-const { data: divisions } = await supabase
-  .from("divisions")
-  .select("id, season_id")
-  .eq("season_id", activeSeason?.id);
-const divIds = new Set((divisions ?? []).map((d) => d.id));
+const { data: divisions } =
+  targetSeasonIds.length > 0
+    ? await supabase
+        .from("divisions")
+        .select("id, season_id")
+        .in("season_id", targetSeasonIds)
+    : { data: [] };
+const divSeasonById = new Map(
+  (divisions ?? []).map((d) => [d.id, d.season_id])
+);
+const divIds = new Set(divSeasonById.keys());
 
 const { data: teams } = await supabase
   .from("teams")
@@ -154,7 +166,7 @@ for (const team of seasonTeams) {
       playerKey: clean.toLowerCase(),
       riotId: clean,
       altAccounts,
-      seasonId: activeSeason?.id ?? null,
+      seasonId: divSeasonById.get(team.division_id) ?? null,
       divisionId: team.division_id,
       teamId: team.id,
       role,
@@ -490,6 +502,53 @@ function computeSoloTopPrioByRole(matches, masteryTop4) {
   return byRole;
 }
 
+function computeSoloRoleCounts(matches) {
+  const valid = new Set(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
+  const counts = {};
+  for (const m of matches) {
+    const pos = String(m.teamPosition || "").toUpperCase();
+    if (!valid.has(pos)) continue;
+    counts[pos] = (counts[pos] || 0) + 1;
+  }
+  return counts;
+}
+
+function computeSoloChampsByRole(matches, limit = 7) {
+  const roleToPos = {
+    top: "TOP",
+    jungle: "JUNGLE",
+    mid: "MIDDLE",
+    bot: "BOTTOM",
+    support: "UTILITY",
+  };
+  const positioned = matches.filter((m) => Boolean(m.teamPosition));
+  const byRole = {};
+  for (const [roleKey, targetPos] of Object.entries(roleToPos)) {
+    const scoped =
+      positioned.length > 0
+        ? matches.filter((m) => String(m.teamPosition || "").toUpperCase() === targetPos)
+        : matches;
+    const champMap = new Map();
+    for (const m of scoped) {
+      if (!m.championName) continue;
+      const cur = champMap.get(m.championName) ?? { games: 0, wins: 0 };
+      cur.games += 1;
+      if (m.win) cur.wins += 1;
+      champMap.set(m.championName, cur);
+    }
+    byRole[roleKey] = [...champMap.entries()]
+      .map(([name, val]) => ({
+        name,
+        games: val.games,
+        wins: val.wins,
+        winRate: Math.round((val.wins / val.games) * 10000) / 100,
+      }))
+      .sort((a, b) => b.games - a.games || b.wins - a.wins)
+      .slice(0, limit);
+  }
+  return byRole;
+}
+
 const { error } = await supabase.from("riot_player_stats").upsert(
       {
         player_key: p.playerKey,
@@ -507,6 +566,8 @@ const { error } = await supabase.from("riot_player_stats").upsert(
         matches,
         mastery_top4,
         solo_top_prio_by_role: computeSoloTopPrioByRole(matches, mastery_top4),
+        solo_champs_by_role: computeSoloChampsByRole(matches, 7),
+        solo_role_counts: computeSoloRoleCounts(matches),
         deep_synced_at: nowIso,
         sync_error: null,
         synced_at: nowIso,
@@ -531,9 +592,10 @@ const { error } = await supabase.from("riot_player_stats").upsert(
   }
 }
 
-// Lightweight mastery-only pass for unrostered subs with >= 2 games in the active season.
+// Lightweight mastery-only pass for unrostered subs with >= 2 games across all active seasons.
 // Uses only 2 Riot API calls per sub (account-v1 + champion-mastery-v4, no Match-v5 calls)
 // and stores mastery_top4 for Runback splash tie-breakers without clobbering any historical rows.
+for (const activeSeason of targetSeasons) {
 if (activeSeason?.id) {
   const RIOT_REGIONAL = ["https:", "", "americas.api.riotgames.com"].join("/");
   const RIOT_PLATFORM = ["https:", "", "na1.api.riotgames.com"].join("/");
@@ -754,6 +816,8 @@ if (activeSeason?.id) {
                 role: topRole,
                 matches: [],
                 mastery_top4,
+                solo_champs_by_role: {},
+                solo_role_counts: {},
                 deep_synced_at: nowIso,
                 sync_error: null,
                 synced_at: nowIso,
@@ -780,4 +844,5 @@ if (activeSeason?.id) {
       }
     }
   }
+}
 }

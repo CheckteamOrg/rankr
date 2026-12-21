@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { Eye, LogOut } from "lucide-react";
 import type { ViewAsState } from "@/utils/supabase/serverAuth";
 

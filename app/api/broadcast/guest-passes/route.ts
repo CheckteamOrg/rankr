@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonBody } from "@/utils/apiAuth";
 import { createServiceClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import {
@@ -88,11 +89,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     leagueId?: string | null;
     label?: string;
     allLeagues?: boolean;
-  } | null;
+  }>(request, "broadcast/guest-passes");
 
   const wantAllLeagues = Boolean(body?.allLeagues);
   const leagueId = wantAllLeagues ? null : body?.leagueId?.trim() || null;
@@ -170,7 +171,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 
-  const body = (await request.json().catch(() => null)) as { id?: string } | null;
+  const body = await parseJsonBody<{ id?: string }>(
+    request,
+    "broadcast/guest-passes"
+  );
   const id = body?.id?.trim();
   if (!id) {
     return NextResponse.json({ error: "Pass id is required." }, { status: 400 });

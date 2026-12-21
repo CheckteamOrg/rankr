@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
-import { fetchAllScdlSeries } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries } from "@/utils/leagueStats";
 import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
 import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
 
@@ -23,7 +23,7 @@ export async function renderMatchOpenGraphImage(
     }),
     loadOgFonts(),
   ]);
-  const allSeries = await fetchAllScdlSeries(ctx.sheetConfig).catch(() => []);
+  const allSeries = await fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []);
   const series = allSeries.find((s) => s.seriesKey === decodedKey);
 
   if (!series) {

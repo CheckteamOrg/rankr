@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   DndContext,
   closestCenter,
@@ -21,7 +21,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
@@ -528,6 +527,8 @@ export function TeamRankingEditor({
     initialEditionSlug,
   ]);
 
+  const isSeasonInactive = currentSeason ? !currentSeason.is_active : false;
+
   useEffect(() => {
     if (!seasonId || !divisionId || !editionId) {
       lastLoadedKeyRef.current = "";
@@ -686,7 +687,16 @@ export function TeamRankingEditor({
     return () => {
       cancelled = true;
     };
-  }, [seasonId, divisionId, editionId, userId, divisionTeams, seasonEditions, supabase]);
+  }, [
+    seasonId,
+    divisionId,
+    editionId,
+    userId,
+    divisionTeams,
+    seasonEditions,
+    isSeasonInactive,
+    supabase,
+  ]);
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -922,7 +932,6 @@ export function TeamRankingEditor({
     }
   }
 
-  const isSeasonInactive = currentSeason ? !currentSeason.is_active : false;
   const isEditionArchived = Boolean(currentEdition?.is_archived);
   const isEditionLocked = currentEdition ? !currentEdition.is_open : false;
   const isEditionPlayersOnly = Boolean(currentEdition?.is_players_only);

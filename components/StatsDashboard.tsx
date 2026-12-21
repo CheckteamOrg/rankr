@@ -61,7 +61,6 @@ const StatsUnrosteredModal = dynamic(
   { ssr: false }
 );
 import { RoleLeaderboardExportCard } from "@/components/stats/RoleLeaderboardExportCard";
-import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
 import { setPreferredDivisionCookie } from "@/utils/visitorPreferences";
@@ -79,8 +78,6 @@ import {
   applyFrozenRatings,
   computeRoleNormalizedRatings,
   filterPlayersByStage,
-  getPriorityPickRanks,
-  getRoleFilteredSoloChampions,
   isMatchPlayoff,
   RANKR_RATING_VERSION,
   type AggregatedPlayerStats,
@@ -233,16 +230,19 @@ export function StatsDashboard({
   const basePath = isAdminView ? "/admin/stats" : "/stats";
   const playerHref = (playerKey: string) =>
     playerStatsHref(playerKey, basePath, seasonSlug);
-  const resolveDivId = (raw: string | null | undefined): string | null => {
-    if (divisions.length === 1) return divisions[0].id;
-    if (!raw) return null;
-    if (raw === "all") return "all";
-    const lower = raw.toLowerCase();
-    const matched = divisions.find(
-      (d) => d.id.toLowerCase() === lower || d.slug.toLowerCase() === lower
-    );
-    return matched ? matched.id : null;
-  };
+  const resolveDivId = React.useCallback(
+    (raw: string | null | undefined): string | null => {
+      if (divisions.length === 1) return divisions[0].id;
+      if (!raw) return null;
+      if (raw === "all") return "all";
+      const lower = raw.toLowerCase();
+      const matched = divisions.find(
+        (d) => d.id.toLowerCase() === lower || d.slug.toLowerCase() === lower
+      );
+      return matched ? matched.id : null;
+    },
+    [divisions]
+  );
 
   const [divisionFilter, setDivisionFilter] = useState<string>(() => {
     const resolved = resolveDivId(initialDivision);
@@ -362,7 +362,7 @@ export function StatsDashboard({
     } else if (resolvedDiv === "all" && divisions.length > 1) {
       setActiveSection("division");
     }
-  }, [divisions, initialDivision, initialTab]);
+  }, [divisions, initialDivision, initialTab, resolveDivId]);
 
   function updateUrlParams(updates: { division?: string; tab?: string }) {
     if (typeof window === "undefined") return;
@@ -463,7 +463,7 @@ export function StatsDashboard({
       });
       const divPart = selectedDivision?.slug || "league";
       const stagePart = stageBucket === "playoffs" ? "-playoffs" : "";
-      const filename = `${divPart}-scdl-leaderboards${stagePart}.png`
+      const filename = `${divPart}-leaderboards${stagePart}.png`
         .toLowerCase()
         .replace(/[^a-z0-9-_]+/g, "-");
       await triggerPngDownload(dataUrl, filename);
@@ -513,7 +513,7 @@ export function StatsDashboard({
       const sheetQs = seasonId
         ? `?seasonId=${encodeURIComponent(seasonId)}`
         : "";
-      const res = await fetch(`/api/admin/scdl-sheet-stats${sheetQs}`, {
+      const res = await fetch(`/api/admin/league-sheet-stats${sheetQs}`, {
         cache: "no-store",
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -573,7 +573,7 @@ export function StatsDashboard({
       }
     } catch (err) {
       setSheetError(
-        err instanceof Error ? err.message : "Failed to load SCDL sheet stats"
+        err instanceof Error ? err.message : "Failed to load league sheet stats"
       );
     } finally {
       setSheetLoading(false);
@@ -2209,9 +2209,6 @@ export function StatsDashboard({
               </div>
             );
           };
-
-          const cardBorderColor =
-            selectedDivisionTheme?.primary_color ?? "#c89b3c";
 
           const featuredRatingCard = (
             <div

@@ -7,9 +7,9 @@ import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
 import {
-  fetchAllScdlSeries,
-  type ScdlGameDetail,
-  type ScdlGamePlayerRow,
+  fetchAllLeagueSeries,
+  type LeagueGameDetail,
+  type LeagueGamePlayerRow,
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
@@ -35,7 +35,7 @@ const ROLE_ORDER: Record<string, number> = {
   support: 4,
 };
 
-function sortByRole(rows: ScdlGamePlayerRow[]): ScdlGamePlayerRow[] {
+function sortByRole(rows: LeagueGamePlayerRow[]): LeagueGamePlayerRow[] {
   return [...rows].sort(
     (a, b) => (ROLE_ORDER[a.role] ?? 99) - (ROLE_ORDER[b.role] ?? 99),
   );
@@ -60,7 +60,7 @@ function SideBoxScore({
   teamHref?: string;
   isWinner: boolean;
   kills: number;
-  rows: ScdlGamePlayerRow[];
+  rows: LeagueGamePlayerRow[];
   durationSec: number;
   ddVersion: string;
   basePath: string;
@@ -263,7 +263,7 @@ function DraftStrip({
   seasonSlug,
   divisionSlug,
 }: {
-  game: ScdlGameDetail;
+  game: LeagueGameDetail;
   ddVersion: string;
   basePath?: string;
   seasonSlug?: string | null;
@@ -440,7 +440,7 @@ export async function MatchSeriesContent({
   decodedKey: string;
   basePath?: string;
 }) {
-  const allSeries = await fetchAllScdlSeries(ctx.sheetConfig).catch(() => []);
+  const allSeries = await fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []);
   const series = allSeries.find((s) => s.seriesKey === decodedKey);
 
   if (!series) {

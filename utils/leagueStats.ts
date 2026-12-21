@@ -7,6 +7,7 @@ import {
   formatChampionDisplayName,
   normalizeChampionKey,
 } from "@/utils/formatters";
+import { cleanBanName, parseCsvRecords } from "@/utils/stats/csvParser";
 import draftsData from "@/data/scdl_drafts.json";
 import {
   aggregatePlayerStats,
@@ -18,20 +19,34 @@ import {
 } from "@/utils/riotStatsAggregation";
 import {
   loadFrozenSeasonStats,
-  type FrozenRatingsMatrix,
 } from "@/utils/frozenSeasonStats";
-import type { WeeklySpotlightBucket } from "@/utils/weeklySpotlight";
-
-export interface DraftRecord {
-  blueTeam: string;
-  redTeam: string;
-  blueBans: string[];
-  redBans: string[];
-  bluePicks: string[];
-  redPicks: string[];
-  bans: string[];
-  sourceUrl: string;
-}
+import type {
+  DraftIntegrityIssue,
+  DraftRecord,
+  IncompleteDataGame,
+  PlayoffSeriesMatchup,
+  ScdlGameDetail,
+  ScdlGamePlayerRow,
+  ScdlSeriesDetail,
+  SheetSourceConfig,
+  SheetSyncSummary,
+  UnrosteredSheetPlayer,
+} from "@/utils/leagueStatsTypes";
+export type {
+  DraftIntegrityIssue,
+  DraftRecord,
+  IncompleteDataGame,
+  LeagueGameDetail,
+  LeagueGamePlayerRow,
+  LeagueSeriesDetail,
+  PlayoffSeriesMatchup,
+  ScdlGameDetail,
+  ScdlGamePlayerRow,
+  ScdlSeriesDetail,
+  SheetSourceConfig,
+  SheetSyncSummary,
+  UnrosteredSheetPlayer,
+} from "@/utils/leagueStatsTypes";
 
 const DRAFTS_BY_GAME_ID = draftsData as Record<string, DraftRecord>;
 
@@ -41,117 +56,8 @@ const SCDL_SHEET_GIDS = [
   { gid: "1849724071", label: "Tab 2" },
 ];
 
-export interface UnrosteredSheetPlayer {
-  riotId: string;
-  teamName: string;
-  teams?: { teamName: string; games: number }[];
-  role: string;
-  roles?: string[];
-  games: number;
-}
-
-export interface IncompleteDataGame {
-  gameId: string;
-  matchLabel: string;
-  issues: string[];
-}
-
-export interface DraftIntegrityIssue {
-  gameId: string;
-  matchLabel: string;
-  issue: string;
-}
-
-export interface PlayoffSeriesMatchup {
-  seriesKey: string;
-  matchLabel: string;
-  roundLabel: string;
-  roundOrder: number;
-  divisionId: string;
-  teamAId: string | null;
-  teamAName: string;
-  teamALogoUrl: string | null;
-  teamASeed: number | null;
-  teamAWins: number;
-  teamBId: string | null;
-  teamBName: string;
-  teamBLogoUrl: string | null;
-  teamBSeed: number | null;
-  teamBWins: number;
-  winnerTeamName: string | null;
-  gamesCount: number;
-}
-
-export interface SheetSyncSummary {
-  players: AggregatedPlayerStats[];
-  subPlayers: AggregatedPlayerStats[];
-  teams: AggregatedTeamStats[];
-  unrosteredPlayers: UnrosteredSheetPlayer[];
-  missingDraftGames: { gameId: string; matchLabel: string }[];
-  incompleteDataGames: IncompleteDataGame[];
-  draftIntegrityIssues: DraftIntegrityIssue[];
-  activeOverrideGameIds?: string[];
-  bouncedBackGameIds?: string[];
-  frozenAt?: string | null;
-  frozenRatingVersion?: string | null;
-  frozenRatings?: FrozenRatingsMatrix;
-  frozenWeeklySpotlightsByDiv?: Record<string, WeeklySpotlightBucket[]>;
-  playoffSeries: PlayoffSeriesMatchup[];
-  fetchedAt: string;
-  rowCount: number;
-  matchCount: number;
-}
-
-function parseCsvRecords(csvText: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < csvText.length; i++) {
-    const ch = csvText[i];
-    if (ch === '"') {
-      if (inQuotes && csvText[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      row.push(cur);
-      cur = "";
-    } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
-      if (ch === "\r" && csvText[i + 1] === "\n") i++;
-      row.push(cur);
-      cur = "";
-      if (row.some((c) => c.trim().length > 0)) {
-        rows.push(row);
-      }
-      row = [];
-    } else {
-      cur += ch;
-    }
-  }
-  if (cur.length > 0 || row.length > 0) {
-    row.push(cur);
-    if (row.some((c) => c.trim().length > 0)) {
-      rows.push(row);
-    }
-  }
-  return rows;
-}
-
-function cleanBanName(raw: string): string | undefined {
-  const s = raw.trim();
-  if (!s || /^(nothing|none|no\s*ban|-|—|n\/a)$/i.test(s)) return undefined;
-  return s;
-}
-
 function canonicalChampKey(raw: string): string {
-  const k = normalizeChampionKey(raw);
-  if (k === "wukong") return "monkeyking";
-  if (k === "renataglasc") return "renata";
-  if (k === "nunuwillump") return "nunu";
-  return k;
+  return normalizeChampionKey(raw);
 }
 
 function formatDraftRecord(draft: DraftRecord): DraftRecord {
@@ -446,23 +352,6 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
     });
   }
   return rows;
-}
-
-export interface SheetSourceConfig {
-  seasonId?: string | null;
-  seasonSlug?: string | null;
-  provider?: "google_sheet" | "supabase_native" | "none" | null;
-  sheetId?: string | null;
-  gids?: string[] | null;
-  playoffGids?: string[] | null;
-  scheduleGid?: string | null;
-  regularSeasonRounds?: number | null;
-  creditsLabel?: string | null;
-  creditsUrl?: string | null;
-  creditsAttribution?: string | null;
-  bypassCache?: boolean;
-  /** When true, bypasses any frozen snapshot to compute live stats (used when freezing). */
-  skipFrozen?: boolean;
 }
 
 const fetchMergedDraftsFromDb = unstable_cache(
@@ -1014,7 +903,7 @@ export async function loadUniqueSheetRows(
   return res.rows;
 }
 
-export async function fetchScdlSheetStats(
+export async function fetchLeagueSheetStats(
   rosterPlayers: AggregatedPlayerStats[],
   rosterTeams: AggregatedTeamStats[],
   config?: SheetSourceConfig
@@ -2027,68 +1916,12 @@ export async function fetchScdlSheetStats(
   };
 }
 
-export interface ScdlGamePlayerRow {
-  playerName: string;
-  displayName: string;
-  teamName: string;
-  role: string;
-  champion: string;
-  side: "Blue" | "Red";
-  win: boolean;
-  kills: number;
-  deaths: number;
-  assists: number;
-  cs: number;
-  gold: number;
-  damageDealt: number;
-  visionScore: number;
-  goldDiff: number | null;
-  goldDiff15?: number;
-  soloKills?: number;
-  firstBlood?: boolean;
-  turretPlates?: number;
-}
-
-export interface ScdlGameDetail {
-  gameId: string;
-  seriesKey: string;
-  matchLabel: string;
-  roundLabel: string;
-  gameDuration: number;
-  blueTeam: string;
-  redTeam: string;
-  winnerTeam: string;
-  blueKills: number;
-  blueDeaths: number;
-  blueAssists: number;
-  blueDragons: number;
-  blueBarons: number;
-  redKills: number;
-  redDeaths: number;
-  redAssists: number;
-  redDragons: number;
-  redBarons: number;
-  draft: DraftRecord | null;
-  players: ScdlGamePlayerRow[];
-}
-
-export interface ScdlSeriesDetail {
-  seriesKey: string;
-  matchLabel: string;
-  roundLabel: string;
-  teamA: string;
-  teamB: string;
-  teamAWins: number;
-  teamBWins: number;
-  games: ScdlGameDetail[];
-}
-
 function formatRoundLabel(matchLabel: string): string {
   const raw = matchLabel.split("_")[0] ?? "";
   return raw ? raw.replace(/([a-zA-Z]+)(\d+)/, "$1 $2") : "League Match";
 }
 
-export async function fetchAllScdlSeries(
+export async function fetchAllLeagueSeries(
   config?: SheetSourceConfig
 ): Promise<ScdlSeriesDetail[]> {
   if (config?.seasonId && !config.skipFrozen) {
@@ -2219,3 +2052,8 @@ function roundSortRank(label: string): number {
 
   return seriesList;
 }
+
+/** @deprecated Use `fetchLeagueSheetStats` */
+export const fetchScdlSheetStats = fetchLeagueSheetStats;
+/** @deprecated Use `fetchAllLeagueSeries` */
+export const fetchAllScdlSeries = fetchAllLeagueSeries;

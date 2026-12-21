@@ -16,13 +16,27 @@ import {
   computeWeeklySpotlightsByDiv,
   type WeeklySpotlightBucket,
 } from "@/utils/weeklySpotlight";
-import type { ScdlSeriesDetail, SheetSyncSummary } from "@/utils/leagueStats";
+import type {
+  LeagueSeriesDetail,
+  SheetSyncSummary,
+} from "@/utils/leagueStatsTypes";
+
+export const FROZEN_PAYLOAD_SCHEMA_VERSION = 2;
+
+export interface FrozenSeasonRulesMetadata {
+  seasonStructure?: string | null;
+  rosterType?: string | null;
+  defaultBestOf?: number | null;
+  regularSeasonRounds?: number | null;
+}
 
 export interface FrozenSeasonPayload {
+  schemaVersion?: number;
   ratingVersion: string;
   frozenAt: string;
+  rulesMetadata?: FrozenSeasonRulesMetadata;
   sheetSummary: SheetSyncSummary;
-  allSeries: ScdlSeriesDetail[];
+  allSeries: LeagueSeriesDetail[];
   frozenRatings: FrozenRatingsMatrix;
   weeklySpotlightsByDiv: Record<string, WeeklySpotlightBucket[]>;
 }
@@ -54,8 +68,8 @@ function normalizeFrozenPlayer(
 }
 
 function normalizeFrozenSeries(
-  allSeries: ScdlSeriesDetail[]
-): ScdlSeriesDetail[] {
+  allSeries: LeagueSeriesDetail[]
+): LeagueSeriesDetail[] {
   return allSeries.map((s) => ({
     ...s,
     games: (s.games ?? []).map((g) => ({
@@ -135,8 +149,11 @@ const loadFrozenSeasonStatsCached = unstable_cache(
         })),
       };
       return {
+        schemaVersion:
+          typeof raw.schemaVersion === "number" ? raw.schemaVersion : 1,
         ratingVersion: String(data.rating_version || raw.ratingVersion || "v2"),
         frozenAt: String(data.frozen_at || raw.frozenAt || ""),
+        ...(raw.rulesMetadata ? { rulesMetadata: raw.rulesMetadata } : {}),
         sheetSummary: normalizedSummary,
         allSeries: normalizeFrozenSeries(raw.allSeries),
         frozenRatings: raw.frozenRatings ?? {},
@@ -167,12 +184,13 @@ export async function loadFrozenSeasonStats(
  */
 export function buildFrozenSeasonPayload(params: {
   sheetSummary: SheetSyncSummary;
-  allSeries: ScdlSeriesDetail[];
+  allSeries: LeagueSeriesDetail[];
   divisions: { id: string; name: string }[];
   weekOpts?: Parameters<typeof computeWeeklySpotlightsByDiv>[2];
+  rulesMetadata?: FrozenSeasonRulesMetadata;
   frozenAt?: string;
 }): FrozenSeasonPayload {
-  const { sheetSummary, allSeries, divisions, weekOpts } = params;
+  const { sheetSummary, allSeries, divisions, weekOpts, rulesMetadata } = params;
   const frozenAt = params.frozenAt ?? new Date().toISOString();
 
   const { ratingsMatrix: frozenRatings } = computeStageRatingsMatrix(
@@ -197,8 +215,10 @@ export function buildFrozenSeasonPayload(params: {
   };
 
   return {
+    schemaVersion: FROZEN_PAYLOAD_SCHEMA_VERSION,
     ratingVersion: RANKR_RATING_VERSION,
     frozenAt,
+    ...(rulesMetadata ? { rulesMetadata } : {}),
     sheetSummary: cleanSummary,
     allSeries,
     frozenRatings,

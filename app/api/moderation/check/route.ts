@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonBody } from "@/utils/apiAuth";
 import { checkRateLimit } from "@/utils/rateLimit";
 import {
   formatBlockedMessage,
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     contentType?: ModerationContentType;
     contentId?: string | null;
     leagueId?: string | null;
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
     title?: string | null;
     fields?: ModerationFieldInput[];
     markdownContent?: string | null;
-  } | null;
+  }>(request, "moderation/check");
 
   if (!body?.contentType || !Array.isArray(body.fields)) {
     return NextResponse.json(

@@ -19,14 +19,13 @@ import { resolveDivisionTheme } from "@/utils/themes";
 import { formatGameKda, formatSigned as formatSignedBase } from "@/utils/formatters";
 import { computeChampionStats, type ChampionStatsPayload } from "@/utils/championStats";
 import {
-  championStatsHref,
   matchStatsHref,
   playerStatsHref,
   statsHref,
   teamStatsHref,
 } from "@/utils/statsLinks";
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
-import type { ScdlSeriesDetail, SheetSourceConfig } from "@/utils/leagueStats";
+import type { LeagueSeriesDetail, SheetSourceConfig } from "@/utils/leagueStats";
 import type { DivisionTheme } from "@/types/database";
 
 export interface ChampionStatsViewMeta {
@@ -43,7 +42,7 @@ interface ChampionStatsContentProps {
   meta?: ChampionStatsViewMeta;
   statsByDivision?: Record<string, ChampionStatsPayload>;
   ctx?: LoadedStatsContext;
-  series?: ScdlSeriesDetail[];
+  series?: LeagueSeriesDetail[];
   championName: string;
   initialDivision?: string;
   basePath?: string;

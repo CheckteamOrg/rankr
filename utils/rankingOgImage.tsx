@@ -12,7 +12,9 @@ import type { DivisionTheme, PlayerTierListPayload } from "@/types/database";
 
 import { getTierContrastText } from "@/utils/formatters";
 
-export const BALLOT_OG_SIZE = { width: 1200, height: 630 };
+export const RANKING_OG_SIZE = { width: 1200, height: 630 };
+/** @deprecated Use `RANKING_OG_SIZE`. */
+export const BALLOT_OG_SIZE = RANKING_OG_SIZE;
 
 const SCDL_GREEN_THEME: DivisionTheme = {
   key: "scdl",
@@ -25,7 +27,7 @@ const SCDL_GREEN_THEME: DivisionTheme = {
 
 const RANK_COLORS = ["#7c3aed", "#3b82f6", "#06b6d4"];
 
-export async function renderBallotOpenGraphImage(id: string) {
+export async function renderRankingOpenGraphImage(id: string) {
   const supabase = createPublicClient();
 
   const [{ data: ballot }, { data: themesData }, fonts] = await Promise.all([

@@ -29,9 +29,9 @@ import {
 import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
 import {
-  fetchAllScdlSeries,
-  fetchScdlSheetStats,
-  type ScdlGamePlayerRow,
+  fetchAllLeagueSeries,
+  fetchLeagueSheetStats,
+  type LeagueGamePlayerRow,
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
 import { deriveLeaguePrefix, formatGameKda, formatSigned as formatSignedBase } from "@/utils/formatters";
@@ -121,14 +121,6 @@ function computeStatRank<T extends { playerKey: string }>(
   };
 }
 
-const DUAL_PRIORITY_FLEX_STYLE = {
-  border: "1px solid transparent",
-  backgroundImage:
-    "linear-gradient(90deg, rgba(255, 90, 82, 0.22), rgba(0, 184, 201, 0.22)), linear-gradient(90deg, #141816, #141816), linear-gradient(90deg, #ff5a52, #00b8c9)",
-  backgroundOrigin: "padding-box, padding-box, border-box",
-  backgroundClip: "padding-box, padding-box, border-box",
-} as const;
-
 function formatSigned(val: number | null | undefined): string {
   return formatSignedBase(val, { round: true });
 }
@@ -164,10 +156,10 @@ export async function PlayerStatsContent({
   }
 
   const [sheetSummary, allSeries] = await Promise.all([
-    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+    fetchLeagueSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
-    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+    fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
   const allSheetPlayers = sheetSummary?.players ?? [];
@@ -488,10 +480,6 @@ export async function PlayerStatsContent({
   const playoffSnapshot =
     playerPoGames > 0 ? buildStageSnapshot("playoffs") : null;
 
-  const teamLeague = sheetSummary?.teams.find(
-    (t) => t.teamId === soloPlayer.teamId
-  );
-
   // Player's official league games + draft scouting (bans against team, R5 counterpicks, B1/R1-2)
   const playerGames: {
     seriesKey: string;
@@ -499,8 +487,8 @@ export async function PlayerStatsContent({
     oppTeam: string;
     duration: number;
     teamKills: number;
-    row: ScdlGamePlayerRow;
-    oppRow: ScdlGamePlayerRow | null;
+    row: LeagueGamePlayerRow;
+    oppRow: LeagueGamePlayerRow | null;
     pickSlot: string | null;
   }[] = [];
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
-import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries, fetchLeagueSheetStats } from "@/utils/leagueStats";
 import { createPublicClient } from "@/utils/supabase/server";
 import { deriveLeaguePrefix } from "@/utils/formatters";
 import {
@@ -444,10 +444,10 @@ export async function loadMatchupPageData(
   );
 
   const [sheetSummary, allSeries] = await Promise.all([
-    fetchScdlSheetStats(mergedPlayers, baseCtx.teams, ctx.sheetConfig).catch(
+    fetchLeagueSheetStats(mergedPlayers, baseCtx.teams, ctx.sheetConfig).catch(
       () => null
     ),
-    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+    fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
   const teamA = ctx.teams.find((t) => t.teamId === teamAId) ?? null;

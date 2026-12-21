@@ -1,36 +1,23 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { parseJsonBody, requireAdminOrOperator } from "@/utils/apiAuth";
 import {
   importDraftsFromUrls,
   importMissingDraftsForSeason,
 } from "@/utils/draftImporter";
 import { loadAdminStatsContext } from "@/utils/riotStatsServer";
-import { createClient } from "@/utils/supabase/server";
-import {
-  assertSeasonOperatorAccess,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { assertSeasonOperatorAccess } from "@/utils/supabase/serverAuth";
 
 export async function POST(req: Request) {
-  const [auth, supabase] = await Promise.all([
-    getServerAuthContext(),
-    createClient(),
-  ]);
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.isBanned) {
-    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
-  }
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const guard = await requireAdminOrOperator();
+  if (!guard.ok) return guard.response;
+  const { auth, supabase } = guard;
 
   try {
-    const body = (await req.json().catch(() => null)) as {
+    const body = await parseJsonBody<{
       seasonId?: string;
       draftUrls?: string[];
-    } | null;
+    }>(req, "admin/import-drafts");
     const requestedSeasonId = body?.seasonId?.trim() || null;
     const draftUrls = Array.isArray(body?.draftUrls)
       ? body.draftUrls.map((u) => String(u).trim()).filter(Boolean)

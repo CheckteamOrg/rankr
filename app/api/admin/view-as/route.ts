@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseJsonBody } from "@/utils/apiAuth";
 import {
   getServerAuthContext,
   VIEW_AS_COOKIE_NAME,
@@ -11,12 +12,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     mode?: string;
     leagueId?: string;
     teamId?: string;
     label?: string;
-  } | null;
+  }>(request, "admin/view-as");
 
   const mode = body?.mode;
   const label =

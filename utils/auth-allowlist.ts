@@ -79,6 +79,7 @@ export async function enforceAllowlistAfterLogin(
     try {
       await fetch(webhookUrl, {
         method: "POST",
+        signal: AbortSignal.timeout(5000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(pingUserIds.length > 0

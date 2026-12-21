@@ -49,11 +49,12 @@ export function playerStatsHref(
 
 export function championStatsHref(
   championName: string,
-  _basePath = "/stats",
+  basePath = "/stats",
   seasonSlug?: string | null,
   divisionSlug?: string | null
 ): string {
   // Champion detail pages live exclusively under `/stats/champion/[name]`
+  void basePath;
   return `/stats/champion/${encodeURIComponent(
     championName
   )}${buildSeasonQuery(seasonSlug, { division: divisionSlug })}`;

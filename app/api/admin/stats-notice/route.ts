@@ -1,26 +1,13 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getServiceRoleClient } from "@/utils/moderationServer";
-import { createClient } from "@/utils/supabase/server";
-import {
-  assertSeasonOperatorAccess,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { requireAdminOrOperator } from "@/utils/apiAuth";
+import { tryCreateServiceClient } from "@/utils/supabase/server";
+import { assertSeasonOperatorAccess } from "@/utils/supabase/serverAuth";
 
 export async function POST(req: Request) {
-  const [auth, supabase] = await Promise.all([
-    getServerAuthContext(),
-    createClient(),
-  ]);
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.isBanned) {
-    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
-  }
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const guard = await requireAdminOrOperator();
+  if (!guard.ok) return guard.response;
+  const { auth, supabase } = guard;
 
   try {
     const body = (await req.json()) as {
@@ -47,7 +34,7 @@ export async function POST(req: Request) {
     const trimmed = typeof body.notice === "string" ? body.notice.trim() : "";
     const notice = trimmed ? trimmed.slice(0, 280) : null;
 
-    const db = getServiceRoleClient() ?? supabase;
+    const db = tryCreateServiceClient() ?? supabase;
     const { error } = await db
       .from("seasons")
       .update({ stats_notice: notice })

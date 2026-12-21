@@ -219,7 +219,7 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
 });
 
 /**
- * Opt-in helper for routes that actually inspect team captain permissions (`/matches`, tournament codes).
+ * Opt-in helper for routes that actually inspect team captain permissions (`/schedules`, tournament codes).
  */
 export async function getCaptainTeamIds(
   supabase: SupabaseClient,

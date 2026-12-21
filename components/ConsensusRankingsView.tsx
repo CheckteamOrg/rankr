@@ -113,7 +113,6 @@ export function ConsensusRankingsView({
   rows,
   contributors,
   receipts = null,
-  initialView = "consensus",
 }: ConsensusRankingsViewProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);

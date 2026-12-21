@@ -5,17 +5,24 @@ import { cookies } from "next/headers";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
-export const createServiceClient = () => {
+export const tryCreateServiceClient = () => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceRoleKey) {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured.");
-  }
-  return createSupabaseJsClient(supabaseUrl, serviceRoleKey, {
+  if (!url || !serviceRoleKey) return null;
+  return createSupabaseJsClient(url, serviceRoleKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
     },
   });
+};
+
+export const createServiceClient = () => {
+  const client = tryCreateServiceClient();
+  if (!client) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured.");
+  }
+  return client;
 };
 
 export const createPublicClient = () =>

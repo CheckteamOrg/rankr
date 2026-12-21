@@ -6,7 +6,18 @@ import { useRouter } from "next/navigation";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
-import { DivisionScheduleView } from "@/components/matches/DivisionScheduleView";
+import { DivisionScheduleView } from "@/components/schedules/DivisionScheduleView";
+import type {
+  MatchHubPlayedSeries,
+  MatchHubPlayerKeyMap,
+  MatchHubTeamStatInfo,
+} from "@/components/schedules/scheduleTypes";
+export type {
+  MatchHubPlayedSeries,
+  MatchHubPlayerKeyMap,
+  MatchHubSeriesGame,
+  MatchHubTeamStatInfo,
+} from "@/components/schedules/scheduleTypes";
 import {
   CAPTAIN_ICON,
   getRoleMeta,
@@ -46,13 +57,6 @@ import {
   Swords,
   Users,
 } from "lucide-react";
-
-export interface MatchHubTeamStatInfo {
-  teamId: string;
-  wins: number;
-  losses: number;
-  seed: number | null;
-}
 
 function formatSeedRecord(stat: MatchHubTeamStatInfo): string {
   const seedPart = stat.seed != null ? `#${stat.seed} Seed · ` : "";
@@ -130,42 +134,6 @@ function getScheduledMatchupParams(
   };
 }
 
-export interface MatchHubPlayerKeyMap {
-  [nameLower: string]: string;
-}
-
-export interface MatchHubSeriesGame {
-  gameId: string;
-  gameNumber: number;
-  winnerTeam: string;
-  teamASide: "Blue" | "Red";
-  teamAKills: number;
-  teamBKills: number;
-  durationSec: number;
-  teamAChamps: string[];
-  teamBChamps: string[];
-}
-
-export interface MatchHubPlayedSeries {
-  seriesKey: string;
-  matchLabel: string;
-  roundLabel: string;
-  roundOrder: number;
-  teamA: string;
-  teamB: string;
-  teamAWins: number;
-  teamBWins: number;
-  isPlayoffs: boolean;
-  gamesCount: number;
-  avgDurationSec: number;
-  teamAKills: number;
-  teamBKills: number;
-  teamAChamps: string[];
-  teamBChamps: string[];
-  teamASide: "Blue" | "Red" | null;
-  games?: MatchHubSeriesGame[];
-}
-
 function formatDurationClock(sec: number): string {
   if (!sec || sec <= 0) return "—";
   const m = Math.floor(sec / 60);
@@ -175,7 +143,7 @@ function formatDurationClock(sec: number): string {
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
-interface TeamMatchHubProps {
+interface SchedulesHubProps {
   seasons: Season[];
   selectedSeasonSlug: string;
   divisions: Division[];
@@ -194,7 +162,7 @@ interface TeamMatchHubProps {
   isOperatorOrAdmin?: boolean;
 }
 
-export function TeamMatchHub({
+export function SchedulesHub({
   seasons,
   selectedSeasonSlug,
   divisions,
@@ -210,8 +178,7 @@ export function TeamMatchHub({
   playedSeries = [],
   ddVersion = "16.24.1",
   divisionThemes = [],
-  isOperatorOrAdmin = false,
-}: TeamMatchHubProps) {
+}: SchedulesHubProps) {
   const router = useRouter();
   const accessibleTeams = useMemo(
     () => teams.filter((t) => accessibleTeamIds.includes(t.id)),

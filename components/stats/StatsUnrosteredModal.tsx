@@ -35,7 +35,7 @@ export function StatsUnrosteredModal({
         </div>
         <div className="p-4 space-y-3 text-xs bg-[#171b19]">
           <p className="text-[11px] text-[#a6a89e]">
-            These summoner names appeared in the SCDL sheet but do not match any
+            These summoner names appeared in the league sheet but do not match any
             main roster player or linked alt account. Copy any alt Riot ID to
             add it via <strong>Setup Teams &rarr; +Alt</strong>.
           </p>

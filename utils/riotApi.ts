@@ -1,105 +1,21 @@
 import { toDDragonChampionId } from "@/utils/formatters";
-import { computeSoloTopPrioByRole } from "@/utils/riotStatsAggregation";
-
-export interface CompactRiotMatch {
-  matchId: string;
-  gameCreation: number;
-  gameDuration: number; // seconds
-  gameVersion?: string;
-  queueId: number;
-  win: boolean;
-  championName: string;
-  teamId: number; // 100 = Blue, 200 = Red
-  teamPosition?: string;
-  champLevel?: number;
-  kills: number;
-  deaths: number;
-  assists: number;
-  cs: number;
-  totalDamageDealtToChampions: number;
-  totalDamageTaken?: number;
-  damageSelfMitigated?: number;
-  totalHealsOnTeammates?: number;
-  totalDamageShieldedOnTeammates?: number;
-  damageDealtToObjectives?: number;
-  damageDealtToTurrets?: number;
-  timeCCingOthers?: number;
-  goldEarned: number;
-  visionScore: number;
-  wardsPlaced?: number;
-  wardsKilled?: number;
-  controlWardsBought?: number;
-  teamKills: number;
-  teamDamage: number;
-  teamGold: number;
-  opponentChampion?: string;
-  goldDiff?: number;
-  csDiff?: number;
-  dmgDiff?: number;
-  xpDiff?: number;
-  soloKills?: number;
-  firstBlood?: boolean;
-  firstTower?: boolean;
-  doubleKills?: number;
-  tripleKills?: number;
-  quadraKills?: number;
-  pentaKills?: number;
-  largestKillingSpree?: number;
-  turretKills?: number;
-  dragonKills?: number;
-  baronKills?: number;
-  teamDragons?: number;
-  teamBarons?: number;
-  teamHeralds?: number;
-  teamVoidgrubs?: number;
-  teamTowers?: number;
-  bans?: string[];
-  flashKey?: "D" | "F";
-  goldDiff15?: number;
-  teammatesPostLaneGdPerMin?: number;
-  questionPings?: number;
-  turretPlates?: number;
-  objectivesStolen?: number;
-  matchLabel?: string;
-  isPlayoff?: boolean;
-  teamName?: string;
-}
-
-export interface SyncedPlayerInput {
-  playerKey: string;
-  riotId: string;
-  seasonId: string | null;
-  divisionId: string | null;
-  teamId: string | null;
-  role: string | null;
-}
-
-export interface ChampionMasteryEntry {
-  championName: string;
-  championLevel: number;
-  championPoints: number;
-}
-
-export interface SyncedPlayerResult {
-  player_key: string;
-  riot_id: string;
-  puuid: string | null;
-  season_id: string | null;
-  division_id: string | null;
-  team_id: string | null;
-  role: string | null;
-  solo_tier: string | null;
-  solo_rank: string | null;
-  solo_lp: number | null;
-  solo_wins: number | null;
-  solo_losses: number | null;
-  matches: CompactRiotMatch[];
-  mastery_top4?: ChampionMasteryEntry[];
-  solo_top_prio_by_role?: Record<string, string | null>;
-  deep_synced_at?: string | null;
-  sync_error: string | null;
-  synced_at: string;
-}
+import {
+  computeSoloChampsByRole,
+  computeSoloRoleCounts,
+  computeSoloTopPrioByRole,
+} from "@/utils/riotStatsAggregation";
+import type {
+  ChampionMasteryEntry,
+  CompactRiotMatch,
+  SyncedPlayerInput,
+  SyncedPlayerResult,
+} from "@/utils/riotTypes";
+export type {
+  ChampionMasteryEntry,
+  CompactRiotMatch,
+  SyncedPlayerInput,
+  SyncedPlayerResult,
+} from "@/utils/riotTypes";
 
 let cachedDdVersion: { version: string; fetchedAt: number } | null = null;
 let cachedChampIdMap: {
@@ -567,6 +483,8 @@ export async function syncPlayerFromRiot(
       matches,
       ...(masteryTop4 ? { mastery_top4: masteryTop4 } : {}),
       solo_top_prio_by_role: computeSoloTopPrioByRole(matches, masteryTop4),
+      solo_champs_by_role: computeSoloChampsByRole(matches, 7),
+      solo_role_counts: computeSoloRoleCounts(matches),
       ...(options?.fetchMastery ? { deep_synced_at: nowIso } : {}),
       sync_error: null,
       synced_at: nowIso,

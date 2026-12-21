@@ -11,7 +11,7 @@ import type { SeasonMatch, Team } from "@/types/database";
 import type {
   MatchHubPlayedSeries,
   MatchHubTeamStatInfo,
-} from "@/components/matches/TeamMatchHub";
+} from "@/components/schedules/scheduleTypes";
 import {
   Calendar,
   Check,

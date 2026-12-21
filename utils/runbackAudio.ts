@@ -174,19 +174,6 @@ export function setRunbackMuted(muted: boolean): void {
   }
 }
 
-function stopActiveMusicNodes() {
-  cancelActiveFade();
-  if (activeAudio) {
-    try {
-      activeAudio.onended = null;
-      activeAudio.pause();
-      activeAudio.currentTime = 0;
-    } catch {}
-    activeAudio = null;
-  }
-  isMusicPlaying = false;
-}
-
 function detachAndQuickFadeCurrent() {
   cancelActiveFade();
   const oldAudio = activeAudio;

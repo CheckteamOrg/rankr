@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
@@ -26,23 +27,46 @@ import type {
   TeamCaptain,
 } from "@/types/database";
 import { AdminDivisionsEditionsTab } from "@/components/admin/AdminDivisionsEditionsTab";
-import { AdminLeagueAccessPanel } from "@/components/admin/AdminLeagueAccessPanel";
-import { AdminRecoveryPanel } from "@/components/admin/AdminRecoveryPanel";
 import { AdminSeasonConfigPanel } from "@/components/admin/AdminSeasonConfigPanel";
-import { AdminSiteAdminTab } from "@/components/admin/AdminSiteAdminTab";
 import {
   ConfirmDeleteModal,
   type ConfirmDeleteConfig,
 } from "@/components/ConfirmDeleteModal";
-import {
-  AdminModerationTab,
-  type ModerationEventRow,
-} from "@/components/admin/AdminModerationTab";
+import type { ModerationEventRow } from "@/components/admin/AdminModerationTab";
 import { AdminPlayersTab } from "@/components/admin/AdminPlayersTab";
 import {
   AdminSchedulePlayoffsTab,
   type AdminSchedulePlayoffsTabHandle,
 } from "@/components/admin/AdminSchedulePlayoffsTab";
+
+const AdminLeagueAccessPanel = dynamic(
+  () =>
+    import("@/components/admin/AdminLeagueAccessPanel").then(
+      (m) => m.AdminLeagueAccessPanel
+    ),
+  { ssr: false }
+);
+const AdminRecoveryPanel = dynamic(
+  () =>
+    import("@/components/admin/AdminRecoveryPanel").then(
+      (m) => m.AdminRecoveryPanel
+    ),
+  { ssr: false }
+);
+const AdminSiteAdminTab = dynamic(
+  () =>
+    import("@/components/admin/AdminSiteAdminTab").then(
+      (m) => m.AdminSiteAdminTab
+    ),
+  { ssr: false }
+);
+const AdminModerationTab = dynamic(
+  () =>
+    import("@/components/admin/AdminModerationTab").then(
+      (m) => m.AdminModerationTab
+    ),
+  { ssr: false }
+);
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import { useUnsavedChangesGuard } from "@/utils/useUnsavedChangesGuard";
 import {
@@ -3309,10 +3333,14 @@ export function AdminDashboard({
 
       {movingBallot && (
         <div
+          role="presentation"
           className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
           onClick={() => !busy && setMovingBallot(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Move / Overwrite Edition"
             className="w-full max-w-md xp-window overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >

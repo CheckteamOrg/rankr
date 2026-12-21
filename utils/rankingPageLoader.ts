@@ -13,7 +13,6 @@ import {
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import type {
   DivisionTheme,
-  PlayerTierListPayload,
   Ranking,
   RankingEntry,
 } from "@/types/database";

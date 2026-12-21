@@ -67,12 +67,16 @@ export function ConfirmDeleteModal({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       onClick={() => {
         if (!submitting) onClose();
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={config.title}
         className="xp-window w-full max-w-md shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >

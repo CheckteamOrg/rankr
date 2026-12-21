@@ -386,18 +386,6 @@ export function gradeEditionReceipts(params: {
           exactHits > consensusGrade.exactHits)
       : false;
 
-    const matchedRows = rows.filter(
-      (r): r is BallotReceiptRow & { finalRank: number; absError: number } =>
-        r.finalRank !== null && r.absError !== null
-    );
-    const exactRows = matchedRows
-      .filter((r) => r.absError === 0)
-      .sort((a, b) => a.finalRank - b.finalRank);
-    const closeRows = matchedRows
-      .filter((r) => r.absError === 1)
-      .sort((a, b) => a.finalRank - b.finalRank);
-    const bestRow = exactRows[0] ?? closeRows[0] ?? null;
-
     gradedBallots.push({
       rankingId: ballot.id,
       username,

@@ -14,7 +14,7 @@ import type {
   AggregatedPlayerStats,
   AggregatedTeamStats,
 } from "../riotStatsAggregation";
-import type { ScdlSeriesDetail } from "../leagueStats";
+import type { LeagueSeriesDetail } from "../leagueStats";
 
 function makeStanding(rank: number, id: string, name: string): FinalStandingEntry {
   return {
@@ -221,7 +221,7 @@ describe("seasonRecords", () => {
     { teamId: "t2", teamName: "Team Two", logoUrl: null, divisionId: "d2", divisionName: "Dragon Division", players: [], games: 2, wins: 1, winRate: 50, avgKda: 3, avgDpm: 450, avgGpm: 380, avgCsPerMin: 7, avgGameMinutes: 30, blueGames: 1, blueWins: 1, redGames: 1, redWins: 0, topChampions: [] },
   ] as AggregatedTeamStats[];
 
-  const series: ScdlSeriesDetail[] = [
+  const series: LeagueSeriesDetail[] = [
     {
       seriesKey: "R1_T1_T2",
       matchLabel: "R1_T1_T2",

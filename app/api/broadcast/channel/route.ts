@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { parseJsonBody } from "@/utils/apiAuth";
 import { createClient, createServiceClient } from "@/utils/supabase/server";
 import { getBroadcastActor } from "@/utils/broadcastAuth";
 import type { BroadcastScene } from "@/types/database";
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
   const db =
     actor.kind === "guest_pass" ? createServiceClient() : await createClient();
 
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     title?: string;
     leagueId?: string | null;
     seasonId?: string | null;
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
     teamBId?: string | null;
     bestOf?: number;
     roundLabel?: string | null;
-  } | null;
+  }>(request, "broadcast/channel");
 
   const title = (body?.title ?? "").trim().slice(0, 60) || "Match Broadcast";
   const leagueId = body?.leagueId?.trim() || null;
@@ -181,7 +182,7 @@ export async function PATCH(request: Request) {
 
   const db =
     actor.kind === "guest_pass" ? createServiceClient() : await createClient();
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     id?: string;
     title?: string;
     leagueId?: string | null;
@@ -201,7 +202,7 @@ export async function PATCH(request: Request) {
       backdrop?: string;
       subbedOut?: string[];
     };
-  } | null;
+  }>(request, "broadcast/channel:PATCH");
 
   const id = body?.id?.trim();
   if (!id) {
@@ -380,7 +381,10 @@ export async function DELETE(request: Request) {
 
   const db =
     actor.kind === "guest_pass" ? createServiceClient() : await createClient();
-  const body = (await request.json().catch(() => null)) as { id?: string } | null;
+  const body = await parseJsonBody<{ id?: string }>(
+    request,
+    "broadcast/channel:DELETE"
+  );
   const id = body?.id?.trim();
   if (!id) {
     return NextResponse.json({ error: "Channel id is required." }, { status: 400 });

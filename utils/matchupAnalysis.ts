@@ -14,7 +14,7 @@ import {
   type FrozenRatingsMatrix,
   type OffroleStatus,
 } from "@/utils/riotStatsAggregation";
-import type { ScdlGameDetail, ScdlSeriesDetail } from "@/utils/leagueStats";
+import type { LeagueGameDetail, LeagueSeriesDetail } from "@/utils/leagueStats";
 
 export interface MatchupTeamSummary {
   teamId: string;
@@ -205,7 +205,7 @@ export function roundOrderRank(label: string): number {
 
 function buildPreMatchLeaguePlayers(
   soloPlayers: AggregatedPlayerStats[],
-  priorGames: ScdlGameDetail[]
+  priorGames: LeagueGameDetail[]
 ): AggregatedPlayerStats[] {
   const byRiotKey = new Map<string, AggregatedPlayerStats>();
   const byDisplay = new Map<string, AggregatedPlayerStats>();
@@ -367,7 +367,7 @@ function buildPreMatchLeaguePlayers(
 function computeTeamMacroSummary(
   baseTeam: AggregatedTeamStats,
   leagueTeam: AggregatedTeamStats | null,
-  seriesList: ScdlSeriesDetail[],
+  seriesList: LeagueSeriesDetail[],
   isSnapshot: boolean,
   stageFilter?: "regular" | "playoffs"
 ): MatchupTeamSummary {
@@ -592,7 +592,7 @@ function computeTeamMacroSummary(
 
 function collectTeamBannedAgainst(
   teamName: string,
-  seriesList: ScdlSeriesDetail[]
+  seriesList: LeagueSeriesDetail[]
 ): MatchupTargetBan[] {
   const norm = normalizeTeamName(teamName);
   const map = new Map<string, { total: number; vsBlue: number; vsRed: number }>();
@@ -619,7 +619,7 @@ function collectTeamBannedAgainst(
 
 function collectTeamDraftOpenings(
   teamName: string,
-  seriesList: ScdlSeriesDetail[]
+  seriesList: LeagueSeriesDetail[]
 ): { b1Picks: MatchupB1Pick[]; r12Picks: MatchupR12Pick[] } {
   const norm = normalizeTeamName(teamName);
   const b1Picks: MatchupB1Pick[] = [];
@@ -661,7 +661,9 @@ function collectTeamChampPool(
   for (const soloP of team.players) {
     const role = (soloP.role?.toLowerCase() || "mid") as LeagueRole;
     const lp = leaguePlayerByKey.get(soloP.playerKey);
-    const soloChamps = getRoleFilteredSoloChampions(soloP.matches, role, 5);
+    const soloChamps =
+      soloP.soloChampsByRole?.[role]?.slice(0, 5) ??
+      getRoleFilteredSoloChampions(soloP.matches, role, 5);
     const champNames = new Set<string>();
     for (const c of (lp?.topChampions ?? []).slice(0, 5)) champNames.add(c.name);
     for (const c of soloChamps.slice(0, 4)) champNames.add(c.name);
@@ -686,7 +688,7 @@ export function buildMatchupBreakdown(params: {
   leagueTeams: AggregatedTeamStats[];
   leaguePlayers: AggregatedPlayerStats[];
   allSoloPlayers: AggregatedPlayerStats[];
-  allSeries: ScdlSeriesDetail[];
+  allSeries: LeagueSeriesDetail[];
   beforeSeriesKey?: string | null;
   beforeRoundLabel?: string | null;
   roundLabel?: string | null;
@@ -973,6 +975,7 @@ export function buildMatchupBreakdown(params: {
     const sortedLeagueChamps = sortLeagueChampionsBySignature(
       fullLp?.topChampions ?? [],
       {
+        soloTopPrioChamp: soloP.soloTopPrioByRole?.[role] ?? null,
         soloMatches: soloP.matches,
         role,
         masteryTop4: soloP.masteryTop4,
@@ -988,7 +991,9 @@ export function buildMatchupBreakdown(params: {
       });
     }
     if (topChampions.length < 3) {
-      const soloChamps = getRoleFilteredSoloChampions(soloP.matches, role, 5);
+      const soloChamps =
+        soloP.soloChampsByRole?.[role]?.slice(0, 5) ??
+        getRoleFilteredSoloChampions(soloP.matches, role, 5);
       for (const c of soloChamps) {
         if (topChampions.length >= 3) break;
         if (seen.has(c.name.toLowerCase())) continue;
@@ -1006,6 +1011,7 @@ export function buildMatchupBreakdown(params: {
       resolveSignatureChampion({
         leagueChamps: fullLp?.topChampions ?? [],
         masteryTop4: soloP.masteryTop4,
+        soloTopPrioChamp: soloP.soloTopPrioByRole?.[role] ?? null,
         soloMatches: soloP.matches,
         role,
       }) ??

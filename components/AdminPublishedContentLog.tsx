@@ -27,7 +27,7 @@ import {
   X,
 } from "lucide-react";
 
-export interface AdminLogBallot {
+export interface AdminLogRanking {
   id: string;
   title: string | null;
   status: string;
@@ -59,8 +59,6 @@ export interface AdminLogBallot {
   editions?: { id: string; name: string } | null;
 }
 
-type ConflictingBallotInfo = ConflictingRankingInfo;
-
 interface RankingRevisionSummary {
   id: string;
   ranking_id: string;
@@ -72,14 +70,14 @@ interface RankingRevisionSummary {
 }
 
 interface Props {
-  initialBallots: AdminLogBallot[];
+  initialRankings: AdminLogRanking[];
   seasons: (Season & { leagues?: League | null })[];
   divisions: Division[];
   editions: Edition[];
 }
 
-export function AdminPublishingsLog({
-  initialBallots,
+export function AdminPublishedContentLog({
+  initialRankings,
   seasons,
   divisions,
   editions,
@@ -89,7 +87,7 @@ export function AdminPublishingsLog({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [ballots, setBallots] = useState<AdminLogBallot[]>(initialBallots);
+  const [ballots, setBallots] = useState<AdminLogRanking[]>(initialRankings);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
@@ -197,12 +195,12 @@ export function AdminPublishingsLog({
   ]);
 
   // Move / Force-Overwrite Edition Modal State
-  const [movingBallot, setMovingBallot] = useState<AdminLogBallot | null>(null);
+  const [movingBallot, setMovingBallot] = useState<AdminLogRanking | null>(null);
   const [targetEditionId, setTargetEditionId] = useState<string>("");
   const [moveTitle, setMoveTitle] = useState<string>("");
   const [checkingConflict, setCheckingConflict] = useState(false);
   const [conflictBallot, setConflictBallot] =
-    useState<ConflictingBallotInfo | null>(null);
+    useState<ConflictingRankingInfo | null>(null);
   const [confirmOverwriteChecked, setConfirmOverwriteChecked] = useState(false);
 
   const visibleDivisions = useMemo(() => {
@@ -269,7 +267,7 @@ export function AdminPublishingsLog({
     setSearchQuery("");
   }
 
-  async function handleAdminDeleteBallot(ballot: AdminLogBallot) {
+  async function handleAdminDeleteBallot(ballot: AdminLogRanking) {
     if (
       !confirm(
         `Permanently delete "${ballot.title || "this ranking"}"? This cannot be undone.`
@@ -288,7 +286,7 @@ export function AdminPublishingsLog({
   }
 
   async function checkTargetEditionConflict(
-    ballot: AdminLogBallot,
+    ballot: AdminLogRanking,
     nextEditionId: string
   ) {
     if (!nextEditionId) {
@@ -305,11 +303,11 @@ export function AdminPublishingsLog({
     setCheckingConflict(false);
   }
 
-  function getEligibleTargetEditions(ballot: AdminLogBallot) {
+  function getEligibleTargetEditions(ballot: AdminLogRanking) {
     return computeEligibleTargetEditions(ballot, editions);
   }
 
-  async function openMoveEditionModal(ballot: AdminLogBallot) {
+  async function openMoveEditionModal(ballot: AdminLogRanking) {
     const seasonEds = getEligibleTargetEditions(ballot);
     const firstTarget = seasonEds[0];
     setMovingBallot(ballot);

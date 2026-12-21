@@ -56,10 +56,14 @@ export function AuthButton({ user, requireAllowlist = false }: AuthButtonProps) 
 
         {confirmOpen && (
           <div
+            role="presentation"
             className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
             onClick={() => !loading && setConfirmOpen(false)}
           >
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Authorized Creators Only"
               className="w-full max-w-sm xp-window overflow-hidden shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >

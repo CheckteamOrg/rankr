@@ -5,7 +5,7 @@ import {
   loadPublicSoloPrioMap,
   loadPublicStatsContext,
 } from "@/utils/riotStatsServer";
-import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries, fetchLeagueSheetStats } from "@/utils/leagueStats";
 import {
   getFocusedSeasonContext,
   getPreferredDivisionSlug,
@@ -64,10 +64,10 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       isExplicitSeason,
     });
     const [sheetSummary, allSeries, scheduleRes] = await Promise.all([
-      fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+      fetchLeagueSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
         () => null
       ),
-      fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+      fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
       ctx.seasonId
         ? createPublicClient()
             .from("season_matches")

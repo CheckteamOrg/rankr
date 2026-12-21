@@ -1,5 +1,5 @@
 import type { LoadedStatsContext } from "@/utils/riotStatsServer";
-import type { ScdlGameDetail, ScdlSeriesDetail } from "@/utils/leagueStats";
+import type { LeagueGameDetail, LeagueSeriesDetail } from "@/utils/leagueStats";
 import {
   formatChampionDisplayName,
   normalizeChampionKey,
@@ -92,13 +92,13 @@ export interface ChampionStatsPayload {
 }
 
 /** Flatten series into games (sheet order: later = more recent). */
-export function flattenSeriesGames(series: ScdlSeriesDetail[]): ScdlGameDetail[] {
+export function flattenSeriesGames(series: LeagueSeriesDetail[]): LeagueGameDetail[] {
   return series.flatMap((s) => s.games);
 }
 
 export function computeChampionStats(
   ctx: LoadedStatsContext,
-  series: ScdlSeriesDetail[],
+  series: LeagueSeriesDetail[],
   championName: string,
   divisionFilter?: string
 ): ChampionStatsPayload {

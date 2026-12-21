@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
-import { fetchAllScdlSeries, fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries, fetchLeagueSheetStats } from "@/utils/leagueStats";
 import { createPublicClient } from "@/utils/supabase/server";
 import {
   buildMatchupBreakdown,
@@ -207,10 +207,10 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
   }
 
   const [sheetSummary, allSeries] = await Promise.all([
-    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+    fetchLeagueSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
-    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+    fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
   const breakdown = buildMatchupBreakdown({

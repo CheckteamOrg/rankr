@@ -1,34 +1,20 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/utils/supabase/server";
-import {
-  assertSeasonOperatorAccess,
-  getServerAuthContext,
-} from "@/utils/supabase/serverAuth";
+import { parseJsonBody, requireAdminOrOperator } from "@/utils/apiAuth";
+import { assertSeasonOperatorAccess } from "@/utils/supabase/serverAuth";
 import {
   RUNBACK_PREVIEW_COOKIE_NAME,
   type RunbackPreviewState,
 } from "@/utils/runbackPreviewServer";
 
 export async function POST(request: Request) {
-  const [auth, supabase] = await Promise.all([
-    getServerAuthContext(),
-    createClient(),
-  ]);
+  const guard = await requireAdminOrOperator();
+  if (!guard.ok) return guard.response;
+  const { auth, supabase } = guard;
 
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (auth.isBanned) {
-    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
-  }
-  if (!auth.isAdmin && !auth.isOperator) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const body = (await request.json().catch(() => null)) as {
+  const body = await parseJsonBody<{
     action?: string;
     seasonId?: string;
-  } | null;
+  }>(request, "admin/runback-preview");
 
   if (body?.action === "clear") {
     const res = NextResponse.json({ ok: true, preview: null });

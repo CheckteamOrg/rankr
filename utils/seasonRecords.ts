@@ -1,4 +1,4 @@
-import type { ScdlSeriesDetail } from "@/utils/leagueStats";
+import type { LeagueSeriesDetail } from "@/utils/leagueStats";
 import {
   formatChampionDisplayName,
   normalizeChampionKey,
@@ -195,7 +195,7 @@ function updateMinRecord(
 export function computeSeasonRecords(params: {
   players: AggregatedPlayerStats[];
   teams: AggregatedTeamStats[];
-  allSeries: ScdlSeriesDetail[];
+  allSeries: LeagueSeriesDetail[];
   divisionId?: string;
   stage?: "all" | "regular" | "playoffs";
 }): SeasonRecordsScopeResult {
@@ -220,7 +220,7 @@ export function computeSeasonRecords(params: {
 
   const seriesByGameId = new Map<
     string,
-    { seriesKey: string; roundLabel: string; game: ScdlSeriesDetail["games"][number] }
+    { seriesKey: string; roundLabel: string; game: LeagueSeriesDetail["games"][number] }
   >();
   for (const s of allSeries) {
     for (const g of s.games) {
@@ -280,7 +280,6 @@ export function computeSeasonRecords(params: {
       const oppChamp = m.opponentChampion
         ? formatChampionDisplayName(m.opponentChampion)
         : undefined;
-      const kdaStr = `${m.kills}/${m.deaths}/${m.assists}`;
 
       if ((m.quadraKills ?? 0) > 0) {
         quadraCount += m.quadraKills ?? 0;
@@ -1325,7 +1324,7 @@ export function computeSeasonRecords(params: {
 export function computeSeasonRecordBadges(params: {
   players: AggregatedPlayerStats[];
   teams: AggregatedTeamStats[];
-  allSeries: ScdlSeriesDetail[];
+  allSeries: LeagueSeriesDetail[];
   divisions: { id: string; name: string; slug: string }[];
 }): {
   playerBadgesByKey: Record<string, RecordHolderBadge[]>;

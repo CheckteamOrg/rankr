@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
-import { fetchAllScdlSeries } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries } from "@/utils/leagueStats";
 import { computeChampionStats } from "@/utils/championStats";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { resolveDivisionTheme } from "@/utils/themes";
@@ -23,7 +23,7 @@ export async function renderChampionOpenGraphImage(
     }),
     loadOgFonts(),
   ]);
-  const series = await fetchAllScdlSeries(ctx.sheetConfig).catch(() => []);
+  const series = await fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []);
 
   const divObj =
     divisionSlug && divisionSlug !== "all"

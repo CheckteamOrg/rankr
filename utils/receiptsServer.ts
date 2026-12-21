@@ -5,7 +5,7 @@ import {
   computeAverageTeamRankings,
   type ConsensusRankingInput,
 } from "@/utils/averageRankings";
-import { fetchScdlSheetStats } from "@/utils/leagueStats";
+import { fetchLeagueSheetStats } from "@/utils/leagueStats";
 import { isMatchPlayoff } from "@/utils/riotStatsAggregation";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import {
@@ -31,7 +31,7 @@ const loadDivisionFinalStandingsCached = unstable_cache(
     if (!ctx.seasonId) {
       return { isRegularSeasonComplete: false, standings: [] };
     }
-    const sheetSummary = await fetchScdlSheetStats(
+    const sheetSummary = await fetchLeagueSheetStats(
       ctx.players,
       ctx.teams,
       ctx.sheetConfig

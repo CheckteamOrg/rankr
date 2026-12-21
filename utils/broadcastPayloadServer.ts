@@ -4,8 +4,8 @@ import type {
 } from "@/types/database";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import {
-  fetchAllScdlSeries,
-  fetchScdlSheetStats,
+  fetchAllLeagueSeries,
+  fetchLeagueSheetStats,
   type PlayoffSeriesMatchup,
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
@@ -71,10 +71,10 @@ export async function loadBroadcastPayload(params: {
   if (!ctx.seasonId) return null;
 
   const [sheetSummary, allSeries] = await Promise.all([
-    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+    fetchLeagueSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
-    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+    fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
   const teamA = params.teamAId

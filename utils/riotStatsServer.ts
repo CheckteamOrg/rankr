@@ -16,6 +16,7 @@ import { getLatestDdragonVersion } from "@/utils/riotApi";
 import {
   aggregatePlayerStats,
   computeOffroleStatus,
+  computeOffroleStatusFromCounts,
   computeRoleNormalizedRatings,
   filterPlayersByStage,
   getRoleFilteredSoloChampions,
@@ -23,11 +24,13 @@ import {
   type AggregatedPlayerStats,
   type AggregatedTeamStats,
   type RiotPlayerStatRow,
+  type SoloChampsByRole,
 } from "@/utils/riotStatsAggregation";
+import { loadCachedDivisionThemes } from "@/utils/cachedConfig";
 import {
-  fetchAllScdlSeries,
-  fetchScdlSheetStats,
-  type ScdlSeriesDetail,
+  fetchAllLeagueSeries,
+  fetchLeagueSheetStats,
+  type LeagueSeriesDetail,
   type SheetSourceConfig,
 } from "@/utils/leagueStats";
 import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
@@ -36,8 +39,11 @@ import {
   type RecordHolderBadge,
 } from "@/utils/seasonRecords";
 
+export type RiotDetailLevel = "none" | "summary" | "full";
+
 export interface StatsContextQueryOptions {
   includeRiotStats?: boolean;
+  riotDetailLevel?: RiotDetailLevel;
   includeInactive?: boolean;
   isExplicitSeason?: boolean;
   teamIdFilter?: string;
@@ -45,6 +51,9 @@ export interface StatsContextQueryOptions {
   playerKeyFilter?: string;
   seasonSlug?: string;
 }
+
+const RIOT_SUMMARY_SELECT =
+  "player_key, riot_id, puuid, season_id, division_id, team_id, role, solo_tier, solo_rank, solo_lp, solo_wins, solo_losses, mastery_top4, solo_top_prio_by_role, solo_champs_by_role, solo_role_counts, deep_synced_at, sync_error, synced_at";
 
 export interface StatsSeasonOption {
   id: string;
@@ -126,6 +135,13 @@ export async function loadAdminStatsContext(
   }
 
   const supabase = await createClient();
+  const detailLevel: RiotDetailLevel =
+    queryOpts?.riotDetailLevel ??
+    (queryOpts?.includeRiotStats === false
+      ? "none"
+      : queryOpts?.playerKeyFilter
+      ? "full"
+      : "summary");
   return loadStatsContextInternal(supabase, {
     authorized: true,
     hasRiotKey,
@@ -134,6 +150,7 @@ export async function loadAdminStatsContext(
     allowedLeagueIds: auth.isAdmin ? null : auth.operatorLeagueIds,
     includeInactive: true,
     ...queryOpts,
+    riotDetailLevel: detailLevel,
   });
 }
 
@@ -192,7 +209,7 @@ function parseScopeKey(scopeKey: string): {
 const loadCachedPublicStatsContext = unstable_cache(
   async (
     seasonSlugKey: string,
-    includeRiotStats: boolean,
+    riotDetailLevel: RiotDetailLevel,
     scopeKey: string
   ): Promise<LoadedStatsContext> => {
     const supabase = createPublicClient();
@@ -208,7 +225,8 @@ const loadCachedPublicStatsContext = unstable_cache(
         stripAdminFields: true,
         allowedLeagueIds: null,
         seasonSlug: seasonSlugKey || undefined,
-        includeRiotStats,
+        includeRiotStats: riotDetailLevel !== "none",
+        riotDetailLevel,
         playerKeyFilter,
         teamIdFilter,
         teamIdsFilter,
@@ -216,7 +234,7 @@ const loadCachedPublicStatsContext = unstable_cache(
       }
     );
   },
-  ["public-stats-context-v5"],
+  ["public-stats-context-v6"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -302,13 +320,13 @@ export async function loadPublicSoloPrioMap(
 const loadPublicStatsContextDeduped = cache(
   async (
     seasonSlugKey: string,
-    includeRiotStats: boolean,
+    riotDetailLevel: RiotDetailLevel,
     scopeKey: string
   ): Promise<LoadedStatsContext> => {
     try {
       return await loadCachedPublicStatsContext(
         seasonSlugKey,
-        includeRiotStats,
+        riotDetailLevel,
         scopeKey
       );
     } catch (err) {
@@ -329,7 +347,8 @@ const loadPublicStatsContextDeduped = cache(
           stripAdminFields: true,
           allowedLeagueIds: null,
           seasonSlug: seasonSlugKey || undefined,
-          includeRiotStats,
+          includeRiotStats: riotDetailLevel !== "none",
+          riotDetailLevel,
           playerKeyFilter,
           teamIdFilter,
           teamIdsFilter,
@@ -350,8 +369,15 @@ export async function loadPublicStatsContext(
     targetSlug = teamSeasonMap[queryOpts.teamIdFilter] || undefined;
   }
   const includeRiot = queryOpts?.includeRiotStats ?? true;
+  const detailLevel: RiotDetailLevel =
+    queryOpts?.riotDetailLevel ??
+    (!includeRiot
+      ? "none"
+      : queryOpts?.playerKeyFilter
+      ? "full"
+      : "summary");
   let scopeKey = "all";
-  if (includeRiot) {
+  if (detailLevel !== "none") {
     if (queryOpts?.playerKeyFilter) {
       scopeKey = `player:${queryOpts.playerKeyFilter.trim().toLowerCase()}`;
     } else if (queryOpts?.teamIdFilter) {
@@ -361,7 +387,7 @@ export async function loadPublicStatsContext(
       if (sorted.length > 0) scopeKey = `teams:${sorted.join(",")}`;
     }
   }
-  return loadPublicStatsContextDeduped(targetSlug ?? "", includeRiot, scopeKey);
+  return loadPublicStatsContextDeduped(targetSlug ?? "", detailLevel, scopeKey);
 }
 
 async function loadStatsContextInternal(
@@ -374,6 +400,7 @@ async function loadStatsContextInternal(
     allowedLeagueIds: string[] | null;
     seasonSlug?: string;
     includeRiotStats?: boolean;
+    riotDetailLevel?: RiotDetailLevel;
     includeInactive?: boolean;
     isExplicitSeason?: boolean;
     teamIdFilter?: string;
@@ -390,6 +417,7 @@ async function loadStatsContextInternal(
     allowedLeagueIds,
     seasonSlug,
     includeRiotStats = true,
+    riotDetailLevel,
     includeInactive = false,
     isExplicitSeason = true,
     teamIdFilter,
@@ -401,7 +429,7 @@ async function loadStatsContextInternal(
   const [
     { data: seasons },
     { data: divisions },
-    { data: divisionThemes },
+    divisionThemes,
     { data: teams },
     { data: editions },
   ] = await Promise.all([
@@ -414,7 +442,7 @@ async function loadStatsContextInternal(
       .from("divisions")
       .select("id, name, slug, logo_url, theme_key, season_id")
       .order("name"),
-    supabase.from("division_themes").select("*").order("name"),
+    loadCachedDivisionThemes(),
     supabase
       .from("teams")
       .select("id, name, logo_url, division_id, roster, captain, default_order")
@@ -502,7 +530,7 @@ async function loadStatsContextInternal(
       } | null;
     } | null
   )?.leagues;
-  const leagueName = leagueInfo?.name ?? "SCDL";
+  const leagueName = leagueInfo?.name ?? "League";
   const leagueLogoUrl = leagueInfo?.logo_url ?? null;
 
   const allSeasons: StatsSeasonOption[] = visibleSeasons.map((s) => {
@@ -543,10 +571,15 @@ async function loadStatsContextInternal(
 
   const seasonTeams = (teams ?? []).filter((t) => divMap.has(t.division_id));
 
-  // Fetch riot_player_stats scoped strictly to the needed player_keys (or in safe chunks of 15)
-  // so PostgREST never times out on an 11MB+ full-table JSONB scan and Next.js cache stays <2MB.
+  const effectiveDetail: RiotDetailLevel =
+    riotDetailLevel ?? (!includeRiotStats ? "none" : playerKeyFilter ? "full" : "summary");
+  const isSummaryRiot = effectiveDetail === "summary";
+
+  // Fetch riot_player_stats scoped strictly to the needed player_keys.
+  // Summary mode skips the 33KB/row `matches` JSONB column (~98% payload reduction)
+  // and prevents PostgREST/undici socket terminations on team/matchup/broadcast pages.
   const statRows: RiotPlayerStatRow[] = [];
-  if (includeRiotStats) {
+  if (effectiveDetail !== "none") {
     const targetKeys = new Set<string>();
     const scopedTeamIdSet =
       teamIdsFilter && teamIdsFilter.length > 0
@@ -580,7 +613,7 @@ async function loadStatsContextInternal(
     }
 
     const keysList = [...targetKeys];
-    const CHUNK_SIZE = 6;
+    const CHUNK_SIZE = isSummaryRiot ? 25 : 4;
     const MAX_CONCURRENCY = 3;
     const chunks: string[][] = [];
     for (let i = 0; i < keysList.length; i += CHUNK_SIZE) {
@@ -592,7 +625,7 @@ async function loadStatsContextInternal(
       for (let attempt = 0; attempt < 3; attempt++) {
         const res = await supabase
           .from("riot_player_stats")
-          .select("*")
+          .select(isSummaryRiot ? RIOT_SUMMARY_SELECT : "*")
           .in("player_key", chunk);
         if (!res.error) return res;
         if (
@@ -672,22 +705,48 @@ async function loadStatsContextInternal(
         altAccounts: slot.alt_accounts ?? [],
       });
 
-      const seenSoloMatchIds = new Set<string>();
-      const combinedSoloMatches = [];
       const candidateRows = [
         row,
         ...(slot.alt_accounts ?? []).map((alt) =>
           statByKey.get(alt.trim().toLowerCase())
         ),
       ];
-      for (const rItem of candidateRows) {
-        for (const m of rItem?.matches ?? []) {
-          if (m.matchId && seenSoloMatchIds.has(m.matchId)) continue;
-          if (m.matchId) seenSoloMatchIds.add(m.matchId);
-          combinedSoloMatches.push(m);
+      if (isSummaryRiot) {
+        agg.offroleStatus = computeOffroleStatusFromCounts(
+          candidateRows.map((rItem) => rItem?.solo_role_counts),
+          slot.role
+        );
+      } else {
+        const seenSoloMatchIds = new Set<string>();
+        const combinedSoloMatches = [];
+        for (const rItem of candidateRows) {
+          for (const m of rItem?.matches ?? []) {
+            if (m.matchId && seenSoloMatchIds.has(m.matchId)) continue;
+            if (m.matchId) seenSoloMatchIds.add(m.matchId);
+            combinedSoloMatches.push(m);
+          }
         }
+        agg.offroleStatus = computeOffroleStatus(combinedSoloMatches, slot.role);
       }
-      agg.offroleStatus = computeOffroleStatus(combinedSoloMatches, slot.role);
+      if (row?.solo_champs_by_role && typeof row.solo_champs_by_role === "object") {
+        const normalizedByRole: SoloChampsByRole = {};
+        for (const [rk, list] of Object.entries(row.solo_champs_by_role)) {
+          if (Array.isArray(list)) {
+            normalizedByRole[rk] = list.map((c) => ({
+              ...c,
+              name: formatChampionDisplayName(c.name),
+            }));
+          }
+        }
+        agg.soloChampsByRole = normalizedByRole;
+      }
+      if (row?.solo_top_prio_by_role && typeof row.solo_top_prio_by_role === "object") {
+        const normalizedPrio: Record<string, string | null> = {};
+        for (const [rk, rv] of Object.entries(row.solo_top_prio_by_role)) {
+          normalizedPrio[rk] = rv ? formatChampionDisplayName(rv) : null;
+        }
+        agg.soloTopPrioByRole = normalizedPrio;
+      }
 
       if (stripAdminFields) {
         agg.syncError = null;
@@ -865,7 +924,7 @@ async function loadStatsContextInternal(
 export interface TeamScoutingPayload {
   team: AggregatedTeamStats;
   leagueTeam: AggregatedTeamStats | null;
-  seriesHistory: ScdlSeriesDetail[];
+  seriesHistory: LeagueSeriesDetail[];
   teamLogoMap: Record<string, string | null>;
   divisionThemeKey: string;
   divisionSlug: string | null;
@@ -886,10 +945,10 @@ export async function loadTeamScoutingData(
   if (!team) return null;
 
   const [sheetSummary, allSeries] = await Promise.all([
-    fetchScdlSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
+    fetchLeagueSheetStats(ctx.players, ctx.teams, ctx.sheetConfig).catch(
       () => null
     ),
-    fetchAllScdlSeries(ctx.sheetConfig).catch(() => []),
+    fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []),
   ]);
 
   const baseLeagueTeam =
@@ -979,11 +1038,10 @@ export async function loadTeamScoutingData(
   const soloChampsByPlayerKey: TeamScoutingPayload["soloChampsByPlayerKey"] =
     {};
   for (const p of team.players) {
-    soloChampsByPlayerKey[p.playerKey] = getRoleFilteredSoloChampions(
-      p.matches,
-      p.role,
-      7
-    );
+    const roleKey = (p.role || "mid").toLowerCase();
+    soloChampsByPlayerKey[p.playerKey] =
+      p.soloChampsByRole?.[roleKey]?.slice(0, 7) ??
+      getRoleFilteredSoloChampions(p.matches, p.role, 7);
   }
 
   const stripPlayerMatches = (t: AggregatedTeamStats): AggregatedTeamStats => ({

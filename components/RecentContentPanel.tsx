@@ -24,7 +24,6 @@ export function RecentContentPanel({
   initialItems,
   browseHref = "/browse",
   seasonIds = [],
-  hasFocusedSeason = false,
 }: RecentContentPanelProps) {
   const seedItems: ContentItem[] = initialItems
     ? initialItems.slice(0, RECENT_CONTENT_PAGE_SIZE)

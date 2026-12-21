@@ -22,8 +22,8 @@ import {
 } from "@/utils/riotStatsAggregation";
 import { applyFrozenRatings } from "@/utils/frozenSeasonStats";
 import {
-  fetchAllScdlSeries,
-  fetchScdlSheetStats,
+  fetchAllLeagueSeries,
+  fetchLeagueSheetStats,
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
 
@@ -158,12 +158,12 @@ const loadCachedHomeStatsBlock = unstable_cache(
 
     if (statsCtx && statsCtx.teams.length > 0) {
       const [sheetSummary, allSeries] = await Promise.all([
-        fetchScdlSheetStats(
+        fetchLeagueSheetStats(
           statsCtx.players,
           statsCtx.teams,
           statsCtx.sheetConfig
         ).catch(() => null),
-        fetchAllScdlSeries(statsCtx.sheetConfig).catch(() => []),
+        fetchAllLeagueSeries(statsCtx.sheetConfig).catch(() => []),
       ]);
 
       const activeTeams = sheetSummary?.teams ?? statsCtx.teams;

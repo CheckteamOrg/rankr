@@ -1,7 +1,14 @@
 import type {
   ChampionMasteryEntry,
   CompactRiotMatch,
-} from "@/utils/riotApi";
+  SoloChampsByRole,
+  SoloRoleCounts,
+} from "@/utils/riotTypes";
+export type {
+  SoloChampsByRole,
+  SoloChampSummary,
+  SoloRoleCounts,
+} from "@/utils/riotTypes";
 import {
   formatChampionDisplayName,
   normalizeChampionKey,
@@ -25,6 +32,8 @@ export interface RiotPlayerStatRow {
   matches: CompactRiotMatch[];
   mastery_top4?: ChampionMasteryEntry[];
   solo_top_prio_by_role?: Record<string, string | null> | null;
+  solo_champs_by_role?: SoloChampsByRole | null;
+  solo_role_counts?: SoloRoleCounts | null;
   deep_synced_at?: string | null;
   sync_error: string | null;
   synced_at: string;
@@ -87,6 +96,8 @@ export interface AggregatedPlayerStats {
   topChampions: { name: string; games: number; wins: number }[];
   masteryTop4: ChampionMasteryEntry[];
   matches: CompactRiotMatch[];
+  soloChampsByRole?: SoloChampsByRole | null;
+  soloTopPrioByRole?: Record<string, string | null> | null;
   offroleStatus?: OffroleStatus | null;
   syncedAt: string | null;
   deepSyncedAt: string | null;
@@ -365,12 +376,20 @@ const RIOT_POSITION_LABEL: Record<string, string> = {
   UTILITY: "Support",
 };
 
-/**
- * Detects whether a player's assigned league role accounts for <50% (yellow)
- * or <25% (red) of their synced SoloQ games (main + alts).
- */
-export function computeOffroleStatus(
-  matches: CompactRiotMatch[],
+export function computeSoloRoleCounts(
+  matches: CompactRiotMatch[]
+): SoloRoleCounts {
+  const counts: SoloRoleCounts = {};
+  for (const m of matches) {
+    const pos = m.teamPosition?.toUpperCase();
+    if (!pos || !(pos in RIOT_POSITION_LABEL)) continue;
+    counts[pos] = (counts[pos] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export function computeOffroleStatusFromCounts(
+  countsList: Array<SoloRoleCounts | null | undefined>,
   assignedRole: string
 ): OffroleStatus | null {
   const targetPos = LEAGUE_TO_RIOT_POSITION[assignedRole.toLowerCase()];
@@ -378,11 +397,15 @@ export function computeOffroleStatus(
 
   const counts = new Map<string, number>();
   let total = 0;
-  for (const m of matches) {
-    const pos = m.teamPosition?.toUpperCase();
-    if (!pos || !(pos in RIOT_POSITION_LABEL)) continue;
-    total += 1;
-    counts.set(pos, (counts.get(pos) ?? 0) + 1);
+  for (const rowCounts of countsList) {
+    if (!rowCounts) continue;
+    for (const [rawPos, rawCnt] of Object.entries(rowCounts)) {
+      const pos = rawPos.toUpperCase();
+      const cnt = Number(rawCnt) || 0;
+      if (!(pos in RIOT_POSITION_LABEL) || cnt <= 0) continue;
+      total += cnt;
+      counts.set(pos, (counts.get(pos) ?? 0) + cnt);
+    }
   }
 
   if (total < 5) return null;
@@ -422,6 +445,28 @@ export function computeOffroleStatus(
     primarySoloPct,
     tooltip,
   };
+}
+
+/**
+ * Detects whether a player's assigned league role accounts for <50% (yellow)
+ * or <25% (red) of their synced SoloQ games (main + alts).
+ */
+export function computeOffroleStatus(
+  matches: CompactRiotMatch[],
+  assignedRole: string
+): OffroleStatus | null {
+  return computeOffroleStatusFromCounts([computeSoloRoleCounts(matches)], assignedRole);
+}
+
+export function computeSoloChampsByRole(
+  matches: CompactRiotMatch[],
+  limit = 7
+): SoloChampsByRole {
+  const byRole: SoloChampsByRole = {};
+  for (const roleDef of LEAGUE_ROLES) {
+    byRole[roleDef.key] = getRoleFilteredSoloChampions(matches, roleDef.key, limit);
+  }
+  return byRole;
 }
 
 /**

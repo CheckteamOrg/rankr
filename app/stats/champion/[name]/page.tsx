@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ChampionStatsContent } from "@/components/ChampionStatsContent";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { computeChampionStats, type ChampionStatsPayload } from "@/utils/championStats";
-import { fetchAllScdlSeries } from "@/utils/leagueStats";
+import { fetchAllLeagueSeries } from "@/utils/leagueStats";
 import { safeDecodeParam, withOgVersion } from "@/utils/ogFonts";
 import { formatChampionDisplayName } from "@/utils/formatters";
 import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
@@ -80,7 +80,7 @@ export default async function PublicChampionStatsPage({
   const ctx = await loadPublicStatsContext(effectiveSeason, {
     includeRiotStats: false,
   });
-  const series = await fetchAllScdlSeries(ctx.sheetConfig).catch(() => []);
+  const series = await fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []);
   const statsByDivision: Record<string, ChampionStatsPayload> = {
     all: computeChampionStats(ctx, series, championName, "all"),
   };

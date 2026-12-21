@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import {
-  TeamMatchHub,
+  SchedulesHub,
   type MatchHubPlayedSeries,
   type MatchHubPlayerKeyMap,
   type MatchHubTeamStatInfo,
-} from "@/components/matches/TeamMatchHub";
+} from "@/components/schedules/SchedulesHub";
 import type {
   Division,
   Season,
@@ -13,8 +13,8 @@ import type {
   TournamentCode,
 } from "@/types/database";
 import {
-  fetchAllScdlSeries,
-  fetchScdlSheetStats,
+  fetchAllLeagueSeries,
+  fetchLeagueSheetStats,
 } from "@/utils/leagueStats";
 import { getPlayoffRoundOrder, isPlayoffLabel } from "@/utils/playoffRounds";
 import {
@@ -200,12 +200,12 @@ export default async function SchedulesPage({
 
   if (statsCtx) {
     const [sheetSummary, allSeries] = await Promise.all([
-      fetchScdlSheetStats(
+      fetchLeagueSheetStats(
         statsCtx.players,
         statsCtx.teams,
         statsCtx.sheetConfig
       ).catch(() => null),
-      fetchAllScdlSeries(statsCtx.sheetConfig).catch(() => []),
+      fetchAllLeagueSeries(statsCtx.sheetConfig).catch(() => []),
     ]);
 
     playedSeries = allSeries.map((s, idx) => {
@@ -315,7 +315,7 @@ export default async function SchedulesPage({
   }
 
   return (
-    <TeamMatchHub
+    <SchedulesHub
       seasons={seasonList}
       selectedSeasonSlug={selectedSeason?.slug ?? ""}
       divisions={seasonDivisions}

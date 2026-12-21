@@ -180,19 +180,6 @@ export function SeasonHighlightsMosaic({
     return <span className={cls}>{h.name}</span>;
   };
 
-  const renderTiedTag = (card: SeasonRecordCard) => {
-    if (card.holders.length <= 1) return null;
-    const names = card.holders.map((h) => h.name).join(", ");
-    return (
-      <span
-        title={`Tied: ${names}`}
-        className="px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-[10px] font-bold text-[#e8e6dc] shrink-0"
-      >
-        +{card.holders.length - 1} tied
-      </span>
-    );
-  };
-
   const renderPentaTile = (spanClass: string, isTall: boolean) => {
     const tone = TONE_STYLES.gold;
     const lead = records.pentakills[0];

@@ -1,9 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { getServiceRoleClient } from "@/utils/moderationServer";
 import { captureStatsDataSnapshot } from "@/utils/adminRecoverySnapshots";
 import { generateTournamentCodeForMatch } from "@/utils/riotTournamentApi";
-import { createClient } from "@/utils/supabase/server";
+import { createClient, tryCreateServiceClient } from "@/utils/supabase/server";
 import {
   getCaptainTeamIds,
   getServerAuthContext,
@@ -55,7 +54,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) {
     return NextResponse.json(
       { error: "Server configuration missing service role." },
@@ -90,7 +89,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Account suspended." }, { status: 403 });
   }
 
-  const adminDb = getServiceRoleClient();
+  const adminDb = tryCreateServiceClient();
   if (!adminDb) {
     return NextResponse.json(
       { error: "Server configuration missing service role." },

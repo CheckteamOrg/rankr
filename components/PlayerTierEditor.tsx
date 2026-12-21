@@ -24,7 +24,6 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
-  Dices,
   ExternalLink,
   Lock,
   RotateCcw,
@@ -1437,43 +1436,6 @@ export function PlayerTierEditor({
         });
 
         return { ...sec, tiers: nextTiers };
-      }),
-    }));
-  }
-
-  function handleRandomizeTiers() {
-    setTierPayload((prev) => ({
-      ...prev,
-      sections: prev.sections.map((sec) => {
-        if (sec.tiers.length === 0) return sec;
-        const pool = getPoolPlayersForSection(sec.role);
-        const seenIds = new Set<string>();
-        const allSectionPlayers: TierRowData["players"] = [];
-        for (const player of [...sec.tiers.flatMap((t) => t.players), ...pool]) {
-          if (seenIds.has(player.id)) continue;
-          seenIds.add(player.id);
-          allSectionPlayers.push(player);
-        }
-        if (allSectionPlayers.length === 0) return sec;
-
-        const shuffled = [...allSectionPlayers];
-        for (let i = shuffled.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-        }
-
-        const buckets: TierRowData["players"][] = sec.tiers.map(() => []);
-        shuffled.forEach((player) => {
-          const randIdx = Math.floor(Math.random() * sec.tiers.length);
-          buckets[randIdx].push(player);
-        });
-        return {
-          ...sec,
-          tiers: sec.tiers.map((t, idx) => ({
-            ...t,
-            players: buckets[idx],
-          })),
-        };
       }),
     }));
   }
