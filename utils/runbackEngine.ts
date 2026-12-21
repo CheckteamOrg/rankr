@@ -737,6 +737,7 @@ export function buildSeasonRunback(
       superlative: RunbackSuperlative;
       score: number;
       exemptRepeat?: boolean;
+      secondaryOnly?: boolean;
     }
 
     const allPlayerCandidates: ScoredSuperlative[] = [];
@@ -764,7 +765,8 @@ export function buildSeasonRunback(
         iconKey: string,
         category: string,
         score: number,
-        exemptRepeat?: boolean
+        exemptRepeat?: boolean,
+        secondaryOnly?: boolean
       ) => void;
       moneyballCandidates: {
         label: string;
@@ -795,7 +797,8 @@ export function buildSeasonRunback(
           "zap",
           "objectives",
           isMultiSteal ? 4.4 + comb.steals * 0.8 : 1.5,
-          isMultiSteal
+          isMultiSteal,
+          !isMultiSteal
         );
       }
 
@@ -1280,7 +1283,8 @@ export function buildSeasonRunback(
         iconKey: string,
         category: string,
         score: number,
-        exemptRepeat = false
+        exemptRepeat = false,
+        secondaryOnly = false
       ) => {
         allPlayerCandidates.push({
           playerKey: pk,
@@ -1288,6 +1292,7 @@ export function buildSeasonRunback(
           superlative: { id, title, proof, iconKey, category },
           score,
           exemptRepeat,
+          secondaryOnly,
         });
       };
 
@@ -1425,7 +1430,7 @@ export function buildSeasonRunback(
     while (remainingPlayers.size > 0) {
       let bestPick: { cand: ScoredSuperlative; adjScore: number } | null = null;
       for (const c of allPlayerCandidates) {
-        if (!remainingPlayers.has(c.playerKey)) continue;
+        if (!remainingPlayers.has(c.playerKey) || c.secondaryOnly) continue;
         let penalty = 0;
         if (!c.exemptRepeat) {
           if (c.teamId && usedInTeam.get(c.teamId)?.has(c.superlative.id)) {
@@ -3749,7 +3754,11 @@ export function buildSeasonRunback(
           const regRating = rEntry?.leagueRating ?? 0;
           const poRating = pEntry?.leagueRating ?? 0;
 
-          const subCands: { sup: RunbackSuperlative; score: number }[] = [];
+          const subCands: {
+            sup: RunbackSuperlative;
+            score: number;
+            secondaryOnly?: boolean;
+          }[] = [];
           const subMbCands: {
             label: string;
             value: string;
@@ -3762,11 +3771,15 @@ export function buildSeasonRunback(
             proof: string,
             iconKey: string,
             category: string,
-            score: number
+            score: number,
+            exemptRepeat = false,
+            secondaryOnly = false
           ) => {
+            void exemptRepeat;
             subCands.push({
               sup: { id, title, proof, iconKey, category },
               score,
+              secondaryOnly,
             });
           };
 
@@ -3810,7 +3823,7 @@ export function buildSeasonRunback(
           ).sort((a, b) => b.score - a.score);
 
           const primarySubSup: RunbackSuperlative =
-            subCands[0]?.sup ??
+            subCands.find((c) => !c.secondaryOnly)?.sup ??
             fallbackPool[0]?.sup ?? {
               id: "consistency_is_key",
               title: "Consistency is Key",
