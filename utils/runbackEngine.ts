@@ -3583,8 +3583,13 @@ export function buildSeasonRunback(
           (tc.divisionTeamCount
             ? tc.seed <= Math.ceil(tc.divisionTeamCount / 2)
             : true));
+      const rawPlacementLine = tc.placementLine ?? tc.finalPlacementLabel;
       pc.teamPlacementLine = showTeamPlacement
-        ? tc.placementLine ?? tc.finalPlacementLabel
+        ? rawPlacementLine === "Champions"
+          ? "Champion"
+          : rawPlacementLine === "Finalists"
+          ? "Finalist"
+          : rawPlacementLine
         : null;
     };
     for (const pc of playerCards) {
