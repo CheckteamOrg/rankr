@@ -22,12 +22,17 @@ const onlySet = rawOnly
     )
   : new Set(["functional", "visual", "perf"]);
 
+const quietMode =
+  cfg.argv.includes("--quiet") || cfg.argv.includes("--summary-only");
+
 if (cfg.help) {
   console.log(
     formatCommonHelp("audit:all", [
       ``,
       `Combined Runner Specifics:`,
       `  --only=<csv>               Subset of suites to run: functional,visual,perf`,
+      `  --quiet, --summary-only    Write verbose suite logs to temp/<suite>-audit/run.log`,
+      `                             and print only the rollup + FAIL lines to stdout.`,
       `                             All flags (--prod, --pages=, --roles=, --widths=,`,
       `                             --4g, --no-auth, --screenshots=) pass through.`,
       `                             If --login is passed, login runs once upfront.`,
@@ -47,34 +52,68 @@ async function main() {
     await ensureAuthStorageState(cfg.baseUrl, cfg.authFile, true);
   }
 
-  // Forward all flags EXCEPT --login (already completed once) and --only= / --out=
+  // Forward all flags EXCEPT --login (already completed once), --only=, --out=, --quiet, --summary-only
   const forwardedArgs = cfg.argv.filter(
-    (a) => a !== "--login" && !a.startsWith("--only=") && !a.startsWith("--out=")
+    (a) =>
+      a !== "--login" &&
+      a !== "--quiet" &&
+      a !== "--summary-only" &&
+      !a.startsWith("--only=") &&
+      !a.startsWith("--out=")
   );
 
   let anyFail = false;
   const rollup = [];
 
   for (const s of suites) {
-    console.log(`\n============================================================`);
-    console.log(`Running ${s.key.toUpperCase()} audit (${s.script})`);
-    console.log(`============================================================`);
+    if (!quietMode) {
+      console.log(`\n============================================================`);
+      console.log(`Running ${s.key.toUpperCase()} audit (${s.script})`);
+      console.log(`============================================================`);
+    }
     const t0 = Date.now();
-    const proc = spawnSync(process.execPath, [path.resolve(s.script), ...forwardedArgs], {
-      stdio: "inherit",
-    });
+    const proc = quietMode
+      ? spawnSync(process.execPath, [path.resolve(s.script), ...forwardedArgs], {
+          encoding: "utf8",
+          maxBuffer: 25 * 1024 * 1024,
+        })
+      : spawnSync(process.execPath, [path.resolve(s.script), ...forwardedArgs], {
+          stdio: "inherit",
+        });
     const elapsedSec = Number(((Date.now() - t0) / 1000).toFixed(1));
     const exitCode = proc.status ?? 1;
     if (exitCode !== 0) anyFail = true;
 
+    if (quietMode) {
+      const logDir = path.dirname(path.resolve(s.report));
+      fs.mkdirSync(logDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(logDir, "run.log"),
+        `${proc.stdout || ""}${proc.stderr ? `\n--- STDERR ---\n${proc.stderr}` : ""}`,
+        "utf8"
+      );
+    }
+
     let summary = { passCount: 0, warnCount: 0, failCount: 0, total: 0 };
     let recommendations = [];
+    let failRows = [];
     if (fs.existsSync(s.report)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(s.report, "utf8"));
         if (parsed.summary) summary = parsed.summary;
         if (Array.isArray(parsed.recommendations)) recommendations = parsed.recommendations;
+        const checks = parsed.checks || parsed.results || [];
+        failRows = checks.filter((c) => c.status === "FAIL").slice(0, 15);
       } catch {}
+    }
+
+    if (quietMode) {
+      console.log(
+        `[${s.key.toUpperCase()}] ${summary.passCount} PASS | ${summary.warnCount} WARN | ${summary.failCount} FAIL (${elapsedSec}s) -> ${s.md}`
+      );
+      for (const f of failRows) {
+        console.log(`  FAIL ${f.suite || ""}/${f.category || ""}: ${f.name}${f.details ? ` — ${f.details}` : ""}`);
+      }
     }
 
     rollup.push({
