@@ -4,6 +4,7 @@ import React, { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Award,
   BarChart3,
   ChevronRight,
   Crown,
@@ -291,7 +292,7 @@ export function HomeView({ data }: { data: HomeData }) {
                           className="group xp-panel p-2.5 flex items-center justify-between gap-2.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            {season.leagueLogoUrl && (
+                            {season.leagueLogoUrl ? (
                               <img
                                 src={season.leagueLogoUrl}
                                 alt={season.leagueName}
@@ -299,6 +300,11 @@ export function HomeView({ data }: { data: HomeData }) {
                                 height={24}
                                 loading="lazy"
                                 className="w-6 h-6 object-contain shrink-0"
+                              />
+                            ) : (
+                              <Award
+                                aria-hidden="true"
+                                className="w-6 h-6 text-[#c89b3c] shrink-0"
                               />
                             )}
                             <div className="min-w-0">
