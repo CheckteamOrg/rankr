@@ -1132,6 +1132,17 @@ export function AdminDashboard({
       ...basePayload,
       roster_type: season.roster_type ?? "draft",
       season_structure: season.season_structure ?? "regular_playoffs",
+      regular_season_format: season.regular_season_format ?? "round_robin",
+      swiss_config:
+        season.regular_season_format === "swiss"
+          ? season.swiss_config ?? {
+              winsToQualify: 3,
+              lossesToEliminate: 3,
+              tiebreaker: "buchholz",
+              elimPromoBestOf: 3,
+            }
+          : null,
+      fearless_draft: Boolean(season.fearless_draft),
       default_best_of:
         typeof season.default_best_of === "number" &&
         [1, 3, 5].includes(season.default_best_of)
@@ -2329,6 +2340,9 @@ export function AdminDashboard({
     JSON.stringify([
       s.roster_type ?? "draft",
       s.season_structure ?? "regular_playoffs",
+      s.regular_season_format ?? "round_robin",
+      s.swiss_config ?? null,
+      Boolean(s.fearless_draft),
       s.default_best_of ?? 1,
       s.stats_round_label ?? "",
       s.stats_provider ?? "google_sheet",

@@ -766,7 +766,14 @@ export function buildMatchupBreakdown(params: {
     : leaguePlayers;
 
   // Stage-scoped role-normalized ratings (eliminates dual-bucket mixing while preserving full-season scouting pools)
-  const divisionId = soloTeamA.divisionId || soloTeamB.divisionId;
+  const isCrossDivisionMatchup = Boolean(
+    soloTeamA.divisionId &&
+      soloTeamB.divisionId &&
+      soloTeamA.divisionId !== soloTeamB.divisionId
+  );
+  const divisionId = isCrossDivisionMatchup
+    ? ""
+    : soloTeamA.divisionId || soloTeamB.divisionId;
   const allRegularPlayers = isPreMatchSnapshot
     ? buildPreMatchLeaguePlayers(
         allSoloPlayers,

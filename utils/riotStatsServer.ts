@@ -9,11 +9,13 @@ import {
 } from "@/utils/seasonFeatures";
 import type {
   DivisionTheme,
+  RegularSeasonFormat,
   SeasonEnabledFeatures,
   SeasonPlayoffBrackets,
   SeasonRosterType,
   SeasonStructure,
   StatsWeekGroup,
+  SwissConfig,
 } from "@/types/database";
 import { createClient, createPublicClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
@@ -102,6 +104,9 @@ export interface LoadedStatsContext {
   statsWeekGroups?: StatsWeekGroup[] | null;
   rosterType?: SeasonRosterType;
   seasonStructure?: SeasonStructure;
+  regularSeasonFormat?: RegularSeasonFormat;
+  swissConfig?: SwissConfig | null;
+  fearlessDraft?: boolean;
   defaultBestOf?: number;
   enabledFeatures?: SeasonFeatures;
   sheetConfig?: SheetSourceConfig;
@@ -754,10 +759,12 @@ async function loadStatsContextInternal(
         const normalizedByRole: SoloChampsByRole = {};
         for (const [rk, list] of Object.entries(row.solo_champs_by_role)) {
           if (Array.isArray(list)) {
-            normalizedByRole[rk] = list.map((c) => ({
-              ...c,
-              name: formatChampionDisplayName(c.name),
-            }));
+            normalizedByRole[rk] = list
+              .filter((c) => Boolean(c && typeof c.name === "string" && c.name.trim()))
+              .map((c) => ({
+                ...c,
+                name: formatChampionDisplayName(c.name),
+              }));
           }
         }
         agg.soloChampsByRole = normalizedByRole;
@@ -838,6 +845,9 @@ async function loadStatsContextInternal(
     stats_playoff_gids?: string[] | null;
     stats_schedule_gid?: string | null;
     regular_season_rounds?: number | null;
+    regular_season_format?: RegularSeasonFormat | null;
+    swiss_config?: SwissConfig | null;
+    fearless_draft?: boolean | null;
     stats_credits_label?: string | null;
     stats_credits_url?: string | null;
     stats_credits_attribution?: string | null;
@@ -851,6 +861,9 @@ async function loadStatsContextInternal(
     playoffGids: seasonSheetRow?.stats_playoff_gids ?? null,
     scheduleGid: seasonSheetRow?.stats_schedule_gid ?? null,
     regularSeasonRounds: seasonSheetRow?.regular_season_rounds ?? null,
+    regularSeasonFormat: seasonSheetRow?.regular_season_format ?? "round_robin",
+    swissConfig: seasonSheetRow?.swiss_config ?? null,
+    fearlessDraft: Boolean(seasonSheetRow?.fearless_draft),
     creditsLabel: seasonSheetRow?.stats_credits_label ?? null,
     creditsUrl: seasonSheetRow?.stats_credits_url ?? null,
     creditsAttribution: seasonSheetRow?.stats_credits_attribution ?? null,
@@ -920,6 +933,25 @@ async function loadStatsContextInternal(
           season_structure?: SeasonStructure | null;
         } | null
       )?.season_structure ?? "regular_playoffs",
+    regularSeasonFormat:
+      (
+        activeSeason as unknown as {
+          regular_season_format?: RegularSeasonFormat | null;
+        } | null
+      )?.regular_season_format ?? "round_robin",
+    swissConfig:
+      (
+        activeSeason as unknown as {
+          swiss_config?: SwissConfig | null;
+        } | null
+      )?.swiss_config ?? null,
+    fearlessDraft: Boolean(
+      (
+        activeSeason as unknown as {
+          fearless_draft?: boolean | null;
+        } | null
+      )?.fearless_draft
+    ),
     defaultBestOf:
       (
         activeSeason as unknown as {

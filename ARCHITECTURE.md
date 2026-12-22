@@ -52,7 +52,8 @@ Rankr is a Next.js 15 (App Router, React 19, Tailwind CSS v4) platform for amate
 - `utils/publicProfiles.ts`: resolves public creator attribution (`id, username, avatar_url, backup_avatar_url`) via trigger-synced `public_profiles` table (`067_public_profiles_table.sql`) with safe fallback.
 - `utils/supabase/server.ts`: single source of truth for `createClient`, `createPublicClient`, `createServiceClient`, and `tryCreateServiceClient`.
 
-## Stats Data Pipeline, Precomputed SoloQ Summaries & Cache Tags
+## Stats Data Pipeline, Modular Formats & Cache Tags
+- Modular seasons & competitive formats: per-season feature toggles (`seasons.enabled_features`: `content`, `schedules`, `standings`, `scouting`, `playerStats` via `utils/seasonFeatures.ts`), manual series results (`utils/manualSeriesResults.ts`), Round Robin & Swiss regular seasons (`utils/swissEngine.ts`, `components/stats/SwissStandingsView.tsx`), Fearless Draft flag, editable/cross-division (`playoff_brackets["all"]`, nullable `season_matches.division_id`) & 4/6/8-team single/double elimination brackets (`utils/playoffBrackets.ts`).
 - Data ingestion & analysis: `utils/leagueStats.ts`, `utils/leagueStatsTypes.ts`, `utils/stats/csvParser.ts`, `utils/draftImporter.ts`, `utils/riotTypes.ts`, `utils/riotApi.ts`, `utils/riotStatsAggregation.ts`, `utils/riotStatsServer.ts`, `utils/frozenSeasonStats.ts`, `utils/statsOverview.ts`, `utils/lolalyticsMatchups.ts`, `utils/matchupAnalysis.ts`, `utils/matchupPageLoader.ts`, `utils/runbackEngine.ts`, `utils/runback/{types.ts,helpers.ts,highlights.ts}`, `utils/runbackServer.ts`.
 - Precomputed `riot_player_stats` summary columns (`solo_top_prio_by_role`, `solo_champs_by_role`, `solo_role_counts` from migration `065`) allow team, matchup, and broadcast pages to load lightweight ~670 B summaries instead of 33 KB+ raw `matches` JSONB arrays; full `matches` are fetched only on `/stats/player/[playerKey]`.
 - Admin & webhook endpoints:

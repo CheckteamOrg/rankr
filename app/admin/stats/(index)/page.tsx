@@ -84,6 +84,9 @@ export default async function AdminStatsPage({
       initialStatsNotice={ctx.statsNotice}
       divisionThemes={ctx.divisionThemes}
       seasonStructure={ctx.seasonStructure}
+      regularSeasonFormat={ctx.regularSeasonFormat}
+      swissConfig={ctx.swissConfig}
+      fearlessDraft={ctx.fearlessDraft}
       playoffBrackets={ctx.playoffBrackets}
       statsRoundLabel={ctx.statsRoundLabel}
       enabledFeatures={ctx.enabledFeatures}

@@ -28,6 +28,12 @@ import {
   mergeManualRegularMatchesIntoTeams,
   type ManualScoredMatch,
 } from "@/utils/manualSeriesResults";
+import {
+  computeBuchholzScores,
+  resolveSwissStatus,
+  sortSwissStandings,
+  type SwissSeriesRecord,
+} from "@/utils/swissEngine";
 import type {
   DraftIntegrityIssue,
   DraftRecord,
@@ -1676,6 +1682,70 @@ export async function fetchLeagueSheetStats(
     );
   };
 
+  const isSwissRegular = config?.regularSeasonFormat === "swiss";
+  let buchholzByTeamId = new Map<string, number>();
+  if (isSwissRegular) {
+    const swissPairs: SwissSeriesRecord[] = [];
+    for (const gMap of h2hGamesBySeries.values()) {
+      const first = [...gMap.values()].find((g) => g.teamA && g.teamB);
+      if (first) {
+        swissPairs.push({ teamAName: first.teamA, teamBName: first.teamB });
+      }
+    }
+    if (manualScoredMatches.length > 0) {
+      const teamNameByIdLocal = new Map(
+        aggregatedTeams.map((t) => [t.teamId, t.teamName])
+      );
+      const ingestedSigs = [...h2hGamesBySeries.entries()]
+        .map(([sKey, gMap]) => {
+          const first = [...gMap.values()].find((g) => g.teamA && g.teamB);
+          if (!first) return null;
+          return {
+            matchLabel: sKey,
+            roundLabel: formatRoundLabel(sKey),
+            teamA: first.teamA,
+            teamB: first.teamB,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+      const sigList = buildIngestedSeriesSignatures(ingestedSigs);
+      const teamNameLookup = new Map(
+        aggregatedTeams.map((t) => [t.teamId, t.teamName])
+      );
+      for (const m of manualScoredMatches) {
+        if (m.stage !== "regular") continue;
+        const nA = teamNameByIdLocal.get(m.team_a_id);
+        const nB = teamNameByIdLocal.get(m.team_b_id);
+        if (!nA || !nB) continue;
+        // Skip if already counted via ingested sheet/DB series
+        const pairA = nA.trim().toLowerCase();
+        const pairB = nB.trim().toLowerCase();
+        const alreadyIn = sigList.some(
+          (sig) =>
+            !sig.isPlayoffs &&
+            ((sig.teamALower === pairA && sig.teamBLower === pairB) ||
+              (sig.teamALower === pairB && sig.teamBLower === pairA)) &&
+            (sig.roundNum == null || sig.roundNum === m.round_number)
+        );
+        if (!alreadyIn && teamNameLookup.has(m.team_a_id)) {
+          swissPairs.push({
+            teamAId: m.team_a_id,
+            teamBId: m.team_b_id,
+            teamAName: nA,
+            teamBName: nB,
+          });
+        }
+      }
+    }
+    buchholzByTeamId = computeBuchholzScores(aggregatedTeams, swissPairs);
+    for (const t of aggregatedTeams) {
+      const sw = t.seriesWins ?? t.wins;
+      const sl = t.seriesLosses ?? Math.max(0, t.games - t.wins);
+      t.buchholzScore = buchholzByTeamId.get(t.teamId) ?? 0;
+      t.swissStatus = resolveSwissStatus(sw, sl, config?.swissConfig);
+    }
+  }
+
   const teamsByDiv = new Map<string, AggregatedTeamStats[]>();
   for (const team of aggregatedTeams) {
     const list = teamsByDiv.get(team.divisionId) ?? [];
@@ -1683,6 +1753,19 @@ export async function fetchLeagueSheetStats(
     teamsByDiv.set(team.divisionId, list);
   }
   for (const [divId, divList] of teamsByDiv.entries()) {
+    if (isSwissRegular) {
+      const sortedSwiss = sortSwissStandings(
+        divList,
+        config?.swissConfig,
+        h2hRecord
+      );
+      sortedSwiss.forEach((t, idx) => {
+        t.seed = idx + 1;
+      });
+      teamsByDiv.set(divId, sortedSwiss);
+      continue;
+    }
+
     divList.sort((a, b) => {
       const aHas = a.games > 0 ? 1 : 0;
       const bHas = b.games > 0 ? 1 : 0;
@@ -1870,7 +1953,14 @@ export async function fetchLeagueSheetStats(
     }
     const teamAMeta = teamStatsByName.get(teamAName.toLowerCase());
     const teamBMeta = teamStatsByName.get(teamBName.toLowerCase());
-    const divisionId = teamAMeta?.divisionId ?? teamBMeta?.divisionId ?? "";
+    const teamADivId = teamAMeta?.divisionId ?? null;
+    const teamBDivId = teamBMeta?.divisionId ?? null;
+    const isCrossDivision = Boolean(
+      teamADivId && teamBDivId && teamADivId !== teamBDivId
+    );
+    const divisionId = isCrossDivision
+      ? "all"
+      : teamADivId ?? teamBDivId ?? "";
     const roundLabel = formatRoundLabel(seriesKey);
     const lowerPrefix = seriesKey.split("_")[0].trim().toLowerCase();
     let roundOrder = 3;
@@ -1892,6 +1982,9 @@ export async function fetchLeagueSheetStats(
       roundLabel,
       roundOrder,
       divisionId,
+      teamADivisionId: teamADivId,
+      teamBDivisionId: teamBDivId,
+      isCrossDivision,
       teamAId: teamAMeta?.teamId ?? null,
       teamAName: teamAMeta?.teamName ?? teamAName,
       teamALogoUrl: teamAMeta?.logoUrl ?? null,

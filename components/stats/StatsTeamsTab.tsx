@@ -15,7 +15,11 @@ import type {
   DivisionPlayoffBracket,
   DivisionTheme,
   PlayoffBracketMatchSlot,
+  RegularSeasonFormat,
+  SwissConfig,
 } from "@/types/database";
+import { SwissStandingsView } from "@/components/stats/SwissStandingsView";
+import { HorizontalScrollContainer } from "@/components/HorizontalScrollContainer";
 
 export interface StatsDivisionItem {
   id: string;
@@ -36,6 +40,9 @@ interface StatsTeamsTabProps {
   stageBucket?: StatsStageBucket;
   playoffSeries?: PlayoffSeriesMatchup[];
   playoffBracket?: DivisionPlayoffBracket | null;
+  seasonPlayoffBracket?: DivisionPlayoffBracket | null;
+  regularSeasonFormat?: RegularSeasonFormat;
+  swissConfig?: SwissConfig | null;
   hidePlayerStats?: boolean;
   enableScoutingLinks?: boolean;
   onNavigateTeam?: (href: string) => void;
@@ -51,11 +58,24 @@ export function StatsTeamsTab({
   stageBucket = "regular",
   playoffSeries = [],
   playoffBracket = null,
+  seasonPlayoffBracket = null,
+  regularSeasonFormat = "round_robin",
+  swissConfig = null,
   hidePlayerStats = false,
   enableScoutingLinks,
 }: StatsTeamsTabProps) {
   const canLinkTeams = enableScoutingLinks ?? !hidePlayerStats;
-  if (!selectedDivision) {
+  const usingSeasonWideBracket = Boolean(
+    stageBucket === "playoffs" &&
+      (!selectedDivision || !playoffBracket) &&
+      seasonPlayoffBracket &&
+      seasonPlayoffBracket.matches.length > 0
+  );
+  const effectivePlayoffBracket = usingSeasonWideBracket
+    ? seasonPlayoffBracket
+    : playoffBracket;
+
+  if (!selectedDivision && !usingSeasonWideBracket) {
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
         Select a specific division above to view team standings and playoff
@@ -65,12 +85,18 @@ export function StatsTeamsTab({
   }
 
   const divTheme = resolveDivisionTheme(
-    selectedDivision.theme_key,
+    selectedDivision?.theme_key ?? "scdl",
     divisionThemes
   );
-  const divPlayoffSeries = playoffSeries.filter(
-    (s) => s.divisionId === selectedDivision.id
-  );
+  const divPlayoffSeries = usingSeasonWideBracket
+    ? playoffSeries
+    : playoffSeries.filter(
+        (s) =>
+          s.divisionId === selectedDivision?.id ||
+          s.divisionId === "all" ||
+          s.teamADivisionId === selectedDivision?.id ||
+          s.teamBDivisionId === selectedDivision?.id
+      );
 
   if (stageBucket === "playoffs") {
     const seriesHref = (seriesKey: string) => {
@@ -110,15 +136,15 @@ export function StatsTeamsTab({
     let upperRounds: BracketRoundGroup[] = [];
     let lowerRounds: BracketRoundGroup[] = [];
     const isDoubleElim = Boolean(
-      playoffBracket?.matches.some((m) => m.bracketSide === "lower")
+      effectivePlayoffBracket?.matches.some((m) => m.bracketSide === "lower")
     );
 
-    if (playoffBracket && playoffBracket.matches.length > 0) {
+    if (effectivePlayoffBracket && effectivePlayoffBracket.matches.length > 0) {
       const teamLookup = new Map<
         string,
         { teamId: string; teamName: string; logoUrl: string | null; seed: number | null }
       >();
-      for (const sd of playoffBracket.seeds) {
+      for (const sd of effectivePlayoffBracket.seeds) {
         teamLookup.set(sd.teamId, {
           teamId: sd.teamId,
           teamName: sd.teamName,
@@ -127,7 +153,13 @@ export function StatsTeamsTab({
         });
       }
       for (const t of [...activeTeams, ...filteredTeams]) {
-        if (t.divisionId !== selectedDivision.id) continue;
+        if (
+          !usingSeasonWideBracket &&
+          selectedDivision &&
+          t.divisionId !== selectedDivision.id
+        ) {
+          continue;
+        }
         const existing = teamLookup.get(t.teamId);
         teamLookup.set(t.teamId, {
           teamId: t.teamId,
@@ -138,14 +170,14 @@ export function StatsTeamsTab({
       }
 
       const matchById = new Map<string, PlayoffBracketMatchSlot>();
-      for (const m of playoffBracket.matches) {
+      for (const m of effectivePlayoffBracket.matches) {
         matchById.set(m.id, m);
       }
 
       const sidePriority = (s?: "upper" | "lower" | "grand_finals") =>
         s === "lower" ? 1 : s === "grand_finals" ? 2 : 0;
 
-      const sortedSlots = [...playoffBracket.matches].sort(
+      const sortedSlots = [...effectivePlayoffBracket.matches].sort(
         (a, b) =>
           sidePriority(a.bracketSide) - sidePriority(b.bracketSide) ||
           a.roundOrder - b.roundOrder
@@ -242,6 +274,28 @@ export function StatsTeamsTab({
         );
       };
 
+      const usedSeriesKeys = new Set<string>();
+      const roundMatchesSlot = (
+        series: PlayoffSeriesMatchup,
+        slot: PlayoffBracketMatchSlot
+      ): boolean => {
+        const sRound = series.roundLabel.trim().toLowerCase();
+        const slRound = slot.roundLabel.trim().toLowerCase();
+        const slLabel = slot.label.trim().toLowerCase();
+        if (!sRound) return false;
+        if (sRound === slRound || sRound === slLabel) return true;
+        if (slot.bracketSide === "grand_finals") {
+          return /grand\s*final|^finals?$/i.test(sRound);
+        }
+        if (slot.bracketSide === "lower") {
+          return /lower|losers?|\blb\b/i.test(sRound);
+        }
+        if (slot.bracketSide === "upper") {
+          return /upper|winners?|\bub\b/i.test(sRound);
+        }
+        return false;
+      };
+
       for (const slot of sortedSlots) {
         const resA = resolveSlotSide(
           slot.teamAId,
@@ -258,14 +312,21 @@ export function StatsTeamsTab({
 
         let matchedSeries: PlayoffSeriesMatchup | null = null;
         if (!resA.isPlaceholder && !resB.isPlaceholder) {
-          matchedSeries =
-            divPlayoffSeries.find(
-              (s) =>
-                (matchesSide(resA, s.teamAId, s.teamAName) &&
-                  matchesSide(resB, s.teamBId, s.teamBName)) ||
+          const candidates = divPlayoffSeries.filter(
+            (s) =>
+              !usedSeriesKeys.has(s.seriesKey) &&
+              ((matchesSide(resA, s.teamAId, s.teamAName) &&
+                matchesSide(resB, s.teamBId, s.teamBName)) ||
                 (matchesSide(resA, s.teamBId, s.teamBName) &&
-                  matchesSide(resB, s.teamAId, s.teamAName))
-            ) ?? null;
+                  matchesSide(resB, s.teamAId, s.teamAName)))
+          );
+          matchedSeries =
+            candidates.find((s) => roundMatchesSlot(s, slot)) ??
+            candidates[0] ??
+            null;
+          if (matchedSeries) {
+            usedSeriesKeys.add(matchedSeries.seriesKey);
+          }
         }
 
         let winsA: number | null = null;
@@ -390,15 +451,13 @@ export function StatsTeamsTab({
     const renderBracketTree = (treeRounds: BracketRoundGroup[]) => {
       const colWidthClass =
         treeRounds.length <= 2
-          ? "w-[225px] sm:w-[310px] lg:w-[370px]"
-          : treeRounds.length >= 4
-          ? "w-[205px] sm:w-[250px] lg:w-[275px]"
-          : "w-[215px] sm:w-[270px] lg:w-[310px]";
+          ? "w-[250px] sm:w-[310px] lg:w-[370px]"
+          : "w-[250px] sm:w-[295px] lg:w-[320px]";
+      const connectorWidthClass = "w-6 sm:w-10 lg:w-12";
 
       return (
-        <div className="overflow-x-auto pb-1">
-          <div className="mx-auto w-max flex flex-row items-stretch">
-            {treeRounds.map((r, rIdx) => {
+        <div className="w-max flex flex-row items-stretch">
+          {treeRounds.map((r, rIdx) => {
               const nextRound = treeRounds[rIdx + 1];
               return (
                 <React.Fragment key={r.roundLabel}>
@@ -524,7 +583,7 @@ export function StatsTeamsTab({
                   {nextRound && (
                     <div
                       aria-hidden="true"
-                      className="flex flex-col justify-around shrink-0 w-6 sm:w-10 lg:w-14"
+                      className={`flex flex-col justify-around shrink-0 ${connectorWidthClass}`}
                     >
                       {nextRound.cards.map((nc) =>
                         nextRound.cards.length === r.cards.length ? (
@@ -548,8 +607,7 @@ export function StatsTeamsTab({
                   )}
                 </React.Fragment>
               );
-            })}
-          </div>
+          })}
         </div>
       );
     };
@@ -572,7 +630,11 @@ export function StatsTeamsTab({
           >
             <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
               <Trophy className="w-4 h-4" />
-              <span>{selectedDivision.name} Playoff Bracket</span>
+              <span>
+                {usingSeasonWideBracket
+                  ? "Season Playoffs — All Divisions"
+                  : `${selectedDivision?.name ?? "League"} Playoff Bracket`}
+              </span>
             </h2>
             {(canLinkTeams || !hidePlayerStats) && (
               <span className="text-[11px] text-[#a6a89e]">
@@ -585,32 +647,62 @@ export function StatsTeamsTab({
 
           <div className="p-3 sm:p-6">
             {upperRounds.length > 0 ? (
-              isDoubleElim && lowerRounds.length > 0 ? (
-                <div className="space-y-6">
-                  <div className="space-y-2.5">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#c89b3c]">
-                      Upper Bracket &amp; Grand Finals
+              <HorizontalScrollContainer
+                className="overflow-x-auto pb-2"
+                scrollStep={360}
+                hintLabel="More rounds"
+              >
+                {isDoubleElim && lowerRounds.length > 0 ? (
+                  <div className="mx-auto w-max space-y-6">
+                    <div className="space-y-2.5">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#c89b3c]">
+                        Upper Bracket &amp; Grand Finals
+                      </div>
+                      {renderBracketTree(upperRounds)}
                     </div>
+                    <div className="border-t border-white/10 pt-5 space-y-2.5">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#a6a89e]">
+                        Lower Bracket
+                      </div>
+                      {renderBracketTree(lowerRounds)}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mx-auto w-max">
                     {renderBracketTree(upperRounds)}
                   </div>
-                  <div className="border-t border-white/10 pt-5 space-y-2.5">
-                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#a6a89e]">
-                      Lower Bracket
-                    </div>
-                    {renderBracketTree(lowerRounds)}
-                  </div>
-                </div>
-              ) : (
-                renderBracketTree(upperRounds)
-              )
+                )}
+              </HorizontalScrollContainer>
             ) : (
               <div className="text-center text-xs text-[#a6a89e] py-3">
-                No playoff bracket configured for {selectedDivision.name} yet — confirm seeds in Admin or add playoff games to the stats sheet.
+                No playoff bracket configured for {selectedDivision?.name ?? "this season"} yet — confirm seeds in Admin or add playoff games to the stats sheet.
               </div>
             )}
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (!selectedDivision) {
+    return (
+      <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
+        Select a specific division above to view regular season standings.
+      </div>
+    );
+  }
+
+  if (regularSeasonFormat === "swiss") {
+    return (
+      <SwissStandingsView
+        division={selectedDivision}
+        divisionThemes={divisionThemes}
+        teams={filteredTeams}
+        swissConfig={swissConfig}
+        basePath={basePath}
+        seasonSlug={seasonSlug}
+        canLinkTeams={canLinkTeams}
+      />
     );
   }
 

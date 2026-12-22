@@ -282,9 +282,21 @@ export function buildSeasonRunback(
     if (divTeamsRaw.length === 0 && divPlayersRaw.length === 0) continue;
 
     // 1. Determine Top-2 Editions (Champion Gold & Runner-Up Silver)
+    const isElimSwissSeason =
+      ctx.regularSeasonFormat === "swiss" &&
+      Boolean(
+        (ctx.swissConfig?.winsToQualify ?? 0) > 0 ||
+          (ctx.swissConfig?.lossesToEliminate ?? 0) > 0
+      );
     const divPlayoffSeries: PlayoffSeriesMatchup[] = (
       sheetSummary.playoffSeries ?? []
-    ).filter((ps) => ps.divisionId === div.id);
+    ).filter(
+      (ps) =>
+        ps.divisionId === div.id ||
+        ps.divisionId === "all" ||
+        ps.teamADivisionId === div.id ||
+        ps.teamBDivisionId === div.id
+    );
 
     let championTeamId: string | null = null;
     let runnerUpTeamId: string | null = null;
@@ -451,7 +463,8 @@ export function buildSeasonRunback(
         anchorPool: allRegularRoster,
         anchorMeanWeight: 0.25,
         anchorSdWeight: 0.35,
-        isEliminationOrShortBucket: seasonStructure === "bracket_only",
+        isEliminationOrShortBucket:
+          seasonStructure === "bracket_only" || isElimSwissSeason,
       });
 
     const poRatedRoster =
@@ -474,7 +487,8 @@ export function buildSeasonRunback(
       anchorPool: allRegularRoster,
       anchorMeanWeight: 0.25,
       anchorSdWeight: 0.35,
-      isEliminationOrShortBucket: seasonStructure === "bracket_only",
+      isEliminationOrShortBucket:
+        seasonStructure === "bracket_only" || isElimSwissSeason,
     });
     const liveCombinedByKey = new Map(
       liveCombinedRated.map((p) => [p.playerKey, p])
@@ -1391,7 +1405,11 @@ export function buildSeasonRunback(
       });
 
       // Ironman (100% round attendance — lowest-priority filler eligible for primary or secondary slots)
-      if (w.playedRounds >= w.totalApplicableRounds && w.totalApplicableRounds >= 4) {
+      const ironmanMinRounds = isElimSwissSeason ? 3 : 4;
+      if (
+        w.playedRounds >= w.totalApplicableRounds &&
+        w.totalApplicableRounds >= ironmanMinRounds
+      ) {
         addCand(
           "ironman",
           "Ironman",

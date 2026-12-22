@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import type {
+  RegularSeasonFormat,
   Season,
   SeasonRosterType,
   SeasonStructure,
+  SwissTiebreaker,
 } from "@/types/database";
 import {
   detectSeasonPreset,
@@ -73,7 +75,7 @@ export function AdminSeasonConfigPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
           <div>
             <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
               Roster Type
@@ -127,6 +129,43 @@ export function AdminSeasonConfigPanel({
             </select>
           </div>
 
+          {(s.season_structure ?? "regular_playoffs") !== "bracket_only" && (
+            <div>
+              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                Regular Format
+              </label>
+              <select
+                value={s.regular_season_format ?? "round_robin"}
+                onChange={(e) => {
+                  const fmt = e.target.value as RegularSeasonFormat;
+                  setSeasons((prev) =>
+                    prev.map((item) =>
+                      item.id === s.id
+                        ? {
+                            ...item,
+                            regular_season_format: fmt,
+                            swiss_config:
+                              fmt === "swiss"
+                                ? item.swiss_config ?? {
+                                    winsToQualify: 3,
+                                    lossesToEliminate: 3,
+                                    tiebreaker: "buchholz",
+                                    elimPromoBestOf: 3,
+                                  }
+                                : item.swiss_config ?? null,
+                          }
+                        : item
+                    )
+                  );
+                }}
+                className="w-full xp-inset px-2 py-1 text-xs"
+              >
+                <option value="round_robin">Round Robin</option>
+                <option value="swiss">Swiss</option>
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
               Default Series
@@ -175,6 +214,156 @@ export function AdminSeasonConfigPanel({
               }`}
             />
           </div>
+        </div>
+
+        {/* Fearless Draft & Swiss Rules Strip */}
+        <div className="flex flex-wrap items-end gap-2.5 pt-1 text-xs">
+          <button
+            type="button"
+            aria-pressed={Boolean(s.fearless_draft)}
+            onClick={() =>
+              setSeasons((prev) =>
+                prev.map((item) =>
+                  item.id === s.id
+                    ? { ...item, fearless_draft: !Boolean(item.fearless_draft) }
+                    : item
+                )
+              )
+            }
+            className={`px-2.5 py-1.5 rounded border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              s.fearless_draft
+                ? "border-[#f0c020]/70 bg-[#f0c020]/15 text-[#f0c020]"
+                : "border-white/15 bg-black/25 text-[#a6a89e] hover:text-[#f0ede0]"
+            }`}
+          >
+            <span>Fearless Draft: {s.fearless_draft ? "ON" : "OFF"}</span>
+            <InfoTooltip
+              text="Shows locked champions from earlier games in Bo3/Bo5 series and highlights champion pool depth in scouting."
+              label="Fearless Draft info"
+            />
+          </button>
+
+          {(s.season_structure ?? "regular_playoffs") !== "bracket_only" &&
+            s.regular_season_format === "swiss" && (
+              <div className="flex-1 min-w-[260px] grid grid-cols-2 sm:grid-cols-4 gap-2 xp-inset p-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                    Wins to Qualify
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={s.swiss_config?.winsToQualify ?? ""}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const val = raw ? Math.max(1, Number(raw)) : null;
+                      setSeasons((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id
+                            ? {
+                                ...item,
+                                swiss_config: {
+                                  ...(item.swiss_config ?? {}),
+                                  winsToQualify: val,
+                                },
+                              }
+                            : item
+                        )
+                      );
+                    }}
+                    placeholder="Blank = Fixed"
+                    className="w-full xp-inset px-1.5 py-0.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                    Losses to Elim
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={s.swiss_config?.lossesToEliminate ?? ""}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const val = raw ? Math.max(1, Number(raw)) : null;
+                      setSeasons((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id
+                            ? {
+                                ...item,
+                                swiss_config: {
+                                  ...(item.swiss_config ?? {}),
+                                  lossesToEliminate: val,
+                                },
+                              }
+                            : item
+                        )
+                      );
+                    }}
+                    placeholder="Blank = Fixed"
+                    className="w-full xp-inset px-1.5 py-0.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                    Elim/Qual Series
+                  </label>
+                  <select
+                    value={s.swiss_config?.elimPromoBestOf ?? 3}
+                    onChange={(e) =>
+                      setSeasons((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id
+                            ? {
+                                ...item,
+                                swiss_config: {
+                                  ...(item.swiss_config ?? {}),
+                                  elimPromoBestOf: Number(e.target.value),
+                                },
+                              }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-full xp-inset px-1.5 py-0.5 text-xs"
+                  >
+                    <option value={1}>Bo1</option>
+                    <option value={3}>Bo3</option>
+                    <option value={5}>Bo5</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                    Tiebreaker
+                  </label>
+                  <select
+                    value={s.swiss_config?.tiebreaker ?? "buchholz"}
+                    onChange={(e) =>
+                      setSeasons((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id
+                            ? {
+                                ...item,
+                                swiss_config: {
+                                  ...(item.swiss_config ?? {}),
+                                  tiebreaker: e.target.value as SwissTiebreaker,
+                                },
+                              }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-full xp-inset px-1.5 py-0.5 text-xs"
+                  >
+                    <option value="buchholz">Buchholz</option>
+                    <option value="game_diff">Game Diff</option>
+                    <option value="h2h">Head-to-Head</option>
+                  </select>
+                </div>
+              </div>
+            )}
         </div>
 
         {/* Modular Visibility Strip */}

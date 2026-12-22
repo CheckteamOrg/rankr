@@ -173,12 +173,20 @@ export async function loadBroadcastPayload(params: {
     seriesStreak: t.seriesStreak ?? 0,
   }));
 
+  const hasSeasonWideBracket = Boolean(ctx.playoffBrackets?.["all"]);
   const playoffBracket =
-    resolvedDivisionId && ctx.playoffBrackets
+    (resolvedDivisionId && ctx.playoffBrackets
       ? ctx.playoffBrackets[resolvedDivisionId] ?? null
-      : null;
-  const playoffSeries = (sheetSummary?.playoffSeries ?? []).filter(
-    (s) => !resolvedDivisionId || s.divisionId === resolvedDivisionId
+      : null) ??
+    (ctx.playoffBrackets?.["all"] ?? null);
+  const playoffSeries = (sheetSummary?.playoffSeries ?? []).filter((s) =>
+    hasSeasonWideBracket && !(resolvedDivisionId && ctx.playoffBrackets?.[resolvedDivisionId])
+      ? true
+      : !resolvedDivisionId ||
+        s.divisionId === resolvedDivisionId ||
+        s.divisionId === "all" ||
+        s.teamADivisionId === resolvedDivisionId ||
+        s.teamBDivisionId === resolvedDivisionId
   );
 
   return {

@@ -9,6 +9,7 @@ import {
 import { RetroWindow } from "@/components/RetroWindow";
 import { getFocusedSeasonContext } from "@/utils/focusedSeasonServer";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
+import { resolveSeasonFeatures } from "@/utils/seasonFeatures";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import { compactRankingCardRow } from "@/utils/recentContentQuery";
 import { loadCachedPublicBrowseMeta } from "@/utils/cachedConfig";
@@ -244,6 +245,20 @@ export default async function BrowsePage({
               seasonName={selectedSeasonObj.name}
               leagueShortName={selectedSeasonLeagueShort}
               activePage="browse"
+              enabledFeatures={resolveSeasonFeatures(selectedSeasonObj)}
+              runbackAvailable={Boolean(
+                (selectedSeasonObj as { runback_enabled?: boolean | null })
+                  .runback_enabled &&
+                  resolveSeasonFeatures(selectedSeasonObj).playerStats &&
+                  (selectedSeasonObj as { stats_provider?: string | null })
+                    .stats_provider !== "none" &&
+                  ((selectedSeasonObj as { stats_provider?: string | null })
+                    .stats_provider === "supabase_native" ||
+                    Boolean(
+                      (selectedSeasonObj as { stats_sheet_id?: string | null })
+                        .stats_sheet_id
+                    ))
+              )}
             />
           </div>
         )}

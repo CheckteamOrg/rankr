@@ -54,7 +54,7 @@ export function isPlayoffLabel(label?: string | null): boolean {
   const raw = (label ?? "").trim().replace(/_/g, " ");
   if (!raw) return false;
   if (parsePlayoffRoundKey(raw) !== null) return true;
-  return /(playoff|bracket|\bpo\d*\b|\bub\d*\b|\blb\d*\b|winners|losers)/i.test(
+  return /(playoff|bracket|\bpo\d*\b|\bub\d*\b|\blb\d*\b|winners|losers|\b(?:upper|lower)\s*(?:r\d+|round|sf|qf|final|semi|quarter|bracket))/i.test(
     raw
   );
 }

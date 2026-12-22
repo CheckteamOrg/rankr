@@ -651,12 +651,12 @@ export async function PlayerStatsContent({
               alt={roleMeta.label}
               className="w-12 h-12 object-contain shrink-0"
             />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                <h1 className="wow-heading text-2xl sm:text-4xl font-extrabold text-white break-words max-w-full">
                   {soloPlayer.displayName}
                 </h1>
-                <span className="text-sm tabular-nums text-[#a6a89e]">
+                <span className="text-xs sm:text-sm tabular-nums text-[#a6a89e] break-all">
                   {soloPlayer.riotId}
                 </span>
               </div>
@@ -721,12 +721,12 @@ export async function PlayerStatsContent({
                 alt={roleMeta.label}
                 className="w-12 h-12 object-contain shrink-0"
               />
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  <h1 className="wow-heading text-2xl sm:text-4xl font-extrabold text-white break-words max-w-full">
                     {soloPlayer.displayName}
                   </h1>
-                  <span className="text-sm tabular-nums text-[#a6a89e]">
+                  <span className="text-xs sm:text-sm tabular-nums text-[#a6a89e] break-all">
                     {soloPlayer.riotId}
                   </span>
                 </div>

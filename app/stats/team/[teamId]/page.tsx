@@ -149,6 +149,7 @@ export default async function PublicTeamStatsPage({
         (ctx.enabledFeatures?.playerStats ?? true) &&
         (Boolean(ctx.isRunbackLive) || previewLive)
       }
+      fearlessDraft={Boolean(ctx.fearlessDraft)}
       teamRecordBadges={scouting.teamRecordBadges}
     />
   );

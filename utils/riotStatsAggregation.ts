@@ -117,6 +117,8 @@ export interface AggregatedTeamStats {
   seriesWins?: number;
   seriesLosses?: number;
   seriesStreak?: number;
+  buchholzScore?: number;
+  swissStatus?: "qualified" | "eliminated" | "active";
   winRate: number;
   avgKda: number;
   avgDpm: number;

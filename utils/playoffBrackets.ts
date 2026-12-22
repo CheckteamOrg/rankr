@@ -6,7 +6,7 @@ import type {
 } from "@/types/database";
 
 export function getSeedCountForFormat(format: PlayoffBracketFormat): number {
-  if (format === "6-team") return 6;
+  if (format === "6-team" || format === "6-team-double") return 6;
   if (format === "8-team" || format === "8-team-double") return 8;
   return 4;
 }
@@ -83,6 +83,105 @@ export function buildStandardPlayoffBracket(
         label: "Grand Finals",
         roundLabel: "Grand Finals",
         roundOrder: 3,
+        bracketSide: "grand_finals",
+        sourceMatchA: "ub-f",
+        sourceMatchB: "lb-f",
+      },
+    ];
+  } else if (format === "6-team-double") {
+    matches = [
+      {
+        id: "ub-qf-1",
+        label: "Upper Quarterfinal 1",
+        roundLabel: "Upper Round 1",
+        roundOrder: 1,
+        bracketSide: "upper",
+        teamASeed: 3,
+        teamAId: teamIdFor(3),
+        teamBSeed: 6,
+        teamBId: teamIdFor(6),
+      },
+      {
+        id: "ub-qf-2",
+        label: "Upper Quarterfinal 2",
+        roundLabel: "Upper Round 1",
+        roundOrder: 1,
+        bracketSide: "upper",
+        teamASeed: 4,
+        teamAId: teamIdFor(4),
+        teamBSeed: 5,
+        teamBId: teamIdFor(5),
+      },
+      {
+        id: "ub-sf-1",
+        label: "Upper Semifinal 1",
+        roundLabel: "Upper Semifinals",
+        roundOrder: 2,
+        bracketSide: "upper",
+        teamASeed: 1,
+        teamAId: teamIdFor(1),
+        sourceMatchB: "ub-qf-2",
+      },
+      {
+        id: "ub-sf-2",
+        label: "Upper Semifinal 2",
+        roundLabel: "Upper Semifinals",
+        roundOrder: 2,
+        bracketSide: "upper",
+        teamASeed: 2,
+        teamAId: teamIdFor(2),
+        sourceMatchB: "ub-qf-1",
+      },
+      {
+        id: "ub-f",
+        label: "Upper Finals",
+        roundLabel: "Upper Finals",
+        roundOrder: 3,
+        bracketSide: "upper",
+        sourceMatchA: "ub-sf-1",
+        sourceMatchB: "ub-sf-2",
+      },
+      {
+        id: "lb-r1-1",
+        label: "Lower Round 1A",
+        roundLabel: "Lower Round 1",
+        roundOrder: 1,
+        bracketSide: "lower",
+        loserSourceMatchA: "ub-sf-2",
+        loserSourceMatchB: "ub-qf-2",
+      },
+      {
+        id: "lb-r1-2",
+        label: "Lower Round 1B",
+        roundLabel: "Lower Round 1",
+        roundOrder: 1,
+        bracketSide: "lower",
+        loserSourceMatchA: "ub-sf-1",
+        loserSourceMatchB: "ub-qf-1",
+      },
+      {
+        id: "lb-r2",
+        label: "Lower Semifinal",
+        roundLabel: "Lower Semifinal",
+        roundOrder: 2,
+        bracketSide: "lower",
+        sourceMatchA: "lb-r1-1",
+        sourceMatchB: "lb-r1-2",
+      },
+      {
+        id: "lb-f",
+        label: "Lower Finals",
+        roundLabel: "Lower Finals",
+        roundOrder: 3,
+        bracketSide: "lower",
+        loserSourceMatchA: "ub-f",
+        sourceMatchB: "lb-r2",
+      },
+      {
+        id: "gf",
+        label: "Grand Finals",
+        roundLabel: "Grand Finals",
+        roundOrder: 4,
         bracketSide: "grand_finals",
         sourceMatchA: "ub-f",
         sourceMatchB: "lb-f",
@@ -380,4 +479,54 @@ export function buildStandardPlayoffBracket(
     matches,
     updatedAt: new Date().toISOString(),
   };
+}
+
+export interface BracketSlotOverride {
+  teamAId?: string | null;
+  teamBId?: string | null;
+}
+
+/**
+ * Applies optional manual slot overrides (e.g., high-seed opponent pick, random draw,
+ * or mid-playoff reseeding) onto a standard bracket while preserving seed badges.
+ * Passing `teamAId: null` / `undefined` leaves that side on its standard auto-resolution.
+ */
+export function applyBracketSlotOverrides(
+  bracket: DivisionPlayoffBracket,
+  overrides: Record<string, BracketSlotOverride | undefined>
+): DivisionPlayoffBracket {
+  const seedByTeamId = new Map<string, number>();
+  for (const s of bracket.seeds) {
+    if (s.teamId) seedByTeamId.set(s.teamId, s.seed);
+  }
+  const matches = bracket.matches.map((m) => {
+    const ov = overrides[m.id];
+    if (!ov) return m;
+    const next = { ...m };
+    if (ov.teamAId !== undefined) {
+      if (ov.teamAId) {
+        next.teamAId = ov.teamAId;
+        next.teamASeed = seedByTeamId.get(ov.teamAId) ?? null;
+      } else {
+        // Reset back to auto-source if it has one; otherwise clear
+        next.teamAId = null;
+        if (next.sourceMatchA || next.loserSourceMatchA) {
+          next.teamASeed = null;
+        }
+      }
+    }
+    if (ov.teamBId !== undefined) {
+      if (ov.teamBId) {
+        next.teamBId = ov.teamBId;
+        next.teamBSeed = seedByTeamId.get(ov.teamBId) ?? null;
+      } else {
+        next.teamBId = null;
+        if (next.sourceMatchB || next.loserSourceMatchB) {
+          next.teamBSeed = null;
+        }
+      }
+    }
+    return next;
+  });
+  return { ...bracket, matches };
 }

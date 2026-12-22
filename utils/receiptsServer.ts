@@ -47,7 +47,17 @@ const loadDivisionFinalStandingsCached = unstable_cache(
       (p) =>
         p.divisionId === divisionId && p.matches.some((m) => isMatchPlayoff(m))
     );
-    const bracketSeeds = ctx.playoffBrackets?.[divisionId]?.seeds ?? null;
+    const divTeamIds = new Set(divisionTeams.map((t) => t.teamId));
+    const directSeeds = ctx.playoffBrackets?.[divisionId]?.seeds ?? null;
+    const seasonSeeds = ctx.playoffBrackets?.["all"]?.seeds
+      ? ctx.playoffBrackets["all"].seeds.filter((s) => divTeamIds.has(s.teamId))
+      : null;
+    const bracketSeeds =
+      directSeeds && directSeeds.length > 0
+        ? directSeeds
+        : seasonSeeds && seasonSeeds.length > 0
+        ? seasonSeeds
+        : null;
     const complete = isRegularSeasonComplete({
       isArchived: ctx.isSeasonArchived,
       statsFrozenAt: sheetSummary.frozenAt ?? null,

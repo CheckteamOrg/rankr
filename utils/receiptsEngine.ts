@@ -135,15 +135,26 @@ export function isRegularSeasonComplete(opts: {
     games: number;
     seriesWins?: number;
     seriesLosses?: number;
+    swissStatus?: "qualified" | "eliminated" | "active";
   }[];
 }): boolean {
   if (opts.isArchived) return true;
   if (opts.statsFrozenAt) return true;
   if (opts.hasPlayoffStatsForDivision) return true;
   if (opts.playoffBracketSeedsCount >= 2) return true;
+  const activeTeams = opts.divisionTeams.filter(
+    (t) => t.games > 0 || (t.seriesWins ?? 0) > 0 || (t.seriesLosses ?? 0) > 0
+  );
+  if (
+    activeTeams.length >= 2 &&
+    activeTeams.every(
+      (t) => t.swissStatus === "qualified" || t.swissStatus === "eliminated"
+    )
+  ) {
+    return true;
+  }
   const rounds = opts.regularSeasonRounds ?? 0;
   if (rounds > 0 && opts.divisionTeams.length >= 2) {
-    const activeTeams = opts.divisionTeams.filter((t) => t.games > 0);
     if (
       activeTeams.length >= 2 &&
       activeTeams.every(

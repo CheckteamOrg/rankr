@@ -25,9 +25,12 @@ import type {
   TournamentCode,
 } from "@/types/database";
 import {
+  applyBracketSlotOverrides,
   buildStandardPlayoffBracket,
   getSeedCountForFormat,
+  type BracketSlotOverride,
 } from "@/utils/playoffBrackets";
+import { suggestNextSwissRoundPairings } from "@/utils/swissEngine";
 import {
   PLAYOFF_ROUND_PRESETS,
   suggestPlayoffRoundLabel,
@@ -171,6 +174,13 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   // Playoff bracket draft state per division
   const [bracketFormat, setBracketFormat] =
     useState<PlayoffBracketFormat>("4-team");
+  const [bracketScope, setBracketScope] = useState<"division" | "all">(() =>
+    season.playoff_brackets?.["all"] ? "all" : "division"
+  );
+  const [customizeMatchups, setCustomizeMatchups] = useState(false);
+  const [slotOverrides, setSlotOverrides] = useState<
+    Record<string, BracketSlotOverride>
+  >({});
   const [seedTeamIds, setSeedTeamIds] = useState<string[]>(["", "", "", ""]);
   const [codeModalMatch, setCodeModalMatch] = useState<SeasonMatch | null>(null);
   const [codeModalRows, setCodeModalRows] = useState<TournamentCode[]>([]);
@@ -249,9 +259,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     setScoreDrafts({});
   }, [season.id, activeDiv?.id]);
 
-  const savedBracket = activeDiv
-    ? season.playoff_brackets?.[activeDiv.id] ?? null
-    : null;
+  const effectiveBracketScopeKey =
+    bracketScope === "all" && divisions.length > 1
+      ? "all"
+      : activeDiv?.id ?? "all";
+  const isSeasonWideBracket = effectiveBracketScopeKey === "all";
+  const bracketScopeLabel = isSeasonWideBracket
+    ? "Season-Wide (All Divisions)"
+    : activeDiv?.name ?? "Division";
+
+  const savedBracket =
+    season.playoff_brackets?.[effectiveBracketScopeKey] ?? null;
 
   const bracketDirty = (() => {
     const savedFmt = savedBracket?.format ?? "4-team";
@@ -261,13 +279,28 @@ export const AdminSchedulePlayoffsTab = forwardRef<
       (_, idx) =>
         savedBracket?.seeds.find((sd) => sd.seed === idx + 1)?.teamId ?? ""
     );
+    const hasCustomOverrides = Object.keys(slotOverrides).length > 0;
     if (!savedBracket) {
-      return seedTeamIds.some(Boolean) || bracketFormat !== "4-team";
+      return (
+        seedTeamIds.some(Boolean) ||
+        bracketFormat !== "4-team" ||
+        hasCustomOverrides
+      );
     }
+    const baseStd = buildStandardPlayoffBracket(
+      savedFmt,
+      savedBracket.seeds
+    );
+    const savedDiffersFromStd = savedBracket.matches.some((m, i) => {
+      const stdM = baseStd.matches[i];
+      return stdM && (m.teamAId !== stdM.teamAId || m.teamBId !== stdM.teamBId);
+    });
     return (
       bracketFormat !== savedFmt ||
       seedTeamIds.length !== savedSeeds.length ||
-      seedTeamIds.some((id, idx) => id !== savedSeeds[idx])
+      seedTeamIds.some((id, idx) => id !== savedSeeds[idx]) ||
+      (hasCustomOverrides && !savedDiffersFromStd) ||
+      hasCustomOverrides
     );
   })();
 
@@ -352,13 +385,21 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   const divId = activeDiv.id;
   const divName = activeDiv.name;
 
-  const divTeams = [...teams]
-    .filter((t) => t.division_id === divId && t.is_active)
+  const divNameById = new Map(divisions.map((d) => [d.id, d.name]));
+  const seasonDivIdSet = new Set(divisions.map((d) => d.id));
+  const seasonTeams = [...teams]
+    .filter((t) => seasonDivIdSet.has(t.division_id) && t.is_active)
     .sort((a, b) => a.default_order - b.default_order || a.name.localeCompare(b.name));
-  const teamById = new Map(divTeams.map((t) => [t.id, t]));
+  const divTeams = seasonTeams.filter((t) => t.division_id === divId);
+  const bracketEligibleTeams = isSeasonWideBracket ? seasonTeams : divTeams;
+  const teamById = new Map(seasonTeams.map((t) => [t.id, t]));
 
   const divMatches = matches
-    .filter((m) => m.season_id === season.id && m.division_id === divId)
+    .filter(
+      (m) =>
+        m.season_id === season.id &&
+        (m.division_id === divId || m.division_id === null)
+    )
     .sort((a, b) => {
       if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
       return a.round_number - b.round_number;
@@ -368,7 +409,9 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     .filter(
       (b) =>
         b.season_id === season.id &&
-        (b.division_id === divId || b.division_id === null)
+        (isSeasonWideBracket
+          ? b.division_id === null || b.division_id === divId
+          : b.division_id === divId || b.division_id === null)
     )
     .slice(0, 10);
 
@@ -382,7 +425,8 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   ) {
     await supabase.from("season_config_backups").insert({
       season_id: season.id,
-      division_id: divId,
+      division_id:
+        type === "playoff_bracket" && isSeasonWideBracket ? null : divId,
       backup_type: type,
       label,
       payload,
@@ -472,9 +516,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
             ? newCustomRoundLabel.trim() || `Playoffs R${newRoundNum}`
             : newPlayoffPreset
           : `${roundTerm} ${newRoundNum}`;
+      const tAObj = teamById.get(newTeamAId);
+      const tBObj = teamById.get(newTeamBId);
+      const isCrossDivMatch = Boolean(
+        newStage === "playoffs" &&
+          tAObj &&
+          tBObj &&
+          tAObj.division_id !== tBObj.division_id
+      );
       const { error } = await supabase.from("season_matches").insert({
         season_id: season.id,
-        division_id: divId,
+        division_id: isCrossDivMatch ? null : divId,
         stage: newStage,
         round_number: newRoundNum,
         round_label: label,
@@ -736,19 +788,29 @@ export const AdminSchedulePlayoffsTab = forwardRef<
         };
       }
     );
-    const nextBracket = buildStandardPlayoffBracket(
+    const nextBracketBase = buildStandardPlayoffBracket(
       bracketFormat,
       confirmedSeeds
     );
+    const nextBracket =
+      Object.keys(slotOverrides).length > 0
+        ? applyBracketSlotOverrides(nextBracketBase, slotOverrides)
+        : nextBracketBase;
 
     if (savedBracket) {
       await saveBackupSnapshot(
         "playoff_bracket",
-        `Before updating ${savedBracket.format} (${divName})`,
+        `Before updating ${savedBracket.format} (${bracketScopeLabel})`,
         savedBracket
       );
     }
-    await onSavePlayoffBracket(season, divId, divName, nextBracket);
+    await onSavePlayoffBracket(
+      season,
+      effectiveBracketScopeKey,
+      bracketScopeLabel,
+      nextBracket
+    );
+    setSlotOverrides({});
     return true;
   }
 
@@ -767,7 +829,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   async function handleClearBracketWithBackup() {
     if (
       !window.confirm(
-        `Clear the saved playoff bracket for ${divName}? (A backup snapshot will be saved automatically first.)`
+        `Clear the saved playoff bracket for ${bracketScopeLabel}? (A backup snapshot will be saved automatically first.)`
       )
     ) {
       return;
@@ -775,11 +837,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     if (savedBracket) {
       await saveBackupSnapshot(
         "playoff_bracket",
-        `Before clearing ${savedBracket.format} (${divName})`,
+        `Before clearing ${savedBracket.format} (${bracketScopeLabel})`,
         savedBracket
       );
     }
-    await onSavePlayoffBracket(season, divId, divName, null);
+    await onSavePlayoffBracket(
+      season,
+      effectiveBracketScopeKey,
+      bracketScopeLabel,
+      null
+    );
+    setSlotOverrides({});
   }
 
   async function handleRestoreBackup(backup: SeasonConfigBackup) {
@@ -846,10 +914,14 @@ export const AdminSchedulePlayoffsTab = forwardRef<
       logoUrl: tm?.logo_url ?? null,
     };
   });
-  const previewBracket = buildStandardPlayoffBracket(
+  const previewBracketBase = buildStandardPlayoffBracket(
     bracketFormat,
     previewSlots
   );
+  const previewBracket =
+    Object.keys(slotOverrides).length > 0
+      ? applyBracketSlotOverrides(previewBracketBase, slotOverrides)
+      : previewBracketBase;
   const previewMatchById = new Map(
     previewBracket.matches.map((m) => [m.id, m])
   );
@@ -1073,15 +1145,86 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                   ))}
               </select>
             )}
-            <button
-              type="button"
-              disabled={isDisabled || divTeams.length < 2}
-              onClick={handleGenerateRoundRobin}
-              className="xp-btn xp-btn-primary text-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Auto-Generate Round Robin</span>
-            </button>
+            {season.regular_season_format === "swiss" ? (
+              <button
+                type="button"
+                disabled={isDisabled || divTeams.length < 2}
+                onClick={async () => {
+                  const existingReg = divMatches.filter(
+                    (m) => m.stage === "regular"
+                  );
+                  const maxRound = existingReg.reduce(
+                    (acc, m) => Math.max(acc, m.round_number),
+                    0
+                  );
+                  const nextRound = maxRound + 1;
+                  const pairings = suggestNextSwissRoundPairings(
+                    divTeams.map((t) => ({ id: t.id, name: t.name })),
+                    existingReg,
+                    season.swiss_config,
+                    season.default_best_of ?? 1
+                  );
+                  if (pairings.length === 0) {
+                    onStatusMsg(
+                      "No active Swiss teams remain to pair for a new round."
+                    );
+                    return;
+                  }
+                  setLocalBusy(true);
+                  try {
+                    const rows = pairings.map((p) => ({
+                      season_id: season.id,
+                      division_id: divId,
+                      stage: "regular" as const,
+                      round_number: nextRound,
+                      round_label: `${roundTerm} ${nextRound}`,
+                      best_of: p.bestOf,
+                      team_a_id: p.teamAId,
+                      team_b_id: p.teamBId,
+                      game1_blue_team_id: p.teamAId,
+                      scheduled_at: null,
+                      status: "scheduled" as const,
+                    }));
+                    const { error } = await supabase
+                      .from("season_matches")
+                      .insert(rows);
+                    if (error) throw new Error(error.message);
+                    const rematchCount = pairings.filter((p) => p.isRematch).length;
+                    onStatusMsg(
+                      `Generated Swiss ${roundTerm} ${nextRound} (${rows.length} matches${
+                        rematchCount > 0 ? `, ${rematchCount} unavoidable rematch` : ""
+                      }).`
+                    );
+                    await onRevalidate();
+                    await onRefresh();
+                  } catch (err) {
+                    onStatusMsg(
+                      `Error: ${
+                        err instanceof Error
+                          ? err.message
+                          : "Failed to generate Swiss round"
+                      }`
+                    );
+                  } finally {
+                    setLocalBusy(false);
+                  }
+                }}
+                className="xp-btn xp-btn-primary text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Suggest Next Swiss Round</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isDisabled || divTeams.length < 2}
+                onClick={handleGenerateRoundRobin}
+                className="xp-btn xp-btn-primary text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Auto-Generate Round Robin</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1183,9 +1326,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
               <option value="">
                 {newStage === "regular" ? "Select Blue Side" : "Select Team A"}
               </option>
-              {divTeams.map((t) => (
+              {(newStage === "playoffs" && divisions.length > 1
+                ? seasonTeams
+                : divTeams
+              ).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
+                  {newStage === "playoffs" &&
+                  divisions.length > 1 &&
+                  divNameById.get(t.division_id)
+                    ? ` (${divNameById.get(t.division_id)})`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -1222,9 +1373,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
               <option value="">
                 {newStage === "regular" ? "Select Red Side" : "Select Team B"}
               </option>
-              {divTeams.map((t) => (
+              {(newStage === "playoffs" && divisions.length > 1
+                ? seasonTeams
+                : divTeams
+              ).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
+                  {newStage === "playoffs" &&
+                  divisions.length > 1 &&
+                  divNameById.get(t.division_id)
+                    ? ` (${divNameById.get(t.division_id)})`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -1706,30 +1865,72 @@ export const AdminSchedulePlayoffsTab = forwardRef<
       {/* Playoff Bracket Builder Section */}
       <div className="xp-panel p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Trophy className="w-4 h-4 text-[#f0c020]" />
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
               Playoff Bracket
             </h3>
+            {divisions.length > 1 && (
+              <div className="xp-seg inline-flex items-center text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBracketScope("division");
+                    setSlotOverrides({});
+                  }}
+                  className={`xp-seg-item !py-0.5 !px-2 ${
+                    bracketScope === "division" ? "xp-seg-active" : ""
+                  }`}
+                >
+                  {divName}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBracketScope("all");
+                    setSlotOverrides({});
+                  }}
+                  className={`xp-seg-item !py-0.5 !px-2 ${
+                    bracketScope === "all" ? "xp-seg-active" : ""
+                  }`}
+                >
+                  Season-Wide (All Divisions)
+                </button>
+              </div>
+            )}
           </div>
-          <select
-            value={bracketFormat}
-            onChange={(e) => {
-              const nextFmt = e.target.value as PlayoffBracketFormat;
-              const nextCnt = getSeedCountForFormat(nextFmt);
-              setBracketFormat(nextFmt);
-              setSeedTeamIds((prev) =>
-                Array.from({ length: nextCnt }, (_, idx) => prev[idx] ?? "")
-              );
-            }}
-            className="xp-inset px-2.5 py-1 text-xs"
-          >
-            <option value="4-team">4-Team Single Elim (Semifinals → Finals)</option>
-            <option value="6-team">6-Team Single Elim (Top 2 Bye)</option>
-            <option value="8-team">8-Team Single Elim (QF → SF → Finals)</option>
-            <option value="4-team-double">4-Team Double Elim (Upper + Lower)</option>
-            <option value="8-team-double">8-Team Double Elim (Upper + Lower)</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCustomizeMatchups((v) => !v)}
+              className={`xp-btn text-[11px] !py-1 !px-2 ${
+                customizeMatchups ? "xp-btn-primary" : ""
+              }`}
+              title="Override bracket matchups manually (e.g., high-seed opponent pick or random draw)"
+            >
+              {customizeMatchups ? "Done Customizing" : "Customize Matchups"}
+            </button>
+            <select
+              value={bracketFormat}
+              onChange={(e) => {
+                const nextFmt = e.target.value as PlayoffBracketFormat;
+                const nextCnt = getSeedCountForFormat(nextFmt);
+                setBracketFormat(nextFmt);
+                setSlotOverrides({});
+                setSeedTeamIds((prev) =>
+                  Array.from({ length: nextCnt }, (_, idx) => prev[idx] ?? "")
+                );
+              }}
+              className="xp-inset px-2.5 py-1 text-xs"
+            >
+              <option value="4-team">4-Team Single Elim (Semifinals → Finals)</option>
+              <option value="6-team">6-Team Single Elim (Top 2 Bye)</option>
+              <option value="8-team">8-Team Single Elim (QF → SF → Finals)</option>
+              <option value="4-team-double">4-Team Double Elim (Upper + Lower)</option>
+              <option value="6-team-double">6-Team Double Elim (Top 2 Bye)</option>
+              <option value="8-team-double">8-Team Double Elim (Upper + Lower)</option>
+            </select>
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -1762,9 +1963,12 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                     }`}
                   >
                     <option value="">— Select Seed #{idx + 1} Team —</option>
-                    {divTeams.map((tm) => (
+                    {bracketEligibleTeams.map((tm) => (
                       <option key={tm.id} value={tm.id}>
                         {tm.name}
+                        {isSeasonWideBracket && divNameById.get(tm.division_id)
+                          ? ` (${divNameById.get(tm.division_id)})`
+                          : ""}
                       </option>
                     ))}
                   </select>
@@ -1827,34 +2031,75 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                                     <span className="truncate">{m.label}</span>
                                     <span className="shrink-0">{r.roundLabel}</span>
                                   </div>
-                                  {[sideA, sideB].map((side, idx) => (
-                                    <div
-                                      key={`${m.id}-${idx}`}
-                                      className={`flex items-center gap-2 px-2.5 py-1.5 text-xs ${
-                                        idx === 0 ? "border-b border-white/10" : ""
-                                      }`}
-                                    >
-                                      <span className="text-[11px] font-black text-[#c89b3c] w-5 text-center shrink-0 tabular-nums">
-                                        {side.seed != null ? `#${side.seed}` : "—"}
-                                      </span>
-                                      {side.logo && (
-                                        <img
-                                          src={side.logo}
-                                          alt={side.name}
-                                          className="w-4 h-4 object-contain shrink-0"
-                                        />
-                                      )}
-                                      <span
-                                        className={`truncate min-w-0 flex-1 pr-1 ${
-                                          side.isPlaceholder
-                                            ? "text-[#a6a89e] italic font-normal"
-                                            : "text-[#f0ede0] font-bold"
+                                  {[sideA, sideB].map((side, idx) => {
+                                    const sideKey = idx === 0 ? "teamAId" : "teamBId";
+                                    const currentOverrideId =
+                                      slotOverrides[m.id]?.[sideKey] ??
+                                      (idx === 0 ? m.teamAId : m.teamBId) ??
+                                      "";
+                                    return (
+                                      <div
+                                        key={`${m.id}-${idx}`}
+                                        className={`flex items-center gap-2 px-2.5 py-1.5 text-xs ${
+                                          idx === 0 ? "border-b border-white/10" : ""
                                         }`}
                                       >
-                                        {side.name}
-                                      </span>
-                                    </div>
-                                  ))}
+                                        <span className="text-[11px] font-black text-[#c89b3c] w-5 text-center shrink-0 tabular-nums">
+                                          {side.seed != null ? `#${side.seed}` : "—"}
+                                        </span>
+                                        {customizeMatchups ? (
+                                          <select
+                                            aria-label={`${m.label} Side ${idx === 0 ? "A" : "B"}`}
+                                            value={currentOverrideId}
+                                            onChange={(e) => {
+                                              const val = e.target.value || null;
+                                              setSlotOverrides((prev) => ({
+                                                ...prev,
+                                                [m.id]: {
+                                                  ...(prev[m.id] ?? {}),
+                                                  [sideKey]: val,
+                                                },
+                                              }));
+                                            }}
+                                            className="w-full xp-inset px-1.5 py-0.5 text-[11px]"
+                                          >
+                                            <option value="">
+                                              Auto ({side.isPlaceholder ? side.name : "Default"})
+                                            </option>
+                                            {seedTeamIds
+                                              .filter(Boolean)
+                                              .map((stid, sIndex) => {
+                                                const stm = teamById.get(stid);
+                                                return (
+                                                  <option key={stid} value={stid}>
+                                                    #{sIndex + 1} {stm?.name ?? stid}
+                                                  </option>
+                                                );
+                                              })}
+                                          </select>
+                                        ) : (
+                                          <>
+                                            {side.logo && (
+                                              <img
+                                                src={side.logo}
+                                                alt={side.name}
+                                                className="w-4 h-4 object-contain shrink-0"
+                                              />
+                                            )}
+                                            <span
+                                              className={`truncate min-w-0 flex-1 pr-1 ${
+                                                side.isPlaceholder
+                                                  ? "text-[#a6a89e] italic font-normal"
+                                                  : "text-[#f0ede0] font-bold"
+                                              }`}
+                                            >
+                                              {side.name}
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                               );
                             })}

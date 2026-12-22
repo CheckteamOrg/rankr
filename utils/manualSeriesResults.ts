@@ -321,12 +321,23 @@ export function buildManualPlayoffSeries(
     const roundLabel = m.round_label?.trim() || `Playoff Round ${m.round_number}`;
     const roundOrder = getPlayoffRoundOrder(roundLabel, m.round_number);
 
+    const isCrossDivision = Boolean(
+      tA.divisionId && tB.divisionId && tA.divisionId !== tB.divisionId
+    );
+    const resolvedDivisionId =
+      isCrossDivision || !m.division_id
+        ? "all"
+        : m.division_id || tA.divisionId || tB.divisionId;
+
     out.push({
       seriesKey: normalizeManualSeriesKey(m.id),
       matchLabel: `${roundLabel}_${tA.teamName}_vs_${tB.teamName}`,
       roundLabel,
       roundOrder,
-      divisionId: m.division_id || tA.divisionId || tB.divisionId,
+      divisionId: resolvedDivisionId,
+      teamADivisionId: tA.divisionId || null,
+      teamBDivisionId: tB.divisionId || null,
+      isCrossDivision: isCrossDivision || !m.division_id,
       teamAId: tA.teamId,
       teamAName: tA.teamName,
       teamALogoUrl: tA.logoUrl ?? null,

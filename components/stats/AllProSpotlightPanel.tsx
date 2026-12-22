@@ -10,6 +10,7 @@ import {
   Flame,
   Medal,
 } from "lucide-react";
+import { HorizontalScrollContainer } from "@/components/HorizontalScrollContainer";
 import { exportElementToPngSafe, triggerPngDownload } from "@/utils/exportImage";
 import { getChampionCenteredSplashUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
@@ -536,7 +537,10 @@ export function AllProSpotlightPanel({
 
         {/* Cards Grid */}
         <div className="p-3">
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2 md:gap-2.5 pb-1.5 [scrollbar-width:thin] md:grid md:grid-cols-5 md:overflow-visible md:pb-0">
+          <HorizontalScrollContainer
+            className="flex overflow-x-auto snap-x snap-mandatory gap-2 md:gap-2.5 pb-1.5 [scrollbar-width:thin] md:grid md:grid-cols-5 md:overflow-visible md:pb-0"
+            scrollStep={200}
+          >
             {cards.map((card) => {
               const baseCardClass =
                 "relative w-[168px] md:w-auto min-w-0 h-[165px] md:h-[180px] shrink-0 md:shrink snap-start rounded-lg border border-white/15 overflow-hidden bg-[#101513] flex flex-col justify-between p-2 lg:p-2.5";
@@ -560,7 +564,7 @@ export function AllProSpotlightPanel({
                 </Link>
               );
             })}
-          </div>
+          </HorizontalScrollContainer>
         </div>
       </div>
 

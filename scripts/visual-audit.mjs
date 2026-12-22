@@ -30,7 +30,7 @@ if (cfg.help) {
       ``,
       `Visual Audit Specifics:`,
       `  Sections (--sections=):    layout,readability,aesthetics,assets,interactive,auth`,
-      `  Metrics (--metrics=):      overflow,broken-images,overlap,clipping,contrast,`,
+      `  Metrics (--metrics=):      overflow,broken-images,overlap,clipping,compactness,contrast,`,
       `                             typography,cohesion,asset-reuse,tap-targets,alignment,breakpoints`,
       `  Default widths:            1920,1440,1280,1024,980,768,430,412,393,390,375,360`,
     ])
@@ -497,11 +497,36 @@ async function inspectViewDOM(page, viewportWidth) {
       if (html.length > 600) largeInlineSvgs.push(html);
     }
 
+    // 1d. Mobile page scroll depth & oversized uncollapsed panels (compactness)
+    const pageScrollHeight = Math.round(document.documentElement.scrollHeight);
+    const viewportHeight = Math.max(window.innerHeight || 844, 1);
+    const screenHeights = Number((pageScrollHeight / viewportHeight).toFixed(1));
+    const tallUncollapsedPanels = [];
+    if (vw <= 480) {
+      for (const panel of document.querySelectorAll("main .xp-panel")) {
+        if (!isVisible(panel)) continue;
+        // Skip outer wrapper panels that contain other .xp-panel children
+        if (panel.querySelector(".xp-panel")) continue;
+        const rect = panel.getBoundingClientRect();
+        if (rect.height > 2200) {
+          const heading =
+            panel.querySelector("h1, h2, h3")?.textContent?.trim().slice(0, 48) ||
+            describeEl(panel);
+          tallUncollapsedPanels.push(
+            `${heading} (${Math.round(rect.height)}px)`
+          );
+        }
+      }
+    }
+
     return {
       overflowPx,
       overflowCulprits,
       containerOverflows,
       crampedCards,
+      pageScrollHeight,
+      screenHeights,
+      tallUncollapsedPanels: tallUncollapsedPanels.slice(0, 5),
       headerHeight,
       leaksMatchHubInNav,
       overlapPairs,
@@ -583,6 +608,39 @@ async function main() {
           recommendation: failOverflow
             ? `Fix horizontal overflow (+${dom.overflowPx}px) on ${alias} at ${width}px`
             : null,
+        });
+      }
+
+      if (hasMetric(cfg, "compactness") && width <= 480) {
+        const isLongEditorial = alias === "blog" || alias === "legal";
+        const warnThreshold = isLongEditorial ? 7500 : 5200;
+        const failThreshold = isLongEditorial ? 14000 : 9500;
+        const status =
+          dom.pageScrollHeight > failThreshold
+            ? "FAIL"
+            : dom.pageScrollHeight > warnThreshold ||
+              dom.tallUncollapsedPanels.length > 0
+            ? "WARN"
+            : "PASS";
+        if (status !== "PASS") hasIssue = true;
+        reporter.record({
+          suite,
+          category: "compactness",
+          name: `${alias}:${label} @${width}px mobile page length`,
+          metric: dom.pageScrollHeight,
+          status,
+          details:
+            status === "PASS"
+              ? `${dom.pageScrollHeight}px (${dom.screenHeights} screens)`
+              : `${dom.pageScrollHeight}px (${dom.screenHeights} screens)${
+                  dom.tallUncollapsedPanels.length > 0
+                    ? `; tall panels: ${dom.tallUncollapsedPanels.join(", ")}`
+                    : ""
+                }`,
+          recommendation:
+            status !== "PASS"
+              ? `Tighten mobile card density or add a "Show All" expand toggle on tall sections (${dom.tallUncollapsedPanels[0] || alias})`
+              : null,
         });
       }
 

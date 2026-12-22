@@ -55,6 +55,7 @@ interface TeamScoutingViewProps {
   statsStageBucket?: "regular" | "playoffs";
   basePath?: string;
   isRunbackLive?: boolean;
+  fearlessDraft?: boolean;
   teamRecordBadges?: RecordHolderBadge[];
 }
 
@@ -146,8 +147,10 @@ export function TeamScoutingView({
   statsStageBucket = "regular",
   basePath = "/admin/stats",
   isRunbackLive = false,
+  fearlessDraft = false,
   teamRecordBadges = [],
 }: TeamScoutingViewProps) {
+  void fearlessDraft;
   const leaguePrefix = deriveLeaguePrefix(leagueName);
   const divTheme = resolveDivisionTheme(divisionThemeKey, divisionThemes);
   const windowTheme =
@@ -453,6 +456,7 @@ export function TeamScoutingView({
                 soloChamps,
                 soloPlayer.masteryTop4
               );
+              const uniqueSeasonChamps = leagueChamps.length;
 
               return (
                 <div
@@ -486,6 +490,15 @@ export function TeamScoutingView({
                           {styledRank.label}
                         </span>
                         <OffroleBadge status={soloPlayer.offroleStatus} compact />
+                        {uniqueSeasonChamps > 0 && (
+                          <span
+                            title="Unique champions played in league games this season"
+                            className="px-1.5 py-0.5 rounded bg-black/45 border border-white/15 text-[10px] font-bold text-[#c7c5b8] whitespace-nowrap"
+                          >
+                            {uniqueSeasonChamps}{" "}
+                            {uniqueSeasonChamps === 1 ? "champ" : "champs"}
+                          </span>
+                        )}
                       </div>
                       {roleRank !== null && (
                         <span

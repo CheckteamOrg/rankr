@@ -33,6 +33,11 @@ import type {
   UnrosteredSheetPlayer,
 } from "@/utils/leagueStats";
 import type { AggregatedPlayerStats } from "@/utils/riotStatsAggregation";
+import type { RegularSeasonFormat } from "@/types/database";
+import {
+  DEFAULT_SEASON_FEATURES,
+  type SeasonFeatures,
+} from "@/utils/seasonFeatures";
 
 export interface AdminControlsSheetSummary {
   rowCount: number;
@@ -65,6 +70,9 @@ interface StatsAdminControlsProps {
   seasonId: string | null;
   seasonName?: string;
   statsProvider?: "google_sheet" | "supabase_native" | "none";
+  enabledFeatures?: SeasonFeatures;
+  regularSeasonFormat?: RegularSeasonFormat;
+  fearlessDraft?: boolean;
   ddVersion: string;
   missingTable: boolean;
   sheetData: AdminControlsSheetSummary | null;
@@ -103,6 +111,9 @@ export function StatsAdminControls({
   seasonId,
   seasonName = "Selected Season",
   statsProvider = "google_sheet",
+  enabledFeatures = DEFAULT_SEASON_FEATURES,
+  regularSeasonFormat = "round_robin",
+  fearlessDraft = false,
   ddVersion,
   missingTable,
   sheetData,
@@ -129,7 +140,10 @@ export function StatsAdminControls({
   onRefreshSheet,
   onSaveNotice,
 }: StatsAdminControlsProps) {
-  const [activeStage, setActiveStage] = useState<AdminStage>("sync");
+  const isPlayerStatsEnabled = enabledFeatures.playerStats;
+  const [activeStage, setActiveStage] = useState<AdminStage>(() =>
+    isPlayerStatsEnabled ? "sync" : "publish"
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [directDraftUrls, setDirectDraftUrls] = useState("");
   const [draftPrefill, setDraftPrefill] = useState<MatchDraftPrefill | null>(
@@ -273,6 +287,13 @@ export function StatsAdminControls({
     },
   ];
 
+  const visibleStages = isPlayerStatsEnabled
+    ? stages
+    : stages.filter((st) => st.id === "publish");
+  const effectiveActiveStage: AdminStage = isPlayerStatsEnabled
+    ? activeStage
+    : "publish";
+
   return (
     <>
       <RetroWindow
@@ -302,10 +323,25 @@ export function StatsAdminControls({
               <span className="px-2 py-0.5 rounded bg-black/40 border border-white/10 text-[11px] text-[#f0ede0] font-semibold">
                 {seasonName}
               </span>
+              {regularSeasonFormat === "swiss" && (
+                <span className="px-2 py-0.5 rounded bg-[#f0c020]/10 border border-[#f0c020]/40 text-[10px] font-bold uppercase text-[#f0c020]">
+                  Swiss
+                </span>
+              )}
+              {fearlessDraft && (
+                <span className="px-2 py-0.5 rounded bg-[#f0c020]/10 border border-[#f0c020]/40 text-[10px] font-bold uppercase text-[#f0c020]">
+                  Fearless Draft
+                </span>
+              )}
+              {!isPlayerStatsEnabled && (
+                <span className="px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[10px] font-bold uppercase text-[#c7c5b8]">
+                  {enabledFeatures.standings ? "Standings / Manual Results" : "No Stats"}
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {sheetData && (
+              {isPlayerStatsEnabled && sheetData && (
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-bold ${healthBadge.className}`}
                 >
@@ -313,7 +349,7 @@ export function StatsAdminControls({
                   <span>{healthBadge.label}</span>
                 </span>
               )}
-              {syncedTimeLabel && (
+              {isPlayerStatsEnabled && syncedTimeLabel && (
                 <span className="text-[10px] text-[#a6a89e]">
                   Synced {syncedTimeLabel}
                 </span>
@@ -340,10 +376,24 @@ export function StatsAdminControls({
 
           {!collapsed && (
             <>
-              {/* 4-Stage Chronological Pipeline Stepper */}
+              {!isPlayerStatsEnabled && (
+                <div className="xp-inset px-3 py-2 text-xs text-[#c7c5b8] flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Season Stats is OFF for this season. Enter match scores in{" "}
+                    <strong className="text-[#f0ede0]">Admin → Schedule</strong> or enable Season Stats in{" "}
+                    <strong className="text-[#f0ede0]">Step 1</strong> for full sheet/Riot ingestion.
+                  </span>
+                  <Link href="/admin" prefetch={false} className="xp-btn text-[11px] px-2.5 py-1 shrink-0">
+                    Open Season Setup
+                  </Link>
+                </div>
+              )}
+
+              {/* Chronological Pipeline Stepper */}
+              {visibleStages.length > 1 && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                {stages.map((st) => {
-                  const isActive = activeStage === st.id;
+                {visibleStages.map((st) => {
+                  const isActive = effectiveActiveStage === st.id;
                   const StageIcon = st.Icon;
                   const subColor =
                     st.tone === "err"
@@ -394,6 +444,7 @@ export function StatsAdminControls({
                   );
                 })}
               </div>
+              )}
 
               {/* Global Error Banner (if any) */}
               {sheetError && (
@@ -413,7 +464,7 @@ export function StatsAdminControls({
               )}
 
               {/* STAGE 1: SYNC & HEALTH CHECK */}
-              {activeStage === "sync" && (
+              {effectiveActiveStage === "sync" && (
                 <div className="p-3 bg-black/30 border border-white/10 rounded space-y-3">
                   {/* Primary Sync Action */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
@@ -720,7 +771,7 @@ export function StatsAdminControls({
               )}
 
               {/* STAGE 2: MATCH DATA IMPORT & OVERRIDES */}
-              {activeStage === "match_data" && (
+              {effectiveActiveStage === "match_data" && (
                 <div className="p-3 bg-black/30 border border-white/10 rounded space-y-2.5">
                   <div className="space-y-0.5">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
@@ -747,7 +798,7 @@ export function StatsAdminControls({
               )}
 
               {/* STAGE 3: DRAFT PICKS & BANS */}
-              {activeStage === "drafts" && (
+              {effectiveActiveStage === "drafts" && (
                 <div className="p-3 bg-black/30 border border-white/10 rounded space-y-3">
                   <div className="space-y-0.5">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
@@ -948,7 +999,7 @@ export function StatsAdminControls({
               )}
 
               {/* STAGE 4: PUBLISH NOTICE & SAFETY (BACKUP / RESTORE) */}
-              {activeStage === "publish" && (
+              {effectiveActiveStage === "publish" && (
                 <div className="p-3 bg-black/30 border border-white/10 rounded space-y-3">
                   <div className="space-y-0.5">
                     <div className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">

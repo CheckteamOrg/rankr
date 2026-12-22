@@ -310,6 +310,17 @@ export async function captureEntitySnapshot(
   const divisionIds = payload.divisions.map((d) => String(d.id));
   const editionIds = payload.editions.map((e) => String(e.id));
 
+  if (seasonIds.length > 0) {
+    payload.season_matches = await safeSelectIn(
+      adminDb,
+      "season_matches",
+      "season_id",
+      seasonIds,
+      "*",
+      true
+    );
+  }
+
   if (divisionIds.length > 0) {
     payload.teams = await safeSelectIn(
       adminDb,
@@ -317,14 +328,16 @@ export async function captureEntitySnapshot(
       "division_id",
       divisionIds
     );
-    payload.season_matches = await safeSelectIn(
-      adminDb,
-      "season_matches",
-      "division_id",
-      divisionIds,
-      "*",
-      true
-    );
+    if (seasonIds.length === 0) {
+      payload.season_matches = await safeSelectIn(
+        adminDb,
+        "season_matches",
+        "division_id",
+        divisionIds,
+        "*",
+        true
+      );
+    }
   }
 
   const teamIds = payload.teams.map((t) => String(t.id));
@@ -579,7 +592,20 @@ export async function captureStatsDataSnapshot(
     }
   );
 
-  if (!forceSaveEmpty && partRows.length === 0 && draftRows.length === 0) {
+  const { data: manualScoreRows } = await adminDb
+    .from("season_matches")
+    .select("id, team_a_score, team_b_score, winner_team_id, status")
+    .eq("season_id", seasonId)
+    .not("team_a_score", "is", null)
+    .not("team_b_score", "is", null);
+  const scoredMatches = (manualScoreRows ?? []) as Record<string, unknown>[];
+
+  if (
+    !forceSaveEmpty &&
+    partRows.length === 0 &&
+    draftRows.length === 0 &&
+    scoredMatches.length === 0
+  ) {
     return null;
   }
 
@@ -598,7 +624,7 @@ export async function captureStatsDataSnapshot(
     teams: [],
     team_captains: [],
     season_players: [],
-    season_matches: [],
+    season_matches: scoredMatches,
     tournament_codes: [],
     season_config_backups: [],
     league_game_participants: partRows,
@@ -709,6 +735,23 @@ export async function restoreEntitySnapshot(
         if (draftErr) {
           throw new Error(`Failed restoring match_drafts: ${draftErr.message}`);
         }
+      }
+      for (const sm of payload.season_matches ?? []) {
+        const matchId = typeof sm.id === "string" ? sm.id : null;
+        if (!matchId) continue;
+        await adminDb
+          .from("season_matches")
+          .update({
+            team_a_score:
+              typeof sm.team_a_score === "number" ? sm.team_a_score : null,
+            team_b_score:
+              typeof sm.team_b_score === "number" ? sm.team_b_score : null,
+            winner_team_id:
+              typeof sm.winner_team_id === "string" ? sm.winner_team_id : null,
+            status:
+              typeof sm.status === "string" ? sm.status : "completed",
+          })
+          .eq("id", matchId);
       }
       await adminDb
         .from("admin_recovery_snapshots")

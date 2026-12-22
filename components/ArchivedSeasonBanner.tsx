@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { Archive, ArrowRight } from "lucide-react";
+import { RankrLogoIcon } from "@/components/RankrLogoIcon";
+import {
+  DEFAULT_SEASON_FEATURES,
+  type SeasonFeatures,
+} from "@/utils/seasonFeatures";
 
 interface ArchivedSeasonBannerProps {
   seasonSlug: string;
   seasonName: string;
   leagueShortName?: string | null;
   activePage: "stats" | "consensus" | "schedules" | "browse" | "runback";
+  enabledFeatures?: Partial<SeasonFeatures> | null;
+  /** True only when Runback is genuinely active & backed by recorded season stats. */
+  runbackAvailable?: boolean;
 }
 
 const ARCHIVE_LINKS: {
@@ -14,7 +22,7 @@ const ARCHIVE_LINKS: {
   path: string;
 }[] = [
   { key: "stats", label: "Stats", path: "/stats" },
-  { key: "runback", label: "Season Runback", path: "/stats/runback" },
+  { key: "runback", label: "Runback", path: "/stats/runback" },
   { key: "consensus", label: "Consensus", path: "/consensus" },
   { key: "schedules", label: "Schedules", path: "/schedules" },
   { key: "browse", label: "Browse", path: "/browse" },
@@ -25,7 +33,25 @@ export function ArchivedSeasonBanner({
   seasonName,
   leagueShortName,
   activePage,
+  enabledFeatures,
+  runbackAvailable = false,
 }: ArchivedSeasonBannerProps) {
+  const features: SeasonFeatures = {
+    ...DEFAULT_SEASON_FEATURES,
+    ...(enabledFeatures ?? {}),
+  };
+
+  const visibleLinks = ARCHIVE_LINKS.filter((item) => {
+    if (item.key === activePage) return true;
+    if (item.key === "stats") return features.standings || features.playerStats;
+    if (item.key === "runback") return features.playerStats && runbackAvailable;
+    if (item.key === "consensus" || item.key === "browse") {
+      return features.content;
+    }
+    if (item.key === "schedules") return features.schedules;
+    return true;
+  });
+
   const liveHref =
     activePage === "schedules"
       ? "/schedules?season=all"
@@ -36,9 +62,9 @@ export function ArchivedSeasonBanner({
       : "/stats?season=all";
 
   return (
-    <div className="xp-inset border border-[#c89b3c]/50 bg-[#2a2210]/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="xp-inset border border-[#c89b3c]/50 bg-[#231d10]/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#c89b3c]/20 border border-[#c89b3c]/60 text-[10px] font-extrabold uppercase text-[#f0c020] shrink-0">
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#c89b3c]/20 border border-[#c89b3c]/60 text-[10px] font-extrabold uppercase tracking-wider text-[#f0c020] shrink-0">
           <Archive className="w-3 h-3" />
           <span>Archived</span>
         </span>
@@ -49,30 +75,35 @@ export function ArchivedSeasonBanner({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {ARCHIVE_LINKS.map((item) => {
+        {visibleLinks.map((item) => {
           const isCurrent = item.key === activePage;
           return (
             <Link
               key={item.key}
               href={`${item.path}?season=${encodeURIComponent(seasonSlug)}`}
               prefetch={false}
-              className={`px-2 py-0.5 rounded border text-[11px] font-bold transition ${
-                isCurrent
-                  ? "bg-[#c89b3c]/25 border-[#f0c020]/70 text-[#f0c020]"
-                  : "bg-black/35 border-white/10 text-[#c7c5b8] hover:text-white hover:border-white/30"
+              className={`xp-btn !text-[11px] !px-2.5 !py-0.5 ${
+                isCurrent ? "xp-btn-gold" : ""
               }`}
             >
-              {item.label}
+              {item.key === "runback" && (
+                <RankrLogoIcon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isCurrent ? "text-[#1a1508]" : "text-[#f0c020]"
+                  }`}
+                />
+              )}
+              <span>{item.label}</span>
             </Link>
           );
         })}
         <Link
           href={liveHref}
           prefetch={false}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#173b24] border border-[#3a804d] text-[#7cd438] hover:brightness-110 text-[11px] font-bold ml-1"
+          className="xp-btn xp-btn-primary !text-[11px] !px-2.5 !py-0.5 ml-0.5"
         >
-          <span>Live Season</span>
-          <ArrowRight className="w-3 h-3" />
+          <span>Exit Archive</span>
+          <ArrowRight className="w-3 h-3 shrink-0" />
         </Link>
       </div>
     </div>

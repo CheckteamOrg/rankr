@@ -223,13 +223,16 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       statsNotice: ctx.statsNotice,
       divisionThemes: ctx.divisionThemes,
       seasonStructure: ctx.seasonStructure,
+      regularSeasonFormat: ctx.regularSeasonFormat,
+      swissConfig: ctx.swissConfig,
+      fearlessDraft: ctx.fearlessDraft,
       playoffBrackets: ctx.playoffBrackets,
       statsRoundLabel: ctx.statsRoundLabel,
       enabledFeatures: ctx.enabledFeatures,
       initialSheetData: compactSheet,
     };
   },
-  ["public-stats-dashboard-v8"],
+  ["public-stats-dashboard-v9"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -285,6 +288,9 @@ export default async function PublicStatsPage({
       initialStatsNotice={data.statsNotice}
       divisionThemes={data.divisionThemes}
       seasonStructure={data.seasonStructure}
+      regularSeasonFormat={data.regularSeasonFormat}
+      swissConfig={data.swissConfig}
+      fearlessDraft={data.fearlessDraft}
       playoffBrackets={data.playoffBrackets}
       statsRoundLabel={data.statsRoundLabel}
       enabledFeatures={data.enabledFeatures}

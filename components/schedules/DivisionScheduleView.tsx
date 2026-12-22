@@ -1,13 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { matchupStatsHref } from "@/utils/statsLinks";
 import type { deriveWeekGroupsFromSchedule } from "@/utils/weeklySpotlight";
-import type { SeasonMatch, Team } from "@/types/database";
+import type { SeasonMatch, SwissConfig, Team } from "@/types/database";
+import { getSwissMatchStake } from "@/utils/swissEngine";
 import type {
   MatchHubPlayedSeries,
   MatchHubTeamStatInfo,
@@ -15,6 +16,8 @@ import type {
 import {
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   History,
   Swords,
@@ -36,6 +39,7 @@ interface DivisionScheduleViewProps {
   hasPlayerStats?: boolean;
   hasStandings?: boolean;
   hasScouting?: boolean;
+  swissConfig?: SwissConfig | null;
 }
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -82,9 +86,12 @@ export function DivisionScheduleView({
   hasPlayerStats = true,
   hasStandings = true,
   hasScouting,
+  swissConfig = null,
 }: DivisionScheduleViewProps) {
   const canScout = hasScouting ?? hasPlayerStats;
   const router = useRouter();
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const teamByNameLower = new Map(
     teams.map((t) => [t.name.trim().toLowerCase(), t])
@@ -150,17 +157,20 @@ export function DivisionScheduleView({
     };
   })();
 
-  // Group all upcoming matches by week/round
+  // Group remaining (post-spotlight) upcoming matches by week/round so the Full Schedule
+  // never immediately repeats the matches already featured in the Upcoming spotlight above.
+  const laterScheduleMatches = upcomingMatches.filter(
+    (m) => !upcomingRoundInfo.ids.has(m.id)
+  );
   const groupedSchedule = (() => {
     const groups: {
       key: string;
       label: string;
-      isUpcomingPrimary: boolean;
       matches: SeasonMatch[];
     }[] = [];
     const byKey = new Map<string, (typeof groups)[number]>();
 
-    for (const m of upcomingMatches) {
+    for (const m of laterScheduleMatches) {
       const stage = m.stage === "playoffs" ? "playoffs" : "regular";
       const wg = weekGroups.find(
         (g) => g.stage === stage && g.rounds.includes(m.round_number)
@@ -174,14 +184,10 @@ export function DivisionScheduleView({
         grp = {
           key,
           label,
-          isUpcomingPrimary: upcomingRoundInfo.ids.has(m.id),
           matches: [],
         };
         byKey.set(key, grp);
         groups.push(grp);
-      }
-      if (upcomingRoundInfo.ids.has(m.id)) {
-        grp.isUpcomingPrimary = true;
       }
       grp.matches.push(m);
     }
@@ -240,6 +246,13 @@ export function DivisionScheduleView({
       canScout && leftTeam && rightTeam && upcomingRoundInfo.ids.has(m.id)
     );
 
+    const leftStatObj = leftTeam ? teamStatsMap[leftTeam.id] : undefined;
+    const rightStatObj = rightTeam ? teamStatsMap[rightTeam.id] : undefined;
+    const swissStake =
+      swissConfig && m.stage === "regular"
+        ? getSwissMatchStake(leftStatObj, rightStatObj, swissConfig)
+        : null;
+
     return (
       <div
         key={m.id}
@@ -250,11 +263,28 @@ export function DivisionScheduleView({
         }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 min-w-0 flex-1">
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 shrink-0">
             <span className="min-w-[78px] lg:min-w-[96px] text-center px-2 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums whitespace-nowrap">
               {m.round_label} · Bo{m.best_of}
             </span>
-            <span className="lg:hidden text-[11px] text-[#c7c5b8] tabular-nums whitespace-nowrap ml-auto sm:ml-0">
+            {swissStake && (
+              <span
+                className={`px-1.5 py-0.5 rounded border text-[9px] lg:text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${
+                  swissStake === "qualify"
+                    ? "bg-[#7cd438]/15 border-[#7cd438]/45 text-[#7cd438]"
+                    : swissStake === "elimination"
+                    ? "bg-[#ff857a]/15 border-[#ff857a]/45 text-[#ff857a]"
+                    : "bg-[#f0c020]/15 border-[#f0c020]/50 text-[#f0c020]"
+                }`}
+              >
+                {swissStake === "qualify"
+                  ? "Qualify"
+                  : swissStake === "elimination"
+                  ? "Elimination"
+                  : "Decider"}
+              </span>
+            )}
+            <span className="lg:hidden text-[11px] text-[#c7c5b8] tabular-nums whitespace-nowrap ml-auto">
               {m.scheduled_at ? (
                 <LocalTimestamp iso={m.scheduled_at} includeWeekday />
               ) : (
@@ -354,16 +384,159 @@ export function DivisionScheduleView({
     );
   }
 
+  function renderSpotlightCard(m: SeasonMatch) {
+    const { leftTeam, rightTeam } = getOrderedTeams(m, teamById);
+    const leftStat =
+      hasStandings && leftTeam
+        ? formatShortRecord(teamStatsMap[leftTeam.id])
+        : null;
+    const rightStat =
+      hasStandings && rightTeam
+        ? formatShortRecord(teamStatsMap[rightTeam.id])
+        : null;
+    const leftHref =
+      canScout && leftTeam
+        ? `/stats/team/${encodeURIComponent(leftTeam.id)}${seasonQuery}`
+        : null;
+    const rightHref =
+      canScout && rightTeam
+        ? `/stats/team/${encodeURIComponent(rightTeam.id)}${seasonQuery}`
+        : null;
+    const showMatchup = Boolean(canScout && leftTeam && rightTeam);
+
+    const leftStatObj = leftTeam ? teamStatsMap[leftTeam.id] : undefined;
+    const rightStatObj = rightTeam ? teamStatsMap[rightTeam.id] : undefined;
+    const swissStake =
+      swissConfig && m.stage === "regular"
+        ? getSwissMatchStake(leftStatObj, rightStatObj, swissConfig)
+        : null;
+
+    const renderTeamSide = (
+      team: Team | null | undefined,
+      stat: string | null,
+      href: string | null
+    ) => {
+      const inner = (
+        <div className="flex flex-col items-center text-center gap-1 sm:gap-1.5 min-w-0 w-full">
+          {team?.logo_url && (
+            <img
+              src={team.logo_url}
+              alt={team.name}
+              className="w-8 h-8 sm:w-11 sm:h-11 object-contain shrink-0 group-hover:scale-105 transition-transform"
+            />
+          )}
+          <span className="text-xs sm:text-base font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate max-w-full">
+            {team?.name ?? "TBD"}
+          </span>
+          {stat && (
+            <span className="text-[10px] sm:text-[11px] font-semibold text-[#a6a89e] tabular-nums">
+              {stat}
+            </span>
+          )}
+        </div>
+      );
+      return href && team ? (
+        <Link
+          href={href}
+          prefetch={false}
+          className="group flex flex-col items-center min-w-0 w-full"
+        >
+          {inner}
+        </Link>
+      ) : (
+        <div className="flex flex-col items-center min-w-0 w-full">{inner}</div>
+      );
+    };
+
+    return (
+      <div
+        key={`spot-${m.id}`}
+        className="xp-inset p-2.5 sm:p-3.5 flex flex-col justify-between gap-2 sm:gap-3"
+      >
+        {/* Top Meta Bar */}
+        <div className="flex items-center justify-between gap-2 pb-1.5 sm:pb-2 border-b border-white/10">
+          <span className="px-1.5 sm:px-2 py-0.5 bg-black/55 border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-[#c89b3c] tabular-nums whitespace-nowrap">
+            {m.round_label} · Bo{m.best_of}
+          </span>
+          {swissStake && (
+            <span
+              className={`px-1.5 py-0.5 border text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${
+                swissStake === "qualify"
+                  ? "bg-[#7cd438]/15 border-[#7cd438]/45 text-[#7cd438]"
+                  : swissStake === "elimination"
+                  ? "bg-[#ff857a]/15 border-[#ff857a]/45 text-[#ff857a]"
+                  : "bg-[#f0c020]/15 border-[#f0c020]/50 text-[#f0c020]"
+              }`}
+            >
+              {swissStake === "qualify"
+                ? "Qualify"
+                : swissStake === "elimination"
+                ? "Elimination"
+                : "Decider"}
+            </span>
+          )}
+        </div>
+
+        {/* Center Matchup Face-Off */}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2.5 py-0.5">
+          {renderTeamSide(leftTeam, leftStat, leftHref)}
+          <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-[#7c8078] px-0.5 sm:px-1">
+            vs
+          </span>
+          {renderTeamSide(rightTeam, rightStat, rightHref)}
+        </div>
+
+        {/* Bottom Timestamp & Matchup CTA */}
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+          <span className="text-[10px] sm:text-[11px] text-[#c7c5b8] tabular-nums truncate">
+            {m.scheduled_at ? (
+              <LocalTimestamp iso={m.scheduled_at} includeWeekday />
+            ) : (
+              <span className="text-[#a6a89e]">Time TBD</span>
+            )}
+          </span>
+          {showMatchup && leftTeam && rightTeam && (
+            <Link
+              href={matchupStatsHref(selectedSeasonSlug, {
+                teamA: leftTeam.id,
+                teamB: rightTeam.id,
+                matchId: m.id,
+              })}
+              prefetch={false}
+              className="xp-btn text-[10px] sm:text-[11px] !px-2 sm:!px-2.5 !py-0.5 sm:!py-1 shrink-0"
+            >
+              <Swords className="w-3 h-3 text-white shrink-0" />
+              <span>Matchup</span>
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const UPCOMING_COLLAPSE_LIMIT = 4;
+  const HISTORY_COLLAPSE_LIMIT = 6;
+  const hasMoreUpcoming = upcomingRoundInfo.matches.length > UPCOMING_COLLAPSE_LIMIT;
+  const visibleUpcomingMatches =
+    showAllUpcoming || !hasMoreUpcoming
+      ? upcomingRoundInfo.matches
+      : upcomingRoundInfo.matches.slice(0, UPCOMING_COLLAPSE_LIMIT);
+  const hasMoreHistory = historyItems.length > HISTORY_COLLAPSE_LIMIT;
+  const visibleHistoryItems =
+    showAllHistory || !hasMoreHistory
+      ? historyItems
+      : historyItems.slice(0, HISTORY_COLLAPSE_LIMIT);
+
   return (
     <div className="space-y-4">
       {/* Block 1: Primary Upcoming Week / Round Spotlight */}
-      <div className="xp-panel p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+      <div className="xp-panel p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
           <div className="flex items-center gap-2 min-w-0">
             <Swords className="w-4 h-4 text-[#f0c020] shrink-0" />
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020] truncate">
               {upcomingRoundInfo.matches.length > 0
-                ? `Upcoming — ${upcomingRoundInfo.label} (${upcomingRoundInfo.matches.length})`
+                ? `Up Next — ${upcomingRoundInfo.label} (${upcomingRoundInfo.matches.length})`
                 : "Upcoming Matches"}
             </h2>
           </div>
@@ -393,37 +566,60 @@ export function DivisionScheduleView({
             No upcoming scheduled matches for <strong>{scopeName}</strong> yet.
           </div>
         ) : (
-          <div className="space-y-1.5">
-            {upcomingRoundInfo.matches.map((m) => renderScheduledRow(m, true))}
-          </div>
+          <>
+            <div
+              className={`grid gap-2.5 sm:gap-3 ${
+                upcomingRoundInfo.matches.length === 1
+                  ? "grid-cols-1 max-w-xl"
+                  : "grid-cols-1 md:grid-cols-2"
+              }`}
+            >
+              {visibleUpcomingMatches.map((m) => renderSpotlightCard(m))}
+            </div>
+            {hasMoreUpcoming && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAllUpcoming((v) => !v)}
+                  className="xp-btn text-[11px] !px-3 !py-1"
+                >
+                  {showAllUpcoming ? (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                      <span>Show Fewer</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Show All {upcomingRoundInfo.matches.length} Matches
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Block 2: Full Schedule Grouped by Week / Round */}
-      <div className="xp-panel p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#f0c020]" />
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
-              Full Schedule ({upcomingMatches.length})
-            </h2>
+      {/* Block 2: Later Schedule Grouped by Week / Round (omits matches already in Up Next) */}
+      {groupedSchedule.length > 0 && (
+        <div className="xp-panel p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#c89b3c]" />
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
+                Full Schedule ({laterScheduleMatches.length})
+              </h2>
+            </div>
           </div>
-        </div>
 
-        {groupedSchedule.length === 0 ? (
-          <div className="text-xs text-[#a6a89e] py-2">
-            No remaining scheduled matches for <strong>{scopeName}</strong>.
-          </div>
-        ) : (
           <div className="space-y-3.5">
             {groupedSchedule.map((grp) => (
               <div key={grp.key} className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <span
-                    className={`text-[11px] font-extrabold uppercase tracking-wider ${
-                      grp.isUpcomingPrimary ? "text-[#f0c020]" : "text-[#c7c5b8]"
-                    }`}
-                  >
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#c7c5b8]">
                     {grp.label}
                   </span>
                   <span className="text-[10px] font-bold text-[#a6a89e] tabular-nums">
@@ -432,15 +628,13 @@ export function DivisionScheduleView({
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  {grp.matches.map((m) =>
-                    renderScheduledRow(m, grp.isUpcomingPrimary)
-                  )}
+                  {grp.matches.map((m) => renderScheduledRow(m, false))}
                 </div>
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Block 3: Complete Match History */}
       <div className="xp-panel p-4 space-y-2.5">
@@ -458,8 +652,9 @@ export function DivisionScheduleView({
             No completed matches recorded for <strong>{scopeName}</strong> yet.
           </div>
         ) : (
+          <>
           <div className="space-y-2">
-            {historyItems.map((item) => {
+            {visibleHistoryItems.map((item) => {
               if (item.kind === "pending") {
                 const m = item.match;
                 const { leftTeam, rightTeam } = getOrderedTeams(m, teamById);
@@ -555,12 +750,19 @@ export function DivisionScheduleView({
                       : ""
                   }`}
                 >
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 md:gap-3 min-w-0 flex-1">
-                    <span className="min-w-[64px] lg:min-w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
-                      {s.roundLabel}
-                    </span>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0 flex-1 w-full">
+                    <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
+                      <span className="min-w-[56px] sm:min-w-[64px] lg:min-w-[92px] text-center px-1.5 lg:px-2.5 py-0.5 sm:py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">
+                        {s.roundLabel}
+                      </span>
+                      {s.games && s.games.length > 1 && (
+                        <span className="sm:hidden text-[10px] font-bold text-[#a6a89e] tabular-nums">
+                          {s.games.length} games
+                        </span>
+                      )}
+                    </div>
 
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
                         {teamAObj?.logo_url && (
                           <img
@@ -595,7 +797,7 @@ export function DivisionScheduleView({
                         {s.teamAWins} - {s.teamBWins}
                       </span>
 
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 justify-end sm:justify-start">
                         {teamBObj?.logo_url && (
                           <img
                             src={teamBObj.logo_url}
@@ -750,6 +952,28 @@ export function DivisionScheduleView({
               );
             })}
           </div>
+          {hasMoreHistory && (
+            <div className="flex justify-center pt-1.5">
+              <button
+                type="button"
+                onClick={() => setShowAllHistory((v) => !v)}
+                className="xp-btn text-[11px] !px-3 !py-1"
+              >
+                {showAllHistory ? (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                    <span>Show Recent Matches</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                    <span>Show All Match History ({historyItems.length})</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

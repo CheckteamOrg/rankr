@@ -85,6 +85,7 @@ interface TaleOfTheTapeViewProps {
   selectedTeamBId: string;
   scheduledMatchId?: string | null;
   isSwapped?: boolean;
+  fearlessDraft?: boolean;
   upcomingScheduledMatch?: UpcomingScheduledMatchLink | null;
 }
 
@@ -230,16 +231,20 @@ function LanePlayerCell({
   const isRight = align === "right";
 
   return (
-    <div className={`space-y-2.5 ${isRight ? "text-right" : "text-left"}`}>
+    <div
+      className={`min-w-0 space-y-2.5 ${
+        isRight ? "text-right lg:pr-1.5" : "text-left"
+      }`}
+    >
       <div
-        className={`flex flex-wrap items-center gap-2 ${
+        className={`flex flex-wrap items-center gap-2 min-w-0 max-w-full ${
           isRight ? "justify-end" : "justify-start"
         }`}
       >
         <Link
           href={playerStatsHref(player.playerKey, "/stats", seasonSlug)}
           prefetch={false}
-          className="text-xl sm:text-2xl font-black text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate leading-tight"
+          className="text-xl sm:text-2xl font-black text-[#f0ede0] hover:text-[#f0c020] hover:underline truncate max-w-full leading-tight"
         >
           {player.displayName}
         </Link>
@@ -303,6 +308,7 @@ export function TaleOfTheTapeView({
   selectedTeamBId,
   scheduledMatchId = null,
   isSwapped = false,
+  fearlessDraft = false,
   upcomingScheduledMatch = null,
 }: TaleOfTheTapeViewProps) {
   const router = useRouter();
@@ -340,12 +346,16 @@ export function TaleOfTheTapeView({
       ? "baron"
       : "scdl";
 
-  const scopedTeams = selectedDivisionId
-    ? teamOptions.filter((t) => t.divisionId === selectedDivisionId)
-    : teamOptions;
+  const scopedTeams =
+    selectedDivisionId && selectedDivisionId !== "all"
+      ? teamOptions.filter((t) => t.divisionId === selectedDivisionId)
+      : teamOptions;
 
   function handleSelectDivision(nextDivId: string) {
-    const nextDivTeams = teamOptions.filter((t) => t.divisionId === nextDivId);
+    const nextDivTeams =
+      nextDivId === "all"
+        ? teamOptions
+        : teamOptions.filter((t) => t.divisionId === nextDivId);
     const nextA = nextDivTeams[0]?.teamId ?? "";
     const nextB = nextDivTeams[1]?.teamId ?? "";
     router.push(
@@ -477,7 +487,9 @@ export function TaleOfTheTapeView({
             >
               {scopedTeams.map((t) => (
                 <option key={t.teamId} value={t.teamId}>
-                  {t.teamName}
+                  {selectedDivisionId === "all"
+                    ? `${t.teamName} (${t.divisionName})`
+                    : t.teamName}
                 </option>
               ))}
             </select>
@@ -500,7 +512,9 @@ export function TaleOfTheTapeView({
             >
               {scopedTeams.map((t) => (
                 <option key={t.teamId} value={t.teamId}>
-                  {t.teamName}
+                  {selectedDivisionId === "all"
+                    ? `${t.teamName} (${t.divisionName})`
+                    : t.teamName}
                 </option>
               ))}
             </select>
@@ -638,6 +652,12 @@ export function TaleOfTheTapeView({
                   </h1>
                   <div className="text-[11px] font-bold uppercase tracking-widest text-[#c7c5b8]">
                     Matchup Breakdown
+                    {fearlessDraft && (
+                      <>
+                        {" • "}
+                        <span className="text-[#c89b3c]">Fearless</span>
+                      </>
+                    )}
                   </div>
                   {breakdown.h2h.series.length > 0 && (() => {
                     const aWins = breakdown.h2h.teamAWins;

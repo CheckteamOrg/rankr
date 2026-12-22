@@ -578,14 +578,24 @@ export function computePlayoffsCompleteByDiv(
   }
 
   const sched = opts?.scheduleMatches ?? [];
+  const isFinalsSeries = (ps: PlayoffSeriesMatchup) => {
+    const pk =
+      parsePlayoffRoundKey(ps.roundLabel) ??
+      parsePlayoffRoundKey(ps.matchLabel);
+    return ps.roundOrder === 5 || pk === "finals" || pk === "grand_finals";
+  };
+  const seasonWideFinals = playoffSeries.find(
+    (ps) => (ps.divisionId === "all" || ps.isCrossDivision) && isFinalsSeries(ps)
+  );
   for (const div of divisions) {
-    const finalsSeries = playoffSeries.find((ps) => {
-      if (ps.divisionId !== div.id) return false;
-      const pk =
-        parsePlayoffRoundKey(ps.roundLabel) ??
-        parsePlayoffRoundKey(ps.matchLabel);
-      return ps.roundOrder === 5 || pk === "finals" || pk === "grand_finals";
-    });
+    const finalsSeries =
+      playoffSeries.find((ps) => {
+        const matchesDiv =
+          ps.divisionId === div.id ||
+          ps.teamADivisionId === div.id ||
+          ps.teamBDivisionId === div.id;
+        return matchesDiv && isFinalsSeries(ps);
+      }) ?? seasonWideFinals;
 
     const divPlayoffSched = sched.filter(
       (m) => m.stage === "playoffs" && (!m.division_id || m.division_id === div.id)
@@ -612,7 +622,9 @@ export function computePlayoffsCompleteByDiv(
 
   const participating = new Set<string>();
   for (const ps of playoffSeries) {
-    if (ps.divisionId) participating.add(ps.divisionId);
+    if (ps.divisionId && ps.divisionId !== "all") participating.add(ps.divisionId);
+    if (ps.teamADivisionId) participating.add(ps.teamADivisionId);
+    if (ps.teamBDivisionId) participating.add(ps.teamBDivisionId);
   }
   for (const m of sched) {
     if (m.stage === "playoffs" && m.division_id) participating.add(m.division_id);
@@ -682,10 +694,9 @@ export function compactSheetSummaryForDashboard(
     // Include manual-score series (which have no per-player match rows) in stage counts
     for (const s of allSeries) {
       if (!s.isManualResult) continue;
-      const divId =
-        teamDivByName.get(s.teamA.trim().toLowerCase()) ??
-        teamDivByName.get(s.teamB.trim().toLowerCase());
-      if (scope !== "all" && divId !== scope) continue;
+      const divA = teamDivByName.get(s.teamA.trim().toLowerCase());
+      const divB = teamDivByName.get(s.teamB.trim().toLowerCase());
+      if (scope !== "all" && divA !== scope && divB !== scope) continue;
       const isPo = isPlayoffLabel(s.roundLabel) || isPlayoffLabel(s.matchLabel);
       if (isPo) {
         playoffIds.add(s.seriesKey);
@@ -700,7 +711,13 @@ export function compactSheetSummaryForDashboard(
     }
     for (const ps of sheetSummary.playoffSeries ?? []) {
       if (!ps.isManualResult) continue;
-      if (scope !== "all" && ps.divisionId !== scope) continue;
+      const matchesScope =
+        scope === "all" ||
+        ps.divisionId === scope ||
+        ps.divisionId === "all" ||
+        ps.teamADivisionId === scope ||
+        ps.teamBDivisionId === scope;
+      if (!matchesScope) continue;
       playoffIds.add(ps.seriesKey);
     }
 

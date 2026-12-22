@@ -1,3 +1,4 @@
+import type { RegularSeasonFormat, SwissConfig } from "@/types/database";
 import type {
   AggregatedPlayerStats,
   AggregatedTeamStats,
@@ -43,6 +44,9 @@ export interface PlayoffSeriesMatchup {
   roundLabel: string;
   roundOrder: number;
   divisionId: string;
+  teamADivisionId?: string | null;
+  teamBDivisionId?: string | null;
+  isCrossDivision?: boolean;
   teamAId: string | null;
   teamAName: string;
   teamALogoUrl: string | null;
@@ -87,6 +91,9 @@ export interface SheetSourceConfig {
   playoffGids?: string[] | null;
   scheduleGid?: string | null;
   regularSeasonRounds?: number | null;
+  regularSeasonFormat?: RegularSeasonFormat | null;
+  swissConfig?: SwissConfig | null;
+  fearlessDraft?: boolean;
   creditsLabel?: string | null;
   creditsUrl?: string | null;
   creditsAttribution?: string | null;

@@ -39,6 +39,9 @@ export interface HomeSeasonSummary {
   isActive: boolean;
   isArchived: boolean;
   runbackEnabled: boolean;
+  hasContent: boolean;
+  hasSchedules: boolean;
+  hasStats: boolean;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
@@ -64,6 +67,7 @@ export interface HomeStandingRow {
   seriesLosses: number;
   gamesWins: number;
   gamesLosses: number;
+  swissStatus?: "qualified" | "eliminated" | "active";
 }
 
 export interface HomeDivisionStandings {
@@ -139,6 +143,8 @@ export interface HomeData {
   recentContent: ContentItem[];
   recentSeasonIds: string[];
   statsSeasonLabel: string | null;
+  statsStageLabel?: string | null;
+  statsIsSwiss?: boolean;
   statsCanScout?: boolean;
   divisionStandings: HomeDivisionStandings[];
   divisionTopPerformers: HomeDivisionTopPerformers[];
@@ -162,6 +168,8 @@ const loadCachedHomeStatsBlock = unstable_cache(
     let divisionTopPerformers: HomeDivisionTopPerformers[] = [];
     let topPerformers: HomeTopPerformer[] = [];
     let recentMatches: HomeRecentMatch[] = [];
+    let statsStageLabel = "Regular Season";
+    let statsIsSwiss = false;
 
     if (statsCtx && statsCtx.teams.length > 0) {
       const [sheetSummary, allSeries] = await Promise.all([
@@ -176,9 +184,23 @@ const loadCachedHomeStatsBlock = unstable_cache(
       const activeTeams = sheetSummary?.teams ?? statsCtx.teams;
       const rawPlayers = sheetSummary?.players ?? statsCtx.players;
       const regularOnly = filterPlayersByStage(rawPlayers, "regular");
-      const stagePlayers = regularOnly.some((p) => p.games > 0)
-        ? regularOnly
-        : rawPlayers;
+      const hasRegularPlayers = regularOnly.some((p) => p.games > 0);
+      const stagePlayers = hasRegularPlayers ? regularOnly : rawPlayers;
+      const isEliminationOrShort =
+        statsCtx.seasonStructure === "bracket_only" ||
+        (statsCtx.regularSeasonFormat === "swiss" &&
+          Boolean(
+            (statsCtx.swissConfig?.winsToQualify ?? 0) > 0 ||
+              (statsCtx.swissConfig?.lossesToEliminate ?? 0) > 0
+          ));
+      statsIsSwiss = statsCtx.regularSeasonFormat === "swiss";
+      statsStageLabel =
+        statsCtx.seasonStructure === "bracket_only" || !hasRegularPlayers
+          ? "Playoffs"
+          : statsIsSwiss
+          ? "Swiss Stage"
+          : "Regular Season";
+
       const ratedPlayers =
         applyFrozenRatings(
           stagePlayers,
@@ -191,8 +213,7 @@ const loadCachedHomeStatsBlock = unstable_cache(
           anchorPool: stagePlayers,
           anchorMeanWeight: 0.25,
           anchorSdWeight: 0.35,
-          isEliminationOrShortBucket:
-            statsCtx.seasonStructure === "bracket_only",
+          isEliminationOrShortBucket: isEliminationOrShort,
         });
 
       const teamLogoByName = new Map(
@@ -202,49 +223,53 @@ const loadCachedHomeStatsBlock = unstable_cache(
         activeTeams.map((t) => [t.teamName.toLowerCase(), t.divisionId])
       );
 
-      divisionStandings = statsCtx.divisions.map((d) => {
-        const divTheme = resolveDivisionTheme(d.theme_key);
-        const divTeams = activeTeams
-          .filter((t) => t.divisionId === d.id)
-          .sort((a, b) => {
-            const sa = a.seed ?? 999;
-            const sb = b.seed ?? 999;
-            if (sa !== sb) return sa - sb;
-            return (b.seriesWins ?? b.wins) - (a.seriesWins ?? a.wins);
-          })
-          .slice(0, 4)
-          .map((t) => ({
-            teamId: t.teamId,
-            teamName: t.teamName,
-            logoUrl: t.logoUrl,
-            seed: t.seed ?? null,
-            seriesWins: t.seriesWins ?? t.wins,
-            seriesLosses: t.seriesLosses ?? Math.max(0, t.games - t.wins),
-            gamesWins: t.wins,
-            gamesLosses: Math.max(0, t.games - t.wins),
-          }));
-
-        return {
-          divisionId: d.id,
-          divisionName: d.name,
-          divisionSlug: d.slug,
-          logoUrl: d.logo_url,
-          primaryColor: divTheme.primary_color,
-          accentTextColor: divTheme.accent_text_color,
-          teams: divTeams,
-        };
-      }).filter((d) =>
-        d.teams.some(
-          (t) =>
-            t.gamesWins > 0 ||
-            t.gamesLosses > 0 ||
-            t.seriesWins > 0 ||
-            t.seriesLosses > 0
-        )
-      );
-
       const statsFeatures = statsCtx.enabledFeatures;
+      const allowStandings = statsFeatures ? statsFeatures.standings : true;
       const allowPlayerStats = statsFeatures ? statsFeatures.playerStats : true;
+
+      if (allowStandings || allowPlayerStats) {
+        divisionStandings = statsCtx.divisions.map((d) => {
+          const divTheme = resolveDivisionTheme(d.theme_key);
+          const divTeams = activeTeams
+            .filter((t) => t.divisionId === d.id)
+            .sort((a, b) => {
+              const sa = a.seed ?? 999;
+              const sb = b.seed ?? 999;
+              if (sa !== sb) return sa - sb;
+              return (b.seriesWins ?? b.wins) - (a.seriesWins ?? a.wins);
+            })
+            .slice(0, 4)
+            .map((t) => ({
+              teamId: t.teamId,
+              teamName: t.teamName,
+              logoUrl: t.logoUrl,
+              seed: t.seed ?? null,
+              seriesWins: t.seriesWins ?? t.wins,
+              seriesLosses: t.seriesLosses ?? Math.max(0, t.games - t.wins),
+              gamesWins: t.wins,
+              gamesLosses: Math.max(0, t.games - t.wins),
+              swissStatus: t.swissStatus,
+            }));
+
+          return {
+            divisionId: d.id,
+            divisionName: d.name,
+            divisionSlug: d.slug,
+            logoUrl: d.logo_url,
+            primaryColor: divTheme.primary_color,
+            accentTextColor: divTheme.accent_text_color,
+            teams: divTeams,
+          };
+        }).filter((d) =>
+          d.teams.some(
+            (t) =>
+              t.gamesWins > 0 ||
+              t.gamesLosses > 0 ||
+              t.seriesWins > 0 ||
+              t.seriesLosses > 0
+          )
+        );
+      }
 
       if (allowPlayerStats) {
         divisionTopPerformers = statsCtx.divisions.map((d) => {
@@ -262,8 +287,7 @@ const loadCachedHomeStatsBlock = unstable_cache(
               anchorPool: stagePlayers,
               anchorMeanWeight: 0.25,
               anchorSdWeight: 0.35,
-              isEliminationOrShortBucket:
-                statsCtx.seasonStructure === "bracket_only",
+              isEliminationOrShortBucket: isEliminationOrShort,
             });
           const topDivPlayers = divRated
             .filter((p) => p.games > 0)
@@ -309,29 +333,36 @@ const loadCachedHomeStatsBlock = unstable_cache(
           }));
       }
 
-      recentMatches = [...allSeries]
-        .reverse()
-        .slice(0, 4)
-        .map((s) => {
-          const divId =
-            teamDivByName.get(s.teamA.toLowerCase()) ??
-            teamDivByName.get(s.teamB.toLowerCase());
-          const div = statsCtx.divisions.find((d) => d.id === divId);
-          const theme = resolveDivisionTheme(div?.theme_key);
-          return {
-            seriesKey: s.seriesKey,
-            roundLabel: s.roundLabel,
-            teamA: s.teamA,
-            teamALogoUrl: teamLogoByName.get(s.teamA.toLowerCase()) ?? null,
-            teamAWins: s.teamAWins,
-            teamB: s.teamB,
-            teamBLogoUrl: teamLogoByName.get(s.teamB.toLowerCase()) ?? null,
-            teamBWins: s.teamBWins,
-            divisionName: div?.name ?? null,
-            divisionColor: theme.primary_color,
-            divisionTextColor: theme.accent_text_color,
-          };
-        });
+      if (allowStandings || allowPlayerStats) {
+        recentMatches = [...allSeries]
+          .reverse()
+          .slice(0, 4)
+          .map((s) => {
+            const divAId = teamDivByName.get(s.teamA.toLowerCase()) ?? null;
+            const divBId = teamDivByName.get(s.teamB.toLowerCase()) ?? null;
+            const isCrossDiv = Boolean(divAId && divBId && divAId !== divBId);
+            const divId = isCrossDiv ? null : divAId ?? divBId;
+            const div = divId
+              ? statsCtx.divisions.find((d) => d.id === divId)
+              : null;
+            const theme = resolveDivisionTheme(
+              isCrossDiv ? "scdl" : div?.theme_key
+            );
+            return {
+              seriesKey: s.seriesKey,
+              roundLabel: s.roundLabel,
+              teamA: s.teamA,
+              teamALogoUrl: teamLogoByName.get(s.teamA.toLowerCase()) ?? null,
+              teamAWins: s.teamAWins,
+              teamB: s.teamB,
+              teamBLogoUrl: teamLogoByName.get(s.teamB.toLowerCase()) ?? null,
+              teamBWins: s.teamBWins,
+              divisionName: isCrossDiv ? "Cross-Division" : div?.name ?? null,
+              divisionColor: isCrossDiv ? "#c89b3c" : theme.primary_color,
+              divisionTextColor: isCrossDiv ? "#f0c020" : theme.accent_text_color,
+            };
+          });
+      }
     }
 
     return {
@@ -339,9 +370,11 @@ const loadCachedHomeStatsBlock = unstable_cache(
       divisionTopPerformers,
       topPerformers,
       recentMatches,
+      statsStageLabel,
+      statsIsSwiss,
     };
   },
-  ["home-stats-block-v5"],
+  ["home-stats-block-v6"],
   { revalidate: 3600, tags: ["public-stats", "home-stats"] }
 );
 
@@ -420,15 +453,20 @@ const fetchHomeDataStable = unstable_cache(
       (p) => p.season_id === s.id
     ).length;
 
+    const features = resolveSeasonFeatures(s);
+
     return {
       id: s.id,
       name: s.name,
       slug: s.slug,
       isActive: Boolean(s.is_active),
       isArchived: Boolean((s as { is_archived?: boolean }).is_archived),
-      runbackEnabled: Boolean(
-        (s as { runback_enabled?: boolean | null }).runback_enabled
-      ),
+      runbackEnabled:
+        Boolean((s as { runback_enabled?: boolean | null }).runback_enabled) &&
+        features.playerStats,
+      hasContent: features.content,
+      hasSchedules: features.schedules,
+      hasStats: hasStatsPageAccess(s),
       leagueName: league?.name ?? "League",
       leagueShortName: league?.short_name ?? league?.name ?? "League",
       leagueLogoUrl: league?.logo_url ?? null,
@@ -723,6 +761,8 @@ const fetchHomeDataStable = unstable_cache(
     recentContent,
     recentSeasonIds: targetSeasonIds,
     statsSeasonLabel,
+    statsStageLabel: pickedStats?.stats.statsStageLabel ?? "Regular Season",
+    statsIsSwiss: Boolean(pickedStats?.stats.statsIsSwiss),
     statsCanScout: statsSeasonRaw ? hasScoutingAccess(statsSeasonRaw) : true,
     divisionStandings,
     divisionTopPerformers,
@@ -731,7 +771,7 @@ const fetchHomeDataStable = unstable_cache(
     consensusSnapshots,
   };
   },
-  ["home-data-v2"],
+  ["home-data-v3"],
   { revalidate: 300, tags: ["home-stats", "public-stats"] }
 );
 

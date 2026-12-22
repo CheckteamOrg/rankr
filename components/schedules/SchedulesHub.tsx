@@ -665,9 +665,16 @@ export function SchedulesHub({
     : "Season Schedule";
   const windowTitle = myTeam ? "Team Schedule" : divisionScheduleLabel;
 
+  const divTeamIdSet = new Set(divFilteredTeams.map((t) => t.id));
   const scopeMatches =
     isMultiDivision && activeDivId
-      ? matches.filter((m) => m.division_id === activeDivId)
+      ? matches.filter(
+          (m) =>
+            m.division_id === activeDivId ||
+            m.division_id === null ||
+            (m.team_a_id != null && divTeamIdSet.has(m.team_a_id)) ||
+            (m.team_b_id != null && divTeamIdSet.has(m.team_b_id))
+        )
       : matches;
   const scopeTeamNamesLower = new Set(
     divFilteredTeams.map((t) => t.name.trim().toLowerCase())
@@ -722,6 +729,12 @@ export function SchedulesHub({
           seasonName={mySeason.name}
           leagueShortName={activeLeagueShortName}
           activePage="schedules"
+          enabledFeatures={resolveSeasonFeatures(mySeason)}
+          runbackAvailable={Boolean(
+            mySeason.runback_enabled &&
+              resolveSeasonFeatures(mySeason).playerStats &&
+              playedSeries.some((s) => !s.isManualResult)
+          )}
         />
       )}
       {/* Consensus/Stats-Style Season, Division & Team Selectors */}
@@ -1173,7 +1186,7 @@ export function SchedulesHub({
             ddVersion={ddVersion}
             matches={scopeMatches}
             playedSeries={scopePlayedSeries}
-            teams={divFilteredTeams}
+            teams={teams}
             teamStatsMap={teamStatsMap}
             weekGroups={scopeWeekGroups}
             findPlayedSeriesForMatch={findPlayedSeriesForMatch}
@@ -1182,6 +1195,11 @@ export function SchedulesHub({
             hasPlayerStats={hasPlayerStats}
             hasStandings={hasStandings}
             hasScouting={canScout}
+            swissConfig={
+              mySeason?.regular_season_format === "swiss"
+                ? mySeason.swiss_config ?? null
+                : null
+            }
           />
         ) : (
         <div className="space-y-4">

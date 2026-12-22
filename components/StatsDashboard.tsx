@@ -105,8 +105,10 @@ import {
 } from "@/utils/seasonFeatures";
 import type {
   DivisionTheme,
+  RegularSeasonFormat,
   SeasonPlayoffBrackets,
   SeasonStructure,
+  SwissConfig,
 } from "@/types/database";
 
 interface DivisionItem {
@@ -160,6 +162,9 @@ interface StatsDashboardProps {
   initialStatsNotice?: string | null;
   divisionThemes?: DivisionTheme[];
   seasonStructure?: SeasonStructure;
+  regularSeasonFormat?: RegularSeasonFormat;
+  swissConfig?: SwissConfig | null;
+  fearlessDraft?: boolean;
   playoffBrackets?: SeasonPlayoffBrackets | null;
   statsRoundLabel?: string | null;
   enabledFeatures?: SeasonFeatures;
@@ -219,6 +224,9 @@ export function StatsDashboard({
   initialStatsNotice = null,
   divisionThemes = [],
   seasonStructure = "regular_playoffs",
+  regularSeasonFormat = "round_robin",
+  swissConfig = null,
+  fearlessDraft = false,
   playoffBrackets = null,
   statsRoundLabel = null,
   enabledFeatures = DEFAULT_SEASON_FEATURES,
@@ -255,6 +263,13 @@ export function StatsDashboard({
     if (resolved) return resolved;
     return divisions[0]?.id ?? "all";
   });
+  const isElimSwissRegular =
+    regularSeasonFormat === "swiss" &&
+    Boolean(
+      (swissConfig?.winsToQualify ?? 0) > 0 ||
+        (swissConfig?.lossesToEliminate ?? 0) > 0
+    );
+
   const isStatsDisabledForPublic =
     !isAdminView && !enabledFeatures.standings && !enabledFeatures.playerStats;
   const isStandingsOnlyPublic =
@@ -651,6 +666,7 @@ export function StatsDashboard({
     divisionFilter,
     stageBucket,
     seasonStructure,
+    isElimSwissRegular,
   ]);
 
   const stageMatchCounts = useMemo(() => {
@@ -790,6 +806,7 @@ export function StatsDashboard({
         anchorPool: allRegularStage,
         anchorMeanWeight: 0.25,
         anchorSdWeight: 0.35,
+        isEliminationOrShortBucket: isElimSwissRegular,
       });
     }
 
@@ -845,7 +862,8 @@ export function StatsDashboard({
       anchorPool: allRegularAnchor,
       anchorMeanWeight: 0.25,
       anchorSdWeight: 0.35,
-      isEliminationOrShortBucket: seasonStructure === "bracket_only",
+      isEliminationOrShortBucket:
+        seasonStructure === "bracket_only" || isElimSwissRegular,
     });
   }, [
     sheetData,
@@ -855,6 +873,7 @@ export function StatsDashboard({
     includeSubs,
     stageBucket,
     seasonStructure,
+    isElimSwissRegular,
   ]);
 
   async function handleImportMissingDrafts(draftUrls?: string[]) {
@@ -1069,6 +1088,9 @@ export function StatsDashboard({
           seasonId={seasonId}
           seasonName={seasonName}
           statsProvider={statsProvider}
+          enabledFeatures={enabledFeatures}
+          regularSeasonFormat={regularSeasonFormat}
+          fearlessDraft={fearlessDraft}
           ddVersion={ddVersion}
           missingTable={missingTable}
           sheetData={sheetData}
@@ -1103,6 +1125,12 @@ export function StatsDashboard({
           seasonName={seasonName}
           leagueShortName={leagueName}
           activePage="stats"
+          enabledFeatures={enabledFeatures}
+          runbackAvailable={Boolean(
+            runbackEnabled &&
+              enabledFeatures.playerStats &&
+              (sheetData?.matchCount ?? 0) > 0
+          )}
         />
       )}
 
@@ -2693,6 +2721,9 @@ export function StatsDashboard({
                 ? playoffBrackets?.[selectedDivision.id] ?? null
                 : null
             }
+            seasonPlayoffBracket={playoffBrackets?.["all"] ?? null}
+            regularSeasonFormat={regularSeasonFormat}
+            swissConfig={swissConfig}
             hidePlayerStats={isStandingsOnlyPublic}
             enableScoutingLinks={
               isAdminView || enabledFeatures.playerStats || enabledFeatures.scouting

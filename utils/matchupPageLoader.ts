@@ -282,6 +282,7 @@ export interface LoadedMatchupPageData {
   selectedTeamBId: string;
   scheduledMatchId: string | null;
   isSwapped: boolean;
+  fearlessDraft?: boolean;
   upcomingScheduledMatch: UpcomingScheduledMatchLink | null;
 }
 
@@ -370,16 +371,28 @@ export async function loadMatchupPageData(
     : null;
 
   const matchedTeamA = baseCtx.teams.find((t) => t.teamId === teamAId) ?? null;
-  const activeDiv =
-    explicitDiv ??
-    (matchRow?.division_id
-      ? baseCtx.divisions.find((d) => d.id === matchRow!.division_id) ?? null
-      : null) ??
-    (matchedTeamA
-      ? baseCtx.divisions.find((d) => d.id === matchedTeamA.divisionId) ?? null
-      : null) ??
-    baseCtx.divisions[0] ??
-    null;
+  const matchedTeamB = baseCtx.teams.find((t) => t.teamId === teamBId) ?? null;
+  const isCrossDivRequest =
+    requestedDivParam === "all" ||
+    Boolean(
+      matchedTeamA &&
+        matchedTeamB &&
+        matchedTeamA.divisionId !== matchedTeamB.divisionId
+    ) ||
+    Boolean(matchRow && !matchRow.division_id);
+
+  const activeDiv = isCrossDivRequest
+    ? null
+    : explicitDiv ??
+      (matchRow?.division_id
+        ? baseCtx.divisions.find((d) => d.id === matchRow!.division_id) ?? null
+        : null) ??
+      (matchedTeamA
+        ? baseCtx.divisions.find((d) => d.id === matchedTeamA.divisionId) ??
+          null
+        : null) ??
+      baseCtx.divisions[0] ??
+      null;
 
   const divTeams = activeDiv
     ? baseCtx.teams.filter((t) => t.divisionId === activeDiv.id)
@@ -539,11 +552,16 @@ export async function loadMatchupPageData(
       ? breakdownPlayoffs
       : breakdownRegular;
 
-  const divisionOptions: MatchupDivisionOption[] = ctx.divisions.map((d) => ({
-    id: d.id,
-    name: d.name,
-    slug: d.slug,
-  }));
+  const divisionOptions: MatchupDivisionOption[] = [
+    ...ctx.divisions.map((d) => ({
+      id: d.id,
+      name: d.name,
+      slug: d.slug,
+    })),
+    ...(ctx.divisions.length > 1
+      ? [{ id: "all", name: "All Divisions", slug: "all" }]
+      : []),
+  ];
 
   const teamOptions: MatchupTeamOption[] = ctx.teams.map((t) => ({
     teamId: t.teamId,
@@ -559,11 +577,13 @@ export async function loadMatchupPageData(
     leagueName: ctx.leagueName,
     seasonName: ctx.seasonName,
     seasonSlug: ctx.seasonSlug,
-    divisionName: activeDiv?.name ?? "",
+    divisionName:
+      activeDiv?.name ?? (ctx.divisions.length > 1 ? "All Divisions" : ""),
     divisionThemeKey: activeDiv?.theme_key ?? "baron",
     divisionThemes: ctx.divisionThemes,
     divisionOptions,
-    selectedDivisionId: activeDiv?.id ?? "",
+    selectedDivisionId:
+      activeDiv?.id ?? (ctx.divisions.length > 1 ? "all" : ""),
     teamOptions,
     breakdown,
     breakdownRegular,
@@ -572,6 +592,7 @@ export async function loadMatchupPageData(
     selectedTeamBId: teamBId,
     scheduledMatchId: matchRow ? matchRow.id : null,
     isSwapped: Boolean(matchRow && swap),
+    fearlessDraft: Boolean(ctx.fearlessDraft),
     upcomingScheduledMatch,
   };
 }

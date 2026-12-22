@@ -88,11 +88,11 @@ export function HomeView({ data }: { data: HomeData }) {
             <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
               <Link
                 href={rankHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
               >
                 <ListOrdered className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
+                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
                     Create
                   </div>
                   <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
@@ -103,12 +103,13 @@ export function HomeView({ data }: { data: HomeData }) {
 
               <Link
                 href={browseHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
               >
                 <Eye className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
-                    Browse Content
+                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                    <span className="md:hidden">Browse</span>
+                    <span className="hidden md:inline">Browse Content</span>
                   </div>
                   <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
                     Explore everything published on Rankr
@@ -118,11 +119,11 @@ export function HomeView({ data }: { data: HomeData }) {
 
               <Link
                 href={consensusHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
               >
                 <Trophy className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
+                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
                     Consensus
                   </div>
                   <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
@@ -133,11 +134,11 @@ export function HomeView({ data }: { data: HomeData }) {
 
               <Link
                 href={statsHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2.5 md:gap-3"
+                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
               >
                 <BarChart3 className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020]">
+                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
                     Stats
                   </div>
                   <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
@@ -207,10 +208,16 @@ export function HomeView({ data }: { data: HomeData }) {
 
                       {season.divisions.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {season.divisions.map((div) => (
+                          {season.divisions.map((div) => {
+                            const divBase = season.hasContent
+                              ? "/browse"
+                              : season.hasStats
+                              ? "/stats"
+                              : "/schedules";
+                            return (
                             <Link
                               key={div.id}
-                              href={`/browse?season=${encodeURIComponent(
+                              href={`${divBase}?season=${encodeURIComponent(
                                 season.slug
                               )}&division=${encodeURIComponent(div.slug)}`}
                               prefetch={false}
@@ -238,7 +245,8 @@ export function HomeView({ data }: { data: HomeData }) {
                                 </div>
                               </div>
                             </Link>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -267,44 +275,45 @@ export function HomeView({ data }: { data: HomeData }) {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {data.archivedSeasons.slice(0, 4).map((season) => (
-                      <div
-                        key={season.id}
-                        className="xp-panel p-2.5 flex flex-wrap items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
-                            {season.leagueName}
+                    {data.archivedSeasons.slice(0, 4).map((season) => {
+                      const landingPath = season.hasStats
+                        ? "/stats"
+                        : season.hasContent
+                        ? "/consensus"
+                        : "/schedules";
+                      return (
+                        <Link
+                          key={season.id}
+                          href={`${landingPath}?season=${encodeURIComponent(
+                            season.slug
+                          )}`}
+                          prefetch={false}
+                          className="group xp-panel p-2.5 flex items-center justify-between gap-2.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {season.leagueLogoUrl && (
+                              <img
+                                src={season.leagueLogoUrl}
+                                alt={season.leagueName}
+                                width={24}
+                                height={24}
+                                loading="lazy"
+                                className="w-6 h-6 object-contain shrink-0"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                                {season.leagueName}
+                              </div>
+                              <div className="text-xs font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
+                                {season.name}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-xs font-bold text-[#f0ede0] truncate">
-                            {season.name}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Link
-                            href={`/stats?season=${encodeURIComponent(season.slug)}`}
-                            prefetch={false}
-                            className="xp-btn text-[10px] px-2 py-0.5"
-                          >
-                            Stats
-                          </Link>
-                          <Link
-                            href={`/consensus?season=${encodeURIComponent(season.slug)}`}
-                            prefetch={false}
-                            className="xp-btn text-[10px] px-2 py-0.5"
-                          >
-                            Consensus
-                          </Link>
-                          <Link
-                            href={`/schedules?season=${encodeURIComponent(season.slug)}`}
-                            prefetch={false}
-                            className="xp-btn text-[10px] px-2 py-0.5"
-                          >
-                            Schedules
-                          </Link>
-                        </div>
-                      </div>
-                    ))}
+                          <ChevronRight className="w-4 h-4 text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-0.5 transition-all shrink-0" />
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -314,26 +323,30 @@ export function HomeView({ data }: { data: HomeData }) {
       </div>
 
       {/* 2. Recently Published Content */}
-      <RetroWindow title="Recently Published Content" theme="scdl">
-        <div
-          className={`transition-opacity duration-150 ${
-            isFocusPending ? "opacity-60 pointer-events-none" : "opacity-100"
-          }`}
-        >
-          {data.recentContent.length === 0 ? (
-            <div className="xp-inset p-4 text-xs text-[#a6a89e]">
-              No published content yet for this scope.
-            </div>
-          ) : (
-            <RecentContentPanel
-              key={focusedSlug || "all"}
-              initialItems={data.recentContent}
-              browseHref={browseHref}
-              seasonIds={data.recentSeasonIds}
-            />
-          )}
-        </div>
-      </RetroWindow>
+      {(!data.focusedSeason ||
+        data.focusedSeason.hasContent ||
+        data.recentContent.length > 0) && (
+        <RetroWindow title="Recently Published Content" theme="scdl">
+          <div
+            className={`transition-opacity duration-150 ${
+              isFocusPending ? "opacity-60 pointer-events-none" : "opacity-100"
+            }`}
+          >
+            {data.recentContent.length === 0 ? (
+              <div className="xp-inset p-4 text-xs text-[#a6a89e]">
+                No published content yet for this scope.
+              </div>
+            ) : (
+              <RecentContentPanel
+                key={focusedSlug || "all"}
+                initialItems={data.recentContent}
+                browseHref={browseHref}
+                seasonIds={data.recentSeasonIds}
+              />
+            )}
+          </div>
+        </RetroWindow>
+      )}
 
       {/* 3. Consensus Power Ranking Snapshot */}
       {data.consensusSnapshots.length > 0 && (
@@ -491,7 +504,7 @@ export function HomeView({ data }: { data: HomeData }) {
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
                     Top Performers{" "}
                     <span className="text-[#a6a89e] font-bold">
-                      — Regular Season
+                      — {data.statsStageLabel ?? "Regular Season"}
                     </span>
                   </h2>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -619,9 +632,11 @@ export function HomeView({ data }: { data: HomeData }) {
               {data.divisionStandings.length > 0 && (
                 <div className="space-y-2.5">
                   <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#f0c020]">
-                    Standings (Top 4){" "}
+                    {data.statsIsSwiss
+                      ? "Swiss Standings (Top 4)"
+                      : "Standings (Top 4)"}{" "}
                     <span className="text-[#a6a89e] font-bold">
-                      — Regular Season
+                      — {data.statsStageLabel ?? "Regular Season"}
                     </span>
                   </h2>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -674,6 +689,11 @@ export function HomeView({ data }: { data: HomeData }) {
                                   <span className="font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
                                     {t.teamName}
                                   </span>
+                                  {t.swissStatus === "qualified" && (
+                                    <span className="px-1 py-0.5 rounded bg-[#7cd438]/15 border border-[#7cd438]/45 text-[9px] font-extrabold uppercase text-[#7cd438] shrink-0">
+                                      Qual
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <span

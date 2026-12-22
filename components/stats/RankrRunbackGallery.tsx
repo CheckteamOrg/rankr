@@ -636,6 +636,7 @@ export function RankrRunbackGallery({
           seasonName={data.seasonName}
           leagueShortName={currentSeasonMeta?.leagueShortName ?? null}
           activePage="runback"
+          runbackAvailable={true}
         />
       )}
 

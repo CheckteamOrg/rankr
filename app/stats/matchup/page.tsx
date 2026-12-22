@@ -88,6 +88,7 @@ export default async function MatchupPage({
       selectedTeamBId={data.selectedTeamBId}
       scheduledMatchId={data.scheduledMatchId}
       isSwapped={data.isSwapped}
+      fearlessDraft={data.fearlessDraft}
       upcomingScheduledMatch={data.upcomingScheduledMatch}
     />
   );

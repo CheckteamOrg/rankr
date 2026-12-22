@@ -570,7 +570,13 @@ export async function MatchSeriesContent({
               <div className="text-[11px] uppercase tracking-wider text-[#8e9286] whitespace-nowrap">
                 {series.games.length === 1
                   ? "Bo1"
-                  : `Best of ${series.games.length <= 3 ? 3 : 5}`}{" "}
+                  : `Best of ${series.games.length <= 3 ? 3 : 5}`}
+                {ctx.fearlessDraft && series.games.length > 1 && (
+                  <>
+                    {" • "}
+                    <span className="text-[#c89b3c] font-semibold">Fearless</span>
+                  </>
+                )}{" "}
                 • {ctx.seasonName}
               </div>
             </div>
@@ -605,6 +611,7 @@ export async function MatchSeriesContent({
             const redPlayers = g.players.filter((p) => p.side === "Red");
             const blueTeamData = teamByName.get(g.blueTeam.toLowerCase());
             const redTeamData = teamByName.get(g.redTeam.toLowerCase());
+
             return (
               <div
                 key={g.gameId}

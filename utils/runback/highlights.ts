@@ -544,11 +544,14 @@ export function doesSubQualifyForRunback(params: {
 }): boolean {
   const totalGames = params.regGames + params.poGames;
   if (totalGames <= 0) return false;
-  const regFloor = Math.max(4, Math.ceil(params.divisionMedianRegGames * 0.5));
-  const combinedFloor = Math.max(
-    5,
-    Math.ceil(params.divisionMedianRegGames * 0.5)
-  );
+  const isShortSeason =
+    params.divisionMedianRegGames > 0 && params.divisionMedianRegGames < 5;
+  const regFloor = isShortSeason
+    ? Math.max(2, Math.ceil(params.divisionMedianRegGames * 0.5))
+    : Math.max(4, Math.ceil(params.divisionMedianRegGames * 0.5));
+  const combinedFloor = isShortSeason
+    ? Math.max(3, Math.ceil(params.divisionMedianRegGames * 0.5))
+    : Math.max(5, Math.ceil(params.divisionMedianRegGames * 0.5));
   return (
     params.regGames >= regFloor ||
     params.maxPlayoffSeriesGames >= 3 ||

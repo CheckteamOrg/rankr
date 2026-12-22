@@ -70,7 +70,7 @@ export interface TeamCaptain {
 export interface SeasonMatch {
   id: string;
   season_id: string;
-  division_id: string;
+  division_id: string | null;
   stage: "regular" | "playoffs";
   round_number: number;
   round_label: string;
@@ -120,6 +120,15 @@ export type SeasonStructure =
   | "regular_playoffs"
   | "regular_only"
   | "bracket_only";
+export type RegularSeasonFormat = "round_robin" | "swiss";
+export type SwissTiebreaker = "buchholz" | "game_diff" | "h2h";
+export interface SwissConfig {
+  winsToQualify?: number | null;
+  lossesToEliminate?: number | null;
+  totalRounds?: number | null;
+  tiebreaker?: SwissTiebreaker;
+  elimPromoBestOf?: number | null;
+}
 export interface SeasonEnabledFeatures {
   content: boolean;
   schedules: boolean;
@@ -132,6 +141,7 @@ export type PlayoffBracketFormat =
   | "6-team"
   | "8-team"
   | "4-team-double"
+  | "6-team-double"
   | "8-team-double";
 
 export interface PlayoffBracketSeedSlot {
@@ -185,6 +195,9 @@ export interface Season {
   stats_rating_version?: string | null;
   roster_type?: SeasonRosterType | null;
   season_structure?: SeasonStructure | null;
+  regular_season_format?: RegularSeasonFormat | null;
+  swiss_config?: SwissConfig | null;
+  fearless_draft?: boolean | null;
   default_best_of?: number | null;
   stats_provider?: "google_sheet" | "supabase_native" | "none" | null;
   riot_tournament_id?: string | null;
