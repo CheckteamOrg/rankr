@@ -7,6 +7,7 @@ import { LocalTimestamp } from "@/components/LocalTimestamp";
 import { RetroWindow } from "@/components/RetroWindow";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
 import { DivisionScheduleView } from "@/components/schedules/DivisionScheduleView";
+import { resolveSeasonFeatures } from "@/utils/seasonFeatures";
 import type {
   MatchHubPlayedSeries,
   MatchHubPlayerKeyMap,
@@ -529,7 +530,13 @@ export function SchedulesHub({
     return oppId ? teamById.get(oppId) ?? null : null;
   }
 
+  const mySeasonFeatures = resolveSeasonFeatures(mySeason);
+  const canScout = mySeasonFeatures.playerStats || mySeasonFeatures.scouting;
+  const hasPlayerStats = mySeasonFeatures.playerStats;
+  const hasStandings = mySeasonFeatures.standings;
+
   function resolvePlayerHref(name: string): string | null {
+    if (!canScout) return null;
     const clean = name.trim().toLowerCase();
     const key = playerKeyByName[clean] ?? playerKeyByName[clean.split("#")[0]];
     return key
@@ -1172,6 +1179,9 @@ export function SchedulesHub({
             findPlayedSeriesForMatch={findPlayedSeriesForMatch}
             onCopyLink={handleCopyHubLink}
             copiedLink={copiedHubLink}
+            hasPlayerStats={hasPlayerStats}
+            hasStandings={hasStandings}
+            hasScouting={canScout}
           />
         ) : (
         <div className="space-y-4">
@@ -1242,7 +1252,7 @@ export function SchedulesHub({
                       )}
                     </div>
                   </div>
-                  {nextOpponent && (
+                  {nextOpponent && canScout && (
                     <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
                       <Link
                         href={matchupStatsHref(
@@ -1479,33 +1489,56 @@ export function SchedulesHub({
               </button>
             </div>
 
-            <Link
-              href={`/stats/team/${encodeURIComponent(
-                myTeam.id
-              )}${seasonQuery}`}
-              prefetch={false}
-              className="xp-inset p-3 flex items-center justify-between gap-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {myTeam.logo_url && (
-                  <img
-                    src={myTeam.logo_url}
-                    alt={myTeam.name}
-                    className="w-10 h-10 object-contain shrink-0"
-                  />
-                )}
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] transition truncate">
-                    {myTeam.name}
+            {canScout ? (
+              <Link
+                href={`/stats/team/${encodeURIComponent(
+                  myTeam.id
+                )}${seasonQuery}`}
+                prefetch={false}
+                className="xp-inset p-3 flex items-center justify-between gap-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {myTeam.logo_url && (
+                    <img
+                      src={myTeam.logo_url}
+                      alt={myTeam.name}
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] transition truncate">
+                      {myTeam.name}
+                    </div>
+                    <div className="text-[11px] text-[#a6a89e]">
+                      {myDiv?.name ?? "Division"}
+                      {myStat ? ` · ${formatSeedRecord(myStat)}` : ""}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[#a6a89e]">
-                    {myDiv?.name ?? "Division"}
-                    {myStat ? ` · ${formatSeedRecord(myStat)}` : ""}
+                </div>
+                <ExternalLink className="w-3.5 h-3.5 text-[#a6a89e] group-hover:text-[#f0c020] shrink-0" />
+              </Link>
+            ) : (
+              <div className="xp-inset p-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {myTeam.logo_url && (
+                    <img
+                      src={myTeam.logo_url}
+                      alt={myTeam.name}
+                      className="w-10 h-10 object-contain shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-[#f0ede0] truncate">
+                      {myTeam.name}
+                    </div>
+                    <div className="text-[11px] text-[#a6a89e]">
+                      {myDiv?.name ?? "Division"}
+                      {myStat ? ` · ${formatSeedRecord(myStat)}` : ""}
+                    </div>
                   </div>
                 </div>
               </div>
-              <ExternalLink className="w-3.5 h-3.5 text-[#a6a89e] group-hover:text-[#f0c020] shrink-0" />
-            </Link>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-5 lg:grid-cols-1 gap-1.5">
               {(() => {
@@ -1617,9 +1650,10 @@ export function SchedulesHub({
                 const opp = resolveOpponent(m);
                 const oppStat = opp ? teamStatsMap[opp.id] : undefined;
                 const isSpotlight = nextMatch?.id === m.id;
-                const oppHref = opp
-                  ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
-                  : null;
+                const oppHref =
+                  canScout && opp
+                    ? `/stats/team/${encodeURIComponent(opp.id)}${seasonQuery}`
+                    : null;
                 const rowSide = getMyMatchSide(m, myTeam.id);
 
                 return (
@@ -1830,26 +1864,41 @@ export function SchedulesHub({
                     : s.teamASide === "Blue"
                     ? "Red"
                     : "Blue";
+                const isClickableSeries =
+                  hasPlayerStats &&
+                  !s.isManualResult &&
+                  !s.seriesKey.startsWith("manual:");
                 const matchHref = `/stats/match/${encodeURIComponent(
                   s.seriesKey
                 )}${seasonQuery}`;
-                const oppHref = oppTeam
-                  ? `/stats/team/${encodeURIComponent(oppTeam.id)}${seasonQuery}`
-                  : null;
+                const oppHref =
+                  canScout && oppTeam
+                    ? `/stats/team/${encodeURIComponent(oppTeam.id)}${seasonQuery}`
+                    : null;
 
                 return (
                   <div
                     key={s.seriesKey}
-                    role="link"
-                    tabIndex={0}
-                    onClick={() => router.push(matchHref)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        router.push(matchHref);
-                      }
-                    }}
-                    className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer text-xs"
+                    role={isClickableSeries ? "link" : undefined}
+                    tabIndex={isClickableSeries ? 0 : undefined}
+                    onClick={
+                      isClickableSeries ? () => router.push(matchHref) : undefined
+                    }
+                    onKeyDown={
+                      isClickableSeries
+                        ? (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              router.push(matchHref);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={`flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 text-xs ${
+                      isClickableSeries
+                        ? "hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer"
+                        : ""
+                    }`}
                   >
                     <div className="flex items-center gap-2 md:gap-2.5 lg:gap-3 min-w-0 flex-1">
                       <span

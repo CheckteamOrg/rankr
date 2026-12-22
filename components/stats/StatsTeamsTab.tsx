@@ -36,6 +36,8 @@ interface StatsTeamsTabProps {
   stageBucket?: StatsStageBucket;
   playoffSeries?: PlayoffSeriesMatchup[];
   playoffBracket?: DivisionPlayoffBracket | null;
+  hidePlayerStats?: boolean;
+  enableScoutingLinks?: boolean;
   onNavigateTeam?: (href: string) => void;
 }
 
@@ -49,7 +51,10 @@ export function StatsTeamsTab({
   stageBucket = "regular",
   playoffSeries = [],
   playoffBracket = null,
+  hidePlayerStats = false,
+  enableScoutingLinks,
 }: StatsTeamsTabProps) {
+  const canLinkTeams = enableScoutingLinks ?? !hidePlayerStats;
   if (!selectedDivision) {
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
@@ -401,7 +406,17 @@ export function StatsTeamsTab({
                     className={`flex flex-col justify-around gap-3 sm:gap-5 lg:gap-6 shrink-0 ${colWidthClass}`}
                   >
                     {r.cards.map((card) => {
-                      const clickableSeries = Boolean(card.seriesKey);
+                      const isManualCard = Boolean(
+                        card.seriesKey?.startsWith("manual:")
+                      );
+                      const clickableSeries =
+                        Boolean(card.seriesKey) &&
+                        !isManualCard &&
+                        !hidePlayerStats;
+                      const cardHasResult =
+                        card.sideA.won ||
+                        card.sideB.won ||
+                        (card.sideA.wins != null && card.sideB.wins != null);
                       return (
                         <div
                           key={card.key}
@@ -418,6 +433,8 @@ export function StatsTeamsTab({
                                 >
                                   Draft &amp; Box Score &rarr;
                                 </Link>
+                              ) : cardHasResult ? (
+                                <span className="shrink-0 text-[#7cd438]">Final</span>
                               ) : (
                                 <span className="shrink-0">Upcoming</span>
                               )}
@@ -434,7 +451,7 @@ export function StatsTeamsTab({
                                 <span className="text-[11px] sm:text-sm lg:text-base font-black text-[#c89b3c] w-5 sm:w-7 text-center shrink-0 tabular-nums">
                                   {side.seed != null ? `#${side.seed}` : "—"}
                                 </span>
-                                {side.teamId ? (
+                                {side.teamId && canLinkTeams ? (
                                   <Link
                                     href={teamStatsHref(
                                       side.teamId,
@@ -557,9 +574,13 @@ export function StatsTeamsTab({
               <Trophy className="w-4 h-4" />
               <span>{selectedDivision.name} Playoff Bracket</span>
             </h2>
-            <span className="text-[11px] text-[#a6a89e]">
-              Click any team for full scouting sheet &middot; Click any series for draft &amp; box score
-            </span>
+            {(canLinkTeams || !hidePlayerStats) && (
+              <span className="text-[11px] text-[#a6a89e]">
+                {canLinkTeams && !hidePlayerStats
+                  ? "Click any team for full scouting sheet · Click any series for draft & box score"
+                  : "Click any team for full scouting sheet"}
+              </span>
+            )}
           </div>
 
           <div className="p-3 sm:p-6">
@@ -639,9 +660,11 @@ export function StatsTeamsTab({
                     : "Team Standings"}
                 </span>
               </h2>
-              <span className="text-[11px] text-[#a6a89e]">
-                Click any team for full scouting sheet
-              </span>
+              {canLinkTeams && (
+                <span className="text-[11px] text-[#a6a89e]">
+                  Click any team for full scouting sheet
+                </span>
+              )}
             </div>
 
             <div className="p-3.5 space-y-2.5">
@@ -650,13 +673,8 @@ export function StatsTeamsTab({
                 const gLosses = Math.max(0, t.games - t.wins);
                 const sWins = t.seriesWins ?? gWins;
                 const sLosses = t.seriesLosses ?? gLosses;
-                return (
-                  <Link
-                    key={t.teamId}
-                    href={teamStatsHref(t.teamId, basePath, seasonSlug)}
-                    prefetch={false}
-                    className="group w-full text-left rounded-lg border border-white/15 bg-black/40 hover:!bg-[#f0c020]/10 hover:!border-[#f0c020]/80 hover:shadow-[0_0_18px_rgba(240,192,32,0.18)] transition-all duration-150 px-2.5 py-2.5 sm:px-8 sm:py-6 flex items-center justify-between gap-2 sm:gap-6 cursor-pointer"
-                  >
+                const rowInner = (
+                  <>
                     <div className="flex items-center gap-1.5 sm:gap-7 min-w-0 flex-1">
                       <span className="text-sm sm:text-3xl tabular-nums font-black text-[#f0c020] w-6 sm:w-14 text-center shrink-0">
                         {t.seed != null ? `#${t.seed}` : "—"}
@@ -728,8 +746,27 @@ export function StatsTeamsTab({
                           {t.games > 0 ? `${gWins}-${gLosses}` : "—"}
                         </div>
                       </div>
-                      <ChevronRight className="w-4 h-4 sm:w-7 sm:h-7 self-center text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-1 transition-all" />
+                      {canLinkTeams && (
+                        <ChevronRight className="w-4 h-4 sm:w-7 sm:h-7 self-center text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-1 transition-all" />
+                      )}
                     </div>
+                  </>
+                );
+                return !canLinkTeams ? (
+                  <div
+                    key={t.teamId}
+                    className="w-full text-left rounded-lg border border-white/15 bg-black/40 px-2.5 py-2.5 sm:px-8 sm:py-6 flex items-center justify-between gap-2 sm:gap-6"
+                  >
+                    {rowInner}
+                  </div>
+                ) : (
+                  <Link
+                    key={t.teamId}
+                    href={teamStatsHref(t.teamId, basePath, seasonSlug)}
+                    prefetch={false}
+                    className="group w-full text-left rounded-lg border border-white/15 bg-black/40 hover:!bg-[#f0c020]/10 hover:!border-[#f0c020]/80 hover:shadow-[0_0_18px_rgba(240,192,32,0.18)] transition-all duration-150 px-2.5 py-2.5 sm:px-8 sm:py-6 flex items-center justify-between gap-2 sm:gap-6 cursor-pointer"
+                  >
+                    {rowInner}
                   </Link>
                 );
               })}

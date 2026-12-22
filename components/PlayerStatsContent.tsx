@@ -134,6 +134,25 @@ export async function PlayerStatsContent({
   decodedKey: string;
   basePath?: string;
 }) {
+  const isPublicView = basePath === "/stats";
+  const playerStatsEnabled = ctx.enabledFeatures?.playerStats ?? true;
+  const scoutingEnabled = ctx.enabledFeatures?.scouting ?? true;
+
+  if (isPublicView && !playerStatsEnabled && !scoutingEnabled) {
+    return (
+      <RetroWindow title="Player Profile" theme="scdl">
+        <div className="p-8 text-center space-y-3">
+          <p className="text-xs text-[#a6a89e]">
+            Player Profiles aren&apos;t enabled for {ctx.leagueName} {ctx.seasonName}.
+          </p>
+          <Link href={basePath} className="xp-btn text-xs">
+            ← Back to Stats Dashboard
+          </Link>
+        </div>
+      </RetroWindow>
+    );
+  }
+
   const soloPlayer = ctx.players.find(
     (p) =>
       p.playerKey === decodedKey ||
@@ -613,7 +632,7 @@ export async function PlayerStatsContent({
         theme={windowTheme}
         customTheme={divTheme}
         rightSlot={
-          ctx.isRunbackLive ? (
+          ctx.isRunbackLive && playerStatsEnabled ? (
             <Link
               href={playerRunbackHref(soloPlayer.playerKey, ctx.seasonSlug)}
               prefetch={false}
@@ -625,6 +644,71 @@ export async function PlayerStatsContent({
           ) : undefined
         }
       >
+        {isPublicView && !playerStatsEnabled ? (
+          <div className="mb-6 flex items-center gap-4">
+            <img
+              src={roleMeta.icon}
+              alt={roleMeta.label}
+              className="w-12 h-12 object-contain shrink-0"
+            />
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="wow-heading text-3xl sm:text-4xl font-extrabold text-white">
+                  {soloPlayer.displayName}
+                </h1>
+                <span className="text-sm tabular-nums text-[#a6a89e]">
+                  {soloPlayer.riotId}
+                </span>
+              </div>
+              <div className="mt-1 space-y-0.5 text-sm">
+                {soloPlayer.teamId ? (
+                  <Link
+                    href={teamStatsHref(soloPlayer.teamId, basePath, ctx.seasonSlug)}
+                    prefetch={false}
+                    className="inline-flex items-center gap-2 text-base sm:text-lg font-extrabold text-[#f0ede0] hover:text-[#f0c020] transition-colors group"
+                  >
+                    {soloPlayer.teamLogoUrl && (
+                      <img
+                        src={soloPlayer.teamLogoUrl}
+                        alt={soloPlayer.teamName}
+                        className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                      />
+                    )}
+                    <span className="group-hover:text-[#f0c020] transition-colors">
+                      {soloPlayer.teamName}
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-2 text-base sm:text-lg font-extrabold text-[#f0ede0]">
+                    {soloPlayer.teamLogoUrl && (
+                      <img
+                        src={soloPlayer.teamLogoUrl}
+                        alt={soloPlayer.teamName}
+                        className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0"
+                      />
+                    )}
+                    <span>{soloPlayer.teamName}</span>
+                  </div>
+                )}
+                <div className="font-bold text-[#f0c020]">
+                  {leaguePrefix} {ctx.seasonName} •{" "}
+                  <span style={{ color: divTheme.accent_text_color }}>
+                    {soloPlayer.divisionName}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
+                  <span>
+                    Current Rank:{" "}
+                    <span className={styledRank.className}>
+                      {styledRank.label}
+                    </span>
+                  </span>
+                  <OffroleBadge status={soloPlayer.offroleStatus} compact />
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
         <PlayerStageStatsSection
           regularStats={regularSnapshot}
           playoffStats={playoffSnapshot}
@@ -696,6 +780,7 @@ export async function PlayerStatsContent({
             </div>
           }
         />
+        )}
 
         <RecordHolderBadges
           badges={playerRecordBadges}
@@ -707,7 +792,8 @@ export async function PlayerStatsContent({
 
         {/* 12-Col Champion & Mastery Breakdown */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 mb-6">
-          {/* 1. This Season Champions */}
+          {/* 1. This Season Champions (hidden in SoloQ-only scouting mode) */}
+          {(!isPublicView || playerStatsEnabled) && (
           <div className="xp-panel p-3.5 space-y-2.5 md:col-span-1 lg:col-span-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
@@ -761,9 +847,16 @@ export async function PlayerStatsContent({
               </div>
             )}
           </div>
+          )}
 
           {/* 2. Role-Filtered SoloQ Top 7 */}
-          <div className="xp-panel p-3.5 space-y-2.5 md:col-span-1 lg:col-span-5">
+          <div
+            className={`xp-panel p-3.5 space-y-2.5 md:col-span-1 ${
+              isPublicView && !playerStatsEnabled
+                ? "lg:col-span-7"
+                : "lg:col-span-5"
+            }`}
+          >
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020] inline-flex items-center gap-1.5">
               <span>Solo/Duo Top 7 ({roleMeta.label})</span>
               <InfoTooltip
@@ -826,7 +919,13 @@ export async function PlayerStatsContent({
           </div>
 
           {/* 3. Account Mastery Top 4 (2x2 Grid) */}
-          <div className="xp-panel p-3.5 space-y-2.5 md:col-span-2 lg:col-span-3">
+          <div
+            className={`xp-panel p-3.5 space-y-2.5 md:col-span-2 ${
+              isPublicView && !playerStatsEnabled
+                ? "lg:col-span-5"
+                : "lg:col-span-3"
+            }`}
+          >
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
               Account Mastery Top 4
             </h3>
@@ -859,7 +958,8 @@ export async function PlayerStatsContent({
           </div>
         </div>
 
-        {/* League Match History */}
+        {/* League Match History (hidden in SoloQ-only scouting mode) */}
+        {(!isPublicView || playerStatsEnabled) && (
         <div className="xp-panel p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#f0c020]">
@@ -1006,6 +1106,7 @@ export async function PlayerStatsContent({
             </div>
           )}
         </div>
+        )}
         <div className="mt-4">
           <StatsDataCredits
             leagueName={ctx.leagueName}

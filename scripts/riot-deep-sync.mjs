@@ -99,17 +99,23 @@ for (const c of Object.values(champData.data ?? {})) {
 const { data: seasons } = await supabase
   .from("seasons")
   .select(
-    "id, name, is_active, created_at, stats_provider, stats_sheet_id, stats_sheet_gids"
+    "id, name, is_active, is_archived, enabled_features, created_at, stats_provider, stats_sheet_id, stats_sheet_gids"
   )
   .order("created_at", { ascending: false });
-const activeSeasons = (seasons ?? []).filter(
-  (s) => Boolean(s.is_active) && !Boolean(s.is_archived)
-);
-const targetSeasons =
-  activeSeasons.length > 0
-    ? activeSeasons
-    : (seasons ?? []).slice(0, 1);
+const activeSeasons = (seasons ?? []).filter((s) => {
+  if (!Boolean(s.is_active) || Boolean(s.is_archived)) return false;
+  const feats = s.enabled_features;
+  if (feats && typeof feats === "object" && feats.scouting === false) {
+    return false;
+  }
+  return true;
+});
+const targetSeasons = activeSeasons;
 const targetSeasonIds = targetSeasons.map((s) => s.id).filter(Boolean);
+if (targetSeasonIds.length === 0) {
+  console.log("[info] No active seasons with Scouting enabled — skipping Riot deep sync.");
+  process.exit(0);
+}
 
 const { data: divisions } =
   targetSeasonIds.length > 0

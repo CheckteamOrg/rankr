@@ -81,6 +81,9 @@ export interface SeasonMatch {
   scheduled_at: string | null;
   status: "scheduled" | "live" | "completed";
   bracket_slot_id: string | null;
+  team_a_score?: number | null;
+  team_b_score?: number | null;
+  winner_team_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -117,6 +120,13 @@ export type SeasonStructure =
   | "regular_playoffs"
   | "regular_only"
   | "bracket_only";
+export interface SeasonEnabledFeatures {
+  content: boolean;
+  schedules: boolean;
+  standings: boolean;
+  scouting: boolean;
+  playerStats: boolean;
+}
 export type PlayoffBracketFormat =
   | "4-team"
   | "6-team"
@@ -190,6 +200,7 @@ export interface Season {
   stats_credits_url?: string | null;
   stats_credits_attribution?: string | null;
   playoff_brackets?: SeasonPlayoffBrackets | null;
+  enabled_features?: Partial<SeasonEnabledFeatures> | null;
   created_at: string;
   leagues?: Pick<
     League,

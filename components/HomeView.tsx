@@ -422,7 +422,7 @@ export function HomeView({ data }: { data: HomeData }) {
                               {t.rank}
                             </span>
                           </div>
-                          {t.teamId ? (
+                          {t.teamId && (snap.canScout ?? true) ? (
                             <Link
                               href={teamStatsHref(t.teamId, "/stats", snap.seasonSlug)}
                               prefetch={false}
@@ -654,49 +654,65 @@ export function HomeView({ data }: { data: HomeData }) {
                           </span>
                         </div>
                         <div className="space-y-1.5">
-                          {div.teams.map((t, idx) => (
-                            <Link
-                              key={t.teamId}
-                              href={teamStatsHref(
-                                t.teamId,
-                                "/stats",
-                                focusedSlug || undefined
-                              )}
-                              prefetch={false}
-                              className="group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-white/15 bg-black/40 hover:!bg-[#f0c020]/10 hover:!border-[#f0c020]/80 transition text-xs"
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="w-5 text-center font-black text-[#f0c020] tabular-nums shrink-0">
-                                  #{t.seed ?? idx + 1}
-                                </span>
-                                {t.logoUrl && (
-                                  <img
-                                    src={t.logoUrl}
-                                    alt={t.teamName}
-                                    width={20}
-                                    height={20}
-                                    loading="lazy"
-                                    className="w-5 h-5 object-contain shrink-0 group-hover:scale-105 transition-transform"
-                                  />
+                          {div.teams.map((t, idx) => {
+                            const rowInner = (
+                              <>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="w-5 text-center font-black text-[#f0c020] tabular-nums shrink-0">
+                                    #{t.seed ?? idx + 1}
+                                  </span>
+                                  {t.logoUrl && (
+                                    <img
+                                      src={t.logoUrl}
+                                      alt={t.teamName}
+                                      width={20}
+                                      height={20}
+                                      loading="lazy"
+                                      className="w-5 h-5 object-contain shrink-0 group-hover:scale-105 transition-transform"
+                                    />
+                                  )}
+                                  <span className="font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
+                                    {t.teamName}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span
+                                    className={`font-black tabular-nums ${
+                                      t.seriesWins >= t.seriesLosses
+                                        ? "text-[#7cd438]"
+                                        : "text-[#ff857a]"
+                                    }`}
+                                  >
+                                    {t.seriesWins}-{t.seriesLosses}
+                                  </span>
+                                  {(data.statsCanScout ?? true) && (
+                                    <ChevronRight className="w-3.5 h-3.5 text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-0.5 transition-all" />
+                                  )}
+                                </div>
+                              </>
+                            );
+                            return (data.statsCanScout ?? true) ? (
+                              <Link
+                                key={t.teamId}
+                                href={teamStatsHref(
+                                  t.teamId,
+                                  "/stats",
+                                  focusedSlug || undefined
                                 )}
-                                <span className="font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                                  {t.teamName}
-                                </span>
+                                prefetch={false}
+                                className="group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-white/15 bg-black/40 hover:!bg-[#f0c020]/10 hover:!border-[#f0c020]/80 transition text-xs"
+                              >
+                                {rowInner}
+                              </Link>
+                            ) : (
+                              <div
+                                key={t.teamId}
+                                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-white/15 bg-black/40 text-xs"
+                              >
+                                {rowInner}
                               </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span
-                                  className={`font-black tabular-nums ${
-                                    t.seriesWins >= t.seriesLosses
-                                      ? "text-[#7cd438]"
-                                      : "text-[#ff857a]"
-                                  }`}
-                                >
-                                  {t.seriesWins}-{t.seriesLosses}
-                                </span>
-                                <ChevronRight className="w-3.5 h-3.5 text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-0.5 transition-all" />
-                              </div>
-                            </Link>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     ))}
@@ -712,83 +728,101 @@ export function HomeView({ data }: { data: HomeData }) {
                   Recent Match Results
                 </h2>
                 <div className="space-y-2.5">
-                  {data.recentMatches.map((m) => (
-                    <Link
-                      key={m.seriesKey}
-                      href={matchStatsHref(
-                        m.seriesKey,
-                        "/stats",
-                        focusedSlug || undefined
-                      )}
-                      prefetch={false}
-                      style={{
-                        borderLeftColor: m.divisionColor,
-                        background: `linear-gradient(90deg, ${m.divisionColor}24 0%, #121615 55%)`,
-                      }}
-                      className="xp-panel p-3 border-l-4 hover:brightness-125 hover:!border-[#f0c020]/80 hover:shadow-[0_0_14px_rgba(240,192,32,0.22)] transition-all grid grid-cols-3 items-center gap-2"
-                    >
-                      <div className="flex flex-col items-center text-center gap-1 min-w-0">
-                        {m.teamALogoUrl && (
-                          <img
-                            src={m.teamALogoUrl}
-                            alt={m.teamA}
-                            width={36}
-                            height={36}
-                            loading="lazy"
-                            className="w-9 h-9 object-contain"
-                          />
-                        )}
-                        <span
-                          className={`text-xs font-bold truncate w-full ${
-                            m.teamAWins > m.teamBWins
-                              ? "text-[#7cd438]"
-                              : "text-[#e8e5d8]"
-                          }`}
-                        >
-                          {m.teamA}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-col items-center text-center space-y-0.5">
-                        {m.divisionName && (
+                  {data.recentMatches.map((m) => {
+                    const isManualMatch = m.seriesKey.startsWith("manual:");
+                    const cardStyle = {
+                      borderLeftColor: m.divisionColor,
+                      background: `linear-gradient(90deg, ${m.divisionColor}24 0%, #121615 55%)`,
+                    };
+                    const cardInner = (
+                      <>
+                        <div className="flex flex-col items-center text-center gap-1 min-w-0">
+                          {m.teamALogoUrl && (
+                            <img
+                              src={m.teamALogoUrl}
+                              alt={m.teamA}
+                              width={36}
+                              height={36}
+                              loading="lazy"
+                              className="w-9 h-9 object-contain"
+                            />
+                          )}
                           <span
-                            style={{ color: m.divisionTextColor }}
-                            className="text-[10px] font-extrabold uppercase tracking-wider leading-tight"
+                            className={`text-xs font-bold truncate w-full ${
+                              m.teamAWins > m.teamBWins
+                                ? "text-[#7cd438]"
+                                : "text-[#e8e5d8]"
+                            }`}
                           >
-                            {m.divisionName}
+                            {m.teamA}
                           </span>
-                        )}
-                        <span className="text-xl font-black text-[#f0c020] tabular-nums leading-none">
-                          {m.teamAWins} - {m.teamBWins}
-                        </span>
-                        <span className="text-[10px] font-semibold uppercase text-[#8e9286]">
-                          {m.roundLabel}
-                        </span>
-                      </div>
+                        </div>
 
-                      <div className="flex flex-col items-center text-center gap-1 min-w-0">
-                        {m.teamBLogoUrl && (
-                          <img
-                            src={m.teamBLogoUrl}
-                            alt={m.teamB}
-                            width={36}
-                            height={36}
-                            loading="lazy"
-                            className="w-9 h-9 object-contain"
-                          />
-                        )}
-                        <span
-                          className={`text-xs font-bold truncate w-full ${
-                            m.teamBWins > m.teamAWins
-                              ? "text-[#7cd438]"
-                              : "text-[#e8e5d8]"
-                          }`}
-                        >
-                          {m.teamB}
-                        </span>
+                        <div className="flex flex-col items-center text-center space-y-0.5">
+                          {m.divisionName && (
+                            <span
+                              style={{ color: m.divisionTextColor }}
+                              className="text-[10px] font-extrabold uppercase tracking-wider leading-tight"
+                            >
+                              {m.divisionName}
+                            </span>
+                          )}
+                          <span className="text-xl font-black text-[#f0c020] tabular-nums leading-none">
+                            {m.teamAWins} - {m.teamBWins}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase text-[#8e9286]">
+                            {m.roundLabel}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col items-center text-center gap-1 min-w-0">
+                          {m.teamBLogoUrl && (
+                            <img
+                              src={m.teamBLogoUrl}
+                              alt={m.teamB}
+                              width={36}
+                              height={36}
+                              loading="lazy"
+                              className="w-9 h-9 object-contain"
+                            />
+                          )}
+                          <span
+                            className={`text-xs font-bold truncate w-full ${
+                              m.teamBWins > m.teamAWins
+                                ? "text-[#7cd438]"
+                                : "text-[#e8e5d8]"
+                            }`}
+                          >
+                            {m.teamB}
+                          </span>
+                        </div>
+                      </>
+                    );
+
+                    return isManualMatch ? (
+                      <div
+                        key={m.seriesKey}
+                        style={cardStyle}
+                        className="xp-panel p-3 border-l-4 grid grid-cols-3 items-center gap-2"
+                      >
+                        {cardInner}
                       </div>
-                    </Link>
-                  ))}
+                    ) : (
+                      <Link
+                        key={m.seriesKey}
+                        href={matchStatsHref(
+                          m.seriesKey,
+                          "/stats",
+                          focusedSlug || undefined
+                        )}
+                        prefetch={false}
+                        style={cardStyle}
+                        className="xp-panel p-3 border-l-4 hover:brightness-125 hover:!border-[#f0c020]/80 hover:shadow-[0_0_14px_rgba(240,192,32,0.22)] transition-all grid grid-cols-3 items-center gap-2"
+                      >
+                        {cardInner}
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             )}

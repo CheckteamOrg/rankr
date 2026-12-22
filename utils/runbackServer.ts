@@ -25,6 +25,7 @@ export interface LoadedSeasonRunback {
   isSeasonArchived: boolean;
   runbackEnabled: boolean;
   isRunbackLive: boolean;
+  playerStatsEnabled: boolean;
   divisions: {
     id: string;
     name: string;
@@ -190,6 +191,7 @@ const loadCachedSeasonRunback = unstable_cache(
 
     const isSeasonArchived = Boolean(ctx.isSeasonArchived);
     const runbackEnabled = Boolean(ctx.runbackEnabled);
+    const playerStatsEnabled = ctx.enabledFeatures?.playerStats ?? true;
 
     return {
       ddVersion: ctx.ddVersion,
@@ -201,14 +203,17 @@ const loadCachedSeasonRunback = unstable_cache(
       seasonSlug: ctx.seasonSlug,
       isSeasonArchived,
       runbackEnabled,
-      isRunbackLive: isSeasonArchived || runbackEnabled,
+      isRunbackLive: playerStatsEnabled && (isSeasonArchived || runbackEnabled),
+      playerStatsEnabled,
       divisions: ctx.divisions,
       divisionThemes: ctx.divisionThemes,
-      allSeasons: ctx.allSeasons ?? [],
+      allSeasons: (ctx.allSeasons ?? []).filter(
+        (s) => s.enabledFeatures?.playerStats ?? true
+      ),
       bundle,
     };
   },
-  ["season-runback-v42"],
+  ["season-runback-v43"],
   { revalidate: 1800, tags: ["public-stats"] }
 );
 

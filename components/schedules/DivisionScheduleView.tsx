@@ -33,6 +33,9 @@ interface DivisionScheduleViewProps {
   findPlayedSeriesForMatch: (m: SeasonMatch) => MatchHubPlayedSeries | null;
   onCopyLink: () => void;
   copiedLink: boolean;
+  hasPlayerStats?: boolean;
+  hasStandings?: boolean;
+  hasScouting?: boolean;
 }
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -76,7 +79,11 @@ export function DivisionScheduleView({
   findPlayedSeriesForMatch,
   onCopyLink,
   copiedLink,
+  hasPlayerStats = true,
+  hasStandings = true,
+  hasScouting,
 }: DivisionScheduleViewProps) {
+  const canScout = hasScouting ?? hasPlayerStats;
   const router = useRouter();
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const teamByNameLower = new Map(
@@ -213,16 +220,24 @@ export function DivisionScheduleView({
 
   function renderScheduledRow(m: SeasonMatch, highlight: boolean) {
     const { leftTeam, rightTeam } = getOrderedTeams(m, teamById);
-    const leftStat = leftTeam ? formatShortRecord(teamStatsMap[leftTeam.id]) : null;
-    const rightStat = rightTeam ? formatShortRecord(teamStatsMap[rightTeam.id]) : null;
-    const leftHref = leftTeam
-      ? `/stats/team/${encodeURIComponent(leftTeam.id)}${seasonQuery}`
-      : null;
-    const rightHref = rightTeam
-      ? `/stats/team/${encodeURIComponent(rightTeam.id)}${seasonQuery}`
-      : null;
+    const leftStat =
+      hasStandings && leftTeam
+        ? formatShortRecord(teamStatsMap[leftTeam.id])
+        : null;
+    const rightStat =
+      hasStandings && rightTeam
+        ? formatShortRecord(teamStatsMap[rightTeam.id])
+        : null;
+    const leftHref =
+      canScout && leftTeam
+        ? `/stats/team/${encodeURIComponent(leftTeam.id)}${seasonQuery}`
+        : null;
+    const rightHref =
+      canScout && rightTeam
+        ? `/stats/team/${encodeURIComponent(rightTeam.id)}${seasonQuery}`
+        : null;
     const showMatchup = Boolean(
-      leftTeam && rightTeam && upcomingRoundInfo.ids.has(m.id)
+      canScout && leftTeam && rightTeam && upcomingRoundInfo.ids.has(m.id)
     );
 
     return (
@@ -500,29 +515,45 @@ export function DivisionScheduleView({
               const teamBObj = teamByNameLower.get(s.teamB.trim().toLowerCase());
               const teamAWon = s.teamAWins > s.teamBWins;
               const teamBWon = s.teamBWins > s.teamAWins;
+              const isClickableSeries =
+                hasPlayerStats &&
+                !s.isManualResult &&
+                !s.seriesKey.startsWith("manual:");
               const matchHref = `/stats/match/${encodeURIComponent(
                 s.seriesKey
               )}${seasonQuery}`;
-              const teamAHref = teamAObj
-                ? `/stats/team/${encodeURIComponent(teamAObj.id)}${seasonQuery}`
-                : null;
-              const teamBHref = teamBObj
-                ? `/stats/team/${encodeURIComponent(teamBObj.id)}${seasonQuery}`
-                : null;
+              const teamAHref =
+                canScout && teamAObj
+                  ? `/stats/team/${encodeURIComponent(teamAObj.id)}${seasonQuery}`
+                  : null;
+              const teamBHref =
+                canScout && teamBObj
+                  ? `/stats/team/${encodeURIComponent(teamBObj.id)}${seasonQuery}`
+                  : null;
 
               return (
                 <div
                   key={s.seriesKey}
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => router.push(matchHref)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      router.push(matchHref);
-                    }
-                  }}
-                  className="flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer text-xs"
+                  role={isClickableSeries ? "link" : undefined}
+                  tabIndex={isClickableSeries ? 0 : undefined}
+                  onClick={
+                    isClickableSeries ? () => router.push(matchHref) : undefined
+                  }
+                  onKeyDown={
+                    isClickableSeries
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            router.push(matchHref);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={`flex flex-wrap items-center justify-between gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 rounded bg-black/35 border border-white/10 text-xs ${
+                    isClickableSeries
+                      ? "hover:border-[#f0c020]/60 hover:bg-[#f0c020]/5 transition cursor-pointer"
+                      : ""
+                  }`}
                 >
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 md:gap-3 min-w-0 flex-1">
                     <span className="min-w-[64px] lg:min-w-[92px] text-center px-1.5 lg:px-2.5 py-1 rounded bg-black/60 border border-white/15 text-[10px] lg:text-[11px] font-extrabold text-[#c89b3c] tabular-nums shrink-0 whitespace-nowrap">

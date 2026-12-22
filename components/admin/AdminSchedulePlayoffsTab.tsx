@@ -179,6 +179,66 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   const [copiedModalCode, setCopiedModalCode] = useState<string | null>(null);
   const [importGameNum, setImportGameNum] = useState<number | null>(null);
   const [importMatchIdInput, setImportMatchIdInput] = useState("");
+  const [scoreDrafts, setScoreDrafts] = useState<
+    Record<string, { a: string; b: string }>
+  >({});
+
+  const showTournamentCodes = (season.stats_provider ?? "google_sheet") !== "none";
+
+  const clearScoreDraft = (matchId: string) => {
+    setScoreDrafts((prev) => {
+      if (!(matchId in prev)) return prev;
+      const next = { ...prev };
+      delete next[matchId];
+      return next;
+    });
+  };
+
+  async function handleCommitManualScore(m: SeasonMatch) {
+    const draft = scoreDrafts[m.id];
+    if (!draft) return;
+    const rawA = draft.a.trim();
+    const rawB = draft.b.trim();
+    if (!rawA && !rawB) {
+      clearScoreDraft(m.id);
+      if (m.team_a_score == null && m.team_b_score == null) return;
+      await handleUpdateMatch(m.id, {
+        team_a_score: null,
+        team_b_score: null,
+        winner_team_id: null,
+        status: "scheduled",
+      });
+      return;
+    }
+    const numA = rawA === "" ? 0 : Number(rawA);
+    const numB = rawB === "" ? 0 : Number(rawB);
+    if (
+      !Number.isInteger(numA) ||
+      !Number.isInteger(numB) ||
+      numA < 0 ||
+      numB < 0
+    ) {
+      onStatusMsg("Scores must be non-negative whole numbers.");
+      return;
+    }
+    if (m.team_a_score === numA && m.team_b_score === numB) {
+      clearScoreDraft(m.id);
+      return;
+    }
+    const winnerId =
+      numA > numB
+        ? m.team_a_id
+        : numB > numA
+        ? m.team_b_id
+        : null;
+    await handleUpdateMatch(m.id, {
+      team_a_score: numA,
+      team_b_score: numB,
+      winner_team_id: winnerId,
+      status: numA > 0 || numB > 0 ? "completed" : "scheduled",
+    });
+    clearScoreDraft(m.id);
+  }
 
   const activeDiv =
     divisions.find((d) => d.id === selectedDivId) ?? divisions[0] ?? null;
@@ -186,6 +246,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   useEffect(() => {
     setNewTeamAId("");
     setNewTeamBId("");
+    setScoreDrafts({});
   }, [season.id, activeDiv?.id]);
 
   const savedBracket = activeDiv
@@ -451,7 +512,15 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     patch: Partial<
       Pick<
         SeasonMatch,
-        "status" | "best_of" | "scheduled_at" | "team_a_id" | "team_b_id" | "game1_blue_team_id"
+        | "status"
+        | "best_of"
+        | "scheduled_at"
+        | "team_a_id"
+        | "team_b_id"
+        | "game1_blue_team_id"
+        | "team_a_score"
+        | "team_b_score"
+        | "winner_team_id"
       >
     >
   ) {
@@ -1398,6 +1467,92 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                               )}
                             </div>
                             <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-1.5">
+                              {m.team_a_id && m.team_b_id && (
+                                <div
+                                  className="flex items-center gap-1 shrink-0"
+                                  title="Manual series score (auto-marks completed & updates standings/brackets)"
+                                >
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={9}
+                                    inputMode="numeric"
+                                    disabled={isDisabled}
+                                    aria-label={`${tA?.name ?? "Team A"} score`}
+                                    value={
+                                      scoreDrafts[m.id]?.a ??
+                                      (m.team_a_score != null
+                                        ? String(m.team_a_score)
+                                        : "")
+                                    }
+                                    onChange={(e) =>
+                                      setScoreDrafts((prev) => ({
+                                        ...prev,
+                                        [m.id]: {
+                                          a: e.target.value,
+                                          b:
+                                            prev[m.id]?.b ??
+                                            (m.team_b_score != null
+                                              ? String(m.team_b_score)
+                                              : ""),
+                                        },
+                                      }))
+                                    }
+                                    onBlur={() => void handleCommitManualScore(m)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    placeholder="–"
+                                    className="w-9 text-center xp-inset px-1 py-0.5 text-[11px] font-bold tabular-nums"
+                                  />
+                                  <span className="text-[10px] font-bold text-[#7c8078]">
+                                    -
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={9}
+                                    inputMode="numeric"
+                                    disabled={isDisabled}
+                                    aria-label={`${tB?.name ?? "Team B"} score`}
+                                    value={
+                                      scoreDrafts[m.id]?.b ??
+                                      (m.team_b_score != null
+                                        ? String(m.team_b_score)
+                                        : "")
+                                    }
+                                    onChange={(e) =>
+                                      setScoreDrafts((prev) => ({
+                                        ...prev,
+                                        [m.id]: {
+                                          a:
+                                            prev[m.id]?.a ??
+                                            (m.team_a_score != null
+                                              ? String(m.team_a_score)
+                                              : ""),
+                                          b: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    onBlur={() => void handleCommitManualScore(m)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    placeholder="–"
+                                    className="w-9 text-center xp-inset px-1 py-0.5 text-[11px] font-bold tabular-nums"
+                                  />
+                                  {m.team_a_score != null &&
+                                    m.team_b_score != null && (
+                                      <span className="px-1.5 py-0.5 rounded bg-[#7cd438]/15 border border-[#7cd438]/40 text-[9px] font-extrabold uppercase text-[#7cd438]">
+                                        Final
+                                      </span>
+                                    )}
+                                </div>
+                              )}
                               <div className="flex items-center gap-1.5">
                                 {m.stage === "playoffs" || isSeries ? (
                                   <select
@@ -1455,15 +1610,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                                   <option value={5}>Bo5</option>
                                 </select>
                                 <div className="flex items-center gap-1.5 ml-auto sm:hidden">
-                                  <button
-                                    type="button"
-                                    disabled={isDisabled}
-                                    onClick={() => void openCodeModal(m)}
-                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
-                                    title="View / generate / re-issue tournament codes"
-                                  >
-                                    <KeyRound className="w-3 h-3" />
-                                  </button>
+                                  {showTournamentCodes && (
+                                    <button
+                                      type="button"
+                                      disabled={isDisabled}
+                                      onClick={() => void openCodeModal(m)}
+                                      className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
+                                      title="View / generate / re-issue tournament codes"
+                                    >
+                                      <KeyRound className="w-3 h-3" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={isDisabled}
@@ -1493,15 +1650,17 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                                   title="Scheduled date & time"
                                 />
                                 <div className="hidden sm:flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    disabled={isDisabled}
-                                    onClick={() => void openCodeModal(m)}
-                                    className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
-                                    title="View / generate / re-issue tournament codes"
-                                  >
-                                    <KeyRound className="w-3 h-3" />
-                                  </button>
+                                  {showTournamentCodes && (
+                                    <button
+                                      type="button"
+                                      disabled={isDisabled}
+                                      onClick={() => void openCodeModal(m)}
+                                      className="xp-btn px-1.5 py-0.5 text-[11px] text-[#7cd438]"
+                                      title="View / generate / re-issue tournament codes"
+                                    >
+                                      <KeyRound className="w-3 h-3" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     disabled={isDisabled}

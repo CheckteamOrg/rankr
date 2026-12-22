@@ -264,6 +264,7 @@ export async function buildMatchupPageMetadata(
 
 export interface LoadedMatchupPageData {
   empty: boolean;
+  disabledReason?: "not_enabled" | null;
   ddVersion: string;
   leagueName: string;
   seasonName: string;
@@ -310,9 +311,14 @@ export async function loadMatchupPageData(
     includeRiotStats: false,
   });
 
-  if (!baseCtx.seasonId || baseCtx.teams.length < 2) {
+  const matchupAllowed =
+    (baseCtx.enabledFeatures?.playerStats ?? true) ||
+    (baseCtx.enabledFeatures?.scouting ?? true);
+
+  if (!baseCtx.seasonId || !matchupAllowed || baseCtx.teams.length < 2) {
     return {
       empty: true,
+      disabledReason: baseCtx.seasonId && !matchupAllowed ? "not_enabled" : null,
       ddVersion: baseCtx.ddVersion,
       leagueName: baseCtx.leagueName,
       seasonName: baseCtx.seasonName,

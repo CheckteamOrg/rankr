@@ -938,6 +938,58 @@ export function TeamScoutingView({
                 const myLogo = teamLogoMap[team.teamName.toLowerCase()] ?? null;
                 const oppLogo = teamLogoMap[oppName.toLowerCase()] ?? null;
 
+                const isManualSeries =
+                  Boolean(s.isManualResult) || s.seriesKey.startsWith("manual:");
+
+                if (isManualSeries) {
+                  return (
+                    <div
+                      key={s.seriesKey}
+                      className="block rounded border border-white/15 bg-black/35 p-3.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`px-2.5 py-0.5 rounded text-xs font-extrabold uppercase shrink-0 ${
+                              seriesWon
+                                ? "bg-[#7cd438]/20 text-[#7cd438] border border-[#7cd438]/40"
+                                : "bg-[#ff857a]/20 text-[#ff857a] border border-[#ff857a]/40"
+                            }`}
+                          >
+                            {seriesWon ? "Win" : "Loss"} {myWins}-{oppWins}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#f0ede0] truncate">
+                            {myLogo && (
+                              <img
+                                src={myLogo}
+                                alt={team.teamName}
+                                className="w-5 h-5 object-contain shrink-0"
+                              />
+                            )}
+                            <span className="truncate">{team.teamName}</span>
+                          </span>
+                          <span className="text-xs font-bold text-[#a6a89e]">
+                            vs.
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#d7d4c8] truncate">
+                            {oppLogo && (
+                              <img
+                                src={oppLogo}
+                                alt={oppName}
+                                className="w-5 h-5 object-contain shrink-0"
+                              />
+                            )}
+                            <span className="truncate">{oppName}</span>
+                          </span>
+                        </div>
+                        <span className="text-xs font-bold text-[#f0c020] shrink-0">
+                          {s.roundLabel}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={s.seriesKey}

@@ -158,6 +158,7 @@ export default async function ConsensusPage({
       rows={data.rows}
       contributors={data.contributors}
       receipts={data.receipts}
+      canScout={data.canScout}
       initialView={params.view === "receipts" ? "receipts" : "consensus"}
     />
   );

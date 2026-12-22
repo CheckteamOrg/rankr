@@ -55,6 +55,7 @@ export interface PlayoffSeriesMatchup {
   teamBWins: number;
   winnerTeamName: string | null;
   gamesCount: number;
+  isManualResult?: boolean;
 }
 
 export interface SheetSyncSummary {
@@ -148,6 +149,7 @@ export interface LeagueSeriesDetail {
   teamAWins: number;
   teamBWins: number;
   games: LeagueGameDetail[];
+  isManualResult?: boolean;
 }
 
 /** @deprecated Use LeagueGamePlayerRow */

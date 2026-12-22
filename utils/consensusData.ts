@@ -15,6 +15,7 @@ import {
   type EditionReceiptsResult,
 } from "@/utils/receiptsEngine";
 import { loadDivisionFinalStandings } from "@/utils/receiptsServer";
+import { hasScoutingAccess, resolveSeasonFeatures } from "@/utils/seasonFeatures";
 
 function unwrap<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null;
@@ -70,6 +71,7 @@ export interface ConsensusDataResult {
     avatarUrl: string | null;
   }[];
   receipts: EditionReceiptsResult | null;
+  canScout?: boolean;
 }
 
 const fetchConsensusPageData = unstable_cache(
@@ -110,8 +112,9 @@ const fetchConsensusPageData = unstable_cache(
   const divisionThemes = (themesData ?? []) as DivisionTheme[];
   const allSeasons = (seasons ?? []).filter(
     (s) =>
-      Boolean(s.is_active) ||
-      Boolean((s as { is_archived?: boolean | null }).is_archived)
+      (Boolean(s.is_active) ||
+        Boolean((s as { is_archived?: boolean | null }).is_archived)) &&
+      resolveSeasonFeatures(s).content
   );
   const allDivisions = divisions ?? [];
   const allEditions = editions ?? [];
@@ -424,9 +427,10 @@ const fetchConsensusPageData = unstable_cache(
     rows: averageRows,
     contributors,
     receipts,
+    canScout: hasScoutingAccess(selectedSeason),
   };
   },
-  ["consensus-page-v1"],
+  ["consensus-page-v2"],
   { revalidate: 600, tags: ["consensus-data", "public-stats"] }
 );
 

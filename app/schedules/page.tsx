@@ -24,6 +24,7 @@ import {
 } from "@/utils/focusedSeasonServer";
 import { loadCachedTeamHubPublicData } from "@/utils/cachedConfig";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
+import { resolveSeasonFeatures } from "@/utils/seasonFeatures";
 import { createClient } from "@/utils/supabase/server";
 import {
   getCaptainTeamIds,
@@ -65,8 +66,11 @@ export default async function SchedulesPage({
   const { seasons, divisions, teams, matches } =
     await loadCachedTeamHubPublicData();
 
-  const seasonList = (seasons as Season[]).filter(
+  const allVisibleSeasons = (seasons as Season[]).filter(
     (s) => Boolean(s.is_active) || Boolean(s.is_archived)
+  );
+  const seasonList = allVisibleSeasons.filter(
+    (s) => resolveSeasonFeatures(s).schedules
   );
   const divisionList = divisions as Division[];
   const teamList = teams as Team[];
@@ -291,19 +295,23 @@ export default async function SchedulesPage({
         teamBChamps: lastGame ? getChampsForGame(lastGame, teamBLower) : [],
         teamASide,
         games,
+        isManualResult: Boolean(s.isManualResult),
       };
     });
 
+    const selectedFeatures = resolveSeasonFeatures(selectedSeason);
     const effectiveTeams = sheetSummary?.teams ?? statsCtx.teams;
     const effectivePlayers = sheetSummary?.players ?? statsCtx.players;
 
-    for (const t of effectiveTeams) {
-      teamStatsMap[t.teamId] = {
-        teamId: t.teamId,
-        wins: t.seriesWins ?? t.wins,
-        losses: t.seriesLosses ?? Math.max(0, t.games - t.wins),
-        seed: t.seed ?? null,
-      };
+    if (selectedFeatures.standings) {
+      for (const t of effectiveTeams) {
+        teamStatsMap[t.teamId] = {
+          teamId: t.teamId,
+          wins: t.seriesWins ?? t.wins,
+          losses: t.seriesLosses ?? Math.max(0, t.games - t.wins),
+          seed: t.seed ?? null,
+        };
+      }
     }
 
     for (const p of effectivePlayers) {

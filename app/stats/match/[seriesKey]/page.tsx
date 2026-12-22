@@ -1,5 +1,7 @@
 import { withOgVersion } from "@/utils/ogFonts";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { RetroWindow } from "@/components/RetroWindow";
 import { MatchSeriesContent } from "@/components/MatchSeriesContent";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
@@ -63,6 +65,24 @@ export default async function PublicMatchSeriesPage({
   const ctx = await loadPublicStatsContext(effectiveSeason, {
     includeRiotStats: false,
   });
+
+  if (
+    !(ctx.enabledFeatures?.playerStats ?? true) ||
+    decodedKey.startsWith("manual:")
+  ) {
+    return (
+      <RetroWindow title="Match Series" theme="scdl">
+        <div className="p-8 text-center space-y-3">
+          <p className="text-xs text-[#a6a89e]">
+            Detailed match box scores aren&apos;t available for this series.
+          </p>
+          <Link href="/schedules" className="xp-btn text-xs">
+            ← Back to Schedules
+          </Link>
+        </div>
+      </RetroWindow>
+    );
+  }
 
   return (
     <MatchSeriesContent ctx={ctx} decodedKey={decodedKey} basePath="/stats" />

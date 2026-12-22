@@ -39,4 +39,5 @@ export interface MatchHubPlayedSeries {
   teamBChamps: string[];
   teamASide: "Blue" | "Red" | null;
   games?: MatchHubSeriesGame[];
+  isManualResult?: boolean;
 }

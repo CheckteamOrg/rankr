@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { RetroWindow } from "@/components/RetroWindow";
 import { ChampionStatsContent } from "@/components/ChampionStatsContent";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { computeChampionStats, type ChampionStatsPayload } from "@/utils/championStats";
@@ -80,6 +82,20 @@ export default async function PublicChampionStatsPage({
   const ctx = await loadPublicStatsContext(effectiveSeason, {
     includeRiotStats: false,
   });
+  if (!(ctx.enabledFeatures?.playerStats ?? true)) {
+    return (
+      <RetroWindow title="Champion Stats" theme="scdl">
+        <div className="p-8 text-center space-y-3">
+          <p className="text-xs text-[#a6a89e]">
+            Champion Stats aren&apos;t enabled for {ctx.leagueName} {ctx.seasonName}.
+          </p>
+          <Link href="/stats" className="xp-btn text-xs">
+            ← Back to Stats Dashboard
+          </Link>
+        </div>
+      </RetroWindow>
+    );
+  }
   const series = await fetchAllLeagueSeries(ctx.sheetConfig).catch(() => []);
   const statsByDivision: Record<string, ChampionStatsPayload> = {
     all: computeChampionStats(ctx, series, championName, "all"),

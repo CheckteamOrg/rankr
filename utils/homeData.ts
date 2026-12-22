@@ -26,6 +26,11 @@ import {
   fetchLeagueSheetStats,
 } from "@/utils/leagueStats";
 import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  hasScoutingAccess,
+  hasStatsPageAccess,
+  resolveSeasonFeatures,
+} from "@/utils/seasonFeatures";
 
 export interface HomeSeasonSummary {
   id: string;
@@ -110,6 +115,7 @@ export interface HomeRecentMatch {
 export interface HomeConsensusSnapshot {
   seasonSlug: string;
   seasonName: string;
+  canScout?: boolean;
   divisionName: string;
   divisionSlug: string;
   divisionLogoUrl: string | null;
@@ -133,6 +139,7 @@ export interface HomeData {
   recentContent: ContentItem[];
   recentSeasonIds: string[];
   statsSeasonLabel: string | null;
+  statsCanScout?: boolean;
   divisionStandings: HomeDivisionStandings[];
   divisionTopPerformers: HomeDivisionTopPerformers[];
   topPerformers: HomeTopPerformer[];
@@ -236,25 +243,56 @@ const loadCachedHomeStatsBlock = unstable_cache(
         )
       );
 
-      divisionTopPerformers = statsCtx.divisions.map((d) => {
-        const divTheme = resolveDivisionTheme(d.theme_key);
-        const divPool = stagePlayers.filter((p) => p.divisionId === d.id);
-        const divRated =
-          applyFrozenRatings(
-            divPool,
-            sheetSummary?.frozenRatings,
-            d.id,
-            "regular",
-            false
-          ) ??
-          computeRoleNormalizedRatings(divPool, {
-            anchorPool: stagePlayers,
-            anchorMeanWeight: 0.25,
-            anchorSdWeight: 0.35,
-            isEliminationOrShortBucket:
-              statsCtx.seasonStructure === "bracket_only",
-          });
-        const topDivPlayers = divRated
+      const statsFeatures = statsCtx.enabledFeatures;
+      const allowPlayerStats = statsFeatures ? statsFeatures.playerStats : true;
+
+      if (allowPlayerStats) {
+        divisionTopPerformers = statsCtx.divisions.map((d) => {
+          const divTheme = resolveDivisionTheme(d.theme_key);
+          const divPool = stagePlayers.filter((p) => p.divisionId === d.id);
+          const divRated =
+            applyFrozenRatings(
+              divPool,
+              sheetSummary?.frozenRatings,
+              d.id,
+              "regular",
+              false
+            ) ??
+            computeRoleNormalizedRatings(divPool, {
+              anchorPool: stagePlayers,
+              anchorMeanWeight: 0.25,
+              anchorSdWeight: 0.35,
+              isEliminationOrShortBucket:
+                statsCtx.seasonStructure === "bracket_only",
+            });
+          const topDivPlayers = divRated
+            .filter((p) => p.games > 0)
+            .sort((a, b) => (b.leagueRating ?? 0) - (a.leagueRating ?? 0))
+            .slice(0, 5)
+            .map((p) => ({
+              playerKey: p.playerKey,
+              displayName: p.displayName,
+              role: p.role,
+              teamName: p.teamName,
+              teamLogoUrl: p.teamLogoUrl,
+              rating: p.leagueRating ?? 0,
+              games: p.games,
+              kda: p.kda,
+              dpm: p.dpm,
+            }));
+
+          return {
+            divisionId: d.id,
+            divisionName: d.name,
+            divisionSlug: d.slug,
+            logoUrl: d.logo_url,
+            primaryColor: divTheme.primary_color,
+            accentTextColor: divTheme.accent_text_color,
+            players: topDivPlayers,
+          };
+        }).filter((d) => d.players.length > 0);
+
+        topPerformers = ratedPlayers
           .filter((p) => p.games > 0)
           .sort((a, b) => (b.leagueRating ?? 0) - (a.leagueRating ?? 0))
           .slice(0, 5)
@@ -269,33 +307,7 @@ const loadCachedHomeStatsBlock = unstable_cache(
             kda: p.kda,
             dpm: p.dpm,
           }));
-
-        return {
-          divisionId: d.id,
-          divisionName: d.name,
-          divisionSlug: d.slug,
-          logoUrl: d.logo_url,
-          primaryColor: divTheme.primary_color,
-          accentTextColor: divTheme.accent_text_color,
-          players: topDivPlayers,
-        };
-      }).filter((d) => d.players.length > 0);
-
-      topPerformers = ratedPlayers
-        .filter((p) => p.games > 0)
-        .sort((a, b) => (b.leagueRating ?? 0) - (a.leagueRating ?? 0))
-        .slice(0, 5)
-        .map((p) => ({
-          playerKey: p.playerKey,
-          displayName: p.displayName,
-          role: p.role,
-          teamName: p.teamName,
-          teamLogoUrl: p.teamLogoUrl,
-          rating: p.leagueRating ?? 0,
-          games: p.games,
-          kda: p.kda,
-          dpm: p.dpm,
-        }));
+      }
 
       recentMatches = [...allSeries]
         .reverse()
@@ -351,7 +363,7 @@ const fetchHomeDataStable = unstable_cache(
   ] = await Promise.all([
     supabase
       .from("seasons")
-      .select("id, name, slug, is_active, is_archived, runback_enabled, stats_sheet_id, created_at, leagues ( * )")
+      .select("id, name, slug, is_active, is_archived, runback_enabled, stats_sheet_id, enabled_features, created_at, leagues ( * )")
       .order("is_active", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
@@ -483,6 +495,15 @@ const fetchHomeDataStable = unstable_cache(
     );
   }
 
+  const contentSeasonIdSet = new Set(
+    (seasonsRaw ?? [])
+      .filter((sr) => resolveSeasonFeatures(sr).content)
+      .map((sr) => String(sr.id))
+  );
+  const contentTargetSeasonIds = targetSeasonIds.filter((id) =>
+    contentSeasonIdSet.has(id)
+  );
+
   // Fetch all published team rankings for targetSeasons in ONE single query
   let consensusRankingsQuery = supabase
     .from("rankings")
@@ -504,18 +525,28 @@ const fetchHomeDataStable = unstable_cache(
     .eq("ranking_type", "team")
     .order("published_at", { ascending: false });
 
-  if (targetSeasonIds.length > 0) {
+  if (contentTargetSeasonIds.length > 0) {
     consensusRankingsQuery = consensusRankingsQuery.in(
       "season_id",
-      targetSeasonIds
+      contentTargetSeasonIds
     );
+  } else if (targetSeasonIds.length > 0) {
+    // Focused season has content disabled — return empty consensus set cleanly
+    consensusRankingsQuery = consensusRankingsQuery.eq("season_id", "00000000-0000-0000-0000-000000000000");
   }
 
-  const rawStatsCandidates = focusedSeason
-    ? [focusedSeason]
-    : liveSeasons.length > 0
-    ? liveSeasons
-    : allSeasons.slice(0, 2);
+  const statsEligibleSeasonIdSet = new Set(
+    (seasonsRaw ?? [])
+      .filter((sr) => hasStatsPageAccess(sr))
+      .map((sr) => String(sr.id))
+  );
+  const rawStatsCandidates = (
+    focusedSeason
+      ? [focusedSeason]
+      : liveSeasons.length > 0
+      ? liveSeasons
+      : allSeasons.slice(0, 2)
+  ).filter((s) => statsEligibleSeasonIdSet.has(s.id));
 
   const sheetSeasonIdSet = new Set(
     (seasonsRaw ?? [])
@@ -622,9 +653,11 @@ const fetchHomeDataStable = unstable_cache(
       const avgRows = computeAverageTeamRankings(editionRankings);
       if (avgRows.length === 0) continue;
 
+      const rawSeasonForSnap = (seasonsRaw ?? []).find((sr) => sr.id === s.id);
       consensusSnapshots.push({
         seasonSlug: s.slug,
         seasonName: s.name,
+        canScout: hasScoutingAccess(rawSeasonForSnap),
         divisionName: d.name,
         divisionSlug: d.slug,
         divisionLogoUrl: d.logoUrl,
@@ -678,6 +711,10 @@ const fetchHomeDataStable = unstable_cache(
     })
     .slice(0, RECENT_CONTENT_PAGE_SIZE);
 
+  const statsSeasonRaw = pickedStats?.season
+    ? (seasonsRaw ?? []).find((sr) => sr.id === pickedStats.season.id)
+    : null;
+
   return {
     allSeasons,
     liveSeasons,
@@ -686,6 +723,7 @@ const fetchHomeDataStable = unstable_cache(
     recentContent,
     recentSeasonIds: targetSeasonIds,
     statsSeasonLabel,
+    statsCanScout: statsSeasonRaw ? hasScoutingAccess(statsSeasonRaw) : true,
     divisionStandings,
     divisionTopPerformers,
     topPerformers,
@@ -693,7 +731,7 @@ const fetchHomeDataStable = unstable_cache(
     consensusSnapshots,
   };
   },
-  ["home-data-v1"],
+  ["home-data-v2"],
   { revalidate: 300, tags: ["home-stats", "public-stats"] }
 );
 

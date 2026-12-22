@@ -1,4 +1,5 @@
 import type { DivisionOverviewStats } from "@/components/stats/StatsDivisionTab";
+import { isPlayoffLabel } from "@/utils/playoffRounds";
 import type { StatsWeekGroup } from "@/types/database";
 import type {
   PlayoffSeriesMatchup,
@@ -646,6 +647,10 @@ export function compactSheetSummaryForDashboard(
   const overviewByDiv: Record<string, DivisionOverviewStats> = {};
   const recordsByDiv: Record<string, SeasonRecordsScopeResult> = {};
 
+  const teamDivByName = new Map(
+    sheetSummary.teams.map((t) => [t.teamName.trim().toLowerCase(), t.divisionId])
+  );
+
   for (const scope of scopes) {
     const scopedPlayers =
       scope === "all"
@@ -672,6 +677,31 @@ export function compactSheetSummaryForDashboard(
           if (Number.isFinite(n) && n > maxRound) maxRound = n;
         }
       }
+    }
+
+    // Include manual-score series (which have no per-player match rows) in stage counts
+    for (const s of allSeries) {
+      if (!s.isManualResult) continue;
+      const divId =
+        teamDivByName.get(s.teamA.trim().toLowerCase()) ??
+        teamDivByName.get(s.teamB.trim().toLowerCase());
+      if (scope !== "all" && divId !== scope) continue;
+      const isPo = isPlayoffLabel(s.roundLabel) || isPlayoffLabel(s.matchLabel);
+      if (isPo) {
+        playoffIds.add(s.seriesKey);
+      } else {
+        regIds.add(s.seriesKey);
+        const rm = s.roundLabel.match(/(\d+)/);
+        if (rm) {
+          const n = Number(rm[1]);
+          if (Number.isFinite(n) && n > maxRound) maxRound = n;
+        }
+      }
+    }
+    for (const ps of sheetSummary.playoffSeries ?? []) {
+      if (!ps.isManualResult) continue;
+      if (scope !== "all" && ps.divisionId !== scope) continue;
+      playoffIds.add(ps.seriesKey);
     }
 
     stageMatchCountsByDiv[scope] = {

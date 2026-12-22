@@ -61,7 +61,9 @@ export default async function MatchupPage({
     return (
       <RetroWindow title="Matchup Breakdown" theme="scdl">
         <div className="p-8 text-center text-xs text-[#a6a89e]">
-          No active season teams found for matchup comparison.
+          {data.disabledReason === "not_enabled"
+            ? `Matchup Breakdowns aren't enabled for ${data.leagueName} ${data.seasonName}.`
+            : "No active season teams found for matchup comparison."}
         </div>
       </RetroWindow>
     );

@@ -86,6 +86,7 @@ export default async function AdminStatsPage({
       seasonStructure={ctx.seasonStructure}
       playoffBrackets={ctx.playoffBrackets}
       statsRoundLabel={ctx.statsRoundLabel}
+      enabledFeatures={ctx.enabledFeatures}
       initialDivision={params.division}
       initialTab={initialTab}
       initialSheetData={

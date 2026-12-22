@@ -99,13 +99,15 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       : null;
 
     const teamNameById = new Map(ctx.teams.map((t) => [t.teamId, t.teamName]));
-    const quickSearchSeries = allSeries.map((s) => ({
-      seriesKey: s.seriesKey,
-      roundLabel: s.roundLabel,
-      teamA: s.teamA,
-      teamB: s.teamB,
-      score: `${s.teamAWins}-${s.teamBWins}`,
-    }));
+    const quickSearchSeries = allSeries
+      .filter((s) => !s.isManualResult && !s.seriesKey.startsWith("manual:"))
+      .map((s) => ({
+        seriesKey: s.seriesKey,
+        roundLabel: s.roundLabel,
+        teamA: s.teamA,
+        teamB: s.teamB,
+        score: `${s.teamAWins}-${s.teamBWins}`,
+      }));
     const quickSearchMatchups = scheduleMatches
       .filter((m) => m.team_a_id && m.team_b_id)
       .map((m) => ({
@@ -223,10 +225,11 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       seasonStructure: ctx.seasonStructure,
       playoffBrackets: ctx.playoffBrackets,
       statsRoundLabel: ctx.statsRoundLabel,
+      enabledFeatures: ctx.enabledFeatures,
       initialSheetData: compactSheet,
     };
   },
-  ["public-stats-dashboard-v7"],
+  ["public-stats-dashboard-v8"],
   { revalidate: 3600, tags: ["public-stats"] }
 );
 
@@ -284,6 +287,7 @@ export default async function PublicStatsPage({
       seasonStructure={data.seasonStructure}
       playoffBrackets={data.playoffBrackets}
       statsRoundLabel={data.statsRoundLabel}
+      enabledFeatures={data.enabledFeatures}
       initialDivision={effectiveDivision}
       initialTab={initialTab}
       initialSheetData={data.initialSheetData}

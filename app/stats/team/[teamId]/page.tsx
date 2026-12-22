@@ -95,6 +95,24 @@ export default async function PublicTeamStatsPage({
     ctx.seasonSlug
   );
 
+  const canViewTeamScouting =
+    (ctx.enabledFeatures?.playerStats ?? true) ||
+    (ctx.enabledFeatures?.scouting ?? true);
+  if (!canViewTeamScouting) {
+    return (
+      <RetroWindow title="Team Scouting" theme="scdl">
+        <div className="p-8 text-center space-y-3">
+          <p className="text-xs text-[#a6a89e]">
+            Team Scouting isn&apos;t enabled for {ctx.leagueName} {ctx.seasonName}.
+          </p>
+          <Link href="/stats" className="xp-btn text-xs">
+            ← Back to Stats Dashboard
+          </Link>
+        </div>
+      </RetroWindow>
+    );
+  }
+
   const scouting = await loadTeamScoutingData(ctx, decodedId);
   if (!scouting) {
     return (
@@ -127,7 +145,10 @@ export default async function PublicTeamStatsPage({
       soloChampsByPlayerKey={scouting.soloChampsByPlayerKey}
       statsStageBucket={scouting.statsStageBucket}
       basePath="/stats"
-      isRunbackLive={Boolean(ctx.isRunbackLive) || previewLive}
+      isRunbackLive={
+        (ctx.enabledFeatures?.playerStats ?? true) &&
+        (Boolean(ctx.isRunbackLive) || previewLive)
+      }
       teamRecordBadges={scouting.teamRecordBadges}
     />
   );

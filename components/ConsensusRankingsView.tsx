@@ -89,6 +89,7 @@ interface ConsensusRankingsViewProps {
   rows: AverageTeamRow[];
   contributors: Contributor[];
   receipts?: EditionReceiptsResult | null;
+  canScout?: boolean;
   initialView?: "consensus" | "receipts";
 }
 
@@ -113,6 +114,7 @@ export function ConsensusRankingsView({
   rows,
   contributors,
   receipts = null,
+  canScout = true,
 }: ConsensusRankingsViewProps) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -856,7 +858,7 @@ export function ConsensusRankingsView({
                           )}
 
                           <div className={`min-w-0 ${!showChange ? "pl-3" : ""}`}>
-                            {!row.teamKey.startsWith("name:") ? (
+                            {!row.teamKey.startsWith("name:") && canScout ? (
                               <Link
                                 href={teamStatsHref(
                                   row.teamKey,

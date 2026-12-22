@@ -1,8 +1,15 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { fetchAllPages } from "@/utils/supabasePagination";
+import {
+  DEFAULT_SEASON_FEATURES,
+  hasStatsPageAccess,
+  resolveSeasonFeatures,
+  type SeasonFeatures,
+} from "@/utils/seasonFeatures";
 import type {
   DivisionTheme,
+  SeasonEnabledFeatures,
   SeasonPlayoffBrackets,
   SeasonRosterType,
   SeasonStructure,
@@ -62,6 +69,7 @@ export interface StatsSeasonOption {
   isActive: boolean;
   isArchived?: boolean;
   runbackEnabled?: boolean;
+  enabledFeatures?: SeasonFeatures;
   leagueId?: string | null;
   leagueName: string;
   leagueShortName: string;
@@ -95,6 +103,7 @@ export interface LoadedStatsContext {
   rosterType?: SeasonRosterType;
   seasonStructure?: SeasonStructure;
   defaultBestOf?: number;
+  enabledFeatures?: SeasonFeatures;
   sheetConfig?: SheetSourceConfig;
 }
 
@@ -496,6 +505,15 @@ async function loadStatsContextInternal(
     return UNAUTHORIZED_CONTEXT(hasRiotKey, ddVersion);
   }
 
+  const isPublicStatsSurface = !includeInactive && stripAdminFields;
+  const statsEligibleSeasons = isPublicStatsSurface
+    ? visibleSeasons.filter((s) =>
+        hasStatsPageAccess(
+          s as { enabled_features?: Partial<SeasonEnabledFeatures> | null }
+        )
+      )
+    : visibleSeasons;
+
   const activeSeason =
     teamOwnerSeason ??
     (seasonSlug
@@ -507,17 +525,18 @@ async function loadStatsContextInternal(
               !Boolean((s as { is_archived?: boolean | null }).is_archived))
         )
       : null) ??
-    visibleSeasons.find(
+    statsEligibleSeasons.find(
       (s) =>
         s.is_active &&
         !Boolean((s as { is_archived?: boolean | null }).is_archived) &&
         Boolean((s as { stats_sheet_id?: string | null }).stats_sheet_id)
     ) ??
-    visibleSeasons.find(
+    statsEligibleSeasons.find(
       (s) =>
         s.is_active &&
         !Boolean((s as { is_archived?: boolean | null }).is_archived)
     ) ??
+    statsEligibleSeasons[0] ??
     visibleSeasons[0] ??
     null;
 
@@ -533,7 +552,7 @@ async function loadStatsContextInternal(
   const leagueName = leagueInfo?.name ?? "League";
   const leagueLogoUrl = leagueInfo?.logo_url ?? null;
 
-  const allSeasons: StatsSeasonOption[] = visibleSeasons.map((s) => {
+  const allSeasons: StatsSeasonOption[] = statsEligibleSeasons.map((s) => {
     const lg = Array.isArray(s.leagues) ? s.leagues[0] : s.leagues;
     const lgObj = lg as
       | { name?: string; short_name?: string | null; logo_url?: string | null }
@@ -547,6 +566,9 @@ async function loadStatsContextInternal(
       isArchived: Boolean((s as { is_archived?: boolean | null }).is_archived),
       runbackEnabled: Boolean(
         (s as { runback_enabled?: boolean | null }).runback_enabled
+      ),
+      enabledFeatures: resolveSeasonFeatures(
+        s as { enabled_features?: Partial<SeasonEnabledFeatures> | null }
       ),
       leagueId: s.league_id ? String(s.league_id) : null,
       leagueName: lgObj?.name ?? "League",
@@ -904,6 +926,13 @@ async function loadStatsContextInternal(
           default_best_of?: number | null;
         } | null
       )?.default_best_of ?? 1,
+    enabledFeatures: activeSeason
+      ? resolveSeasonFeatures(
+          activeSeason as unknown as {
+            enabled_features?: Partial<SeasonEnabledFeatures> | null;
+          }
+        )
+      : { ...DEFAULT_SEASON_FEATURES },
     isSeasonArchived: Boolean(
       (activeSeason as { is_archived?: boolean | null } | null)?.is_archived
     ),
@@ -912,9 +941,16 @@ async function loadStatsContextInternal(
         ?.runback_enabled
     ),
     isRunbackLive: Boolean(
-      (activeSeason as { is_archived?: boolean | null } | null)?.is_archived ||
-        (activeSeason as { runback_enabled?: boolean | null } | null)
-          ?.runback_enabled
+      (activeSeason
+        ? resolveSeasonFeatures(
+            activeSeason as unknown as {
+              enabled_features?: Partial<SeasonEnabledFeatures> | null;
+            }
+          ).playerStats
+        : true) &&
+        ((activeSeason as { is_archived?: boolean | null } | null)?.is_archived ||
+          (activeSeason as { runback_enabled?: boolean | null } | null)
+            ?.runback_enabled)
     ),
     leagueId: activeSeason?.league_id ? String(activeSeason.league_id) : null,
     sheetConfig,

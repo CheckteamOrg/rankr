@@ -99,6 +99,10 @@ import type {
   UnrosteredSheetPlayer,
 } from "@/utils/leagueStats";
 import type { DraftImportSummary } from "@/utils/draftImporter";
+import {
+  DEFAULT_SEASON_FEATURES,
+  type SeasonFeatures,
+} from "@/utils/seasonFeatures";
 import type {
   DivisionTheme,
   SeasonPlayoffBrackets,
@@ -158,6 +162,7 @@ interface StatsDashboardProps {
   seasonStructure?: SeasonStructure;
   playoffBrackets?: SeasonPlayoffBrackets | null;
   statsRoundLabel?: string | null;
+  enabledFeatures?: SeasonFeatures;
   initialDivision?: string;
   initialTab?: "players" | "teams" | "division";
   initialSheetData?: {
@@ -216,6 +221,7 @@ export function StatsDashboard({
   seasonStructure = "regular_playoffs",
   playoffBrackets = null,
   statsRoundLabel = null,
+  enabledFeatures = DEFAULT_SEASON_FEATURES,
   initialDivision,
   initialTab,
   initialSheetData = null,
@@ -249,12 +255,19 @@ export function StatsDashboard({
     if (resolved) return resolved;
     return divisions[0]?.id ?? "all";
   });
+  const isStatsDisabledForPublic =
+    !isAdminView && !enabledFeatures.standings && !enabledFeatures.playerStats;
+  const isStandingsOnlyPublic =
+    !isAdminView && enabledFeatures.standings && !enabledFeatures.playerStats;
+
   const [activeSection, setActiveSection] = useState<
     "players" | "teams" | "division"
   >(() =>
-    initialTab === "players" ||
-    initialTab === "teams" ||
-    initialTab === "division"
+    isStandingsOnlyPublic
+      ? "teams"
+      : initialTab === "players" ||
+        initialTab === "teams" ||
+        initialTab === "division"
       ? initialTab
       : initialDivision === "all"
       ? "division"
@@ -1409,19 +1422,66 @@ export function StatsDashboard({
         </div>
 
         {/* 3rd Column: Categorized Quick Search (Ctrl+K / ⌘K) */}
-        <StatsQuickSearch
-          players={activePlayers}
-          teams={activeTeams}
-          seriesItems={quickSearchSeries}
-          matchupItems={quickSearchMatchups}
-          ddVersion={ddVersion}
-          basePath={basePath}
-          seasonSlug={seasonSlug}
-          divisionSlug={selectedDivision?.slug ?? null}
-          isRunbackLive={isRunbackLive || isSeasonArchived}
-        />
+        {!isStatsDisabledForPublic &&
+          (isAdminView || enabledFeatures.playerStats || enabledFeatures.scouting) && (
+          <StatsQuickSearch
+            players={activePlayers}
+            teams={activeTeams}
+            seriesItems={
+              isAdminView || enabledFeatures.playerStats ? quickSearchSeries : []
+            }
+            matchupItems={quickSearchMatchups}
+            ddVersion={ddVersion}
+            basePath={basePath}
+            seasonSlug={seasonSlug}
+            divisionSlug={selectedDivision?.slug ?? null}
+            isRunbackLive={
+              (isAdminView || enabledFeatures.playerStats) &&
+              (isRunbackLive || isSeasonArchived)
+            }
+          />
+        )}
       </div>
 
+      {isStatsDisabledForPublic ? (
+        <div className="xp-panel p-8 text-center space-y-3">
+          <div className="text-sm font-extrabold uppercase tracking-wider text-[#f0c020]">
+            Stats Not Enabled for {seasonName}
+          </div>
+          <p className="text-xs text-[#a6a89e] max-w-md mx-auto">
+            This season is configured without stats tracking on Rankr.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {enabledFeatures.schedules && (
+              <Link
+                href={
+                  seasonSlug
+                    ? `/schedules?season=${encodeURIComponent(seasonSlug)}`
+                    : "/schedules"
+                }
+                className="xp-btn xp-btn-primary text-xs px-3 py-1.5"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>View Schedules</span>
+              </Link>
+            )}
+            {enabledFeatures.content && (
+              <Link
+                href={
+                  seasonSlug
+                    ? `/consensus?season=${encodeURIComponent(seasonSlug)}`
+                    : "/consensus"
+                }
+                className="xp-btn text-xs px-3 py-1.5"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#f0c020]" />
+                <span>View Consensus</span>
+              </Link>
+            )}
+          </div>
+        </div>
+      ) : (
+      <>
       {isSeasonPending && (
         <div className="fixed inset-0 z-50 bg-black/45 px-3 pt-16 pointer-events-none">
           <RetroLoadingWindow />
@@ -1434,6 +1494,7 @@ export function StatsDashboard({
         }`}
       >
       {/* Section Toggle Buttons: Players | Teams | Division */}
+      {!isStandingsOnlyPublic && (
       <div className="grid grid-cols-3 gap-2.5">
         {(
           [
@@ -1467,8 +1528,9 @@ export function StatsDashboard({
           </button>
         ))}
       </div>
+      )}
 
-      {!isAdminView && !isSeasonArchived && runbackEnabled && (
+      {!isAdminView && !isSeasonArchived && runbackEnabled && !isStandingsOnlyPublic && (
         <RunbackAnnouncementBanner
           leagueName={leagueName}
           seasonName={seasonName}
@@ -2631,6 +2693,10 @@ export function StatsDashboard({
                 ? playoffBrackets?.[selectedDivision.id] ?? null
                 : null
             }
+            hidePlayerStats={isStandingsOnlyPublic}
+            enableScoutingLinks={
+              isAdminView || enabledFeatures.playerStats || enabledFeatures.scouting
+            }
           />
         )}
         </>
@@ -2668,6 +2734,8 @@ export function StatsDashboard({
         </div>
       )}
       </div>
+      </>
+      )}
     </div>
   );
 }

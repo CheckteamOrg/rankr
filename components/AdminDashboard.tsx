@@ -27,6 +27,10 @@ import type {
   TeamCaptain,
 } from "@/types/database";
 import { AdminDivisionsEditionsTab } from "@/components/admin/AdminDivisionsEditionsTab";
+import {
+  formatSeasonModeSummary,
+  resolveSeasonFeatures,
+} from "@/utils/seasonFeatures";
 import { AdminSeasonConfigPanel } from "@/components/admin/AdminSeasonConfigPanel";
 import {
   ConfirmDeleteModal,
@@ -1133,6 +1137,7 @@ export function AdminDashboard({
         [1, 3, 5].includes(season.default_best_of)
           ? season.default_best_of
           : 1,
+      enabled_features: resolveSeasonFeatures(season),
     };
     let { error } = await supabase
       .from("seasons")
@@ -2336,6 +2341,7 @@ export function AdminDashboard({
       s.stats_credits_label ?? "",
       s.stats_credits_url ?? "",
       s.stats_credits_attribution ?? "",
+      resolveSeasonFeatures(s),
     ]);
   const divisionSig = (d: Division) =>
     JSON.stringify([d.name, d.theme_key, d.logo_url ?? ""]);
@@ -2787,12 +2793,11 @@ export function AdminDashboard({
             const openEditionsCount = filteredEditions.filter(
               (e) => e.is_open && !e.is_archived
             ).length;
-            const providerLabel =
-              selectedSeason?.stats_provider === "supabase_native"
-                ? "Riot DB"
-                : selectedSeason?.stats_provider === "none"
-                ? "Solo Only"
-                : "Google Sheet";
+            const selectedFeatures = resolveSeasonFeatures(selectedSeason);
+            const providerLabel = formatSeasonModeSummary(selectedSeason);
+            const scheduleDisabled =
+              !selectedFeatures.schedules && !selectedFeatures.standings;
+            const contentDisabled = !selectedFeatures.content;
             const setupSteps: {
               key: AdminTab;
               step: string;
@@ -2833,17 +2838,21 @@ export function AdminDashboard({
                 key: "schedule",
                 step: "5",
                 title: "Schedule",
-                sub: `${seasonMatchesCount} ${
-                  seasonMatchesCount === 1 ? "match" : "matches"
-                }`,
+                sub: scheduleDisabled
+                  ? "Disabled"
+                  : `${seasonMatchesCount} ${
+                      seasonMatchesCount === 1 ? "match" : "matches"
+                    }`,
               },
               {
                 key: "editions",
                 step: "6",
                 title: "Content Editions",
-                sub: `${filteredEditions.length} ${
-                  filteredEditions.length === 1 ? "edition" : "editions"
-                }${openEditionsCount > 0 ? ` · ${openEditionsCount} open` : ""}`,
+                sub: contentDisabled
+                  ? "Disabled"
+                  : `${filteredEditions.length} ${
+                      filteredEditions.length === 1 ? "edition" : "editions"
+                    }${openEditionsCount > 0 ? ` · ${openEditionsCount} open` : ""}`,
               },
             ];
 

@@ -20,6 +20,14 @@ import {
 import {
   loadFrozenSeasonStats,
 } from "@/utils/frozenSeasonStats";
+import {
+  buildIngestedSeriesSignatures,
+  buildManualLeagueSeriesDetails,
+  buildManualPlayoffSeries,
+  isManualScoredMatch,
+  mergeManualRegularMatchesIntoTeams,
+  type ManualScoredMatch,
+} from "@/utils/manualSeriesResults";
 import type {
   DraftIntegrityIssue,
   DraftRecord,
@@ -903,6 +911,82 @@ export async function loadUniqueSheetRows(
   return res.rows;
 }
 
+const loadManualScoredMatchesCached = unstable_cache(
+  async (seasonId: string): Promise<ManualScoredMatch[]> => {
+    const sb = getSnapshotClient(false);
+    if (!sb) return [];
+    try {
+      const { data, error } = await sb
+        .from("season_matches")
+        .select(
+          "id, season_id, division_id, stage, round_number, round_label, best_of, team_a_id, team_b_id, scheduled_at, status, bracket_slot_id, team_a_score, team_b_score, winner_team_id"
+        )
+        .eq("season_id", seasonId)
+        .not("team_a_score", "is", null)
+        .not("team_b_score", "is", null);
+      if (error || !Array.isArray(data)) return [];
+      return (data as ManualScoredMatch[]).filter((m) => isManualScoredMatch(m));
+    } catch {
+      return [];
+    }
+  },
+  ["manual-scored-matches-v1"],
+  { revalidate: 300, tags: ["public-stats", "app-settings"] }
+);
+
+async function loadManualScoredMatchesForSeason(
+  seasonId?: string | null,
+  bypassCache = false
+): Promise<ManualScoredMatch[]> {
+  if (!seasonId) return [];
+  if (!bypassCache) {
+    return loadManualScoredMatchesCached(seasonId);
+  }
+  const sb = getSnapshotClient(false);
+  if (!sb) return [];
+  try {
+    const { data, error } = await sb
+      .from("season_matches")
+      .select(
+        "id, season_id, division_id, stage, round_number, round_label, best_of, team_a_id, team_b_id, scheduled_at, status, bracket_slot_id, team_a_score, team_b_score, winner_team_id"
+      )
+      .eq("season_id", seasonId)
+      .not("team_a_score", "is", null)
+      .not("team_b_score", "is", null);
+    if (error || !Array.isArray(data)) return [];
+    return (data as ManualScoredMatch[]).filter((m) => isManualScoredMatch(m));
+  } catch {
+    return [];
+  }
+}
+
+async function loadSeasonTeamsNameMap(
+  seasonId: string
+): Promise<Map<string, string>> {
+  const sb = getSnapshotClient(false);
+  if (!sb) return new Map();
+  try {
+    const { data: divs } = await sb
+      .from("divisions")
+      .select("id")
+      .eq("season_id", seasonId);
+    const divIds = (divs ?? []).map((d: { id: string }) => d.id);
+    if (divIds.length === 0) return new Map();
+    const { data: teams } = await sb
+      .from("teams")
+      .select("id, name")
+      .in("division_id", divIds);
+    const map = new Map<string, string>();
+    for (const t of teams ?? []) {
+      const row = t as { id: string; name: string };
+      map.set(row.id, row.name);
+    }
+    return map;
+  } catch {
+    return new Map();
+  }
+}
+
 export async function fetchLeagueSheetStats(
   rosterPlayers: AggregatedPlayerStats[],
   rosterTeams: AggregatedTeamStats[],
@@ -921,11 +1005,15 @@ export async function fetchLeagueSheetStats(
     }
   }
 
-  const [sheetMeta, draftsByGameId] = await Promise.all([
+  const [sheetMeta, draftsByGameId, manualScoredMatches] = await Promise.all([
     loadUniqueSheetRowsWithMeta(config),
     loadMergedDraftsCached(
       config?.seasonId ?? undefined,
       config?.seasonSlug ?? undefined
+    ),
+    loadManualScoredMatchesForSeason(
+      config?.seasonId,
+      Boolean(config?.bypassCache)
     ),
   ]);
   const { rows: uniqueRows, activeOverrideGameIds, bouncedBackGameIds } = sheetMeta;
@@ -1461,6 +1549,51 @@ export async function fetchLeagueSheetStats(
     addRecord(h2hRecord, sWinner, sLoser);
   }
 
+  // Merge uncovered manual regular-season match scores into aggregatedTeams + H2H records
+  if (manualScoredMatches.length > 0) {
+    const ingestedRegularSigs = [...h2hGamesBySeries.entries()]
+      .map(([sKey, gMap]) => {
+        const first = [...gMap.values()].find((g) => g.teamA && g.teamB);
+        if (!first) return null;
+        return {
+          matchLabel: sKey,
+          roundLabel: formatRoundLabel(sKey),
+          teamA: first.teamA,
+          teamB: first.teamB,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    const mergedManual = mergeManualRegularMatchesIntoTeams(
+      aggregatedTeams,
+      manualScoredMatches,
+      buildIngestedSeriesSignatures(ingestedRegularSigs)
+    );
+    if (mergedManual.mergedCount > 0) {
+      aggregatedTeams.splice(0, aggregatedTeams.length, ...mergedManual.teams);
+      const nameById = new Map(
+        aggregatedTeams.map((t) => [t.teamId, t.teamName.trim().toLowerCase()])
+      );
+      for (const [teamAId, oppMap] of mergedManual.h2hRecords.entries()) {
+        const nameA = nameById.get(teamAId);
+        if (!nameA) continue;
+        for (const [teamBId, rec] of oppMap.entries()) {
+          const nameB = nameById.get(teamBId);
+          if (!nameB || nameA >= nameB) continue;
+          for (let i = 0; i < rec.wins; i++) addRecord(h2hRecord, nameA, nameB);
+          for (let i = 0; i < rec.losses; i++) addRecord(h2hRecord, nameB, nameA);
+        }
+      }
+      for (const m of mergedManual.mergedMatches) {
+        const nA = nameById.get(m.team_a_id);
+        const nB = nameById.get(m.team_b_id);
+        if (!nA || !nB) continue;
+        for (let i = 0; i < m.team_a_score; i++) addRecord(h2hGameRecord, nA, nB);
+        for (let i = 0; i < m.team_b_score; i++) addRecord(h2hGameRecord, nB, nA);
+      }
+    }
+  }
+
   // Compute division standings & seeds per official rulebook Section 4.4:
   // Primary: Overall series win/loss record.
   // Tiebreakers (4.4.1 for 2 teams, 4.4.2 for 3+ teams):
@@ -1773,6 +1906,16 @@ export async function fetchLeagueSheetStats(
       gamesCount: gamesList.length,
     });
   }
+  if (manualScoredMatches.length > 0) {
+    const manualPlayoffs = buildManualPlayoffSeries(
+      manualScoredMatches,
+      aggregatedTeams,
+      playoffSeries
+    );
+    if (manualPlayoffs.length > 0) {
+      playoffSeries.push(...manualPlayoffs);
+    }
+  }
   playoffSeries.sort(
     (a, b) =>
       a.roundOrder - b.roundOrder || a.matchLabel.localeCompare(b.matchLabel)
@@ -1931,11 +2074,15 @@ export async function fetchAllLeagueSeries(
     }
   }
 
-  const [rows, draftsByGameId] = await Promise.all([
+  const [rows, draftsByGameId, manualScoredMatches] = await Promise.all([
     loadUniqueSheetRows(config).catch(() => []),
     loadMergedDraftsCached(
       config?.seasonId ?? undefined,
       config?.seasonSlug ?? undefined
+    ),
+    loadManualScoredMatchesForSeason(
+      config?.seasonId,
+      Boolean(config?.bypassCache)
     ),
   ]);
   const byGame = new Map<string, ParsedSheetRow[]>();
@@ -2043,6 +2190,18 @@ function roundSortRank(label: string): number {
   if (/final/i.test(label)) return 1003;
   return 999;
 }
+
+  if (manualScoredMatches.length > 0 && config?.seasonId) {
+    const teamNameById = await loadSeasonTeamsNameMap(config.seasonId);
+    const manualSeries = buildManualLeagueSeriesDetails(
+      manualScoredMatches,
+      teamNameById,
+      seriesList
+    );
+    if (manualSeries.length > 0) {
+      seriesList.push(...manualSeries);
+    }
+  }
 
   seriesList.sort(
     (a, b) =>

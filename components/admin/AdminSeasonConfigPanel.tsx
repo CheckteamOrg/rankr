@@ -1,12 +1,28 @@
 "use client";
 
 import React from "react";
-import { Check, Database, Sliders } from "lucide-react";
+import {
+  BarChart3,
+  Calendar,
+  Check,
+  Database,
+  FileText,
+  Search,
+  Sliders,
+  Trophy,
+} from "lucide-react";
 import type {
   Season,
   SeasonRosterType,
   SeasonStructure,
 } from "@/types/database";
+import {
+  detectSeasonPreset,
+  resolveSeasonFeatures,
+  SEASON_FEATURE_PRESETS,
+  toggleSeasonFeature,
+  type SeasonFeatures,
+} from "@/utils/seasonFeatures";
 
 interface AdminSeasonConfigPanelProps {
   season: Season | null;
@@ -27,6 +43,9 @@ export function AdminSeasonConfigPanel({
   }
 
   const s = season;
+  const features = resolveSeasonFeatures(s);
+  const activePreset = detectSeasonPreset(features);
+  const showDataSources = features.standings || features.playerStats;
   const provider = s.stats_provider ?? "google_sheet";
   const isGoogleSheet = provider === "google_sheet";
   const hasSheetId = Boolean(s.stats_sheet_id?.trim());
@@ -156,6 +175,135 @@ export function AdminSeasonConfigPanel({
             />
           </div>
         </div>
+
+        {/* Modular Visibility Strip */}
+        <div className="border-t border-white/10 pt-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#c7c5b8]">
+              Enabled Modules
+            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              {SEASON_FEATURE_PRESETS.map((preset) => {
+                const isActive = activePreset === preset.key;
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    onClick={() =>
+                      setSeasons((prev) =>
+                        prev.map((item) =>
+                          item.id === s.id
+                            ? {
+                                ...item,
+                                enabled_features: { ...preset.features },
+                                stats_provider:
+                                  preset.key === "full"
+                                    ? item.stats_provider === "none"
+                                      ? preset.defaultProvider
+                                      : item.stats_provider ?? preset.defaultProvider
+                                    : preset.defaultProvider,
+                              }
+                            : item
+                        )
+                      )
+                    }
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${
+                      isActive
+                        ? "border-[#f0c020]/70 bg-[#f0c020]/15 text-[#f0c020]"
+                        : "border-white/15 bg-black/30 text-[#a6a89e] hover:text-[#f0ede0]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+            {(
+              [
+                {
+                  key: "content" as keyof SeasonFeatures,
+                  label: "Content",
+                  sub: "Create Power Rankings, Tier Lists and Blog Posts",
+                  icon: FileText,
+                },
+                {
+                  key: "schedules" as keyof SeasonFeatures,
+                  label: "Schedules",
+                  sub: "Set match time & dates, generate team schedule pages",
+                  icon: Calendar,
+                },
+                {
+                  key: "standings" as keyof SeasonFeatures,
+                  label: "Standings",
+                  sub: "Record match results for tables and brackets",
+                  icon: Trophy,
+                },
+                {
+                  key: "scouting" as keyof SeasonFeatures,
+                  label: "Scouting",
+                  sub: "Get player solo queue and mastery data",
+                  icon: Search,
+                },
+                {
+                  key: "playerStats" as keyof SeasonFeatures,
+                  label: "Season Stats",
+                  sub: "Required for leaderboards, records, Runbacks, etc.",
+                  icon: BarChart3,
+                },
+              ] as const
+            ).map(({ key, label, sub, icon: Icon }) => {
+              const on = features[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    const next = toggleSeasonFeature(features, key);
+                    setSeasons((prev) =>
+                      prev.map((item) =>
+                        item.id === s.id
+                          ? { ...item, enabled_features: next }
+                          : item
+                      )
+                    );
+                  }}
+                  className={`text-left px-2.5 py-2 rounded border transition cursor-pointer flex items-start gap-2 ${
+                    on
+                      ? "border-[#7cd438]/60 bg-[#7cd438]/10 text-[#f0ede0]"
+                      : "border-white/10 bg-black/25 text-[#8a8f84] hover:border-white/25"
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+                      on ? "text-[#7cd438]" : "text-[#6b7067]"
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold truncate">
+                        {label}
+                      </span>
+                      <span
+                        className={`text-[9px] font-extrabold uppercase shrink-0 ${
+                          on ? "text-[#7cd438]" : "text-[#6b7067]"
+                        }`}
+                      >
+                        {on ? "ON" : "OFF"}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#a6a89e] leading-snug mt-0.5">
+                      {sub}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* CARD 2: DATA SOURCES */}
@@ -168,13 +316,15 @@ export function AdminSeasonConfigPanel({
                 Data Sources
               </h3>
             </div>
-            <p className="text-[11px] text-[#a6a89e]">
-              Controls where Stats Dashboard sources its data, how to parse
-              Regular Season vs. Playoffs, and how data sources are credited.
-            </p>
+            {!showDataSources && (
+              <p className="text-[11px] text-[#a6a89e]">
+                Enable Standings or Season Stats above to configure data sources.
+              </p>
+            )}
           </div>
         </div>
 
+        {showDataSources && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
           <div>
             <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
@@ -201,7 +351,7 @@ export function AdminSeasonConfigPanel({
               <option value="supabase_native">
                 Riot Tournament-V5 &amp; Native DB (Automated + Manual)
               </option>
-              <option value="none">None (Solo/Duo only)</option>
+              <option value="none">None / Manual Results</option>
             </select>
           </div>
 
@@ -483,6 +633,7 @@ export function AdminSeasonConfigPanel({
             />
           </div>
         </div>
+        )}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { getCreatorAccessSummary } from "@/utils/allowlist";
 import { CreateWorkspace } from "@/components/CreateWorkspace";
 import { RetroWindow } from "@/components/RetroWindow";
 import { getFocusedSeasonSlug } from "@/utils/focusedSeasonServer";
+import { resolveSeasonFeatures } from "@/utils/seasonFeatures";
 import type { Blog, CreateContentType } from "@/types/database";
 import { Lock } from "lucide-react";
 
@@ -114,7 +115,8 @@ export default async function RankPage({
   const activeNonArchivedSeasons = (seasons ?? []).filter(
     (s) =>
       Boolean(s.is_active) &&
-      !Boolean((s as { is_archived?: boolean | null }).is_archived)
+      !Boolean((s as { is_archived?: boolean | null }).is_archived) &&
+      resolveSeasonFeatures(s).content
   );
   const allowedSeasons =
     access.allowedLeagueIds === null
