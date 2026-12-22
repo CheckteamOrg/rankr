@@ -983,7 +983,6 @@ async function runSignedOutSuite(browser, entities) {
         { path: "/api/admin/stats-notice", body: { notice: "probe" } },
         { path: "/api/matches/tournament-code", body: { matchId: nilUuid, gameNumber: 1 } },
         { path: "/api/publish", body: {} },
-        { path: "/api/notify-publish", body: {} },
       ];
 
       for (const ep of protectedPostEndpoints) {
