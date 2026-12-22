@@ -60,6 +60,8 @@ export interface RecoverySnapshotPayload {
       id: string;
       team_a_id: string | null;
       team_b_id: string | null;
+      game1_blue_team_id?: string | null;
+      winner_team_id?: string | null;
     }[];
     riot_player_stats_cache: {
       id: string;
@@ -456,13 +458,19 @@ export async function captureEntitySnapshot(
   if (entityType === "team") {
     const { data: matchTeamRows, error: mErr } = await adminDb
       .from("season_matches")
-      .select("id, team_a_id, team_b_id")
-      .or(`team_a_id.eq.${entityId},team_b_id.eq.${entityId}`);
+      .select("id, team_a_id, team_b_id, game1_blue_team_id, winner_team_id")
+      .or(
+        `team_a_id.eq.${entityId},team_b_id.eq.${entityId},game1_blue_team_id.eq.${entityId},winner_team_id.eq.${entityId}`
+      );
     if (!mErr && matchTeamRows) {
       payload.links.season_matches_team_links = matchTeamRows.map((r) => ({
         id: String(r.id),
         team_a_id: r.team_a_id ? String(r.team_a_id) : null,
         team_b_id: r.team_b_id ? String(r.team_b_id) : null,
+        game1_blue_team_id: r.game1_blue_team_id
+          ? String(r.game1_blue_team_id)
+          : null,
+        winner_team_id: r.winner_team_id ? String(r.winner_team_id) : null,
       }));
     }
   }
@@ -870,6 +878,8 @@ export async function restoreEntitySnapshot(
       const patch: Record<string, string | null> = {};
       if (sm.team_a_id) patch.team_a_id = sm.team_a_id;
       if (sm.team_b_id) patch.team_b_id = sm.team_b_id;
+      if (sm.game1_blue_team_id) patch.game1_blue_team_id = sm.game1_blue_team_id;
+      if (sm.winner_team_id) patch.winner_team_id = sm.winner_team_id;
       if (Object.keys(patch).length > 0) {
         await adminDb.from("season_matches").update(patch).eq("id", sm.id);
       }

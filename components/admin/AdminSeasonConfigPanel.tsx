@@ -11,6 +11,7 @@ import {
   Sliders,
   Trophy,
 } from "lucide-react";
+import { InfoTooltip } from "@/components/InfoTooltip";
 import type {
   Season,
   SeasonRosterType,
@@ -379,10 +380,14 @@ export function AdminSeasonConfigPanel({
           )}
 
           <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Google Sheet ID
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Google Sheet ID</span>
+              <InfoTooltip
+                text="Found in your Google Sheet URL between /d/ and /edit (e.g., docs.google.com/spreadsheets/d/<SHEET_ID>/edit). Sheet must be viewable by anyone with the link."
+                label="Google Sheet ID help"
+              />
               {isGoogleSheet && hasSheetId && (
-                <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
+                <Check className="w-3 h-3 text-[#7cd438] inline" />
               )}
             </label>
             <input
@@ -410,10 +415,14 @@ export function AdminSeasonConfigPanel({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Sheet Tab GIDs (comma-separated)
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Sheet Tab GIDs (comma-separated)</span>
+              <InfoTooltip
+                text="Open each regular-season stats tab in Google Sheets and copy the number after #gid= in the URL (e.g., #gid=1733612942). Separate multiple division tabs with commas."
+                label="Sheet Tab GIDs help"
+              />
               {isGoogleSheet && hasSheetGids && (
-                <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
+                <Check className="w-3 h-3 text-[#7cd438] inline" />
               )}
             </label>
             <input
@@ -447,10 +456,14 @@ export function AdminSeasonConfigPanel({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Playoff Tab GIDs (Optional)
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Playoff Tab GIDs (Optional)</span>
+              <InfoTooltip
+                text="If playoffs live on separate sheet tabs, paste their #gid= numbers here so playoff stats and brackets parse separately from regular season."
+                label="Playoff Tab GIDs help"
+              />
               {isGoogleSheet && hasPlayoffGids && (
-                <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
+                <Check className="w-3 h-3 text-[#7cd438] inline" />
               )}
             </label>
             <input
@@ -484,10 +497,14 @@ export function AdminSeasonConfigPanel({
           </div>
 
           <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Schedule / Draft Links Tab GID
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Schedule / Draft Links Tab GID</span>
+              <InfoTooltip
+                text="Optional #gid= of the tab containing draft tool URLs (draft.lowbudgetlcs.com / draftify.lol) used by the Draft Importer."
+                label="Schedule / Draft Links Tab GID help"
+              />
               {isGoogleSheet && hasScheduleGid && (
-                <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
+                <Check className="w-3 h-3 text-[#7cd438] inline" />
               )}
             </label>
             <input

@@ -2767,8 +2767,36 @@ export function AdminDashboard({
 
         <div className="border-t border-white/10 pt-2.5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
-              Season Setup — Step-by-Step
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e] shrink-0">
+                Season Setup
+              </div>
+              {seasons.length > 0 && (
+                <select
+                  aria-label="Season to configure"
+                  value={selectedSeasonId}
+                  onChange={(e) => handleSelectSeason(e.target.value)}
+                  className="xp-inset px-2 py-1 text-xs font-bold text-[#f0ede0] max-w-[260px] sm:max-w-[340px]"
+                >
+                  {seasons.map((s) => {
+                    const league = leagues.find((l) => l.id === s.league_id);
+                    const prefix =
+                      league?.short_name ||
+                      (league?.slug === "scdl" ? "SCDL" : league?.name);
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {prefix ? `${prefix}: ` : ""}
+                        {s.name}{" "}
+                        {s.is_archived
+                          ? "(Archived)"
+                          : !s.is_active
+                          ? "(Inactive)"
+                          : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
             </div>
             <button
               type="button"
@@ -2932,97 +2960,99 @@ export function AdminDashboard({
         </div>
       )}
 
-      {(tab === "config" ||
-        tab === "divisions" ||
-        tab === "editions" ||
-        tab === "teams" ||
-        tab === "schedule" ||
-        tab === "players" ||
-        tab === "recovery") && (
-        <div className="xp-panel p-3 mb-4 flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-[10px] font-bold uppercase text-[#a6a89e]">
-              Season
-            </label>
-            <select
-              value={selectedSeasonId}
-              onChange={(e) => handleSelectSeason(e.target.value)}
-              className="xp-inset px-2 py-1 text-xs font-bold mt-0.5"
-            >
-              {seasons.map((s) => {
-                const league = leagues.find((l) => l.id === s.league_id);
-                const prefix =
-                  league?.short_name ||
-                  (league?.slug === "scdl" ? "SCDL" : league?.name);
-                return (
-                  <option key={s.id} value={s.id}>
-                    {prefix ? `${prefix}: ` : ""}
-                    {s.name}{" "}
-                    {s.is_archived
-                      ? "(Archived)"
-                      : !s.is_active
-                      ? "(Inactive)"
-                      : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+      {(() => {
+        const selectedFeatures = resolveSeasonFeatures(selectedSeason);
+        const showScheduleOffNotice =
+          tab === "schedule" &&
+          !selectedFeatures.schedules &&
+          !selectedFeatures.standings;
+        const showContentOffNotice =
+          tab === "editions" && !selectedFeatures.content;
+        const showDivisionPicker = tab === "teams" || tab === "schedule";
+        const showAutoSavePill = tab === "players" || tab === "schedule";
+        const showActionBar =
+          showDivisionPicker ||
+          Boolean(activeSaveLabel) ||
+          tab === "players" ||
+          showAutoSavePill;
 
-          {(tab === "teams" || tab === "schedule") && (
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-[#a6a89e]">
-                Division
-              </label>
-              {seasonDivisions.length === 0 ? (
-                <div className="mt-0.5 text-xs text-[#a6a89e] py-1">
-                  No divisions in this season
-                </div>
-              ) : (
-                <select
-                  value={selectedDivisionId}
-                  onChange={(e) => handleSelectDivision(e.target.value)}
-                  className="xp-inset px-2 py-1 text-xs font-bold mt-0.5"
-                >
-                  {seasonDivisions.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          )}
+        return (
+          <>
+            {(showScheduleOffNotice || showContentOffNotice) && (
+              <div className="xp-inset border border-[#f0c020]/45 bg-[#f0c020]/10 px-3 py-2 mb-3 text-xs text-[#f5e7b2]">
+                {showScheduleOffNotice
+                  ? "Schedules & Standings are currently OFF in Step 1 — changes here won't appear publicly until enabled."
+                  : "Content is currently OFF in Step 1 — editions won't appear on Create or Consensus until enabled."}
+              </div>
+            )}
 
-          {activeSaveLabel && (
-            <div className="sm:ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleSaveActiveTab()}
-                className={`xp-btn text-xs ${
-                  isActiveTabDirty ? "xp-btn-primary" : ""
-                }`}
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>
-                  {busy
-                    ? "Saving..."
-                    : `${activeSaveLabel}${isActiveTabDirty ? "*" : ""}`}
-                </span>
-              </button>
-            </div>
-          )}
+            {showActionBar && (
+              <div className="xp-panel p-3 mb-4 flex flex-wrap items-end gap-3">
+                {showDivisionPicker && (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#a6a89e]">
+                      Division
+                    </label>
+                    {seasonDivisions.length === 0 ? (
+                      <div className="mt-0.5 text-xs text-[#a6a89e] py-1">
+                        No divisions in this season
+                      </div>
+                    ) : (
+                      <select
+                        value={selectedDivisionId}
+                        onChange={(e) => handleSelectDivision(e.target.value)}
+                        className="xp-inset px-2 py-1 text-xs font-bold mt-0.5"
+                      >
+                        {seasonDivisions.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
 
-          {tab === "players" && (
-            <div className="sm:ml-auto">
-              <button
-                type="button"
-                disabled={
-                  busy ||
-                  !isSelectedSeasonDraft ||
-                  filteredSeasonPlayers.length === 0
-                }
+                {showAutoSavePill && (
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e] py-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#7cd438] shrink-0" />
+                    <span>
+                      {tab === "schedule"
+                        ? "Match edits & scores save automatically"
+                        : "Player pool edits save automatically"}
+                    </span>
+                  </div>
+                )}
+
+                {activeSaveLabel && (
+                  <div className="sm:ml-auto flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSaveActiveTab()}
+                      className={`xp-btn text-xs ${
+                        isActiveTabDirty ? "xp-btn-primary" : ""
+                      }`}
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>
+                        {busy
+                          ? "Saving..."
+                          : `${activeSaveLabel}${isActiveTabDirty ? "*" : ""}`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {tab === "players" && (
+                  <div className="sm:ml-auto">
+                    <button
+                      type="button"
+                      disabled={
+                        busy ||
+                        !isSelectedSeasonDraft ||
+                        filteredSeasonPlayers.length === 0
+                      }
                 onClick={() => void handleStripPlayerTaglines()}
                 className="xp-btn xp-btn-danger text-xs"
                 title="Remove #tagline suffixes (e.g. #NA1) from all players in this season's draft pool"
@@ -3033,7 +3063,10 @@ export function AdminDashboard({
             </div>
           )}
         </div>
-      )}
+            )}
+          </>
+        );
+      })()}
 
       {saveReceipt && (
         <div
