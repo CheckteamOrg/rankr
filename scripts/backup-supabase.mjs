@@ -69,7 +69,7 @@ for (const table of TABLES) {
   }
 }
 
-const outDir = path.resolve("temp/backups");
+const outDir = path.resolve("local/backups");
 fs.mkdirSync(outDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const outFile = path.join(outDir, `rankr-db-backup-${stamp}.json`);

@@ -52,7 +52,7 @@ export function parseAuditArgs(argv = process.argv.slice(2), defaults = {}) {
 
   const loginMode = argv.includes("--login");
   const noAuth = argv.includes("--no-auth");
-  const authFile = path.resolve(argVal("--auth-file=") || defaults.authFile || "temp/audit-auth.json");
+  const authFile = path.resolve(argVal("--auth-file=") || defaults.authFile || "local/auth/audit-auth.json");
   const hasSavedAuth = !noAuth && (loginMode || fs.existsSync(authFile));
 
   const rawPages = argVal("--pages=");
@@ -157,7 +157,7 @@ export function formatCommonHelp(scriptName, extraLines = []) {
     `  --base=<url>               Custom target URL`,
     `  --login                    Open interactive Edge/Chrome window once for Discord Sign-In`,
     `  --no-auth                  Force signed-out checks only even if saved auth exists`,
-    `  --auth-file=<path>         Storage state file (default: temp/audit-auth.json)`,
+    `  --auth-file=<path>         Storage state file (default: local/auth/audit-auth.json)`,
     `  --roles=<csv>              signed-out,admin,operator,captain,public`,
     ``,
     `Scope & Filters (maxed by default when omitted):`,
