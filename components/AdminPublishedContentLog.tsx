@@ -159,6 +159,12 @@ export function AdminPublishedContentLog({
   const [searchQuery, setSearchQuery] = useState<string>(
     () => searchParams.get("q") ?? ""
   );
+  const [authorFilter, setAuthorFilter] = useState<"all" | "banned" | "active">(
+    () => {
+      const a = searchParams.get("author");
+      return a === "banned" || a === "active" ? a : "all";
+    }
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams.toString());
@@ -173,6 +179,9 @@ export function AdminPublishedContentLog({
 
     if (editionFilter) params.set("edition", editionFilter);
     else params.delete("edition");
+
+    if (authorFilter !== "all") params.set("author", authorFilter);
+    else params.delete("author");
 
     if (searchQuery) params.set("q", searchQuery);
     else params.delete("q");
@@ -191,6 +200,7 @@ export function AdminPublishedContentLog({
     seasonFilter,
     divisionFilter,
     editionFilter,
+    authorFilter,
     searchQuery,
   ]);
 
@@ -215,11 +225,24 @@ export function AdminPublishedContentLog({
     return [...list].sort((a, b) => a.sort_order - b.sort_order);
   }, [editions, seasonFilter]);
 
+  const bannedCount = useMemo(
+    () =>
+      ballots.filter((b) => {
+        const author = Array.isArray(b.profiles) ? b.profiles[0] : b.profiles;
+        return Boolean(author?.is_banned);
+      }).length,
+    [ballots]
+  );
+
   const filteredBallots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return ballots.filter((b) => {
       const rType = b.ranking_type ?? "team";
+      const author = Array.isArray(b.profiles) ? b.profiles[0] : b.profiles;
+      const isBanned = Boolean(author?.is_banned);
       if (typeFilter !== "all" && rType !== typeFilter) return false;
+      if (authorFilter === "banned" && !isBanned) return false;
+      if (authorFilter === "active" && isBanned) return false;
       if (seasonFilter && b.season_id !== seasonFilter) return false;
       if (divisionFilter === "__none__") {
         if (b.division_id !== null) return false;
@@ -228,7 +251,6 @@ export function AdminPublishedContentLog({
       }
       if (editionFilter && b.edition_id !== editionFilter) return false;
       if (q) {
-        const author = Array.isArray(b.profiles) ? b.profiles[0] : b.profiles;
         const username = (author?.username ?? "").toLowerCase();
         const discordId = (author?.discord_id ?? "").toLowerCase();
         const title = (b.title ?? "").toLowerCase();
@@ -245,6 +267,7 @@ export function AdminPublishedContentLog({
   }, [
     ballots,
     typeFilter,
+    authorFilter,
     seasonFilter,
     divisionFilter,
     editionFilter,
@@ -253,6 +276,7 @@ export function AdminPublishedContentLog({
 
   const hasFilters = Boolean(
     typeFilter !== "all" ||
+      authorFilter !== "all" ||
       seasonFilter ||
       divisionFilter ||
       editionFilter ||
@@ -261,6 +285,7 @@ export function AdminPublishedContentLog({
 
   function resetFilters() {
     setTypeFilter("all");
+    setAuthorFilter("all");
     setSeasonFilter("");
     setDivisionFilter("");
     setEditionFilter("");
@@ -564,6 +589,23 @@ export function AdminPublishedContentLog({
             </select>
           </label>
 
+          <label className="block space-y-1 text-xs">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-[#f0c020]">
+              Author Status
+            </span>
+            <select
+              value={authorFilter}
+              onChange={(e) =>
+                setAuthorFilter(e.target.value as "all" | "banned" | "active")
+              }
+              className="xp-inset px-2.5 py-1.5 text-xs block"
+            >
+              <option value="all">All Authors</option>
+              <option value="banned">Banned Authors ({bannedCount})</option>
+              <option value="active">Active Authors</option>
+            </select>
+          </label>
+
           <label className="block space-y-1 text-xs flex-1 min-w-[180px]">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#f0c020]">
               Author / Title
@@ -622,7 +664,9 @@ export function AdminPublishedContentLog({
             return (
               <div
                 key={b.id}
-                className="xp-inset px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs"
+                className={`xp-inset px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs ${
+                  author?.is_banned ? "border-l-4 !border-l-[#ff857a]" : ""
+                }`}
               >
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -651,6 +695,11 @@ export function AdminPublishedContentLog({
                     >
                       {b.title || "Untitled Ranking"}
                     </Link>
+                    {author?.is_banned && (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#ff857a]/15 border border-[#ff857a]/50 text-[10px] font-extrabold uppercase tracking-wide text-[#ff857a]">
+                        Banned Author
+                      </span>
+                    )}
                   </div>
 
                   <div className="text-[11px] text-[#a6a89e] flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -659,12 +708,6 @@ export function AdminPublishedContentLog({
                       <span className="text-[#dcd9cc]">
                         {author?.username ?? "Unknown"}
                       </span>
-                      {author?.is_banned ? (
-                        <span className="text-[#ff857a] font-bold">
-                          {" "}
-                          (BANNED)
-                        </span>
-                      ) : null}
                     </span>
                     {seasonLabel && <span>• {seasonLabel}</span>}
                     {divisionLabel && <span>• {divisionLabel}</span>}
