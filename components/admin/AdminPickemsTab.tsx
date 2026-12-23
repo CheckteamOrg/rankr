@@ -1324,47 +1324,69 @@ export const AdminPickemsTab = forwardRef<
         )}
 
         {/* Quick add custom question */}
-        <div className="pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
-          <input
-            type="text"
-            value={newPrompt}
-            onChange={(e) => setNewPrompt(e.target.value)}
-            placeholder="Custom Crystal Ball question..."
-            className="sm:col-span-5 xp-inset px-2 py-1 text-xs"
-          />
-          <select
-            value={newCategory}
-            onChange={(e) =>
-              setNewCategory(e.target.value as CrystalBallQuestion["category"])
-            }
-            className="sm:col-span-2 xp-inset px-2 py-1 text-xs"
-          >
-            <option value="award">Award</option>
-            <option value="team">Team</option>
-            <option value="player_stat">Player Stat</option>
-            <option value="champion_meta">Champion</option>
-          </select>
-          <select
-            value={newAnswerType}
-            onChange={(e) =>
-              setNewAnswerType(
-                e.target.value as CrystalBallQuestion["answer_type"]
-              )
-            }
-            className="sm:col-span-2 xp-inset px-2 py-1 text-xs"
-          >
-            <option value="player">Player</option>
-            <option value="team">Team</option>
-            <option value="champion">Champion</option>
-          </select>
-          <input
-            type="number"
-            min={1}
-            max={10}
-            value={newPoints}
-            onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
-            className="sm:col-span-1 xp-inset px-2 py-1 text-xs"
-          />
+        <div className="pt-2.5 border-t border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
+          <div className="sm:col-span-5">
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Question
+            </label>
+            <input
+              type="text"
+              value={newPrompt}
+              onChange={(e) => setNewPrompt(e.target.value)}
+              placeholder="Custom Crystal Ball question..."
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Category</span>
+              <InfoTip text="Which section groups this question on the public Crystal Ball page." />
+            </label>
+            <select
+              value={newCategory}
+              onChange={(e) =>
+                setNewCategory(e.target.value as CrystalBallQuestion["category"])
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            >
+              <option value="award">Award</option>
+              <option value="team">Team</option>
+              <option value="player_stat">Player Stat</option>
+              <option value="champion_meta">Champion</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Answer Type</span>
+              <InfoTip text="Which dropdown users pick from when answering (Player, Team, or Champion)." />
+            </label>
+            <select
+              value={newAnswerType}
+              onChange={(e) =>
+                setNewAnswerType(
+                  e.target.value as CrystalBallQuestion["answer_type"]
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            >
+              <option value="player">Player</option>
+              <option value="team">Team</option>
+              <option value="champion">Champion</option>
+            </select>
+          </div>
+          <div className="sm:col-span-1">
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Pts
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={newPoints}
+              onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
           <button
             type="button"
             disabled={mutating || !newPrompt.trim()}
