@@ -242,6 +242,7 @@ export default async function PickemsPage({
             }
           : null
       }
+      isBanned={auth.isBanned}
       championOptions={championOptions}
       initialTab={initialTab}
     />

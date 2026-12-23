@@ -65,6 +65,7 @@ interface PickemsHubProps {
     avatarUrl: string | null;
     backupAvatarUrl: string | null;
   } | null;
+  isBanned?: boolean;
   championOptions: PickemCrystalBallOption[];
   initialTab: PickemsTabKey;
 }
@@ -79,6 +80,7 @@ export function PickemsHub({
   publicPayload,
   userState,
   currentUser,
+  isBanned = false,
   championOptions,
   initialTab,
 }: PickemsHubProps) {
@@ -344,6 +346,13 @@ export function PickemsHub({
             </div>
           </div>
 
+          {isBanned && (
+            <div className="xp-inset border border-[#ff857a]/55 bg-[#451717]/75 px-3 py-2 text-xs text-[#ffb3ad] font-bold">
+              Account suspended — you can browse Pick&apos;ems, but submitting
+              or updating picks is disabled.
+            </div>
+          )}
+
           {/* Active tab content */}
           <div
             className={`transition-opacity duration-150 ${
@@ -354,7 +363,7 @@ export function PickemsHub({
             <WeeklyPicksPanel
               seasonId={selectedSeason.id}
               seasonSlug={selectedSeason.slug}
-              isLoggedIn={Boolean(currentUser)}
+              isLoggedIn={Boolean(currentUser) && !isBanned}
               config={config}
               matches={publicPayload.matches}
               teamsById={teamsById}
@@ -371,7 +380,7 @@ export function PickemsHub({
             <BracketChallengePanel
               seasonId={selectedSeason.id}
               divisionScope={publicPayload.divisionScope}
-              isLoggedIn={Boolean(currentUser)}
+              isLoggedIn={Boolean(currentUser) && !isBanned}
               config={config}
               bracket={publicPayload.bracket}
               teamsById={teamsById}
@@ -386,7 +395,7 @@ export function PickemsHub({
           {activeTab === "crystal-ball" && (
             <CrystalBallPanel
               seasonId={selectedSeason.id}
-              isLoggedIn={Boolean(currentUser)}
+              isLoggedIn={Boolean(currentUser) && !isBanned}
               config={config}
               questions={publicPayload.crystalBallQuestions}
               summaries={publicPayload.crystalBallSummaries}
