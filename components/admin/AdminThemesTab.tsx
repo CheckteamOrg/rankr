@@ -404,30 +404,58 @@ export function AdminThemesTab({
             )}
           </div>
 
-          <div className="xp-inset p-2.5 text-[11px] text-[#a6a89e] space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[#f0ede0]">Rankr Default</span>
-              <span className="text-[10px] uppercase text-[#7cd438]">
-                Built-in Fallback
-              </span>
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+              Fallback
             </div>
-            <div className="flex items-center gap-1.5">
-              {[
-                DEFAULT_RANKR_THEME.primary_color,
-                DEFAULT_RANKR_THEME.secondary_color,
-                DEFAULT_RANKR_THEME.accent_text_color,
-              ].map((hex) => (
-                <span
-                  key={hex}
-                  className="inline-flex items-center gap-1 text-[10px] font-mono"
+            <div
+              style={{
+                borderLeftWidth: "4px",
+                borderLeftColor: DEFAULT_RANKR_THEME.primary_color,
+              }}
+              className="w-full text-left xp-inset p-2 flex items-center gap-2.5"
+            >
+              <div
+                className="w-7 h-7 rounded-xs border border-white/15 shrink-0"
+                style={{
+                  background: getThemeGradients(DEFAULT_RANKR_THEME)
+                    .titlebarGradient,
+                }}
+              />
+              <div className="min-w-0 flex-1">
+                <div
+                  className="text-xs font-extrabold truncate"
+                  style={{ color: DEFAULT_RANKR_THEME.accent_text_color }}
                 >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full border border-white/20"
-                    style={{ backgroundColor: hex }}
-                  />
-                  {hex}
-                </span>
-              ))}
+                  Rankr Default
+                </div>
+                <div className="text-[10px] text-[#8f948b] truncate">
+                  Built-in
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <span
+                  className="w-3 h-3 rounded-full border border-white/25"
+                  style={{
+                    backgroundColor: DEFAULT_RANKR_THEME.primary_color,
+                  }}
+                  title={`Primary ${DEFAULT_RANKR_THEME.primary_color}`}
+                />
+                <span
+                  className="w-3 h-3 rounded-full border border-white/25"
+                  style={{
+                    backgroundColor: DEFAULT_RANKR_THEME.secondary_color,
+                  }}
+                  title={`Secondary ${DEFAULT_RANKR_THEME.secondary_color}`}
+                />
+                <span
+                  className="w-3 h-3 rounded-full border border-white/25"
+                  style={{
+                    backgroundColor: DEFAULT_RANKR_THEME.accent_text_color,
+                  }}
+                  title={`Text ${DEFAULT_RANKR_THEME.accent_text_color}`}
+                />
+              </div>
             </div>
           </div>
         </div>
