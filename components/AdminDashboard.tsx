@@ -1560,6 +1560,7 @@ export function AdminDashboard({
     const { error } = await supabase.from("division_themes").upsert({
       key: theme.key,
       league_id: theme.league_id ?? selectedSeason?.league_id ?? null,
+      scope: theme.scope ?? "division",
       name: theme.name.trim(),
       primary_color: theme.primary_color,
       secondary_color: theme.secondary_color,
@@ -1593,6 +1594,7 @@ export function AdminDashboard({
 
   async function handleCreateTheme(draft: {
     league_id: string | null;
+    scope: "league" | "season" | "division";
     name: string;
     primary_color: string;
     secondary_color: string;
@@ -1611,6 +1613,7 @@ export function AdminDashboard({
     const { error } = await supabase.from("division_themes").insert({
       key,
       league_id: draft.league_id,
+      scope: draft.scope,
       name: draft.name.trim(),
       primary_color: draft.primary_color,
       secondary_color: draft.secondary_color,

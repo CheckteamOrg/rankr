@@ -117,9 +117,14 @@ export function AdminSeasonsTab({
   const archivedSeasons = leagueSeasons.filter((s) => Boolean(s.is_archived));
   const [archivedOpen, setArchivedOpen] = useState(false);
 
-  function getThemesForLeague(leagueId: string): DivisionTheme[] {
+  function getThemesForLeague(
+    leagueId: string,
+    scope: "league" | "season" | "division"
+  ): DivisionTheme[] {
     return themes.filter(
-      (t) => t.league_id === leagueId || (!t.league_id && isSiteAdmin)
+      (t) =>
+        (t.league_id === leagueId || (!t.league_id && isSiteAdmin)) &&
+        (t.scope ?? "division") === scope
     );
   }
 
@@ -132,7 +137,7 @@ export function AdminSeasonsTab({
         </div>
         <div className="space-y-2">
           {leagues.map((l) => {
-            const leagueThemeOptions = getThemesForLeague(l.id);
+            const leagueThemeOptions = getThemesForLeague(l.id, "league");
             return (
               <div key={l.id} className="xp-inset p-2.5 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
@@ -252,11 +257,12 @@ export function AdminSeasonsTab({
                     className="flex-1 min-w-0 xp-inset px-2 py-1 text-[11px]"
                     aria-label={`Theme for ${l.name}`}
                   >
-                    <option value="">None (Rankr Default)</option>
+                    <option value="">Default</option>
                     {l.theme_key &&
                       !leagueThemeOptions.some((th) => th.key === l.theme_key) && (
                         <option value={l.theme_key}>
-                          {l.theme_key.toUpperCase()}
+                          {themes.find((t) => t.key === l.theme_key)?.name ??
+                            l.theme_key.toUpperCase()}
                         </option>
                       )}
                     {leagueThemeOptions.map((th) => (
@@ -348,7 +354,8 @@ export function AdminSeasonsTab({
               const seasonDivs = divisions
                 .filter((d) => d.season_id === s.id)
                 .sort((a, b) => a.name.localeCompare(b.name));
-              const seasonThemeOptions = getThemesForLeague(s.league_id);
+              const seasonThemeOptions = getThemesForLeague(s.league_id, "season");
+              const divThemeOptions = getThemesForLeague(s.league_id, "division");
               const isExpanded = Boolean(expandedSeasonIds[s.id]);
               const divDraft = newDivDraftBySeason[s.id] ?? {
                 name: "",
@@ -546,13 +553,20 @@ export function AdminSeasonsTab({
                       aria-label={`Theme for ${s.name}`}
                     >
                       <option value="">
-                        Inherit from League (
+                        Inherit (
                         {league?.theme_key
                           ? themes.find((t) => t.key === league.theme_key)
                               ?.name ?? league.theme_key.toUpperCase()
-                          : "Rankr Default"}
+                          : "Default"}
                         )
                       </option>
+                      {s.theme_key &&
+                        !seasonThemeOptions.some((th) => th.key === s.theme_key) && (
+                          <option value={s.theme_key}>
+                            {themes.find((t) => t.key === s.theme_key)?.name ??
+                              s.theme_key.toUpperCase()}
+                          </option>
+                        )}
                       {seasonThemeOptions.map((th) => (
                         <option key={th.key} value={th.key}>
                           {th.name}
@@ -646,18 +660,18 @@ export function AdminSeasonsTab({
                                   className="xp-inset px-2 py-0.5 text-[11px] max-w-[190px]"
                                   aria-label={`Theme for ${div.name}`}
                                 >
-                                  <option value="">
-                                    Inherit (Season / League)
-                                  </option>
+                                  <option value="">Inherit</option>
                                   {div.theme_key &&
-                                    !seasonThemeOptions.some(
+                                    !divThemeOptions.some(
                                       (t) => t.key === div.theme_key
                                     ) && (
                                       <option value={div.theme_key}>
-                                        {div.theme_key}
+                                        {themes.find(
+                                          (t) => t.key === div.theme_key
+                                        )?.name ?? div.theme_key.toUpperCase()}
                                       </option>
                                     )}
-                                  {seasonThemeOptions.map((th) => (
+                                  {divThemeOptions.map((th) => (
                                     <option key={th.key} value={th.key}>
                                       {th.name}
                                     </option>
@@ -765,8 +779,8 @@ export function AdminSeasonsTab({
                           }
                           className="xp-inset px-2 py-1 text-[11px] max-w-[170px]"
                         >
-                          <option value="">Theme: Inherit</option>
-                          {seasonThemeOptions.map((th) => (
+                          <option value="">Inherit</option>
+                          {divThemeOptions.map((th) => (
                             <option key={th.key} value={th.key}>
                               {th.name}
                             </option>

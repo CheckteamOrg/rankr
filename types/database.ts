@@ -236,9 +236,12 @@ export interface MatchDraftRow {
   updated_at?: string;
 }
 
+export type ThemeScope = "league" | "season" | "division";
+
 export interface DivisionTheme {
   key: string;
   league_id?: string | null;
+  scope?: ThemeScope;
   name: string;
   primary_color: string;
   secondary_color: string;

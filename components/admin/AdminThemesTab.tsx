@@ -13,7 +13,13 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import type { Division, DivisionTheme, League, Season } from "@/types/database";
+import type {
+  Division,
+  DivisionTheme,
+  League,
+  Season,
+  ThemeScope,
+} from "@/types/database";
 import { ThemeColorControl } from "@/components/admin/ThemeColorControl";
 import { DEFAULT_RANKR_THEME, getThemeGradients } from "@/utils/themes";
 import {
@@ -36,6 +42,7 @@ interface AdminThemesTabProps {
   setThemes: React.Dispatch<React.SetStateAction<DivisionTheme[]>>;
   onCreateTheme: (draft: {
     league_id: string | null;
+    scope: ThemeScope;
     name: string;
     primary_color: string;
     secondary_color: string;
@@ -49,6 +56,7 @@ interface AdminThemesTabProps {
 
 const DEFAULT_DRAFT = {
   name: "",
+  scope: "division" as ThemeScope,
   primary_color: DEFAULT_RANKR_THEME.primary_color,
   secondary_color: DEFAULT_RANKR_THEME.secondary_color,
   accent_text_color: DEFAULT_RANKR_THEME.accent_text_color,
@@ -127,6 +135,7 @@ export function AdminThemesTab({
     return {
       key: "__new__",
       league_id: effectiveLeagueId || null,
+      scope: newDraft.scope,
       name: newDraft.name || "Untitled Theme",
       primary_color: sanitizeHex(newDraft.primary_color),
       secondary_color: sanitizeHex(newDraft.secondary_color),
@@ -283,6 +292,7 @@ export function AdminThemesTab({
     if (!newDraft.name.trim()) return;
     const createdKey = await onCreateTheme({
       league_id: effectiveLeagueId || null,
+      scope: newDraft.scope,
       name: newDraft.name.trim(),
       primary_color: sanitizeHex(newDraft.primary_color),
       secondary_color: sanitizeHex(newDraft.secondary_color),
@@ -360,76 +370,95 @@ export function AdminThemesTab({
             </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-3">
             {scopedThemes.length === 0 ? (
               <div className="xp-inset p-3 text-xs text-[#a6a89e]">
-                No custom themes for this league yet. Use the studio to create
-                one, or leave themes unset to use the Rankr Default look.
+                No custom themes for this league yet.
               </div>
             ) : (
-              scopedThemes.map((th) => {
-                const selected = activeKey === th.key;
+              (
+                [
+                  ["league", "League Themes"],
+                  ["season", "Season Themes"],
+                  ["division", "Division Themes"],
+                ] as const
+              ).map(([scopeKey, scopeTitle]) => {
+                const items = scopedThemes.filter(
+                  (t) => (t.scope ?? "division") === scopeKey
+                );
+                if (items.length === 0) return null;
                 return (
-                  <button
-                    key={th.key}
-                    type="button"
-                    onClick={() => {
-                      setActiveKey(th.key);
-                      setSamplerUrl(th.default_logo_url ?? "");
-                    }}
-                    style={{
-                      borderLeftWidth: "4px",
-                      borderLeftColor: th.primary_color,
-                    }}
-                    className={`w-full text-left xp-inset p-2 flex items-center gap-2.5 transition cursor-pointer ${
-                      selected
-                        ? "ring-1 ring-[#f0c020]/70 bg-white/5"
-                        : "hover:bg-white/[0.03]"
-                    }`}
-                  >
-                    {th.default_logo_url ? (
-                      <img
-                        src={th.default_logo_url}
-                        alt={th.name}
-                        className="w-7 h-7 object-contain shrink-0"
-                      />
-                    ) : (
-                      <div
-                        className="w-7 h-7 rounded-xs border border-white/15 shrink-0"
-                        style={{
-                          background: getThemeGradients(th).titlebarGradient,
-                        }}
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className="text-xs font-extrabold truncate"
-                        style={{ color: th.accent_text_color }}
-                      >
-                        {th.name}
-                      </div>
-                      <div className="text-[10px] text-[#8f948b] truncate">
-                        {getUsageLabel(th.key)}
-                      </div>
+                  <div key={scopeKey} className="space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                      {scopeTitle} ({items.length})
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/25"
-                        style={{ backgroundColor: th.primary_color }}
-                        title={`Primary ${th.primary_color}`}
-                      />
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/25"
-                        style={{ backgroundColor: th.secondary_color }}
-                        title={`Secondary ${th.secondary_color}`}
-                      />
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/25"
-                        style={{ backgroundColor: th.accent_text_color }}
-                        title={`Text ${th.accent_text_color}`}
-                      />
-                    </div>
-                  </button>
+                    {items.map((th) => {
+                      const selected = activeKey === th.key;
+                      return (
+                        <button
+                          key={th.key}
+                          type="button"
+                          onClick={() => {
+                            setActiveKey(th.key);
+                            setSamplerUrl(th.default_logo_url ?? "");
+                          }}
+                          style={{
+                            borderLeftWidth: "4px",
+                            borderLeftColor: th.primary_color,
+                          }}
+                          className={`w-full text-left xp-inset p-2 flex items-center gap-2.5 transition cursor-pointer ${
+                            selected
+                              ? "ring-1 ring-[#f0c020]/70 bg-white/5"
+                              : "hover:bg-white/[0.03]"
+                          }`}
+                        >
+                          {th.default_logo_url ? (
+                            <img
+                              src={th.default_logo_url}
+                              alt={th.name}
+                              className="w-7 h-7 object-contain shrink-0"
+                            />
+                          ) : (
+                            <div
+                              className="w-7 h-7 rounded-xs border border-white/15 shrink-0"
+                              style={{
+                                background:
+                                  getThemeGradients(th).titlebarGradient,
+                              }}
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className="text-xs font-extrabold truncate"
+                              style={{ color: th.accent_text_color }}
+                            >
+                              {th.name}
+                            </div>
+                            <div className="text-[10px] text-[#8f948b] truncate">
+                              {getUsageLabel(th.key)}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/25"
+                              style={{ backgroundColor: th.primary_color }}
+                              title={`Primary ${th.primary_color}`}
+                            />
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/25"
+                              style={{ backgroundColor: th.secondary_color }}
+                              title={`Secondary ${th.secondary_color}`}
+                            />
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/25"
+                              style={{ backgroundColor: th.accent_text_color }}
+                              title={`Text ${th.accent_text_color}`}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 );
               })
             )}
@@ -483,9 +512,30 @@ export function AdminThemesTab({
                       setNewDraft((prev) => ({ ...prev, name: val }));
                     }
                   }}
-                  placeholder="Theme Name (e.g. Emerald Split, Herald, Championship Gold)"
-                  className="flex-1 min-w-[180px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
+                  placeholder="Theme Name"
+                  className="flex-1 min-w-[140px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
                 />
+                <select
+                  aria-label="Theme scope"
+                  value={activeTheme ? activeTheme.scope ?? "division" : newDraft.scope}
+                  onChange={(e) => {
+                    const scope = e.target.value as ThemeScope;
+                    if (activeTheme) {
+                      setThemes((prev) =>
+                        prev.map((t) =>
+                          t.key === activeTheme.key ? { ...t, scope } : t
+                        )
+                      );
+                    } else {
+                      setNewDraft((prev) => ({ ...prev, scope }));
+                    }
+                  }}
+                  className="xp-inset px-2 py-1.5 text-xs font-bold text-[#f0ede0] shrink-0"
+                >
+                  <option value="league">League</option>
+                  <option value="season">Season</option>
+                  <option value="division">Division</option>
+                </select>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
