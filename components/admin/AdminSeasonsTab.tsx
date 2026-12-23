@@ -113,6 +113,9 @@ export function AdminSeasonsTab({
   const leagueSeasons = newSeasonLeagueId
     ? seasons.filter((s) => s.league_id === newSeasonLeagueId)
     : seasons;
+  const nonArchivedSeasons = leagueSeasons.filter((s) => !s.is_archived);
+  const archivedSeasons = leagueSeasons.filter((s) => Boolean(s.is_archived));
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   function getThemesForLeague(leagueId: string): DivisionTheme[] {
     return themes.filter(
@@ -179,7 +182,9 @@ export function AdminSeasonsTab({
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={
+                        busy || !l.name.trim() || !(l.short_name ?? "").trim()
+                      }
                       onClick={() => onSaveLeague(l)}
                       className="xp-btn text-[11px] px-2 py-1"
                       title="Save League"
@@ -288,6 +293,7 @@ export function AdminSeasonsTab({
               </label>
               <input
                 type="text"
+                required
                 maxLength={6}
                 value={newLeagueShortName}
                 onChange={(e) => setNewLeagueShortName(e.target.value)}
@@ -295,7 +301,13 @@ export function AdminSeasonsTab({
                 className="w-full xp-inset px-2 py-1 text-xs uppercase"
               />
             </div>
-            <button type="submit" disabled={busy} className="xp-btn text-xs">
+            <button
+              type="submit"
+              disabled={
+                busy || !newLeagueName.trim() || !newLeagueShortName.trim()
+              }
+              className="xp-btn text-xs"
+            >
               <Plus className="w-3.5 h-3.5" />
               <span>Add League</span>
             </button>
@@ -324,12 +336,14 @@ export function AdminSeasonsTab({
           </select>
         </div>
         <div className="space-y-2.5">
-          {leagueSeasons.length === 0 ? (
+          {nonArchivedSeasons.length === 0 ? (
             <div className="xp-inset p-3 text-xs text-[#a6a89e]">
-              No seasons found.
+              {archivedSeasons.length > 0
+                ? "No active or inactive seasons."
+                : "No seasons found."}
             </div>
           ) : (
-            leagueSeasons.map((s) => {
+            nonArchivedSeasons.map((s) => {
               const league = leagues.find((l) => l.id === s.league_id);
               const seasonDivs = divisions
                 .filter((d) => d.season_id === s.id)
@@ -815,6 +829,63 @@ export function AdminSeasonsTab({
             })
           )}
         </div>
+        {archivedSeasons.length > 0 && (
+          <div className="pt-2 border-t border-white/10 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setArchivedOpen((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/25 hover:bg-black/40 border border-white/10 text-xs font-bold text-[#c7c5b8] transition"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                {archivedOpen ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-[#f0c020]" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-[#f0c020]" />
+                )}
+                <Archive className="w-3.5 h-3.5 text-[#a6a89e]" />
+                <span>Archived Seasons ({archivedSeasons.length})</span>
+              </span>
+            </button>
+            {archivedOpen && (
+              <div className="space-y-1">
+                {archivedSeasons.map((s) => {
+                  const league = leagues.find((l) => l.id === s.league_id);
+                  const prefix = league?.short_name || league?.name || "";
+                  return (
+                    <div
+                      key={s.id}
+                      className="xp-inset px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        {league?.logo_url && (
+                          <img
+                            src={league.logo_url}
+                            alt=""
+                            className="w-4 h-4 object-contain shrink-0"
+                          />
+                        )}
+                        <span className="font-bold text-[#e8e5d8] truncate">
+                          {prefix ? `${prefix}: ` : ""}
+                          {s.name}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onSetSeasonStatus(s, "inactive")}
+                        className="xp-btn xp-btn-primary text-[11px] !px-2 !py-0.5 shrink-0"
+                        title="Unarchive season"
+                      >
+                        <Archive className="w-3 h-3 shrink-0" />
+                        <span>Unarchive</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         <form
           onSubmit={(e) => onAddSeason(e, effectiveAddLeagueId)}
           className="flex flex-wrap items-end gap-2 pt-2 border-t border-white/10"

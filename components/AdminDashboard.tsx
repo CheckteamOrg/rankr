@@ -986,12 +986,17 @@ export function AdminDashboard({
 
   async function handleAddLeague(e: React.FormEvent) {
     e.preventDefault();
-    if (!newLeagueName.trim()) return;
+    const trimmedName = newLeagueName.trim();
+    const trimmedShort = newLeagueShortName.trim().toUpperCase();
+    if (!trimmedName || !trimmedShort) {
+      setStatusMsg("League name and shorthand are required.");
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.from("leagues").insert({
-      name: newLeagueName.trim(),
-      short_name: newLeagueShortName.trim() || null,
-      slug: slugify(newLeagueName),
+      name: trimmedName,
+      short_name: trimmedShort,
+      slug: slugify(trimmedName),
       theme_key: null,
     });
     if (!error) {
@@ -1007,16 +1012,21 @@ export function AdminDashboard({
   }
 
   async function handleSaveLeague(league: League) {
-    if (!league.name.trim()) return;
+    const trimmedName = league.name.trim();
+    const trimmedShort = (league.short_name ?? "").trim().toUpperCase();
+    if (!trimmedName || !trimmedShort) {
+      setStatusMsg("League name and shorthand are required.");
+      return;
+    }
     setBusy(true);
     const { error } = await supabase
       .from("leagues")
       .update({
-        name: league.name.trim(),
-        short_name: league.short_name?.trim() || null,
+        name: trimmedName,
+        short_name: trimmedShort,
         logo_url: league.logo_url?.trim() || null,
         theme_key: league.theme_key?.trim() || null,
-        slug: slugify(league.name),
+        slug: slugify(trimmedName),
       })
       .eq("id", league.id);
     setStatusMsg(error ? `Error: ${error.message}` : `Saved ${league.name}.`);
