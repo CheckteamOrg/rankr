@@ -480,7 +480,8 @@ export function AdminThemesTab({
                       setNewDraft((prev) => ({ ...prev, name: val }));
                     }
                   }}
-                  placeholder="Theme Name"
+                  maxLength={20}
+                  placeholder="Theme Name (max 20)"
                   className="flex-1 min-w-[140px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
                 />
                 <select

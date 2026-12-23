@@ -209,7 +209,42 @@ export function AdminSeasonsTab({
                     )}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
+                      Theme
+                    </label>
+                    <select
+                      value={l.theme_key ?? ""}
+                      onChange={(e) =>
+                        setLeagues((prev) =>
+                          prev.map((item) =>
+                            item.id === l.id
+                              ? { ...item, theme_key: e.target.value || null }
+                              : item
+                          )
+                        )
+                      }
+                      className="w-40 max-w-[170px] xp-inset px-2 py-1 text-[11px]"
+                      aria-label={`Theme for ${l.name}`}
+                    >
+                      <option value="">Default</option>
+                      {l.theme_key &&
+                        !leagueThemeOptions.some(
+                          (th) => th.key === l.theme_key
+                        ) && (
+                          <option value={l.theme_key}>
+                            {themes.find((t) => t.key === l.theme_key)?.name ??
+                              l.theme_key.toUpperCase()}
+                          </option>
+                        )}
+                      {leagueThemeOptions.map((th) => (
+                        <option key={th.key} value={th.key}>
+                          {th.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                     <Upload className="w-3 h-3" />
                     <span>Upload Logo</span>
@@ -223,39 +258,6 @@ export function AdminSeasonsTab({
                       }}
                     />
                   </label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
-                    League Theme
-                  </label>
-                  <select
-                    value={l.theme_key ?? ""}
-                    onChange={(e) =>
-                      setLeagues((prev) =>
-                        prev.map((item) =>
-                          item.id === l.id
-                            ? { ...item, theme_key: e.target.value || null }
-                            : item
-                        )
-                      )
-                    }
-                    className="flex-1 min-w-0 xp-inset px-2 py-1 text-[11px]"
-                    aria-label={`Theme for ${l.name}`}
-                  >
-                    <option value="">Default</option>
-                    {l.theme_key &&
-                      !leagueThemeOptions.some((th) => th.key === l.theme_key) && (
-                        <option value={l.theme_key}>
-                          {themes.find((t) => t.key === l.theme_key)?.name ??
-                            l.theme_key.toUpperCase()}
-                        </option>
-                      )}
-                    {leagueThemeOptions.map((th) => (
-                      <option key={th.key} value={th.key}>
-                        {th.name}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
             );
@@ -519,45 +521,47 @@ export function AdminSeasonsTab({
                   </div>
 
                   {/* Season Theme Selector */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
-                      Season Theme
-                    </label>
-                    <select
-                      value={s.theme_key ?? ""}
-                      onChange={(e) =>
-                        setSeasons((prev) =>
-                          prev.map((item) =>
-                            item.id === s.id
-                              ? { ...item, theme_key: e.target.value || null }
-                              : item
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
+                        Theme
+                      </label>
+                      <select
+                        value={s.theme_key ?? ""}
+                        onChange={(e) =>
+                          setSeasons((prev) =>
+                            prev.map((item) =>
+                              item.id === s.id
+                                ? { ...item, theme_key: e.target.value || null }
+                                : item
+                            )
                           )
-                        )
-                      }
-                      className="flex-1 min-w-[160px] xp-inset px-2 py-1 text-[11px]"
-                      aria-label={`Theme for ${s.name}`}
-                    >
-                      <option value="">
-                        Inherit (
-                        {league?.theme_key
-                          ? themes.find((t) => t.key === league.theme_key)
-                              ?.name ?? league.theme_key.toUpperCase()
-                          : "Default"}
-                        )
-                      </option>
-                      {s.theme_key &&
-                        !seasonThemeOptions.some((th) => th.key === s.theme_key) && (
-                          <option value={s.theme_key}>
-                            {themes.find((t) => t.key === s.theme_key)?.name ??
-                              s.theme_key.toUpperCase()}
-                          </option>
-                        )}
-                      {seasonThemeOptions.map((th) => (
-                        <option key={th.key} value={th.key}>
-                          {th.name}
+                        }
+                        className="w-44 max-w-[190px] xp-inset px-2 py-1 text-[11px]"
+                        aria-label={`Theme for ${s.name}`}
+                      >
+                        <option value="">
+                          Inherit (
+                          {league?.theme_key
+                            ? themes.find((t) => t.key === league.theme_key)
+                                ?.name ?? league.theme_key.toUpperCase()
+                            : "Default"}
+                          )
                         </option>
-                      ))}
-                    </select>
+                        {s.theme_key &&
+                          !seasonThemeOptions.some((th) => th.key === s.theme_key) && (
+                            <option value={s.theme_key}>
+                              {themes.find((t) => t.key === s.theme_key)?.name ??
+                                s.theme_key.toUpperCase()}
+                            </option>
+                          )}
+                        {seasonThemeOptions.map((th) => (
+                          <option key={th.key} value={th.key}>
+                            {th.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       type="button"
                       onClick={() =>
@@ -642,7 +646,7 @@ export function AdminSeasonsTab({
                                       )
                                     )
                                   }
-                                  className="xp-inset px-2 py-0.5 text-[11px] max-w-[190px]"
+                                  className="xp-inset px-2 py-0.5 text-[11px] w-36 max-w-[160px]"
                                   aria-label={`Theme for ${div.name}`}
                                 >
                                   <option value="">Inherit</option>
