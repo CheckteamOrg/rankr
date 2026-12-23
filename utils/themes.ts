@@ -17,6 +17,14 @@ export const DEFAULT_DIVISION_THEMES: Record<string, DivisionTheme> = {
     accent_text_color: "#ff8a5c",
     default_logo_url: "/images/leagues/scdl/divisions/dragon.png",
   },
+  scdl: {
+    key: "scdl",
+    name: "SCDL Theme",
+    primary_color: "#1b4332",
+    secondary_color: "#c89b3c",
+    accent_text_color: "#f0c020",
+    default_logo_url: "/images/leagues/scdl/logo.png",
+  },
 };
 
 export function resolveDivisionTheme(
