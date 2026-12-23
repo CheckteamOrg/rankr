@@ -1639,8 +1639,24 @@ export function AdminDashboard({
       .from("division_themes")
       .delete()
       .eq("key", theme.key);
+    if (!error) {
+      await Promise.all([
+        supabase
+          .from("leagues")
+          .update({ theme_key: null })
+          .eq("theme_key", theme.key),
+        supabase
+          .from("seasons")
+          .update({ theme_key: null })
+          .eq("theme_key", theme.key),
+        supabase
+          .from("divisions")
+          .update({ theme_key: null })
+          .eq("theme_key", theme.key),
+      ]);
+      revalidateStatsCache({ scope: "settings" });
+    }
     setStatusMsg(error ? `Error: ${error.message}` : "Theme deleted.");
-    if (!error) revalidateStatsCache({ scope: "settings" });
     await refreshAll();
     setBusy(false);
   }
