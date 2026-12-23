@@ -960,7 +960,7 @@ export const AdminPickemsTab = forwardRef<
 
       {/* Crystal Ball Questions & Answer Key */}
       <div className="xp-panel p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xs font-bold uppercase text-[#f0c020]">
               Crystal Ball Questions &amp; Answer Key ({questions.length})
@@ -981,51 +981,53 @@ export const AdminPickemsTab = forwardRef<
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {hasScdlPreset ? (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => void removePreset("scdl_standard")}
-                className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-              >
-                <Minus className="w-3 h-3" />
-                <span>SCDL Preset</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => void applyPreset("scdl_standard")}
-                className="xp-btn text-[11px] px-2 py-1"
-              >
-                <Plus className="w-3 h-3" />
-                <span>SCDL Preset</span>
-              </button>
-            )}
-            {hasMetaPreset ? (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => void removePreset("lol_esports_meta")}
-                className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-              >
-                <Minus className="w-3 h-3" />
-                <span>LoL Esports Preset</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={mutating}
-                onClick={() => void applyPreset("lol_esports_meta")}
-                className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
-              >
-                <Plus className="w-3 h-3" />
-                <span>LoL Esports Preset</span>
-              </button>
-            )}
+          <div className="ml-auto flex flex-col items-end gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              {hasScdlPreset ? (
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void removePreset("scdl_standard")}
+                  className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                >
+                  <Minus className="w-3 h-3" />
+                  <span>SCDL Preset</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void applyPreset("scdl_standard")}
+                  className="xp-btn text-[11px] px-2 py-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>SCDL Preset</span>
+                </button>
+              )}
+              {hasMetaPreset ? (
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void removePreset("lol_esports_meta")}
+                  className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                >
+                  <Minus className="w-3 h-3" />
+                  <span>LoL Esports Preset</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void applyPreset("lol_esports_meta")}
+                  className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>LoL Esports Preset</span>
+                </button>
+              )}
+            </div>
             {questions.length > 0 && (
-              <>
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 <button
                   type="button"
                   disabled={mutating}
@@ -1054,19 +1056,16 @@ export const AdminPickemsTab = forwardRef<
                   <Trash2 className="w-3 h-3" />
                   <span>Delete All</span>
                 </button>
-              </>
+              </div>
             )}
           </div>
         </div>
 
         {questions.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a6a89e]">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline." />
-              <span>
-                <strong>Auto / TBD</strong> grades from live stats; pick a value
-                to override manually. Drag rows to reorder.
-              </span>
+            <div className="flex items-center gap-1.5">
+              <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline. Drag rows to reorder." />
+              <span>Grading &amp; locks</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="flex items-center gap-1.5">
