@@ -291,6 +291,9 @@ export function AdminDashboard({
   const [previewLeagueId, setPreviewLeagueId] = useState<string>(
     initialLeagues[0]?.id ?? ""
   );
+  const [previewSeasonId, setPreviewSeasonId] = useState<string>(
+    initialSeasons[0]?.id ?? ""
+  );
   const [previewTeamId, setPreviewTeamId] = useState<string>(
     initialTeams[0]?.id ?? ""
   );
@@ -574,9 +577,17 @@ export function AdminDashboard({
         };
         redirectTo = "/admin";
       } else if (previewRole === "captain") {
-        const team = teams.find((t) => t.id === previewTeamId);
+        const effectiveSeasonId = previewSeasonId || selectedSeasonId;
+        const seasonDivIds = new Set(
+          divisions
+            .filter((d) => d.season_id === effectiveSeasonId)
+            .map((d) => d.id)
+        );
+        const seasonTeams = teams.filter((t) => seasonDivIds.has(t.division_id));
+        const team =
+          seasonTeams.find((t) => t.id === previewTeamId) ?? seasonTeams[0];
         if (!team) {
-          setStatusMsg("Select a team to preview as captain.");
+          setStatusMsg("No teams in the selected season to preview as captain.");
           return;
         }
         payload = {
@@ -586,7 +597,7 @@ export function AdminDashboard({
         };
         redirectTo = "/schedules";
       } else {
-        payload = { mode: "public", label: "Regular User" };
+        payload = { mode: "public", label: "Regular User (Signed-in)" };
         redirectTo = "/";
       }
 
@@ -2766,7 +2777,7 @@ export function AdminDashboard({
             >
               <option value="operator">League Operator</option>
               <option value="captain">Team Captain</option>
-              <option value="public">Regular User</option>
+              <option value="public">Regular User (Signed-in)</option>
             </select>
             {previewRole === "operator" && (
               <select
@@ -2781,23 +2792,89 @@ export function AdminDashboard({
                 ))}
               </select>
             )}
-            {previewRole === "captain" && (
-              <select
-                value={previewTeamId}
-                onChange={(e) => setPreviewTeamId(e.target.value)}
-                className="xp-inset px-2 py-1 text-xs max-w-[240px]"
-              >
-                {teams.map((t) => {
-                  const div = divisions.find((d) => d.id === t.division_id);
-                  return (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                      {div ? ` (${div.name})` : ""}
-                    </option>
-                  );
-                })}
-              </select>
-            )}
+            {previewRole === "captain" && (() => {
+              const effectiveSeasonId = previewSeasonId || selectedSeasonId;
+              const captainDivs = divisions
+                .filter((d) => d.season_id === effectiveSeasonId)
+                .sort((a, b) => a.name.localeCompare(b.name));
+              const divIds = new Set(captainDivs.map((d) => d.id));
+              const seasonTeams = teams.filter((t) =>
+                divIds.has(t.division_id)
+              );
+              const effectiveTeamId = seasonTeams.some(
+                (t) => t.id === previewTeamId
+              )
+                ? previewTeamId
+                : seasonTeams[0]?.id ?? "";
+
+              return (
+                <>
+                  <select
+                    aria-label="Season for captain preview"
+                    value={effectiveSeasonId}
+                    onChange={(e) => {
+                      const nextSeasonId = e.target.value;
+                      setPreviewSeasonId(nextSeasonId);
+                      const nextDivIds = new Set(
+                        divisions
+                          .filter((d) => d.season_id === nextSeasonId)
+                          .map((d) => d.id)
+                      );
+                      const firstTeam = teams
+                        .filter((t) => nextDivIds.has(t.division_id))
+                        .sort((a, b) => a.name.localeCompare(b.name))[0];
+                      setPreviewTeamId(firstTeam?.id ?? "");
+                    }}
+                    className="xp-inset px-2 py-1 text-xs max-w-[260px]"
+                  >
+                    {seasons.map((s) => {
+                      const league = leagues.find((l) => l.id === s.league_id);
+                      const prefix =
+                        league?.short_name ||
+                        (league?.slug === "scdl" ? "SCDL" : league?.name);
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {prefix ? `${prefix}: ` : ""}
+                          {s.name}
+                          {s.is_archived
+                            ? " (Archived)"
+                            : !s.is_active
+                            ? " (Inactive)"
+                            : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <select
+                    aria-label="Team for captain preview"
+                    value={effectiveTeamId}
+                    disabled={seasonTeams.length === 0}
+                    onChange={(e) => setPreviewTeamId(e.target.value)}
+                    className="xp-inset px-2 py-1 text-xs max-w-[220px]"
+                  >
+                    {seasonTeams.length === 0 ? (
+                      <option value="">No teams in this season</option>
+                    ) : (
+                      captainDivs.map((div) => {
+                        const divTeams = seasonTeams
+                          .filter((t) => t.division_id === div.id)
+                          .sort((a, b) => a.name.localeCompare(b.name));
+                        if (divTeams.length === 0) return null;
+                        return (
+                          <optgroup key={div.id} label={div.name}>
+                            {divTeams.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })
+                    )}
+                  </select>
+                </>
+              );
+            })()}
             <button
               type="button"
               disabled={previewBusy}
