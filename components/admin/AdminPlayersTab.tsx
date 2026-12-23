@@ -16,6 +16,7 @@ interface AdminPlayersTabProps {
   >;
   onClearRolePlayers: (role: LeagueRole, roleLabel: string) => void;
   onDeleteSeasonPlayer: (player: SeasonPlayer) => void;
+  onToggleSeasonPlayerCaptain?: (player: SeasonPlayer) => void;
   onBulkAddRolePlayers: (role: LeagueRole) => void;
 }
 
@@ -28,6 +29,7 @@ export function AdminPlayersTab({
   setBulkPasteByRole,
   onClearRolePlayers,
   onDeleteSeasonPlayer,
+  onToggleSeasonPlayerCaptain,
   onBulkAddRolePlayers,
 }: AdminPlayersTabProps) {
   return (
@@ -101,16 +103,32 @@ export function AdminPlayersTab({
                       rolePlayers.map((pl) => (
                         <span
                           key={pl.id}
-                          className="inline-flex items-center gap-1 bg-[#1e232d] border border-[#3a4149] rounded-xs px-2 py-0.5 text-[11px] font-bold text-[#f0ede0]"
+                          className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[11px] font-bold border transition ${
+                            pl.is_captain
+                              ? "bg-[#2a2210] border-[#f0c020]/70 text-[#ffe57f]"
+                              : "bg-[#1e232d] border-[#3a4149] text-[#f0ede0]"
+                          }`}
                         >
-                          {pl.is_captain && (
-                            <img
-                              src={CAPTAIN_ICON}
-                              alt="Captain"
-                              className="w-3 h-3 object-contain"
-                            />
-                          )}
-                          <span>{pl.name}</span>
+                          <button
+                            type="button"
+                            disabled={busy || !onToggleSeasonPlayerCaptain}
+                            onClick={() => onToggleSeasonPlayerCaptain?.(pl)}
+                            className="inline-flex items-center gap-1 hover:text-[#f0c020] cursor-pointer disabled:cursor-default"
+                            title={
+                              pl.is_captain
+                                ? `${pl.name} (Captain) — click to unmark`
+                                : `Click to mark ${pl.name} as captain`
+                            }
+                          >
+                            {pl.is_captain && (
+                              <img
+                                src={CAPTAIN_ICON}
+                                alt="Captain"
+                                className="w-3 h-3 object-contain"
+                              />
+                            )}
+                            <span>{pl.name}</span>
+                          </button>
                           <button
                             type="button"
                             disabled={busy}

@@ -1965,6 +1965,33 @@ export function AdminDashboard({
     setBusy(false);
   }
 
+  async function handleToggleSeasonPlayerCaptain(player: SeasonPlayer) {
+    const nextCaptain = !player.is_captain;
+    setSeasonPlayers((prev) =>
+      prev.map((p) =>
+        p.id === player.id ? { ...p, is_captain: nextCaptain } : p
+      )
+    );
+    const { error } = await supabase
+      .from("season_players")
+      .update({ is_captain: nextCaptain })
+      .eq("id", player.id);
+    if (error) {
+      setSeasonPlayers((prev) =>
+        prev.map((p) =>
+          p.id === player.id ? { ...p, is_captain: !nextCaptain } : p
+        )
+      );
+      setStatusMsg(`Failed to update captain status: ${error.message}`);
+      return;
+    }
+    setStatusMsg(
+      nextCaptain
+        ? `Marked ${player.name} as captain.`
+        : `Removed captain status from ${player.name}.`
+    );
+  }
+
   async function handleDeleteSeasonPlayer(player: SeasonPlayer) {
     if (
       !window.confirm(
@@ -3415,6 +3442,9 @@ export function AdminDashboard({
             void handleClearRolePlayers(role, roleLabel)
           }
           onDeleteSeasonPlayer={(pl) => void handleDeleteSeasonPlayer(pl)}
+          onToggleSeasonPlayerCaptain={(pl) =>
+            void handleToggleSeasonPlayerCaptain(pl)
+          }
           onBulkAddRolePlayers={(role) => void handleBulkAddRolePlayers(role)}
         />
       )}
