@@ -10,8 +10,8 @@ import {
   FolderOpen,
   ListOrdered,
   Menu,
+  Pointer,
   Shield,
-  Sparkles,
   Trophy,
   X,
 } from "lucide-react";
@@ -111,7 +111,7 @@ export function HeaderNav({
         </Link>
         {!PICKEMS_ADMIN_ONLY || isAdmin ? (
           <Link href="/pickems" className={desktopLinkClass("/pickems")}>
-            <Sparkles className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+            <Pointer className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
             <span>Pick&apos;ems</span>
           </Link>
         ) : (
@@ -120,7 +120,7 @@ export function HeaderNav({
             title="Pick'ems — Coming Soon"
             className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded border border-transparent text-white/40 cursor-not-allowed select-none whitespace-nowrap"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#f0c020]/40 shrink-0" />
+            <Pointer className="w-3.5 h-3.5 text-[#f0c020]/40 shrink-0" />
             <span>Pick&apos;ems</span>
           </span>
         )}
@@ -205,7 +205,7 @@ export function HeaderNav({
                 onClick={() => setMobileMenuOpen(false)}
                 className={mobileLinkClass("/pickems")}
               >
-                <Sparkles className="w-4 h-4 text-[#f0c020] shrink-0" />
+                <Pointer className="w-4 h-4 text-[#f0c020] shrink-0" />
                 <span>Pick&apos;ems</span>
               </Link>
             ) : (
@@ -215,7 +215,7 @@ export function HeaderNav({
                 className="flex items-center justify-between gap-2 px-3 py-2 rounded border bg-black/15 text-white/40 border-white/5 cursor-not-allowed select-none"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#f0c020]/40 shrink-0" />
+                  <Pointer className="w-4 h-4 text-[#f0c020]/40 shrink-0" />
                   <span>Pick&apos;ems</span>
                 </span>
                 <span className="text-[10px] uppercase tracking-wider text-white/35">

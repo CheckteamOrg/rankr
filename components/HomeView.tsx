@@ -11,7 +11,7 @@ import {
   Crown,
   Eye,
   ListOrdered,
-  Sparkles,
+  Pointer,
   Trophy,
 } from "lucide-react";
 import { PICKEMS_ADMIN_ONLY } from "@/utils/pickemsFeatureGate";
@@ -157,7 +157,7 @@ export function HomeView({
                   href={pickemsHref}
                   className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
                 >
-                  <Sparkles className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                  <Pointer className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
                   <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
                     Pick&apos;ems
                   </span>
@@ -169,7 +169,7 @@ export function HomeView({
                   className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 flex items-center justify-between gap-2 opacity-55 cursor-not-allowed select-none"
                 >
                   <span className="flex items-center gap-2 md:gap-3 min-w-0">
-                    <Sparkles className="w-5 h-5 text-[#a6a89e] shrink-0" />
+                    <Pointer className="w-5 h-5 text-[#a6a89e] shrink-0" />
                     <span className="text-sm font-extrabold text-[#a6a89e] whitespace-nowrap truncate">
                       Pick&apos;ems
                     </span>
