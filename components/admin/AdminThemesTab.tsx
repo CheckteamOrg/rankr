@@ -537,7 +537,6 @@ export function AdminThemesTab({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <ThemeColorControl
                 label="Primary"
-                hint="Window borders, banner start, pills"
                 value={editorTheme.primary_color}
                 onChange={(hex) => updateColor("primary_color", hex)}
                 isLogoSamplerTarget={activeSlot === "primary_color"}
@@ -546,7 +545,6 @@ export function AdminThemesTab({
               />
               <ThemeColorControl
                 label="Secondary"
-                hint="Gradient end, titlebar accent edge"
                 value={editorTheme.secondary_color}
                 onChange={(hex) => updateColor("secondary_color", hex)}
                 isLogoSamplerTarget={activeSlot === "secondary_color"}
@@ -555,7 +553,6 @@ export function AdminThemesTab({
               />
               <ThemeColorControl
                 label="Accent Text"
-                hint="Headings, labels, stat highlights"
                 value={editorTheme.accent_text_color}
                 onChange={(hex) => updateColor("accent_text_color", hex)}
                 isLogoSamplerTarget={activeSlot === "accent_text_color"}
