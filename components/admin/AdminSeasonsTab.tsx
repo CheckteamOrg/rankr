@@ -586,17 +586,7 @@ export function AdminSeasonsTab({
                   {/* Inline Divisions Drawer */}
                   {isExpanded && (
                     <div className="mt-2 pt-2 border-t border-white/10 space-y-2 bg-black/20 rounded p-2">
-                      {seasonDivs.length === 0 ? (
-                        <div className="text-[11px] text-[#a6a89e]">
-                          No divisions — this season runs cleanly as a{" "}
-                          <strong className="text-[#f0ede0]">
-                            divisionless
-                          </strong>{" "}
-                          season using its Season/League theme and logo. Add
-                          divisions below only if you want split conferences or
-                          tiers.
-                        </div>
-                      ) : (
+                      {seasonDivs.length > 0 && (
                         <div className="space-y-1.5">
                           {seasonDivs.map((div) => (
                             <div
@@ -723,40 +713,50 @@ export function AdminSeasonsTab({
                             }));
                           });
                         }}
-                        className="flex flex-wrap items-center gap-1.5 pt-1"
+                        className="flex flex-wrap items-end gap-1.5 pt-1"
                       >
-                        <input
-                          type="text"
-                          value={divDraft.name}
-                          onChange={(e) =>
-                            setNewDivDraftBySeason((prev) => ({
-                              ...prev,
-                              [s.id]: { ...divDraft, name: e.target.value },
-                            }))
-                          }
-                          placeholder="Add division (e.g. Baron Division)"
-                          className="flex-1 min-w-[140px] xp-inset px-2 py-1 text-[11px]"
-                        />
-                        <select
-                          value={divDraft.themeKey}
-                          onChange={(e) =>
-                            setNewDivDraftBySeason((prev) => ({
-                              ...prev,
-                              [s.id]: {
-                                ...divDraft,
-                                themeKey: e.target.value,
-                              },
-                            }))
-                          }
-                          className="xp-inset px-2 py-1 text-[11px] max-w-[170px]"
-                        >
-                          <option value="">Inherit</option>
-                          {divThemeOptions.map((th) => (
-                            <option key={th.key} value={th.key}>
-                              {th.name}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex-1 min-w-[140px]">
+                          <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                            Division Name
+                          </label>
+                          <input
+                            type="text"
+                            value={divDraft.name}
+                            onChange={(e) =>
+                              setNewDivDraftBySeason((prev) => ({
+                                ...prev,
+                                [s.id]: { ...divDraft, name: e.target.value },
+                              }))
+                            }
+                            placeholder="e.g. Baron Division"
+                            className="w-full xp-inset px-2 py-1 text-[11px]"
+                          />
+                        </div>
+                        <div className="shrink-0">
+                          <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                            Theme
+                          </label>
+                          <select
+                            value={divDraft.themeKey}
+                            onChange={(e) =>
+                              setNewDivDraftBySeason((prev) => ({
+                                ...prev,
+                                [s.id]: {
+                                  ...divDraft,
+                                  themeKey: e.target.value,
+                                },
+                              }))
+                            }
+                            className="xp-inset px-2 py-1 text-[11px] w-36 max-w-[160px]"
+                          >
+                            <option value="">Inherit</option>
+                            {divThemeOptions.map((th) => (
+                              <option key={th.key} value={th.key}>
+                                {th.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                         <button
                           type="submit"
                           disabled={busy || !divDraft.name.trim()}
