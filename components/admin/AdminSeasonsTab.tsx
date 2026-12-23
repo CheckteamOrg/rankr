@@ -14,6 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { Division, DivisionTheme, League, Season } from "@/types/database";
+import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { DEFAULT_RANKR_THEME, resolveDivisionTheme } from "@/utils/themes";
 
 function ThemeDots({ theme }: { theme: DivisionTheme }) {
@@ -219,7 +220,20 @@ export function AdminSeasonsTab({
                     className="w-16 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
                     title="League shorthand (max 6 chars, e.g. LBLCS)"
                   />
-                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
+                    <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
+                      <Upload className="w-3 h-3" />
+                      <span>Upload Logo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) onLeagueLogoUpload(l.id, f);
+                        }}
+                      />
+                    </label>
                     <button
                       type="button"
                       disabled={
@@ -244,56 +258,41 @@ export function AdminSeasonsTab({
                     )}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
-                      Theme
-                    </label>
-                    <select
-                      value={l.theme_key ?? ""}
-                      onChange={(e) =>
-                        setLeagues((prev) =>
-                          prev.map((item) =>
-                            item.id === l.id
-                              ? { ...item, theme_key: e.target.value || null }
-                              : item
-                          )
-                        )
-                      }
-                      className="w-36 max-w-[170px] sm:w-40 min-w-0 xp-inset px-2 py-1 text-[11px]"
-                      aria-label={`Theme for ${l.name}`}
-                    >
-                      <option value="">Default</option>
-                      {l.theme_key &&
-                        !leagueThemeOptions.some(
-                          (th) => th.key === l.theme_key
-                        ) && (
-                          <option value={l.theme_key}>
-                            {themes.find((t) => t.key === l.theme_key)?.name ??
-                              l.theme_key.toUpperCase()}
-                          </option>
-                        )}
-                      {leagueThemeOptions.map((th) => (
-                        <option key={th.key} value={th.key}>
-                          {th.name}
-                        </option>
-                      ))}
-                    </select>
-                    <ThemeDots theme={getEffectiveTheme(l.theme_key)} />
-                  </div>
-                  <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
-                    <Upload className="w-3 h-3" />
-                    <span>Upload Logo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) onLeagueLogoUpload(l.id, f);
-                      }}
-                    />
+                <div className="flex items-center gap-2 min-w-0">
+                  <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
+                    Theme
                   </label>
+                  <select
+                    value={l.theme_key ?? ""}
+                    onChange={(e) =>
+                      setLeagues((prev) =>
+                        prev.map((item) =>
+                          item.id === l.id
+                            ? { ...item, theme_key: e.target.value || null }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-36 max-w-[170px] sm:w-40 min-w-0 xp-inset px-2 py-1 text-[11px]"
+                    aria-label={`Theme for ${l.name}`}
+                  >
+                    <option value="">Default</option>
+                    {l.theme_key &&
+                      !leagueThemeOptions.some(
+                        (th) => th.key === l.theme_key
+                      ) && (
+                        <option value={l.theme_key}>
+                          {themes.find((t) => t.key === l.theme_key)?.name ??
+                            l.theme_key.toUpperCase()}
+                        </option>
+                      )}
+                    {leagueThemeOptions.map((th) => (
+                      <option key={th.key} value={th.key}>
+                        {th.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ThemeDots theme={getEffectiveTheme(l.theme_key)} />
                 </div>
               </div>
             );
@@ -689,7 +688,20 @@ export function AdminSeasonsTab({
                                     league?.theme_key
                                   )}
                                 />
-                                <div className="flex items-center gap-1 shrink-0 ml-auto">
+                                <div className="flex flex-wrap items-center justify-end gap-1 ml-auto">
+                                  <label className="xp-btn text-[10px] px-1.5 py-0.5 cursor-pointer shrink-0">
+                                    <Upload className="w-2.5 h-2.5" />
+                                    <span>Upload Logo</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) onDivisionLogoUpload(div.id, f);
+                                      }}
+                                    />
+                                  </label>
                                   <button
                                     type="button"
                                     disabled={busy}
@@ -709,21 +721,6 @@ export function AdminSeasonsTab({
                                     <Trash2 className="w-3 h-3" />
                                   </button>
                                 </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <label className="xp-btn text-[10px] px-1.5 py-0.5 cursor-pointer shrink-0">
-                                  <Upload className="w-2.5 h-2.5" />
-                                  <span>Upload Logo</span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    onChange={(e) => {
-                                      const f = e.target.files?.[0];
-                                      if (f) onDivisionLogoUpload(div.id, f);
-                                    }}
-                                  />
-                                </label>
                               </div>
                             </div>
                           ))}
@@ -822,10 +819,12 @@ export function AdminSeasonsTab({
                             s.runback_enabled ? "" : "xp-btn-gold"
                           }`}
                         >
-                          <img
-                            src="/images/brand/rankr-icon.png"
-                            alt=""
-                            className="w-3.5 h-3.5 object-contain shrink-0"
+                          <RankrLogoIcon
+                            className={`w-4 h-3.5 shrink-0 ${
+                              s.runback_enabled
+                                ? "text-[#f0c020]"
+                                : "text-[#1f1500]"
+                            }`}
                           />
                           <span>
                             {s.runback_enabled
