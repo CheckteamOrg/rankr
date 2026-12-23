@@ -161,7 +161,7 @@ export function AdminSeasonsTab({
                   />
                   <input
                     type="text"
-                    maxLength={10}
+                    maxLength={6}
                     value={l.short_name ?? ""}
                     onChange={(e) =>
                       setLeagues((prev) =>
@@ -172,9 +172,9 @@ export function AdminSeasonsTab({
                         )
                       )
                     }
-                    placeholder="e.g. LBLCS"
-                    className="w-20 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
-                    title="League shorthand (max 10 chars, e.g. LBLCS)"
+                    placeholder="LBLCS"
+                    className="w-16 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
+                    title="League shorthand (max 6 chars, e.g. LBLCS)"
                   />
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     <button
@@ -282,13 +282,13 @@ export function AdminSeasonsTab({
                 className="w-full xp-inset px-2 py-1 text-xs"
               />
             </div>
-            <div className="w-28 shrink-0">
+            <div className="w-24 shrink-0">
               <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                 Shorthand
               </label>
               <input
                 type="text"
-                maxLength={10}
+                maxLength={6}
                 value={newLeagueShortName}
                 onChange={(e) => setNewLeagueShortName(e.target.value)}
                 placeholder="e.g. LBLCS"
