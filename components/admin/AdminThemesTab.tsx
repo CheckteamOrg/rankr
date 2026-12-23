@@ -9,7 +9,6 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -735,10 +734,9 @@ export function AdminThemesTab({
           {/* Live Multi-Surface Theme Preview */}
           <div className="xp-panel p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#f0c020]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Live Site Preview</span>
-              </div>
+              <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-[#f0c020]">
+                Preview
+              </h3>
               <div className="flex items-center gap-2 text-[11px]">
                 <span className="text-[#a6a89e]">Accent Text Contrast:</span>
                 <span
