@@ -66,6 +66,37 @@ function InfoTip({ text }: { text: string }) {
   );
 }
 
+function formatCategoryLabel(category: CrystalBallQuestion["category"]): string {
+  switch (category) {
+    case "standings":
+      return "Standings";
+    case "team":
+      return "Team";
+    case "award":
+      return "Award";
+    case "player_stat":
+      return "Player Stat";
+    case "champion_meta":
+      return "Champion";
+    default:
+      return category;
+  }
+}
+
+function formatPointsLabel(pointsConfig: CrystalBallQuestion["points_config"]): string {
+  if (!pointsConfig) return "—";
+  if (Array.isArray(pointsConfig.podium) && pointsConfig.podium.length > 0) {
+    return `${pointsConfig.podium.join("/")} pts`;
+  }
+  if (typeof pointsConfig.anyMatch === "number") {
+    return `${pointsConfig.anyMatch} pts`;
+  }
+  if (typeof pointsConfig.exact === "number") {
+    return `${pointsConfig.exact} pt${pointsConfig.exact === 1 ? "" : "s"}`;
+  }
+  return "—";
+}
+
 function toDatetimeLocal(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -1181,7 +1212,7 @@ export const AdminPickemsTab = forwardRef<
                         : ""
                     }`}
                   >
-                    <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                    <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
                       <span
                         className="text-[#a6a89e] hover:text-[#f0c020] cursor-grab active:cursor-grabbing shrink-0"
                         title="Drag to reorder"
@@ -1190,6 +1221,12 @@ export const AdminPickemsTab = forwardRef<
                       </span>
                       <span className="font-bold text-[#e8e5d8] truncate">
                         {q.prompt}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-[#c7c5b8] shrink-0">
+                        {formatCategoryLabel(q.category)}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#f0c020]/10 border border-[#f0c020]/25 text-[10px] font-bold text-[#ffe57f] shrink-0 tabular-nums">
+                        {formatPointsLabel(q.points_config)}
                       </span>
                       <span className="text-[10px] text-[#a6a89e] shrink-0">
                         {q.stat_metric
