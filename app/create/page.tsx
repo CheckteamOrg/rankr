@@ -145,7 +145,7 @@ export default async function RankPage({
           <p className="text-xs text-[#c7c5b8] max-w-md mx-auto">
             {banRow?.ban_reason
               ? `Reason: ${banRow.ban_reason}`
-              : "You are no longer permitted to create or publish content on Rankr."}
+              : "You are no longer permitted to create, edit, or publish content on Rankr."}
           </p>
         </div>
       </RetroWindow>

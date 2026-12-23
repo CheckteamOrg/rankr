@@ -9,7 +9,7 @@ import {
 
 export async function POST(request: Request) {
   const auth = await getServerAuthContext();
-  if (!auth.user || auth.isBanned || !auth.realIsAdmin) {
+  if (!auth.user || !auth.realIsAdmin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
