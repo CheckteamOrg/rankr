@@ -2129,52 +2129,6 @@ export function AdminDashboard({
     setBusy(false);
   }
 
-  async function handleStripPlayerTaglines() {
-    if (!selectedSeasonId) return;
-    const toUpdate = filteredSeasonPlayers
-      .map((p) => ({
-        id: p.id,
-        oldName: p.name,
-        newName: p.name.replace(/\s*#.*$/, "").trim(),
-      }))
-      .filter((item) => item.newName.length > 0 && item.newName !== item.oldName);
-
-    if (toUpdate.length === 0) {
-      setStatusMsg("No player names contain #taglines to strip.");
-      return;
-    }
-
-    if (
-      !window.confirm(
-        `Strip #taglines from ${toUpdate.length} player${
-          toUpdate.length === 1 ? "" : "s"
-        } in this season's pool?`
-      )
-    ) {
-      return;
-    }
-
-    setBusy(true);
-    const results = await Promise.all(
-      toUpdate.map((item) =>
-        supabase
-          .from("season_players")
-          .update({ name: item.newName })
-          .eq("id", item.id)
-      )
-    );
-    const firstErr = results.find((r) => r.error)?.error;
-    setStatusMsg(
-      firstErr
-        ? `Error: ${firstErr.message}`
-        : `Stripped #taglines from ${toUpdate.length} player${
-            toUpdate.length === 1 ? "" : "s"
-          }.`
-    );
-    await refreshAll();
-    setBusy(false);
-  }
-
   async function handleSaveEdition(ed: Edition) {
     if (!ed.name.trim()) return;
     setBusy(true);
@@ -3403,23 +3357,6 @@ export function AdminDashboard({
                       </select>
                     )}
                   </div>
-                )}
-
-                {tab === "players" && (
-                  <button
-                    type="button"
-                    disabled={
-                      busy ||
-                      !isSelectedSeasonDraft ||
-                      filteredSeasonPlayers.length === 0
-                    }
-                    onClick={() => void handleStripPlayerTaglines()}
-                    className="xp-btn xp-btn-danger text-xs"
-                    title="Remove #tagline suffixes (e.g. #NA1) from all players in this season's draft pool"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Strip #Taglines</span>
-                  </button>
                 )}
 
                 {(showAutoSavePill || activeSaveLabel) && (
