@@ -391,6 +391,49 @@ export const AdminPickemsTab = forwardRef<
     });
   }
 
+  async function copyFromDivision(sourceDivId: string) {
+    if (!sourceDivId || !cbDivId || sourceDivId === cbDivId) return;
+    setMutating(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/admin/pickems/crystal-ball", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          divisionId: cbDivId,
+          copyFromDivisionId: sourceDivId,
+        }),
+      });
+      const j = (await res.json()) as {
+        questions?: CrystalBallQuestion[];
+        skippedDuplicates?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        setStatus({ ok: false, msg: j.error ?? "Failed to import questions." });
+        return;
+      }
+      const added = j.questions ?? [];
+      if (added.length === 0) {
+        setStatus({
+          ok: true,
+          msg: "This division already has all questions from that division.",
+        });
+        return;
+      }
+      const srcName =
+        divisions.find((d) => d.id === sourceDivId)?.name ?? "other division";
+      updateQuestionsList((prev) => [...prev, ...added]);
+      setStatus({
+        ok: true,
+        msg: `Imported ${added.length} missing question${added.length === 1 ? "" : "s"} from ${srcName}.`,
+      });
+    } finally {
+      setMutating(false);
+    }
+  }
+
   async function applyPreset(preset: "scdl_standard" | "lol_esports_meta") {
     setMutating(true);
     setStatus(null);
@@ -1026,36 +1069,61 @@ export const AdminPickemsTab = forwardRef<
                 </button>
               )}
             </div>
-            {questions.length > 0 && (
+            {(divisions.length > 1 || questions.length > 0) && (
               <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => void toggleLockAll(!allLocked)}
-                  className="xp-btn text-[11px] px-2 py-1"
-                  title={
-                    allLocked
-                      ? "Unlock all questions in this division"
-                      : "Lock all questions in this division"
-                  }
-                >
-                  {allLocked ? (
-                    <Unlock className="w-3 h-3 text-[#f0c020]" />
-                  ) : (
-                    <Lock className="w-3 h-3 text-[#a6a89e]" />
-                  )}
-                  <span>{allLocked ? "Unlock All" : "Lock All"}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => void deleteAllQuestions()}
-                  className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                  title="Delete all questions in this division"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Delete All</span>
-                </button>
+                {divisions.length > 1 && cbDivId && (
+                  <select
+                    aria-label="Import questions from another division"
+                    value=""
+                    disabled={mutating}
+                    onChange={(e) => {
+                      const src = e.target.value;
+                      if (src) void copyFromDivision(src);
+                    }}
+                    className="xp-inset px-2 py-1 text-[11px] text-[#e8e5d8]"
+                  >
+                    <option value="">Import from...</option>
+                    {divisions
+                      .filter((d) => d.id !== cbDivId)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                  </select>
+                )}
+                {questions.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={mutating}
+                      onClick={() => void toggleLockAll(!allLocked)}
+                      className="xp-btn text-[11px] px-2 py-1"
+                      title={
+                        allLocked
+                          ? "Unlock all questions in this division"
+                          : "Lock all questions in this division"
+                      }
+                    >
+                      {allLocked ? (
+                        <Unlock className="w-3 h-3 text-[#f0c020]" />
+                      ) : (
+                        <Lock className="w-3 h-3 text-[#a6a89e]" />
+                      )}
+                      <span>{allLocked ? "Unlock All" : "Lock All"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mutating}
+                      onClick={() => void deleteAllQuestions()}
+                      className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                      title="Delete all questions in this division"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Delete All</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>

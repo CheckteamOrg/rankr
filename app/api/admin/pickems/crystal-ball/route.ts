@@ -52,6 +52,7 @@ export async function GET(req: Request) {
 interface PostCrystalBallBody {
   seasonId?: string;
   divisionId?: string | null;
+  copyFromDivisionId?: string | null;
   applyPreset?: CrystalBallPresetKey;
   teamCount?: number;
   question?: {
@@ -84,6 +85,96 @@ export async function POST(req: Request) {
   const access = await assertSeasonOperatorAccess(auth, supabase, body.seasonId);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+
+  if (body.copyFromDivisionId) {
+    const targetDivId = body.divisionId ?? null;
+    const sourceDivId = body.copyFromDivisionId;
+    if (sourceDivId === targetDivId) {
+      return NextResponse.json(
+        { error: "Source and target divisions must be different." },
+        { status: 400 }
+      );
+    }
+    let existingQuery = supabase
+      .from("crystal_ball_questions")
+      .select("id, prompt, stat_metric, sort_order")
+      .eq("season_id", access.season.id);
+    existingQuery = targetDivId
+      ? existingQuery.eq("division_id", targetDivId)
+      : existingQuery.is("division_id", null);
+
+    const [sourceRes, existingRes] = await Promise.all([
+      supabase
+        .from("crystal_ball_questions")
+        .select("*")
+        .eq("season_id", access.season.id)
+        .eq("division_id", sourceDivId)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      existingQuery,
+    ]);
+
+    if (sourceRes.error) {
+      return NextResponse.json(
+        { error: "Failed to load source division questions." },
+        { status: 500 }
+      );
+    }
+
+    const existingRows = existingRes.data ?? [];
+    const existingPrompts = new Set(
+      existingRows.map((r) => String(r.prompt ?? "").trim().toLowerCase())
+    );
+    const existingMetrics = new Set(
+      existingRows
+        .map((r) => (r.stat_metric ? String(r.stat_metric) : ""))
+        .filter(Boolean)
+    );
+    const maxSort = existingRows.reduce(
+      (max, r) => Math.max(max, Number(r.sort_order) || 0),
+      0
+    );
+
+    const toCopy = ((sourceRes.data ?? []) as CrystalBallQuestion[]).filter(
+      (q) => {
+        if (existingPrompts.has(q.prompt.trim().toLowerCase())) return false;
+        if (q.stat_metric && existingMetrics.has(q.stat_metric)) return false;
+        return true;
+      }
+    );
+
+    if (toCopy.length === 0) {
+      return NextResponse.json({ questions: [], skippedDuplicates: true });
+    }
+
+    const rows = toCopy.map((q, idx) => ({
+      season_id: access.season.id,
+      division_id: targetDivId,
+      sort_order: maxSort + idx + 1,
+      category: q.category,
+      prompt: q.prompt,
+      answer_type: q.answer_type,
+      stat_metric: q.stat_metric,
+      role_filter: q.role_filter,
+      points_config: q.points_config,
+    }));
+
+    const { data, error } = await supabase
+      .from("crystal_ball_questions")
+      .insert(rows)
+      .select("*");
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to import questions from division." },
+        { status: 500 }
+      );
+    }
+
+    revalidateTag("pickems-data");
+    return NextResponse.json({
+      questions: (data ?? []) as CrystalBallQuestion[],
+    });
   }
 
   if (body.applyPreset) {
