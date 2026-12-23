@@ -126,6 +126,32 @@ export default async function RankPage({
           access.allowedLeagueIds!.includes(s.league_id)
         );
 
+  if (auth.isBanned) {
+    const { data: banRow } = await supabase
+      .from("profiles")
+      .select("ban_reason")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    return (
+      <RetroWindow title="Account Suspended" theme="scdl">
+        <div className="py-8 px-4 text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded xp-inset flex items-center justify-center">
+            <Lock className="w-6 h-6 text-[#ff857a]" />
+          </div>
+          <h1 className="text-lg font-bold text-[#ff857a]">
+            Your account has been suspended
+          </h1>
+          <p className="text-xs text-[#c7c5b8] max-w-md mx-auto">
+            {banRow?.ban_reason
+              ? `Reason: ${banRow.ban_reason}`
+              : "You are no longer permitted to create or publish content on Rankr."}
+          </p>
+        </div>
+      </RetroWindow>
+    );
+  }
+
   const isFullyBlocked =
     !access.canCreateUntaggedBlog &&
     access.allowedLeagueIds !== null &&
@@ -163,32 +189,6 @@ export default async function RankPage({
         seasonPlayers={[]}
         initialType={blockedInitialType}
       />
-    );
-  }
-
-  if (auth.isBanned) {
-    const { data: banRow } = await supabase
-      .from("profiles")
-      .select("ban_reason")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    return (
-      <RetroWindow title="Account Suspended" theme="scdl">
-        <div className="py-8 px-4 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded xp-inset flex items-center justify-center">
-            <Lock className="w-6 h-6 text-[#ff857a]" />
-          </div>
-          <h1 className="text-lg font-bold text-[#ff857a]">
-            Your account has been suspended
-          </h1>
-          <p className="text-xs text-[#c7c5b8] max-w-md mx-auto">
-            {banRow?.ban_reason
-              ? `Reason: ${banRow.ban_reason}`
-              : "You are no longer permitted to create or publish rankings on Rankr."}
-          </p>
-        </div>
-      </RetroWindow>
     );
   }
 

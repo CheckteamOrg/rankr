@@ -284,7 +284,7 @@ export function CreateWorkspace({
         />
       ) : blockedUser ? (
         <AllowlistBlockedWindow
-          title="Publishable Content Editors - Invite Only"
+          title="Authorized Creators Only"
           user={blockedUser}
         />
       ) : !userId ? (
