@@ -7,10 +7,8 @@ export const metadata: Metadata = {
 };
 import { loadHomeData } from "@/utils/homeData";
 import { getHomeFocusContext } from "@/utils/focusedSeasonServer";
-import {
-  getActiveRunbackPreview,
-  isRunbackPreviewForSeason,
-} from "@/utils/runbackPreviewServer";
+import { getActiveRunbackPreview, isRunbackPreviewForSeason } from "@/utils/runbackPreviewServer";
+import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import { ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +19,10 @@ export default async function HomePage({
   searchParams: Promise<{ season?: string }>;
 }) {
   const params = await searchParams;
-  const [focusCtx, runbackPreview] = await Promise.all([
+  const [focusCtx, runbackPreview, auth] = await Promise.all([
     getHomeFocusContext(params.season),
     getActiveRunbackPreview(),
+    getServerAuthContext(),
   ]);
   const rawData = await loadHomeData(focusCtx.slug, focusCtx.isExplicit);
   const data =
@@ -56,5 +55,5 @@ export default async function HomePage({
     );
   }
 
-  return <HomeView data={data} />;
+  return <HomeView data={data} isAdmin={auth.isAdmin} />;
 }

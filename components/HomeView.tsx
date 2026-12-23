@@ -6,12 +6,15 @@ import { useRouter } from "next/navigation";
 import {
   Award,
   BarChart3,
+  Calendar,
   ChevronRight,
   Crown,
   Eye,
   ListOrdered,
+  Sparkles,
   Trophy,
 } from "lucide-react";
+import { PICKEMS_ADMIN_ONLY } from "@/utils/pickemsFeatureGate";
 import { RetroWindow } from "@/components/RetroWindow";
 import { RankrLogoIcon } from "@/components/RankrLogoIcon";
 import { RecentContentPanel } from "@/components/RecentContentPanel";
@@ -29,7 +32,13 @@ import {
 const FOCUS_STORAGE_KEY = "rankr_focused_season";
 const FOCUS_COOKIE_NAME = "rankr_focused_season";
 
-export function HomeView({ data }: { data: HomeData }) {
+export function HomeView({
+  data,
+  isAdmin = false,
+}: {
+  data: HomeData;
+  isAdmin?: boolean;
+}) {
   const router = useRouter();
   const [isFocusPending, startFocusTransition] = useTransition();
   const focusedSlug = data.focusedSeason?.slug ?? "";
@@ -64,9 +73,14 @@ export function HomeView({ data }: { data: HomeData }) {
   }
 
   const statsHref = buildStatsHref("/stats", focusedSlug || undefined);
+  const schedulesHref = buildStatsHref("/schedules", focusedSlug || undefined);
+  const pickemsHref = buildStatsHref("/pickems", focusedSlug || undefined);
   const consensusHref = "/consensus";
   const rankHref = "/create";
   const browseHref = "/browse";
+  const canAccessPickems = !PICKEMS_ADMIN_ONLY || isAdmin;
+  const recentArchived = data.archivedSeasons.slice(0, 3);
+  const olderArchived = data.archivedSeasons.slice(3);
 
   const shouldGlowFocus = !focusedSlug && data.liveSeasons.length > 1;
 
@@ -86,67 +100,85 @@ export function HomeView({ data }: { data: HomeData }) {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
         <div className="md:col-span-5 flex flex-col">
           <RetroWindow title="Start" theme="scdl" className="h-full">
-            <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-2 md:grid-cols-1 gap-2 md:h-full md:content-between">
               <Link
                 href={rankHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
+                className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
               >
-                <ListOrdered className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
-                    Create
-                  </div>
-                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
-                    Drop your hot takes, then click to share
-                  </div>
-                </div>
+                <ListOrdered className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                  Create
+                </span>
               </Link>
 
               <Link
                 href={browseHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
+                className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
               >
-                <Eye className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
-                    <span className="md:hidden">Browse</span>
-                    <span className="hidden md:inline">Browse Content</span>
-                  </div>
-                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
-                    Explore everything published on Rankr
-                  </div>
-                </div>
+                <Eye className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                  <span className="md:hidden">Browse</span>
+                  <span className="hidden md:inline">Browse Content</span>
+                </span>
               </Link>
 
               <Link
                 href={consensusHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
+                className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
               >
-                <Trophy className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
-                    Consensus
-                  </div>
-                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
-                    See what the hivemind is saying
-                  </div>
-                </div>
+                <Trophy className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                  Consensus
+                </span>
               </Link>
 
               <Link
                 href={statsHref}
-                className="xp-panel p-2.5 md:p-3.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center md:items-start gap-2 md:gap-3"
+                className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
               >
-                <BarChart3 className="w-5 h-5 text-[#f0c020] shrink-0 md:mt-0.5 group-hover:scale-110 transition-transform" />
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
-                    Stats
-                  </div>
-                  <div className="hidden md:block text-xs text-[#a6a89e] mt-0.5">
-                    Leaderboards, scouting and more
-                  </div>
-                </div>
+                <BarChart3 className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                  Stats
+                </span>
               </Link>
+
+              <Link
+                href={schedulesHref}
+                className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
+              >
+                <Calendar className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                  Schedules
+                </span>
+              </Link>
+
+              {canAccessPickems ? (
+                <Link
+                  href={pickemsHref}
+                  className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition group flex items-center gap-2 md:gap-3"
+                >
+                  <Sparkles className="w-5 h-5 text-[#f0c020] shrink-0 group-hover:scale-110 transition-transform" />
+                  <span className="text-sm font-extrabold text-[#f0ede0] group-hover:text-[#f0c020] whitespace-nowrap truncate">
+                    Pick&apos;ems
+                  </span>
+                </Link>
+              ) : (
+                <div
+                  aria-disabled="true"
+                  title="Pick'ems — Coming Soon"
+                  className="xp-panel px-2.5 py-2.5 md:px-3.5 md:py-3 flex items-center justify-between gap-2 opacity-55 cursor-not-allowed select-none"
+                >
+                  <span className="flex items-center gap-2 md:gap-3 min-w-0">
+                    <Sparkles className="w-5 h-5 text-[#a6a89e] shrink-0" />
+                    <span className="text-sm font-extrabold text-[#a6a89e] whitespace-nowrap truncate">
+                      Pick&apos;ems
+                    </span>
+                  </span>
+                  <span className="hidden sm:inline text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/40 border border-white/15 text-[#a6a89e] shrink-0">
+                    Soon
+                  </span>
+                </div>
+              )}
             </div>
           </RetroWindow>
         </div>
@@ -209,21 +241,11 @@ export function HomeView({ data }: { data: HomeData }) {
 
                       {season.divisions.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {season.divisions.map((div) => {
-                            const divBase = season.hasContent
-                              ? "/browse"
-                              : season.hasStats
-                              ? "/stats"
-                              : "/schedules";
-                            return (
-                            <Link
+                          {season.divisions.map((div) => (
+                            <div
                               key={div.id}
-                              href={`${divBase}?season=${encodeURIComponent(
-                                season.slug
-                              )}&division=${encodeURIComponent(div.slug)}`}
-                              prefetch={false}
                               style={{ borderLeftColor: div.primaryColor }}
-                              className="xp-inset p-2.5 border-l-4 flex items-center gap-2.5 hover:!border-[#f0c020]/70 hover:!bg-[#f0c020]/10 hover:shadow-[0_0_12px_rgba(240,192,32,0.2)] transition-all"
+                              className="xp-inset p-2.5 border-l-4 flex items-center gap-2.5"
                             >
                               {div.logoUrl && (
                                 <img
@@ -245,9 +267,8 @@ export function HomeView({ data }: { data: HomeData }) {
                                   {div.teamCount} teams
                                 </div>
                               </div>
-                            </Link>
-                            );
-                          })}
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -275,51 +296,95 @@ export function HomeView({ data }: { data: HomeData }) {
                     No past seasons yet.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {data.archivedSeasons.slice(0, 4).map((season) => {
-                      const landingPath = season.hasStats
-                        ? "/stats"
-                        : season.hasContent
-                        ? "/consensus"
-                        : "/schedules";
-                      return (
-                        <Link
-                          key={season.id}
-                          href={`${landingPath}?season=${encodeURIComponent(
-                            season.slug
-                          )}`}
-                          prefetch={false}
-                          className="group xp-panel p-2.5 flex items-center justify-between gap-2.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            {season.leagueLogoUrl ? (
-                              <img
-                                src={season.leagueLogoUrl}
-                                alt={season.leagueName}
-                                width={24}
-                                height={24}
-                                loading="lazy"
-                                className="w-6 h-6 object-contain shrink-0"
-                              />
-                            ) : (
-                              <Award
-                                aria-hidden="true"
-                                className="w-6 h-6 text-[#c89b3c] shrink-0"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
-                                {season.leagueName}
-                              </div>
-                              <div className="text-xs font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
-                                {season.name}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {recentArchived.map((season) => {
+                        const landingPath = season.hasStats
+                          ? "/stats"
+                          : season.hasContent
+                          ? "/consensus"
+                          : "/schedules";
+                        return (
+                          <Link
+                            key={season.id}
+                            href={`${landingPath}?season=${encodeURIComponent(
+                              season.slug
+                            )}`}
+                            prefetch={false}
+                            className="group xp-panel p-2.5 flex items-center justify-between gap-2.5 hover:border-[#f0c020]/70 hover:bg-[#f0c020]/5 transition"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {season.leagueLogoUrl ? (
+                                <img
+                                  src={season.leagueLogoUrl}
+                                  alt={season.leagueName}
+                                  width={24}
+                                  height={24}
+                                  loading="lazy"
+                                  className="w-6 h-6 object-contain shrink-0"
+                                />
+                              ) : (
+                                <Award
+                                  aria-hidden="true"
+                                  className="w-6 h-6 text-[#c89b3c] shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-[10px] uppercase font-bold text-[#a6a89e] truncate">
+                                  {season.leagueName}
+                                </div>
+                                <div className="text-xs font-bold text-[#f0ede0] group-hover:text-[#f0c020] transition-colors truncate">
+                                  {season.name}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          <ChevronRight className="w-4 h-4 text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-0.5 transition-all shrink-0" />
-                        </Link>
-                      );
-                    })}
+                            <ChevronRight className="w-4 h-4 text-[#a6a89e] group-hover:text-[#f0c020] group-hover:translate-x-0.5 transition-all shrink-0" />
+                          </Link>
+                        );
+                      })}
+                      {olderArchived.length > 0 && (
+                        <div className="xp-panel p-2.5 flex items-center gap-2">
+                          <label
+                            htmlFor="older-seasons-select"
+                            className="sr-only"
+                          >
+                            Older archived seasons
+                          </label>
+                          <select
+                            id="older-seasons-select"
+                            defaultValue=""
+                            onChange={(e) => {
+                              const slug = e.target.value;
+                              if (!slug) return;
+                              const target = olderArchived.find(
+                                (s) => s.slug === slug
+                              );
+                              if (!target) return;
+                              const landingPath = target.hasStats
+                                ? "/stats"
+                                : target.hasContent
+                                ? "/consensus"
+                                : "/schedules";
+                              router.push(
+                                `${landingPath}?season=${encodeURIComponent(
+                                  target.slug
+                                )}`
+                              );
+                            }}
+                            className="xp-inset w-full px-2 py-1 text-xs font-bold text-[#e8e5d8]"
+                          >
+                            <option value="">
+                              Older seasons ({olderArchived.length})...
+                            </option>
+                            {olderArchived.map((s) => (
+                              <option key={s.id} value={s.slug}>
+                                {s.leagueName}: {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
