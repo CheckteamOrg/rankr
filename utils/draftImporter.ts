@@ -58,7 +58,7 @@ async function buildChampionNormalizer() {
   const ver = await getLatestDdragonVersion();
   const res = await fetch(
     `https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`,
-    { next: { revalidate: 86400 }, signal: AbortSignal.timeout(10000) }
+    { cache: "no-store", signal: AbortSignal.timeout(10000) }
   );
   const dd = (await res.json()) as {
     data: Record<string, { id: string; key: string; name: string }>;

@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { createPublicClient } from "@/utils/supabase/server";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import {
@@ -16,14 +16,22 @@ import {
   type FinalStandingEntry,
 } from "@/utils/receiptsEngine";
 
-const loadDivisionFinalStandingsCached = unstable_cache(
-  async (
-    seasonSlug: string,
-    divisionId: string
-  ): Promise<{
-    isRegularSeasonComplete: boolean;
-    standings: FinalStandingEntry[];
-  }> => {
+const loadDivisionFinalStandingsCached = async (
+  seasonSlug: string,
+  divisionId: string
+): Promise<{
+  isRegularSeasonComplete: boolean;
+  standings: FinalStandingEntry[];
+}> =>
+  getOrComputeMemory(
+    `${seasonSlug}::${divisionId}`,
+    {
+      namespace: "division-final-standings",
+      ttlMs: 3_600_000,
+      maxEntries: 24,
+      tags: ["consensus-data", "public-stats"],
+    },
+    async () => {
     const ctx = await loadPublicStatsContext(seasonSlug, {
       includeRiotStats: false,
       isExplicitSeason: true,
@@ -68,10 +76,8 @@ const loadDivisionFinalStandingsCached = unstable_cache(
     });
     const standings = resolveFinalRegularStandings(divisionTeams, bracketSeeds);
     return { isRegularSeasonComplete: complete, standings };
-  },
-  ["division-final-standings-v1"],
-  { revalidate: 600, tags: ["consensus-data", "public-stats"] }
-);
+    }
+  );
 
 export async function loadDivisionFinalStandings(
   seasonSlug: string,
@@ -83,19 +89,27 @@ export async function loadDivisionFinalStandings(
   return loadDivisionFinalStandingsCached(seasonSlug, divisionId);
 }
 
-const loadBallotReceiptCached = unstable_cache(
-  async (
-    ballotId: string,
-    seasonId: string,
-    seasonSlug: string,
-    divisionId: string,
-    divisionSlug: string,
-    editionId: string,
-    editionName: string,
-    editionSlug: string,
-    editionIsOpen: boolean,
-    editionIsArchived: boolean
-  ): Promise<BallotReceiptPayload | null> => {
+const loadBallotReceiptCached = async (
+  ballotId: string,
+  seasonId: string,
+  seasonSlug: string,
+  divisionId: string,
+  divisionSlug: string,
+  editionId: string,
+  editionName: string,
+  editionSlug: string,
+  editionIsOpen: boolean,
+  editionIsArchived: boolean
+): Promise<BallotReceiptPayload | null> =>
+  getOrComputeMemory(
+    `${ballotId}::${seasonId}::${divisionId}::${editionId}::${editionIsOpen ? "1" : "0"}::${editionIsArchived ? "1" : "0"}`,
+    {
+      namespace: "ballot-receipt",
+      ttlMs: 3_600_000,
+      maxEntries: 64,
+      tags: ["consensus-data", "public-stats"],
+    },
+    async () => {
     const supabase = createPublicClient();
     const [{ data: rankingRows }, standingsRes] = await Promise.all([
       supabase
@@ -159,10 +173,8 @@ const loadBallotReceiptCached = unstable_cache(
       divisionSlug,
       seasonSlug,
     };
-  },
-  ["ballot-receipt-v1"],
-  { revalidate: 600, tags: ["consensus-data", "public-stats"] }
-);
+    }
+  );
 
 export async function loadBallotReceipt(params: {
   ballotId: string;

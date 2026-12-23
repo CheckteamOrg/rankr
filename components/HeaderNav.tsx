@@ -74,6 +74,7 @@ export function HeaderNav({
     <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
       <Link
         href="/"
+        prefetch={false}
         className="flex items-center gap-2.5 shrink-0 hover:brightness-110 transition"
       >
         <img
@@ -89,28 +90,28 @@ export function HeaderNav({
       </Link>
 
       <nav className="hidden xl:flex flex-1 items-center justify-center gap-1.5 2xl:gap-2 text-xs font-bold min-w-0 overflow-hidden">
-        <Link href="/create" className={desktopLinkClass("/create")}>
+        <Link href="/create" prefetch={false} className={desktopLinkClass("/create")}>
           <ListOrdered className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Create</span>
         </Link>
-        <Link href="/browse" className={desktopLinkClass("/browse")}>
+        <Link href="/browse" prefetch={false} className={desktopLinkClass("/browse")}>
           <Eye className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Browse Content</span>
         </Link>
-        <Link href="/consensus" className={desktopLinkClass("/consensus")}>
+        <Link href="/consensus" prefetch={false} className={desktopLinkClass("/consensus")}>
           <Trophy className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Consensus</span>
         </Link>
-        <Link href="/stats" className={desktopLinkClass("/stats")}>
+        <Link href="/stats" prefetch={false} className={desktopLinkClass("/stats")}>
           <BarChart3 className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Stats</span>
         </Link>
-        <Link href="/schedules" className={desktopLinkClass("/schedules")}>
+        <Link href="/schedules" prefetch={false} className={desktopLinkClass("/schedules")}>
           <Calendar className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Schedules</span>
         </Link>
         {!PICKEMS_ADMIN_ONLY || isAdmin ? (
-          <Link href="/pickems" className={desktopLinkClass("/pickems")}>
+          <Link href="/pickems" prefetch={false} className={desktopLinkClass("/pickems")}>
             <Pointer className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
             <span>Pick&apos;ems</span>
           </Link>
@@ -125,7 +126,7 @@ export function HeaderNav({
           </span>
         )}
         {isLoggedIn && (
-          <Link href="/my-content" className={desktopLinkClass("/my-content")}>
+          <Link href="/my-content" prefetch={false} className={desktopLinkClass("/my-content")}>
             <FolderOpen className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
             <span>My Content</span>
           </Link>
@@ -133,6 +134,7 @@ export function HeaderNav({
         {(isAdmin || isOperator) && (
           <Link
             href="/admin"
+            prefetch={false}
             className={`inline-flex items-center gap-1.5 px-2 py-1.5 rounded text-[#ffe57f] whitespace-nowrap border ${
               isActive("/admin")
                 ? "bg-black/45 border-[#f0c020]"
@@ -161,6 +163,7 @@ export function HeaderNav({
           <div className="absolute right-0 top-full mt-2 w-56 z-50 bg-[#14201a] border-2 border-[#c89b3c] rounded-lg shadow-2xl p-2 space-y-1 text-xs font-bold">
             <Link
               href="/create"
+              prefetch={false}
               onClick={() => setMobileMenuOpen(false)}
               className={mobileLinkClass("/create")}
             >
@@ -169,6 +172,7 @@ export function HeaderNav({
             </Link>
             <Link
               href="/browse"
+              prefetch={false}
               onClick={() => setMobileMenuOpen(false)}
               className={mobileLinkClass("/browse")}
             >
@@ -177,6 +181,7 @@ export function HeaderNav({
             </Link>
             <Link
               href="/consensus"
+              prefetch={false}
               onClick={() => setMobileMenuOpen(false)}
               className={mobileLinkClass("/consensus")}
             >
@@ -185,6 +190,7 @@ export function HeaderNav({
             </Link>
             <Link
               href="/stats"
+              prefetch={false}
               onClick={() => setMobileMenuOpen(false)}
               className={mobileLinkClass("/stats")}
             >
@@ -193,6 +199,7 @@ export function HeaderNav({
             </Link>
             <Link
               href="/schedules"
+              prefetch={false}
               onClick={() => setMobileMenuOpen(false)}
               className={mobileLinkClass("/schedules")}
             >
@@ -202,6 +209,7 @@ export function HeaderNav({
             {!PICKEMS_ADMIN_ONLY || isAdmin ? (
               <Link
                 href="/pickems"
+                prefetch={false}
                 onClick={() => setMobileMenuOpen(false)}
                 className={mobileLinkClass("/pickems")}
               >
@@ -226,6 +234,7 @@ export function HeaderNav({
             {isLoggedIn && (
               <Link
                 href="/my-content"
+                prefetch={false}
                 onClick={() => setMobileMenuOpen(false)}
                 className={mobileLinkClass("/my-content")}
               >
@@ -236,6 +245,7 @@ export function HeaderNav({
             {(isAdmin || isOperator) && (
               <Link
                 href="/admin"
+                prefetch={false}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-2 px-3 py-2 rounded bg-black/35 hover:bg-black/50 text-[#ffe57f] border border-[#f0c020]/60"
               >

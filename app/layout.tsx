@@ -16,7 +16,7 @@ const ptSerif = PT_Serif({
 });
 import "./globals.css";
 import { Suspense } from "react";
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { Navbar } from "@/components/Navbar";
 import { AuthNoticeBanner } from "@/components/AuthNoticeBanner";
 import { ViewAsBanner } from "@/components/ViewAsBanner";
@@ -73,19 +73,25 @@ export const metadata: Metadata = {
   },
 };
 
-const loadCachedAppSettings = unstable_cache(
-  async () => {
-    const supabase = createPublicClient();
-    const { data } = await supabase
-      .from("app_settings")
-      .select("maintenance_mode, maintenance_message, require_allowlist")
-      .eq("id", 1)
-      .maybeSingle();
-    return data ?? null;
-  },
-  ["app-settings-v1"],
-  { revalidate: 1800, tags: ["app-settings"] }
-);
+const loadCachedAppSettings = async () =>
+  getOrComputeMemory(
+    "global",
+    {
+      namespace: "app-settings",
+      ttlMs: 1_800_000,
+      maxEntries: 1,
+      tags: ["app-settings"],
+    },
+    async () => {
+      const supabase = createPublicClient();
+      const { data } = await supabase
+        .from("app_settings")
+        .select("maintenance_mode, maintenance_message, require_allowlist")
+        .eq("id", 1)
+        .maybeSingle();
+      return data ?? null;
+    }
+  );
 
 export default async function RootLayout({
   children,
@@ -198,6 +204,7 @@ export default async function RootLayout({
           <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
             <Link
               href="/broadcast"
+              prefetch={false}
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Broadcast
@@ -205,6 +212,7 @@ export default async function RootLayout({
             <span className="text-white/20">•</span>
             <Link
               href="/terms"
+              prefetch={false}
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Terms of Service
@@ -212,6 +220,7 @@ export default async function RootLayout({
             <span className="text-white/20">•</span>
             <Link
               href="/privacy"
+              prefetch={false}
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Privacy Policy
@@ -219,6 +228,7 @@ export default async function RootLayout({
             <span className="text-white/20">•</span>
             <Link
               href="/contact"
+              prefetch={false}
               className="text-[#c7c5b8] hover:text-[#f0c020] underline"
             >
               Contact

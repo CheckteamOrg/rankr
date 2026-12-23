@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { createPublicClient } from "@/utils/supabase/server";
 import { attachPublicProfiles } from "@/utils/publicProfiles";
 import {
@@ -74,13 +74,21 @@ export interface ConsensusDataResult {
   canScout?: boolean;
 }
 
-const fetchConsensusPageData = unstable_cache(
-  async (
-    season: string,
-    division: string,
-    edition: string,
-    isExplicitSeason = true
-  ): Promise<ConsensusDataResult> => {
+const fetchConsensusPageData = async (
+  season: string,
+  division: string,
+  edition: string,
+  isExplicitSeason = true
+): Promise<ConsensusDataResult> =>
+  getOrComputeMemory(
+    `${season}::${division}::${edition}::${isExplicitSeason ? "1" : "0"}`,
+    {
+      namespace: "consensus-page",
+      ttlMs: 1_800_000,
+      maxEntries: 32,
+      tags: ["consensus-data", "public-stats"],
+    },
+    async () => {
     const params = {
       season: season || undefined,
       division: division || undefined,
@@ -429,10 +437,8 @@ const fetchConsensusPageData = unstable_cache(
     receipts,
     canScout: hasScoutingAccess(selectedSeason),
   };
-  },
-  ["consensus-page-v2"],
-  { revalidate: 600, tags: ["consensus-data", "public-stats"] }
-);
+    }
+  );
 
 const loadConsensusPageDataCached = cache(
   (

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { fetchAllPages } from "@/utils/supabasePagination";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { CompactRiotMatch } from "@/utils/riotApi";
@@ -368,11 +368,19 @@ function parseCsvRows(csvText: string, startOrder: number): ParsedSheetRow[] {
   return rows;
 }
 
-const fetchMergedDraftsFromDb = unstable_cache(
-  async (
-    seasonId?: string,
-    seasonSlug?: string
-  ): Promise<Record<string, DraftRecord>> => {
+const fetchMergedDraftsFromDb = async (
+  seasonId?: string,
+  seasonSlug?: string
+): Promise<Record<string, DraftRecord>> =>
+  getOrComputeMemory(
+    `${seasonId ?? ""}::${seasonSlug ?? ""}`,
+    {
+      namespace: "merged-match-drafts",
+      ttlMs: 3_600_000,
+      maxEntries: 16,
+      tags: ["public-stats", "match-drafts"],
+    },
+    async () => {
     const merged: Record<string, DraftRecord> = {};
     if (!seasonId || seasonSlug === "season-4-5") {
       for (const [k, v] of Object.entries(DRAFTS_BY_GAME_ID)) {
@@ -433,18 +441,27 @@ const fetchMergedDraftsFromDb = unstable_cache(
       // Non-fatal if match_drafts migration hasn't been applied yet
     }
     return merged;
-  },
-  ["merged-match-drafts-v2"],
-  { revalidate: 3600, tags: ["public-stats", "match-drafts"] }
-);
+    }
+  );
 
 const loadMergedDraftsCached = cache(
   async (seasonId?: string, seasonSlug?: string) =>
     fetchMergedDraftsFromDb(seasonId, seasonSlug)
 );
 
-const fetchSupabaseNativeRowsCached = unstable_cache(
-  async (seasonId: string, regularRoundsKey: string): Promise<ParsedSheetRow[]> => {
+const fetchSupabaseNativeRowsCached = async (
+  seasonId: string,
+  regularRoundsKey: string
+): Promise<ParsedSheetRow[]> =>
+  getOrComputeMemory(
+    `${seasonId}::${regularRoundsKey}`,
+    {
+      namespace: "supabase-native-rows",
+      ttlMs: 3_600_000,
+      maxEntries: 16,
+      tags: ["public-stats"],
+    },
+    async () => {
     const sb = getSnapshotClient(false);
     if (!sb) return [];
     const regularSeasonRounds = regularRoundsKey ? Number(regularRoundsKey) : null;
@@ -510,10 +527,8 @@ const fetchSupabaseNativeRowsCached = unstable_cache(
     } catch {
       return [];
     }
-  },
-  ["supabase-native-rows-v3"],
-  { revalidate: 3600, tags: ["public-stats"] }
-);
+    }
+  );
 
 const loadSupabaseNativeRows = cache(
   async (seasonId: string, regularSeasonRounds?: number | null) =>
@@ -619,10 +634,7 @@ async function fetchCsvTabsFromGoogle(
   return Promise.all(
     gids.map(async (gid) => {
       const url = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
-      const res = await fetch(
-        url,
-        bypassCache ? { cache: "no-store" } : { next: { revalidate: 3600 } }
-      );
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) {
         throw new Error(`Failed to fetch SCDL sheet tab ${gid} (${res.status})`);
       }
@@ -659,13 +671,21 @@ function refreshSheetFromGoogleInBackground(
     });
 }
 
-const fetchUniqueSheetRowsStable = unstable_cache(
-  async (
-    sheetId: string,
-    gidsKey: string,
-    playoffGidsKey: string,
-    regularRoundsKey: string
-  ): Promise<ParsedSheetRow[]> => {
+const fetchUniqueSheetRowsStable = async (
+  sheetId: string,
+  gidsKey: string,
+  playoffGidsKey: string,
+  regularRoundsKey: string
+): Promise<ParsedSheetRow[]> =>
+  getOrComputeMemory(
+    `${sheetId}::${gidsKey}::${playoffGidsKey}::${regularRoundsKey}`,
+    {
+      namespace: "unique-sheet-rows",
+      ttlMs: 3_600_000,
+      maxEntries: 12,
+      tags: ["public-stats"],
+    },
+    async () => {
     const gids = gidsKey.split(",").filter(Boolean);
     const playoffSet = new Set(playoffGidsKey.split(",").filter(Boolean));
     const regularSeasonRounds = regularRoundsKey ? Number(regularRoundsKey) : null;
@@ -705,10 +725,8 @@ const fetchUniqueSheetRowsStable = unstable_cache(
     }
     if (snap && snap.rows.length > 0) return snap.rows;
     throw new Error(`Failed to load sheet ${sheetId} and no backup snapshot exists`);
-  },
-  ["unique-sheet-rows-v2"],
-  { revalidate: 3600, tags: ["public-stats"] }
-);
+    }
+  );
 
 const fetchUniqueSheetRowsCached = cache(
   async (
@@ -917,8 +935,18 @@ export async function loadUniqueSheetRows(
   return res.rows;
 }
 
-const loadManualScoredMatchesCached = unstable_cache(
-  async (seasonId: string): Promise<ManualScoredMatch[]> => {
+const loadManualScoredMatchesCached = async (
+  seasonId: string
+): Promise<ManualScoredMatch[]> =>
+  getOrComputeMemory(
+    seasonId,
+    {
+      namespace: "manual-scored-matches",
+      ttlMs: 300_000,
+      maxEntries: 16,
+      tags: ["public-stats", "app-settings"],
+    },
+    async () => {
     const sb = getSnapshotClient(false);
     if (!sb) return [];
     try {
@@ -935,10 +963,8 @@ const loadManualScoredMatchesCached = unstable_cache(
     } catch {
       return [];
     }
-  },
-  ["manual-scored-matches-v1"],
-  { revalidate: 300, tags: ["public-stats", "app-settings"] }
-);
+    }
+  );
 
 async function loadManualScoredMatchesForSeason(
   seasonId?: string | null,

@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { createPublicClient } from "@/utils/supabase/server";
 import { formatChampionDisplayName } from "@/utils/formatters";
 import {
@@ -124,8 +124,18 @@ function normalizeFrozenWeeklySpotlights(
   return out;
 }
 
-const loadFrozenSeasonStatsCached = unstable_cache(
-  async (seasonId: string): Promise<FrozenSeasonPayload | null> => {
+const loadFrozenSeasonStatsCached = async (
+  seasonId: string
+): Promise<FrozenSeasonPayload | null> =>
+  getOrComputeMemory(
+    seasonId,
+    {
+      namespace: "season-frozen-stats",
+      ttlMs: 3_600_000,
+      maxEntries: 8,
+      tags: ["public-stats"],
+    },
+    async () => {
     if (!seasonId) return null;
     try {
       const supabase = createPublicClient();
@@ -164,10 +174,8 @@ const loadFrozenSeasonStatsCached = unstable_cache(
     } catch {
       return null;
     }
-  },
-  ["season-frozen-stats-v3"],
-  { revalidate: 3600, tags: ["public-stats"] }
-);
+    }
+  );
 
 export async function loadFrozenSeasonStats(
   seasonId?: string | null

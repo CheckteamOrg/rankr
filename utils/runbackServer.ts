@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { createPublicClient } from "@/utils/supabase/server";
 import { formatChampionDisplayName } from "@/utils/formatters";
 import {
@@ -38,15 +38,27 @@ export interface LoadedSeasonRunback {
   bundle: SeasonRunbackBundle;
 }
 
-const loadCachedSeasonRunback = unstable_cache(
-  async (
-    seasonSlugKey: string,
-    isExplicitSeason: boolean
-  ): Promise<LoadedSeasonRunback> => {
-    const ctx = await loadPublicStatsContext(seasonSlugKey || undefined, {
-      includeRiotStats: false,
-      isExplicitSeason,
-    });
+const loadCachedSeasonRunback = async (
+  seasonSlugKey: string,
+  isExplicitSeason: boolean
+): Promise<LoadedSeasonRunback> =>
+  getOrComputeMemory(
+    `${seasonSlugKey}::${isExplicitSeason ? "1" : "0"}`,
+    {
+      namespace: "season-runback",
+      ttlMs: 21_600_000,
+      maxEntries: 8,
+      tags: ["public-stats"],
+    },
+    async () => {
+      const rawCtx = await loadPublicStatsContext(seasonSlugKey || undefined, {
+        includeRiotStats: false,
+        isExplicitSeason,
+      });
+      const ctx = {
+        ...rawCtx,
+        players: rawCtx.players.map((p) => ({ ...p })),
+      };
     const dbKeyToPlayerKey = new Map<string, string>();
     for (const p of ctx.players) {
       const pk = p.playerKey.toLowerCase();
@@ -212,10 +224,8 @@ const loadCachedSeasonRunback = unstable_cache(
       ),
       bundle,
     };
-  },
-  ["season-runback-v43"],
-  { revalidate: 1800, tags: ["public-stats"] }
-);
+    }
+  );
 
 export async function loadSeasonRunback(
   seasonSlug?: string | null,

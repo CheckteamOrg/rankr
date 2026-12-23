@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { NextResponse } from "next/server";
 import type {
   CrystalBallPick,
@@ -246,12 +246,20 @@ export interface LockedUserPickCardPayload {
   }>;
 }
 
-const loadDivisionPickemsPublicCached = unstable_cache(
-  async (
-    seasonId: string,
-    seasonSlug: string,
-    divisionId: string | null
-  ): Promise<PickemsDivisionPublicPayload | null> => {
+const loadDivisionPickemsPublicCached = async (
+  seasonId: string,
+  seasonSlug: string,
+  divisionId: string | null
+): Promise<PickemsDivisionPublicPayload | null> =>
+  getOrComputeMemory(
+    `${seasonId}::${seasonSlug}::${divisionId ?? "all"}`,
+    {
+      namespace: "pickems-division-public",
+      ttlMs: 300_000,
+      maxEntries: 16,
+      tags: ["pickems-data", "public-stats"],
+    },
+    async () => {
     const sb = tryCreateServiceClient() ?? createPublicClient();
     const divisionScope = divisionId ?? "all";
 
@@ -805,10 +813,8 @@ const loadDivisionPickemsPublicCached = unstable_cache(
           : null,
       },
     };
-  },
-  ["pickems-division-public-v1"],
-  { revalidate: 120, tags: ["pickems-data", "public-stats"] }
-);
+    }
+  );
 
 export async function loadDivisionPickemsPublic(
   seasonId: string,
@@ -1028,23 +1034,32 @@ export async function loadLockedUserPickCard(params: {
 }
 
 /** Lightweight cached split map for /schedules cards. */
-export const loadSchedulesPickemSplits = unstable_cache(
-  async (
-    seasonIds: string[]
-  ): Promise<
-    Record<
-      string,
-      {
-        teamAPct: number;
-        teamBPct: number;
-        totalPicks: number;
-        isSplitVisible: boolean;
-      }
-    >
-  > => {
-    if (seasonIds.length === 0) return {};
-    const sb = tryCreateServiceClient();
-    if (!sb) return {};
+export const loadSchedulesPickemSplits = async (
+  seasonIds: string[]
+): Promise<
+  Record<
+    string,
+    {
+      teamAPct: number;
+      teamBPct: number;
+      totalPicks: number;
+      isSplitVisible: boolean;
+    }
+  >
+> => {
+  if (seasonIds.length === 0) return {};
+  const sortedKey = [...new Set(seasonIds)].sort().join(",");
+  return getOrComputeMemory(
+    sortedKey,
+    {
+      namespace: "schedules-pickem-splits",
+      ttlMs: 300_000,
+      maxEntries: 8,
+      tags: ["pickems-data", "public-stats"],
+    },
+    async () => {
+      const sb = tryCreateServiceClient();
+      if (!sb) return {};
 
     const [cfgRes, matchRes, pickRes] = await Promise.all([
       sb
@@ -1128,10 +1143,9 @@ export const loadSchedulesPickemSplits = unstable_cache(
       };
     }
     return out;
-  },
-  ["schedules-pickem-splits-v1"],
-  { revalidate: 120, tags: ["pickems-data", "public-stats"] }
-);
+    }
+  );
+};
 
 /** Shared write-route auth, ban, allowlist, and rate-limit guard for /api/pickems/* */
 export async function requirePickemParticipant(

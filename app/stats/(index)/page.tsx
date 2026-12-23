@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { StatsDashboard } from "@/components/StatsDashboard";
 import {
   loadPublicSoloPrioMap,
@@ -57,8 +57,19 @@ export const metadata: Metadata = {
   },
 };
 
-const loadCachedPublicStatsDashboard = unstable_cache(
-  async (effectiveSeasonKey: string, isExplicitSeason = true) => {
+const loadCachedPublicStatsDashboard = async (
+  effectiveSeasonKey: string,
+  isExplicitSeason = true
+) =>
+  getOrComputeMemory(
+    `${effectiveSeasonKey}::${isExplicitSeason ? "1" : "0"}`,
+    {
+      namespace: "public-stats-dashboard",
+      ttlMs: 3_600_000,
+      maxEntries: 8,
+      tags: ["public-stats"],
+    },
+    async () => {
     const ctx = await loadPublicStatsContext(effectiveSeasonKey || undefined, {
       includeRiotStats: false,
       isExplicitSeason,
@@ -231,10 +242,8 @@ const loadCachedPublicStatsDashboard = unstable_cache(
       enabledFeatures: ctx.enabledFeatures,
       initialSheetData: compactSheet,
     };
-  },
-  ["public-stats-dashboard-v9"],
-  { revalidate: 3600, tags: ["public-stats"] }
-);
+    }
+  );
 
 export default async function PublicStatsPage({
   searchParams,

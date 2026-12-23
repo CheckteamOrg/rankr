@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import { createPublicClient } from "@/utils/supabase/server";
 import type { ContentCardData } from "@/components/ContentCard";
 import {
@@ -158,8 +158,16 @@ function unwrap<T>(val: T | T[] | null | undefined): T | null {
   return Array.isArray(val) ? val[0] ?? null : val;
 }
 
-const loadCachedHomeStatsBlock = unstable_cache(
-  async (statsSeasonSlug: string | undefined) => {
+const loadCachedHomeStatsBlock = async (statsSeasonSlug: string | undefined) =>
+  getOrComputeMemory(
+    statsSeasonSlug ?? "",
+    {
+      namespace: "home-stats-block",
+      ttlMs: 3_600_000,
+      maxEntries: 8,
+      tags: ["public-stats", "home-stats"],
+    },
+    async () => {
     const statsCtx = await loadPublicStatsContext(statsSeasonSlug, {
       includeRiotStats: false,
     }).catch(() => null);
@@ -373,16 +381,22 @@ const loadCachedHomeStatsBlock = unstable_cache(
       statsStageLabel,
       statsIsSwiss,
     };
-  },
-  ["home-stats-block-v6"],
-  { revalidate: 3600, tags: ["public-stats", "home-stats"] }
-);
+    }
+  );
 
-const fetchHomeDataStable = unstable_cache(
-  async (
-    focusedSlugKey: string,
-    isExplicitFocus = true
-  ): Promise<HomeData> => {
+const fetchHomeDataStable = async (
+  focusedSlugKey: string,
+  isExplicitFocus = true
+): Promise<HomeData> =>
+  getOrComputeMemory(
+    `${focusedSlugKey}::${isExplicitFocus ? "1" : "0"}`,
+    {
+      namespace: "home-data",
+      ttlMs: 1_800_000,
+      maxEntries: 12,
+      tags: ["home-stats", "public-stats"],
+    },
+    async () => {
     const focusedSeasonSlug = focusedSlugKey || undefined;
     const supabase = createPublicClient();
 
@@ -770,10 +784,8 @@ const fetchHomeDataStable = unstable_cache(
     recentMatches,
     consensusSnapshots,
   };
-  },
-  ["home-data-v3"],
-  { revalidate: 300, tags: ["home-stats", "public-stats"] }
-);
+    }
+  );
 
 export const loadHomeData = cache(
   (focusedSeasonSlug?: string, isExplicitFocus = true) =>

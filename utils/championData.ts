@@ -1,4 +1,5 @@
 import { getChampionIconUrl, getLatestDdragonVersion } from "@/utils/riotApi";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import type { LeagueRole } from "@/utils/roles";
 
 export interface ChampionCatalogItem {
@@ -53,18 +54,26 @@ function inferFallbackRolesFromTags(tags: string[] = []): LeagueRole[] {
 }
 
 export async function getChampionCatalog(): Promise<ChampionCatalogResponse> {
-  const ddVersion = await getLatestDdragonVersion();
+  return getOrComputeMemory(
+    "catalog",
+    {
+      namespace: "champion-catalog",
+      ttlMs: 86_400_000,
+      maxEntries: 1,
+    },
+    async () => {
+      const ddVersion = await getLatestDdragonVersion();
 
-  const [ddRes, merakiRes] = await Promise.all([
-    fetch(
-      `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/data/en_US/champion.json`,
-      { next: { revalidate: 86400 } }
-    ),
-    fetch(
-      "https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/championrates.json",
-      { next: { revalidate: 86400 } }
-    ).catch(() => null),
-  ]);
+      const [ddRes, merakiRes] = await Promise.all([
+        fetch(
+          `https://ddragon.leagueoflegends.com/cdn/${ddVersion}/data/en_US/champion.json`,
+          { cache: "no-store" }
+        ),
+        fetch(
+          "https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/championrates.json",
+          { cache: "no-store" }
+        ).catch(() => null),
+      ]);
 
   if (!ddRes.ok) {
     throw new Error(`Failed to load Data Dragon champions (${ddRes.status})`);
@@ -137,4 +146,6 @@ export async function getChampionCatalog(): Promise<ChampionCatalogResponse> {
     ratesPatch,
     champions,
   };
+    }
+  );
 }

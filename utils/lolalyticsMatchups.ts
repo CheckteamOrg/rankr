@@ -1,4 +1,5 @@
 import { getChampionCatalog } from "@/utils/championData";
+import { getOrComputeMemory } from "@/utils/serverMemoryCache";
 import type { LeagueRole } from "@/utils/roles";
 
 export interface MatchupStatEntry {
@@ -134,51 +135,62 @@ export async function getChampionMatchups(
 
   const slug = toLolalyticsSlug(validChamp.id);
   const lane = ROLE_TO_LOLALYTICS_LANE[role];
-  const url = `https://lolalytics.com/lol/${encodeURIComponent(
-    slug
-  )}/counters/?lane=${lane}&tier=platinum_plus`;
 
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  return getOrComputeMemory(
+    `${validChamp.id}::${role}`,
+    {
+      namespace: "lolalytics-matchups",
+      ttlMs: 86_400_000,
+      maxEntries: 200,
     },
-    next: { revalidate: 86400 },
-  });
+    async () => {
+      const url = `https://lolalytics.com/lol/${encodeURIComponent(
+        slug
+      )}/counters/?lane=${lane}&tier=platinum_plus`;
 
-  if (!res.ok) {
-    throw new Error(`Lolalytics returned status ${res.status}`);
-  }
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
+        cache: "no-store",
+      });
 
-  const html = await res.text();
-  const rawMatchups = decodeQwikMatchups(html);
+      if (!res.ok) {
+        throw new Error(`Lolalytics returned status ${res.status}`);
+      }
 
-  const byKey = new Map<number, (typeof catalog.champions)[number]>();
-  for (const c of catalog.champions) {
-    const keyNum = Number(c.key);
-    if (Number.isFinite(keyNum)) byKey.set(keyNum, c);
-  }
+      const html = await res.text();
+      const rawMatchups = decodeQwikMatchups(html);
 
-  const entries: MatchupStatEntry[] = [];
-  for (const m of rawMatchups) {
-    const champ = byKey.get(m.cid);
-    if (!champ || champ.id === validChamp.id) continue;
-    entries.push({
-      championId: champ.id,
-      name: champ.name,
-      iconUrl: champ.iconUrl,
-      winRate: Number(m.vsWr.toFixed(2)),
-      games: m.n,
-    });
-  }
+      const byKey = new Map<number, (typeof catalog.champions)[number]>();
+      for (const c of catalog.champions) {
+        const keyNum = Number(c.key);
+        if (Number.isFinite(keyNum)) byKey.set(keyNum, c);
+      }
 
-  const { counters, counteredBy } = selectTopMatchups(entries, 6);
+      const entries: MatchupStatEntry[] = [];
+      for (const m of rawMatchups) {
+        const champ = byKey.get(m.cid);
+        if (!champ || champ.id === validChamp.id) continue;
+        entries.push({
+          championId: champ.id,
+          name: champ.name,
+          iconUrl: champ.iconUrl,
+          winRate: Number(m.vsWr.toFixed(2)),
+          games: m.n,
+        });
+      }
 
-  return {
-    championId: validChamp.id,
-    role,
-    tier: "platinum_plus",
-    counters,
-    counteredBy,
-  };
+      const { counters, counteredBy } = selectTopMatchups(entries, 6);
+
+      return {
+        championId: validChamp.id,
+        role,
+        tier: "platinum_plus",
+        counters,
+        counteredBy,
+      };
+    }
+  );
 }
