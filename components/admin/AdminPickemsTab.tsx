@@ -11,6 +11,7 @@ import Link from "next/link";
 import {
   Check,
   ExternalLink,
+  GripVertical,
   HelpCircle,
   Lock,
   Minus,
@@ -151,6 +152,15 @@ export const AdminPickemsTab = forwardRef<
   const [newAnswerType, setNewAnswerType] =
     useState<CrystalBallQuestion["answer_type"]>("player");
   const [newPoints, setNewPoints] = useState(2);
+  const [sortMode, setSortMode] = useState<"custom" | "alpha" | "recent">(
+    "custom"
+  );
+  const [draggedQuestionId, setDraggedQuestionId] = useState<string | null>(
+    null
+  );
+  const [dragOverQuestionId, setDragOverQuestionId] = useState<string | null>(
+    null
+  );
 
   // Sync division selection when parent changes
   useEffect(() => {
@@ -544,6 +554,59 @@ export const AdminPickemsTab = forwardRef<
         (t.stat_metric && metrics.has(t.stat_metric))
     );
   }, [questions, metaPresetOnly]);
+  async function persistQuestionOrder(ordered: CrystalBallQuestion[]) {
+    const withSort = ordered.map((q, idx) => ({ ...q, sort_order: idx + 1 }));
+    updateQuestionsList(() => withSort);
+    try {
+      const res = await fetch("/api/admin/pickems/crystal-ball", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          reorderIds: withSort.map((q) => q.id),
+        }),
+      });
+      if (!res.ok) {
+        setStatus({ ok: false, msg: "Failed to save question order." });
+      }
+    } catch {
+      setStatus({ ok: false, msg: "Failed to save question order." });
+    }
+  }
+
+  function handleQuickSort(mode: "custom" | "alpha" | "recent") {
+    setSortMode(mode);
+    if (mode === "custom" || questions.length <= 1) return;
+    const sorted = [...questions].sort((a, b) => {
+      if (mode === "alpha") {
+        return a.prompt.localeCompare(b.prompt);
+      }
+      return (
+        new Date(b.created_at ?? 0).getTime() -
+        new Date(a.created_at ?? 0).getTime()
+      );
+    });
+    void persistQuestionOrder(sorted);
+  }
+
+  function handleDropQuestion(targetId: string) {
+    if (!draggedQuestionId || draggedQuestionId === targetId) {
+      setDraggedQuestionId(null);
+      setDragOverQuestionId(null);
+      return;
+    }
+    const fromIdx = questions.findIndex((q) => q.id === draggedQuestionId);
+    const toIdx = questions.findIndex((q) => q.id === targetId);
+    setDraggedQuestionId(null);
+    setDragOverQuestionId(null);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const next = [...questions];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setSortMode("custom");
+    void persistQuestionOrder(next);
+  }
+
   const allLocked =
     questions.length > 0 && questions.every((q) => q.is_locked);
 
@@ -997,13 +1060,34 @@ export const AdminPickemsTab = forwardRef<
         </div>
 
         {questions.length > 0 && (
-          <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e]">
-            <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline." />
-            <span>
-              <strong>Auto / TBD</strong> grades from live stats; pick a value
-              to override manually. Use the padlock to lock/unlock individual
-              questions.
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a6a89e]">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline." />
+              <span>
+                <strong>Auto / TBD</strong> grades from live stats; pick a value
+                to override manually. Drag rows to reorder.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#7cd438] shrink-0" />
+                <span>Question edits save automatically</span>
+              </div>
+              <select
+                aria-label="Sort Crystal Ball questions"
+                value={sortMode}
+                onChange={(e) =>
+                  handleQuickSort(
+                    e.target.value as "custom" | "alpha" | "recent"
+                  )
+                }
+                className="xp-inset px-2 py-0.5 text-[11px] text-[#e8e5d8]"
+              >
+                <option value="custom">Order: Custom</option>
+                <option value="alpha">Order: A–Z</option>
+                <option value="recent">Order: Recently Added</option>
+              </select>
+            </div>
           </div>
         )}
 
@@ -1017,16 +1101,56 @@ export const AdminPickemsTab = forwardRef<
             <div className="divide-y divide-white/8 text-xs">
               {questions.map((q) => {
                 const currentOverride = q.manual_answer?.winners?.[0] ?? "";
+                const isDragging = draggedQuestionId === q.id;
+                const isDragOver =
+                  dragOverQuestionId === q.id && draggedQuestionId !== q.id;
                 return (
                   <div
                     key={q.id}
-                    className="py-2 flex flex-wrap items-center justify-between gap-2"
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggedQuestionId(q.id);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverQuestionId !== q.id) {
+                        setDragOverQuestionId(q.id);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverQuestionId === q.id) {
+                        setDragOverQuestionId(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleDropQuestion(q.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedQuestionId(null);
+                      setDragOverQuestionId(null);
+                    }}
+                    className={`py-2 flex flex-wrap items-center justify-between gap-2 transition ${
+                      isDragging ? "opacity-45" : ""
+                    } ${
+                      isDragOver
+                        ? "border-t-2 border-t-[#f0c020] bg-[#f0c020]/5"
+                        : ""
+                    }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-[#e8e5d8]">
+                    <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                      <span
+                        className="text-[#a6a89e] hover:text-[#f0c020] cursor-grab active:cursor-grabbing shrink-0"
+                        title="Drag to reorder"
+                      >
+                        <GripVertical className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="font-bold text-[#e8e5d8] truncate">
                         {q.prompt}
                       </span>
-                      <span className="ml-2 text-[10px] text-[#a6a89e]">
+                      <span className="text-[10px] text-[#a6a89e] shrink-0">
                         {q.stat_metric
                           ? `Auto: ${q.stat_metric}`
                           : "Staff entry"}

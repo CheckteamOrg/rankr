@@ -197,6 +197,7 @@ interface PutCrystalBallBody {
   questionId?: string;
   divisionId?: string | null;
   lockAll?: boolean;
+  reorderIds?: string[];
   prompt?: string;
   manual_answer?: CrystalBallManualAnswer | null;
   is_locked?: boolean;
@@ -223,6 +224,32 @@ export async function PUT(req: Request) {
   const access = await assertSeasonOperatorAccess(auth, supabase, body.seasonId);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+
+  // Bulk reorder questions in the season
+  if (Array.isArray(body.reorderIds) && body.reorderIds.length > 0) {
+    const cleanIds = body.reorderIds
+      .map((id) => String(id ?? "").trim())
+      .filter(Boolean);
+    const nowIso = new Date().toISOString();
+    const results = await Promise.all(
+      cleanIds.map((id, idx) =>
+        supabase
+          .from("crystal_ball_questions")
+          .update({ sort_order: idx + 1, updated_at: nowIso })
+          .eq("id", id)
+          .eq("season_id", access.season.id)
+      )
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      return NextResponse.json(
+        { error: "Failed to save question order." },
+        { status: 500 }
+      );
+    }
+    revalidateTag("pickems-data");
+    return NextResponse.json({ ok: true });
   }
 
   // Bulk lock/unlock all questions in the season (or active division)
