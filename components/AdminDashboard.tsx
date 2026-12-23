@@ -71,11 +71,11 @@ const AdminModerationTab = dynamic(
     ),
   { ssr: false }
 );
-const AdminPickemsTab = dynamic(
-  () =>
-    import("@/components/admin/AdminPickemsTab").then((m) => m.AdminPickemsTab),
-  { ssr: false }
-);
+import {
+  AdminPickemsTab,
+  type AdminPickemsTabHandle,
+  type PickemsCacheEntry,
+} from "@/components/admin/AdminPickemsTab";
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import { useUnsavedChangesGuard } from "@/utils/useUnsavedChangesGuard";
 import {
@@ -209,6 +209,11 @@ export function AdminDashboard({
   } | null>(null);
   const scheduleTabRef = useRef<AdminSchedulePlayoffsTabHandle | null>(null);
   const [scheduleDirty, setScheduleDirty] = useState(false);
+  const pickemsTabRef = useRef<AdminPickemsTabHandle | null>(null);
+  const [pickemsDirty, setPickemsDirty] = useState(false);
+  const [pickemsCache, setPickemsCache] = useState<
+    Record<string, PickemsCacheEntry>
+  >({});
 
   function commitSelectTab(nextTab: AdminTab) {
     setTab(nextTab);
@@ -2424,7 +2429,54 @@ export function AdminDashboard({
       ? scheduleDirty
       : tab === "editions"
       ? isEditionsDirty
+      : tab === "pickems"
+      ? pickemsDirty
       : false;
+
+  useEffect(() => {
+    if (!selectedSeasonId || pickemsCache[selectedSeasonId]) return;
+    let active = true;
+    const divId = selectedDivisionId || seasonDivisions[0]?.id || "";
+    const divKey = divId || "__all__";
+    Promise.all([
+      fetch(`/api/admin/pickems/config?seasonId=${selectedSeasonId}`),
+      fetch(
+        `/api/admin/pickems/crystal-ball?seasonId=${selectedSeasonId}${divId ? `&divisionId=${divId}` : ""}`
+      ),
+    ])
+      .then(async ([cfgRes, qRes]) => {
+        if (!active || !cfgRes.ok) return;
+        const cfgJson = (await cfgRes.json()) as {
+          enabled: boolean;
+          config: PickemsCacheEntry["config"];
+        };
+        let qList: PickemsCacheEntry["questionsByDiv"][string] | undefined;
+        if (qRes.ok) {
+          const qJson = (await qRes.json()) as {
+            questions: PickemsCacheEntry["questionsByDiv"][string];
+          };
+          qList = qJson.questions ?? [];
+        }
+        setPickemsCache((prev) => {
+          if (prev[selectedSeasonId]) return prev;
+          return {
+            ...prev,
+            [selectedSeasonId]: {
+              enabled: cfgJson.enabled,
+              config: cfgJson.config,
+              questionsByDiv: qList !== undefined ? { [divKey]: qList } : {},
+            },
+          };
+        });
+      })
+      .catch(() => {
+        // AdminPickemsTab will retry on mount if prefetch fails
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSeasonId]);
 
   useUnsavedChangesGuard(isActiveTabDirty);
 
@@ -2435,6 +2487,8 @@ export function AdminDashboard({
     setEditions(savedBaseline.editions);
     setTeams(savedBaseline.teams);
     setScheduleDirty(false);
+    pickemsTabRef.current?.discard();
+    setPickemsDirty(false);
     setSaveReceipt(null);
   }
 
@@ -2654,6 +2708,17 @@ export function AdminDashboard({
       }
     } else if (tab === "editions") {
       await handleSaveAllEditions();
+    } else if (tab === "pickems") {
+      setBusy(true);
+      setSaveReceipt(null);
+      try {
+        const ok = await pickemsTabRef.current?.save();
+        if (ok) {
+          setSaveReceipt({ ok: true, message: "Saved Pick'ems settings." });
+        }
+      } finally {
+        setBusy(false);
+      }
     }
   }
 
@@ -2668,6 +2733,8 @@ export function AdminDashboard({
       ? "Save Schedule"
       : tab === "editions"
       ? "Save Editions"
+      : tab === "pickems"
+      ? "Save Pick'ems"
       : null;
 
   return (
@@ -3013,21 +3080,21 @@ export function AdminDashboard({
             )}
 
             {showActionBar && (
-              <div className="xp-panel p-3 mb-4 flex flex-wrap items-end gap-3">
+              <div className="xp-panel p-3 mb-4 flex flex-wrap items-center gap-3">
                 {showDivisionPicker && (
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-[#a6a89e]">
+                  <div className="flex items-center gap-2">
+                    <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
                       Division
                     </label>
                     {seasonDivisions.length === 0 ? (
-                      <div className="mt-0.5 text-xs text-[#a6a89e] py-1">
+                      <div className="text-xs text-[#a6a89e] py-1">
                         No divisions in this season
                       </div>
                     ) : (
                       <select
                         value={selectedDivisionId}
                         onChange={(e) => handleSelectDivision(e.target.value)}
-                        className="xp-inset px-2 py-1 text-xs font-bold mt-0.5"
+                        className="xp-inset px-2 py-1 text-xs font-bold"
                       >
                         {seasonDivisions.map((d) => (
                           <option key={d.id} value={d.id}>
@@ -3154,11 +3221,17 @@ export function AdminDashboard({
       {/* TAB: PICK'EMS */}
       {tab === "pickems" && selectedSeason && (
         <AdminPickemsTab
+          ref={pickemsTabRef}
           season={selectedSeason}
           divisions={seasonDivisions}
           selectedDivId={selectedDivisionId}
           teams={teams}
           players={seasonPlayers}
+          cachedData={pickemsCache[selectedSeason.id]}
+          onCacheUpdate={(seasonId, entry) =>
+            setPickemsCache((prev) => ({ ...prev, [seasonId]: entry }))
+          }
+          onDirtyChange={setPickemsDirty}
           onEnabledChange={(en) =>
             setSeasons((prev) =>
               prev.map((item) =>

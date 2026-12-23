@@ -1,13 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
   Check,
   ExternalLink,
   Lock,
   Plus,
-  Save,
   Sparkles,
   Trash2,
   Unlock,
@@ -22,13 +27,27 @@ import type {
   Team,
 } from "@/types/database";
 
+export interface PickemsCacheEntry {
+  enabled: boolean;
+  config: PickemConfig;
+  questionsByDiv: Record<string, CrystalBallQuestion[]>;
+}
+
+export interface AdminPickemsTabHandle {
+  save: () => Promise<boolean>;
+  discard: () => void;
+}
+
 interface AdminPickemsTabProps {
   season: Season;
   divisions: Division[];
   selectedDivId: string;
   teams: Team[];
   players: SeasonPlayer[];
+  cachedData?: PickemsCacheEntry;
+  onCacheUpdate?: (seasonId: string, entry: PickemsCacheEntry) => void;
   onEnabledChange?: (enabled: boolean) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 function toDatetimeLocal(iso: string | null | undefined): string {
@@ -39,22 +58,75 @@ function toDatetimeLocal(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function AdminPickemsTab({
-  season,
-  divisions,
-  selectedDivId,
-  teams,
-  players,
-  onEnabledChange,
-}: AdminPickemsTabProps) {
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [config, setConfig] = useState<PickemConfig | null>(null);
-  const [questions, setQuestions] = useState<CrystalBallQuestion[]>([]);
-  const [cbDivId, setCbDivId] = useState<string>(
-    selectedDivId || divisions[0]?.id || ""
+function configSig(enabled: boolean, config: PickemConfig | null): string {
+  if (!config) return "";
+  return JSON.stringify({
+    enabled,
+    match_pickems_enabled: config.match_pickems_enabled,
+    bracket_enabled: config.bracket_enabled,
+    crystal_ball_enabled: config.crystal_ball_enabled,
+    lock_mode: config.lock_mode,
+    preseason_lock_at: config.preseason_lock_at ?? null,
+    bracket_lock_at: config.bracket_lock_at ?? null,
+    scoring_rules: config.scoring_rules,
+    manual_locked_rounds: config.manual_locked_rounds ?? [],
+    manual_locked_match_ids: config.manual_locked_match_ids ?? [],
+    require_allowlist: config.require_allowlist,
+    show_prelock_split: config.show_prelock_split,
+    min_entries_for_split: config.min_entries_for_split,
+    crystal_ball_finalized_at: config.crystal_ball_finalized_at ?? null,
+  });
+}
+
+export const AdminPickemsTab = forwardRef<
+  AdminPickemsTabHandle,
+  AdminPickemsTabProps
+>(function AdminPickemsTab(
+  {
+    season,
+    divisions,
+    selectedDivId,
+    teams,
+    players,
+    cachedData,
+    onCacheUpdate,
+    onEnabledChange,
+    onDirtyChange,
+  },
+  ref
+) {
+  const initialDivId = selectedDivId || divisions[0]?.id || "";
+  const divCacheKey = (divId: string) => divId || "__all__";
+
+  const [cbDivId, setCbDivId] = useState<string>(initialDivId);
+  const [loadingConfig, setLoadingConfig] = useState(!cachedData);
+  const [loadingQuestions, setLoadingQuestions] = useState(
+    !(
+      cachedData &&
+      Object.prototype.hasOwnProperty.call(
+        cachedData.questionsByDiv,
+        divCacheKey(initialDivId)
+      )
+    )
   );
+  const [mutating, setMutating] = useState(false);
+
+  const [enabled, setEnabled] = useState(cachedData?.enabled ?? false);
+  const [config, setConfig] = useState<PickemConfig | null>(
+    cachedData?.config ?? null
+  );
+  const [baseline, setBaseline] = useState<{
+    enabled: boolean;
+    config: PickemConfig | null;
+  }>({
+    enabled: cachedData?.enabled ?? false,
+    config: cachedData?.config ?? null,
+  });
+
+  const [questionsByDiv, setQuestionsByDiv] = useState<
+    Record<string, CrystalBallQuestion[]>
+  >(cachedData?.questionsByDiv ?? {});
+
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
@@ -65,53 +137,161 @@ export function AdminPickemsTab({
     useState<CrystalBallQuestion["answer_type"]>("player");
   const [newPoints, setNewPoints] = useState(2);
 
+  // Sync division selection when parent changes
   useEffect(() => {
     setCbDivId(selectedDivId || divisions[0]?.id || "");
   }, [selectedDivId, divisions]);
 
+  // Sync from cache when season changes
   useEffect(() => {
+    if (cachedData) {
+      setEnabled(cachedData.enabled);
+      setConfig(cachedData.config);
+      setBaseline({ enabled: cachedData.enabled, config: cachedData.config });
+      setQuestionsByDiv(cachedData.questionsByDiv);
+      setLoadingConfig(false);
+    } else {
+      setEnabled(false);
+      setConfig(null);
+      setBaseline({ enabled: false, config: null });
+      setQuestionsByDiv({});
+      setLoadingConfig(true);
+    }
+    setStatus(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [season.id]);
+
+  // Hydrate when background prefetch finishes while tab is mounted
+  useEffect(() => {
+    if (!cachedData) return;
+    if (!config) {
+      setEnabled(cachedData.enabled);
+      setConfig(cachedData.config);
+      setBaseline({ enabled: cachedData.enabled, config: cachedData.config });
+      setLoadingConfig(false);
+    }
+    setQuestionsByDiv((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [k, v] of Object.entries(cachedData.questionsByDiv)) {
+        if (!Object.prototype.hasOwnProperty.call(next, k)) {
+          next[k] = v;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cachedData]);
+
+  // Fetch config only if not already cached
+  useEffect(() => {
+    if (config) {
+      setLoadingConfig(false);
+      return;
+    }
     let active = true;
-    async function load() {
-      setLoading(true);
-      setStatus(null);
+    async function loadConfig() {
+      setLoadingConfig(true);
       try {
-        const [cfgRes, qRes] = await Promise.all([
-          fetch(`/api/admin/pickems/config?seasonId=${season.id}`),
-          fetch(
-            `/api/admin/pickems/crystal-ball?seasonId=${season.id}${cbDivId ? `&divisionId=${cbDivId}` : ""}`
-          ),
-        ]);
+        const res = await fetch(
+          `/api/admin/pickems/config?seasonId=${season.id}`
+        );
         if (!active) return;
-        if (cfgRes.ok) {
-          const j = (await cfgRes.json()) as {
+        if (res.ok) {
+          const j = (await res.json()) as {
             enabled: boolean;
             config: PickemConfig;
           };
           setEnabled(j.enabled);
           setConfig(j.config);
-        }
-        if (qRes.ok) {
-          const j = (await qRes.json()) as { questions: CrystalBallQuestion[] };
-          setQuestions(j.questions ?? []);
+          setBaseline({ enabled: j.enabled, config: j.config });
+          onCacheUpdate?.(season.id, {
+            enabled: j.enabled,
+            config: j.config,
+            questionsByDiv,
+          });
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) setLoadingConfig(false);
       }
     }
-    void load();
+    void loadConfig();
     return () => {
       active = false;
     };
-  }, [season.id, cbDivId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [season.id, Boolean(config)]);
+
+  const activeDivKey = divCacheKey(cbDivId);
+  const hasCachedQuestions = Object.prototype.hasOwnProperty.call(
+    questionsByDiv,
+    activeDivKey
+  );
+  const questions = useMemo(
+    () => questionsByDiv[activeDivKey] ?? [],
+    [questionsByDiv, activeDivKey]
+  );
+
+  // Fetch questions for the active division if not cached yet
+  useEffect(() => {
+    if (hasCachedQuestions) {
+      setLoadingQuestions(false);
+      return;
+    }
+    let active = true;
+    async function loadQuestions() {
+      setLoadingQuestions(true);
+      try {
+        const res = await fetch(
+          `/api/admin/pickems/crystal-ball?seasonId=${season.id}${cbDivId ? `&divisionId=${cbDivId}` : ""}`
+        );
+        if (!active) return;
+        if (res.ok) {
+          const j = (await res.json()) as { questions: CrystalBallQuestion[] };
+          const list = j.questions ?? [];
+          setQuestionsByDiv((prev) => {
+            const next = { ...prev, [activeDivKey]: list };
+            if (config) {
+              onCacheUpdate?.(season.id, {
+                enabled: baseline.enabled,
+                config: baseline.config ?? config,
+                questionsByDiv: next,
+              });
+            }
+            return next;
+          });
+        }
+      } finally {
+        if (active) setLoadingQuestions(false);
+      }
+    }
+    void loadQuestions();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [season.id, cbDivId, activeDivKey, hasCachedQuestions]);
+
+  const isDirty = useMemo(() => {
+    if (!config || !baseline.config) return false;
+    return (
+      configSig(enabled, config) !== configSig(baseline.enabled, baseline.config)
+    );
+  }, [enabled, config, baseline]);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const divTeams = teams.filter((t) => !cbDivId || t.division_id === cbDivId);
   const divPlayers = players.filter(
     (p) => p.season_id === season.id && (!cbDivId || p.division_id === cbDivId)
   );
 
-  async function saveConfig() {
-    if (!config) return;
-    setSaving(true);
+  async function saveConfig(): Promise<boolean> {
+    if (!config) return false;
+    setMutating(true);
     setStatus(null);
     try {
       const res = await fetch("/api/admin/pickems/config", {
@@ -141,18 +321,53 @@ export function AdminPickemsTab({
       };
       if (!res.ok) {
         setStatus({ ok: false, msg: j.error ?? "Failed to save settings." });
-        return;
+        return false;
       }
-      if (j.config) setConfig(j.config);
+      const savedConfig = j.config ?? config;
+      setConfig(savedConfig);
+      setBaseline({ enabled, config: savedConfig });
+      onCacheUpdate?.(season.id, {
+        enabled,
+        config: savedConfig,
+        questionsByDiv,
+      });
       onEnabledChange?.(enabled);
-      setStatus({ ok: true, msg: "Pick'ems settings saved." });
+      return true;
     } finally {
-      setSaving(false);
+      setMutating(false);
     }
   }
 
+  function discardChanges() {
+    setEnabled(baseline.enabled);
+    setConfig(baseline.config);
+    setStatus(null);
+  }
+
+  useImperativeHandle(ref, () => ({
+    save: saveConfig,
+    discard: discardChanges,
+  }));
+
+  function updateQuestionsList(
+    updater: (prev: CrystalBallQuestion[]) => CrystalBallQuestion[]
+  ) {
+    setQuestionsByDiv((prev) => {
+      const updated = updater(prev[activeDivKey] ?? []);
+      const next = { ...prev, [activeDivKey]: updated };
+      if (baseline.config) {
+        onCacheUpdate?.(season.id, {
+          enabled: baseline.enabled,
+          config: baseline.config,
+          questionsByDiv: next,
+        });
+      }
+      return next;
+    });
+  }
+
   async function applyPreset(preset: "scdl_standard" | "lol_esports_meta") {
-    setSaving(true);
+    setMutating(true);
     setStatus(null);
     try {
       const res = await fetch("/api/admin/pickems/crystal-ball", {
@@ -173,19 +388,19 @@ export function AdminPickemsTab({
         setStatus({ ok: false, msg: j.error ?? "Failed to apply preset." });
         return;
       }
-      setQuestions((prev) => [...prev, ...(j.questions ?? [])]);
+      updateQuestionsList((prev) => [...prev, ...(j.questions ?? [])]);
       setStatus({
         ok: true,
         msg: `Added ${j.questions?.length ?? 0} Crystal Ball questions.`,
       });
     } finally {
-      setSaving(false);
+      setMutating(false);
     }
   }
 
   async function addCustomQuestion() {
     if (!newPrompt.trim()) return;
-    setSaving(true);
+    setMutating(true);
     try {
       const res = await fetch("/api/admin/pickems/crystal-ball", {
         method: "POST",
@@ -207,14 +422,14 @@ export function AdminPickemsTab({
         error?: string;
       };
       if (res.ok && j.question) {
-        setQuestions((prev) => [...prev, j.question!]);
+        updateQuestionsList((prev) => [...prev, j.question!]);
         setNewPrompt("");
         setStatus({ ok: true, msg: "Question added." });
       } else {
         setStatus({ ok: false, msg: j.error ?? "Could not add question." });
       }
     } finally {
-      setSaving(false);
+      setMutating(false);
     }
   }
 
@@ -233,7 +448,7 @@ export function AdminPickemsTab({
     });
     if (res.ok) {
       const j = (await res.json()) as { question: CrystalBallQuestion };
-      setQuestions((prev) =>
+      updateQuestionsList((prev) =>
         prev.map((item) => (item.id === q.id ? j.question : item))
       );
       setStatus({ ok: true, msg: `Updated "${q.prompt}".` });
@@ -246,11 +461,11 @@ export function AdminPickemsTab({
       { method: "DELETE" }
     );
     if (res.ok) {
-      setQuestions((prev) => prev.filter((item) => item.id !== qId));
+      updateQuestionsList((prev) => prev.filter((item) => item.id !== qId));
     }
   }
 
-  if (loading || !config) {
+  if (loadingConfig || !config) {
     return (
       <div className="xp-panel p-4 text-xs text-[#a6a89e]">
         Loading Pick&apos;ems configuration...
@@ -269,27 +484,16 @@ export function AdminPickemsTab({
               Pick&apos;ems &amp; Crystal Ball Settings
             </h3>
           </div>
-          <div className="flex items-center gap-2">
-            {enabled && (
-              <Link
-                href={`/pickems?season=${encodeURIComponent(season.slug)}`}
-                target="_blank"
-                className="xp-btn text-[11px] px-2 py-1"
-              >
-                <ExternalLink className="w-3 h-3" />
-                <span>View Public Page</span>
-              </Link>
-            )}
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void saveConfig()}
-              className="xp-btn xp-btn-gold text-xs font-bold"
+          {enabled && (
+            <Link
+              href={`/pickems?season=${encodeURIComponent(season.slug)}`}
+              target="_blank"
+              className="xp-btn text-[11px] px-2 py-1"
             >
-              <Save className="w-3.5 h-3.5" />
-              <span>{saving ? "Saving..." : "Save Settings"}</span>
-            </button>
-          </div>
+              <ExternalLink className="w-3 h-3" />
+              <span>View Public Page</span>
+            </Link>
+          )}
         </div>
 
         {status && (
@@ -564,7 +768,7 @@ export function AdminPickemsTab({
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              disabled={saving}
+              disabled={mutating}
               onClick={() => void applyPreset("scdl_standard")}
               className="xp-btn text-[11px] px-2 py-1"
             >
@@ -572,7 +776,7 @@ export function AdminPickemsTab({
             </button>
             <button
               type="button"
-              disabled={saving}
+              disabled={mutating}
               onClick={() => void applyPreset("lol_esports_meta")}
               className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
             >
@@ -582,109 +786,121 @@ export function AdminPickemsTab({
         </div>
 
         {/* Question list with manual Answer Key override */}
-        {questions.length > 0 && (
-          <div className="divide-y divide-white/8 text-xs">
-            {questions.map((q) => {
-              const currentOverride = q.manual_answer?.winners?.[0] ?? "";
-              return (
-                <div
-                  key={q.id}
-                  className="py-2 flex flex-wrap items-center justify-between gap-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="font-bold text-[#e8e5d8]">{q.prompt}</span>
-                    <span className="ml-2 text-[10px] text-[#a6a89e]">
-                      {q.stat_metric ? `Auto: ${q.stat_metric}` : "Staff entry"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {q.answer_type === "team" ||
-                    q.answer_type === "standings_rank" ? (
-                      <select
-                        value={currentOverride}
-                        onChange={(e) =>
-                          void updateQuestion(q, {
-                            manual_answer: e.target.value
-                              ? { winners: [e.target.value] }
-                              : null,
-                          })
-                        }
-                        className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
-                      >
-                        <option value="">Auto / TBD</option>
-                        {divTeams.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    ) : q.answer_type === "player" ? (
-                      <select
-                        value={currentOverride}
-                        onChange={(e) =>
-                          void updateQuestion(q, {
-                            manual_answer: e.target.value
-                              ? { winners: [e.target.value] }
-                              : null,
-                          })
-                        }
-                        className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
-                      >
-                        <option value="">Auto / TBD</option>
-                        {divPlayers.map((p) => (
-                          <option
-                            key={p.id}
-                            value={p.name.trim().toLowerCase()}
-                          >
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        defaultValue={currentOverride}
-                        placeholder="Override champion..."
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v !== currentOverride) {
-                            void updateQuestion(q, {
-                              manual_answer: v ? { winners: [v] } : null,
-                            });
-                          }
-                        }}
-                        className="xp-inset px-2 py-1 text-[11px] w-36"
-                      />
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void updateQuestion(q, { is_locked: !q.is_locked })
-                      }
-                      className="xp-btn !px-1.5 !py-1"
-                      title={q.is_locked ? "Unlock question" : "Lock question"}
-                    >
-                      {q.is_locked ? (
-                        <Lock className="w-3 h-3 text-[#f0c020]" />
-                      ) : (
-                        <Unlock className="w-3 h-3 text-[#a6a89e]" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void deleteQuestion(q.id)}
-                      className="xp-btn xp-btn-danger !px-1.5 !py-1"
-                      title="Delete question"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+        {loadingQuestions && questions.length === 0 ? (
+          <div className="text-xs text-[#a6a89e] py-2">
+            Loading Crystal Ball questions...
           </div>
+        ) : (
+          questions.length > 0 && (
+            <div className="divide-y divide-white/8 text-xs">
+              {questions.map((q) => {
+                const currentOverride = q.manual_answer?.winners?.[0] ?? "";
+                return (
+                  <div
+                    key={q.id}
+                    className="py-2 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="font-bold text-[#e8e5d8]">
+                        {q.prompt}
+                      </span>
+                      <span className="ml-2 text-[10px] text-[#a6a89e]">
+                        {q.stat_metric
+                          ? `Auto: ${q.stat_metric}`
+                          : "Staff entry"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {q.answer_type === "team" ||
+                      q.answer_type === "standings_rank" ? (
+                        <select
+                          value={currentOverride}
+                          onChange={(e) =>
+                            void updateQuestion(q, {
+                              manual_answer: e.target.value
+                                ? { winners: [e.target.value] }
+                                : null,
+                            })
+                          }
+                          className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
+                        >
+                          <option value="">Auto / TBD</option>
+                          {divTeams.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : q.answer_type === "player" ? (
+                        <select
+                          value={currentOverride}
+                          onChange={(e) =>
+                            void updateQuestion(q, {
+                              manual_answer: e.target.value
+                                ? { winners: [e.target.value] }
+                                : null,
+                            })
+                          }
+                          className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
+                        >
+                          <option value="">Auto / TBD</option>
+                          {divPlayers.map((p) => (
+                            <option
+                              key={p.id}
+                              value={p.name.trim().toLowerCase()}
+                            >
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          defaultValue={currentOverride}
+                          placeholder="Override champion..."
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            if (v !== currentOverride) {
+                              void updateQuestion(q, {
+                                manual_answer: v ? { winners: [v] } : null,
+                              });
+                            }
+                          }}
+                          className="xp-inset px-2 py-1 text-[11px] w-36"
+                        />
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void updateQuestion(q, { is_locked: !q.is_locked })
+                        }
+                        className="xp-btn !px-1.5 !py-1"
+                        title={
+                          q.is_locked ? "Unlock question" : "Lock question"
+                        }
+                      >
+                        {q.is_locked ? (
+                          <Lock className="w-3 h-3 text-[#f0c020]" />
+                        ) : (
+                          <Unlock className="w-3 h-3 text-[#a6a89e]" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteQuestion(q.id)}
+                        className="xp-btn xp-btn-danger !px-1.5 !py-1"
+                        title="Delete question"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
         )}
 
         {/* Quick add custom question */}
@@ -731,7 +947,7 @@ export function AdminPickemsTab({
           />
           <button
             type="button"
-            disabled={saving || !newPrompt.trim()}
+            disabled={mutating || !newPrompt.trim()}
             onClick={() => void addCustomQuestion()}
             className="sm:col-span-2 xp-btn xp-btn-primary text-xs justify-center"
           >
@@ -742,4 +958,4 @@ export function AdminPickemsTab({
       </div>
     </div>
   );
-}
+});
