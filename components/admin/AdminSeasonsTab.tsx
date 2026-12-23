@@ -10,7 +10,6 @@ import {
   Plus,
   Save,
   Snowflake,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -833,14 +832,18 @@ export function AdminSeasonsTab({
                           disabled={busy}
                           onClick={() => onToggleRunback(s)}
                           className={`xp-btn text-[10px] px-2 py-0.5 font-bold ${
-                            s.runback_enabled ? "xp-btn-gold" : ""
+                            s.runback_enabled ? "" : "xp-btn-gold"
                           }`}
                         >
-                          <Sparkles className="w-3 h-3" />
+                          <img
+                            src="/images/brand/rankr-icon.png"
+                            alt=""
+                            className="w-3.5 h-3.5 object-contain shrink-0"
+                          />
                           <span>
                             {s.runback_enabled
-                              ? "Runback Live"
-                              : "Publish Runback"}
+                              ? "Disable Runback"
+                              : "Enable Runback"}
                           </span>
                         </button>
                       )}
