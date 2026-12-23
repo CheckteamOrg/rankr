@@ -214,24 +214,9 @@ export function AdminDivisionsEditionsTab({
                   </div>
                   {needsCustomLogo && (
                     <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={d.logo_url ?? ""}
-                        onChange={(e) =>
-                          setDivisions((prev) =>
-                            prev.map((item) =>
-                              item.id === d.id
-                                ? { ...item, logo_url: e.target.value }
-                                : item
-                            )
-                          )
-                        }
-                        placeholder="Logo URL"
-                        className="flex-1 min-w-0 bg-transparent border border-white/10 px-2 py-1 text-[11px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
-                      />
                       <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                         <Upload className="w-3 h-3" />
-                        <span>Upload</span>
+                        <span>Upload Logo</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -656,24 +641,9 @@ export function AdminDivisionsEditionsTab({
               </div>
 
               <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={th.default_logo_url ?? ""}
-                  onChange={(e) =>
-                    setThemes((prev) =>
-                      prev.map((item) =>
-                        item.key === th.key
-                          ? { ...item, default_logo_url: e.target.value }
-                          : item
-                      )
-                    )
-                  }
-                  placeholder="Default Logo URL"
-                  className="flex-1 bg-transparent border border-white/10 px-2 py-1 text-[11px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
-                />
                 <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                   <Upload className="w-3 h-3" />
-                  <span>Upload</span>
+                  <span>Upload Logo</span>
                   <input
                     type="file"
                     accept="image/*"

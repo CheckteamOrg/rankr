@@ -210,24 +210,9 @@ export function AdminSeasonsTab({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={l.logo_url ?? ""}
-                    onChange={(e) =>
-                      setLeagues((prev) =>
-                        prev.map((item) =>
-                          item.id === l.id
-                            ? { ...item, logo_url: e.target.value }
-                            : item
-                        )
-                      )
-                    }
-                    placeholder="Logo URL"
-                    className="flex-1 min-w-[120px] bg-transparent border border-white/10 px-2 py-1 text-[11px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
-                  />
                   <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                     <Upload className="w-3 h-3" />
-                    <span>Upload</span>
+                    <span>Upload Logo</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -699,27 +684,9 @@ export function AdminSeasonsTab({
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                <input
-                                  type="text"
-                                  value={div.logo_url ?? ""}
-                                  onChange={(e) =>
-                                    setDivisions((prev) =>
-                                      prev.map((d) =>
-                                        d.id === div.id
-                                          ? {
-                                              ...d,
-                                              logo_url: e.target.value || null,
-                                            }
-                                          : d
-                                      )
-                                    )
-                                  }
-                                  placeholder="Optional Division Logo URL"
-                                  className="flex-1 min-w-0 bg-transparent border border-white/10 px-2 py-0.5 text-[10px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
-                                />
                                 <label className="xp-btn text-[10px] px-1.5 py-0.5 cursor-pointer shrink-0">
                                   <Upload className="w-2.5 h-2.5" />
-                                  <span>Logo</span>
+                                  <span>Upload Logo</span>
                                   <input
                                     type="file"
                                     accept="image/*"

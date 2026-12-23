@@ -533,57 +533,6 @@ export function AdminThemesTab({
               </div>
             </div>
 
-            {/* Optional Theme Default Logo */}
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={
-                  activeTheme
-                    ? activeTheme.default_logo_url ?? ""
-                    : newDraft.default_logo_url ?? ""
-                }
-                onChange={(e) => {
-                  const val = e.target.value || null;
-                  if (activeTheme) {
-                    setThemes((prev) =>
-                      prev.map((t) =>
-                        t.key === activeTheme.key
-                          ? { ...t, default_logo_url: val }
-                          : t
-                      )
-                    );
-                  } else {
-                    setNewDraft((prev) => ({ ...prev, default_logo_url: val }));
-                  }
-                }}
-                placeholder="Optional Default Emblem / Logo URL (leave empty to use League/Division logo)"
-                className="flex-1 min-w-[200px] xp-inset px-2.5 py-1 text-[11px] text-[#c7c5b8]"
-              />
-              <label className="xp-btn text-[11px] px-2.5 py-1 cursor-pointer shrink-0">
-                <Upload className="w-3 h-3" />
-                <span>Upload Logo</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    const uploadKey = activeTheme?.key ?? "draft";
-                    void onThemeLogoUpload(uploadKey, f).then((url) => {
-                      if (!url) return;
-                      if (!activeTheme) {
-                        setNewDraft((prev) => ({
-                          ...prev,
-                          default_logo_url: url,
-                        }));
-                      }
-                    });
-                  }}
-                />
-              </label>
-            </div>
-
             {/* 3 Color Pickers */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <ThemeColorControl
@@ -622,8 +571,31 @@ export function AdminThemesTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#f0c020]">
                   <Pipette className="w-3.5 h-3.5" />
-                  <span>Logo Eyedropper &amp; Auto-Palette</span>
+                  <span>Eyedropper &amp; Auto-Palette</span>
                 </div>
+                <label className="xp-btn text-[11px] px-2.5 py-1 cursor-pointer shrink-0">
+                  <Upload className="w-3 h-3" />
+                  <span>Upload Logo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const uploadKey = activeTheme?.key ?? "draft";
+                      void onThemeLogoUpload(uploadKey, f).then((url) => {
+                        if (!url) return;
+                        if (!activeTheme) {
+                          setNewDraft((prev) => ({
+                            ...prev,
+                            default_logo_url: url,
+                          }));
+                        }
+                      });
+                    }}
+                  />
+                </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
@@ -672,18 +644,20 @@ export function AdminThemesTab({
                 </div>
 
                 <div className="sm:col-span-8 space-y-2">
-                  <div className="text-[11px] text-[#c7c5b8]">
-                    Click directly on the logo canvas or pick an extracted
-                    swatch below to assign it to{" "}
-                    <strong className="text-[#f0c020]">
-                      {activeSlot === "primary_color"
-                        ? "Primary"
-                        : activeSlot === "secondary_color"
-                        ? "Secondary"
-                        : "Accent Text"}
-                    </strong>
-                    .
-                  </div>
+                  {effectiveSamplerUrl && (
+                    <div className="text-[11px] text-[#c7c5b8]">
+                      Click directly on the logo canvas or pick an extracted
+                      swatch below to assign it to{" "}
+                      <strong className="text-[#f0c020]">
+                        {activeSlot === "primary_color"
+                          ? "Primary"
+                          : activeSlot === "secondary_color"
+                          ? "Secondary"
+                          : "Accent Text"}
+                      </strong>
+                      .
+                    </div>
+                  )}
                   {samplerError && (
                     <div className="text-[11px] text-[#ff857a]">
                       {samplerError}

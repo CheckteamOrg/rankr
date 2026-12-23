@@ -174,24 +174,9 @@ export function AdminTeamsTab({
                       />
                     </div>
                     <div className="col-span-2 flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={team.logo_url ?? ""}
-                        onChange={(e) =>
-                          setTeams((prev) =>
-                            prev.map((t) =>
-                              t.id === team.id
-                                ? { ...t, logo_url: e.target.value }
-                                : t
-                            )
-                          )
-                        }
-                        placeholder="Logo URL"
-                        className="flex-1 min-w-0 xp-inset px-2 py-1 text-[11px]"
-                      />
                       <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                         <Upload className="w-3 h-3" />
-                        <span>Upload</span>
+                        <span>Upload Logo</span>
                         <input
                           type="file"
                           accept="image/*"
