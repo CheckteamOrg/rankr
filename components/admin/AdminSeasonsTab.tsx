@@ -405,19 +405,6 @@ export function AdminSeasonsTab({
                       <span className="truncate">{league?.name ?? "League"}</span>
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span
-                        className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-xs border ${
-                          seasonDivs.length === 0
-                            ? "bg-white/5 text-[#c7c5b8] border-white/15"
-                            : "bg-[#1a2433] text-[#93c5fd] border-[#3b82f6]/40"
-                        }`}
-                      >
-                        {seasonDivs.length === 0
-                          ? "Divisionless"
-                          : `${seasonDivs.length} ${
-                              seasonDivs.length === 1 ? "Division" : "Divisions"
-                            }`}
-                      </span>
                       {s.stats_frozen_at && (
                         <span
                           title={`Stats & Rankr Ratings frozen on ${new Date(
