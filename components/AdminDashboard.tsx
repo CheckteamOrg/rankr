@@ -3106,55 +3106,55 @@ export function AdminDashboard({
                   </div>
                 )}
 
-                {showAutoSavePill && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e] py-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#7cd438] shrink-0" />
-                    <span>
-                      {tab === "schedule"
-                        ? "Match edits & scores save automatically"
-                        : "Player pool edits save automatically"}
-                    </span>
-                  </div>
-                )}
-
-                {activeSaveLabel && (
-                  <div className="sm:ml-auto flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleSaveActiveTab()}
-                      className={`xp-btn text-xs ${
-                        isActiveTabDirty ? "xp-btn-primary" : ""
-                      }`}
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>
-                        {busy
-                          ? "Saving..."
-                          : `${activeSaveLabel}${isActiveTabDirty ? "*" : ""}`}
-                      </span>
-                    </button>
-                  </div>
-                )}
-
                 {tab === "players" && (
-                  <div className="sm:ml-auto">
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        !isSelectedSeasonDraft ||
-                        filteredSeasonPlayers.length === 0
-                      }
-                onClick={() => void handleStripPlayerTaglines()}
-                className="xp-btn xp-btn-danger text-xs"
-                title="Remove #tagline suffixes (e.g. #NA1) from all players in this season's draft pool"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Strip #Taglines</span>
-              </button>
-            </div>
-          )}
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !isSelectedSeasonDraft ||
+                      filteredSeasonPlayers.length === 0
+                    }
+                    onClick={() => void handleStripPlayerTaglines()}
+                    className="xp-btn xp-btn-danger text-xs"
+                    title="Remove #tagline suffixes (e.g. #NA1) from all players in this season's draft pool"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Strip #Taglines</span>
+                  </button>
+                )}
+
+                {(showAutoSavePill || activeSaveLabel) && (
+                  <div className="sm:ml-auto flex flex-wrap items-center gap-3">
+                    {showAutoSavePill && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e] py-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#7cd438] shrink-0" />
+                        <span>
+                          {tab === "schedule"
+                            ? "Match edits & scores save automatically"
+                            : "Player pool edits save automatically"}
+                        </span>
+                      </div>
+                    )}
+
+                    {activeSaveLabel && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleSaveActiveTab()}
+                        className={`xp-btn text-xs ${
+                          isActiveTabDirty ? "xp-btn-primary" : ""
+                        }`}
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>
+                          {busy
+                            ? "Saving..."
+                            : `${activeSaveLabel}${isActiveTabDirty ? "*" : ""}`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
         </div>
             )}
           </>
