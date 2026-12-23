@@ -16,7 +16,7 @@ import {
   Lock,
   Minus,
   Plus,
-  Sparkles,
+  Pointer,
   Trash2,
   Unlock,
 } from "lucide-react";
@@ -755,9 +755,9 @@ export const AdminPickemsTab = forwardRef<
       <div className="xp-panel p-3 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#f0c020]" />
+            <Pointer className="w-4 h-4 text-[#f0c020]" />
             <h3 className="text-xs font-bold uppercase text-[#f0c020]">
-              Pick&apos;ems &amp; Crystal Ball Settings
+              Pick&apos;ems Settings
             </h3>
           </div>
           {enabled && (
@@ -1027,7 +1027,7 @@ export const AdminPickemsTab = forwardRef<
         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xs font-bold uppercase text-[#f0c020]">
-              Crystal Ball Questions &amp; Answer Key ({questions.length})
+              Crystal Ball Questions ({questions.length})
             </h3>
             <InfoTip text="Questions are scoped per division because standings, champions, players, and stats differ by division (and divisions can have different team counts)." />
             {divisions.length > 1 && (
