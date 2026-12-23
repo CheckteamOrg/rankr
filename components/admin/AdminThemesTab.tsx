@@ -484,7 +484,7 @@ export function AdminThemesTab({
                 className="w-full sm:flex-1 sm:min-w-[140px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
               />
 
-              <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 min-w-0 sm:shrink-0">
                 <select
                   aria-label="Theme scope"
                   value={activeTheme ? activeTheme.scope ?? "division" : newDraft.scope}
@@ -506,7 +506,7 @@ export function AdminThemesTab({
                   <option value="season">Season</option>
                   <option value="division">Division</option>
                 </select>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto sm:ml-0">
                 {activeTheme ? (
                   <>
                     <button
