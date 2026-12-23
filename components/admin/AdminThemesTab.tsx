@@ -303,7 +303,7 @@ export function AdminThemesTab({
                 setActiveKey("__new__");
               }}
               className={`xp-btn text-[11px] px-2 py-1 ${
-                activeKey === "__new__" ? "xp-btn-primary" : ""
+                activeKey !== "__new__" ? "xp-btn-primary" : ""
               }`}
             >
               <Plus className="w-3 h-3" />
