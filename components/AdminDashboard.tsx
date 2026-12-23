@@ -238,12 +238,14 @@ export function AdminDashboard({
   const [editions, setEditions] = useState<Edition[]>(initialEditions);
   const [teams, setTeams] = useState<Team[]>(initialTeams);
   const [savedBaseline, setSavedBaseline] = useState<{
+    leagues: League[];
     seasons: Season[];
     divisions: Division[];
     themes: DivisionTheme[];
     editions: Edition[];
     teams: Team[];
   }>(() => ({
+    leagues: initialLeagues,
     seasons: initialSeasons,
     divisions: initialDivisions,
     themes:
@@ -828,12 +830,13 @@ export function AdminDashboard({
       ? new Set((scopedTeams ?? []).map((row) => row.id))
       : null;
 
-    if (l.data) {
-      setLeagues(
-        opLeagueSet
-          ? l.data.filter((row) => opLeagueSet.has(row.id))
-          : l.data
-      );
+    const scopedLeagues = l.data
+      ? opLeagueSet
+        ? l.data.filter((row) => opLeagueSet.has(row.id))
+        : l.data
+      : null;
+    if (scopedLeagues) {
+      setLeagues(scopedLeagues);
     }
     const scopedEditions = e.data
       ? opSeasonSet
@@ -846,6 +849,7 @@ export function AdminDashboard({
     if (scopedEditions) setEditions(scopedEditions);
     if (scopedTeams) setTeams(scopedTeams);
     setSavedBaseline((prev) => ({
+      leagues: scopedLeagues ?? prev.leagues,
       seasons: scopedSeasons ?? prev.seasons,
       divisions: scopedDivisions ?? prev.divisions,
       themes: th.data && th.data.length > 0 ? th.data : prev.themes,
@@ -1118,9 +1122,13 @@ export function AdminDashboard({
     setBusy(false);
   }
 
-  async function handleAddSeason(e: React.FormEvent) {
+  async function handleAddSeason(
+    e: React.FormEvent,
+    explicitLeagueId?: string
+  ) {
     e.preventDefault();
-    const targetLeagueId = newSeasonLeagueId || leagues[0]?.id;
+    const targetLeagueId =
+      explicitLeagueId || newSeasonLeagueId || leagues[0]?.id;
     if (!newSeasonName.trim() || !targetLeagueId) return;
     setBusy(true);
     const { error } = await supabase.from("seasons").insert({
@@ -2480,8 +2488,17 @@ export function AdminDashboard({
   });
   const isEditionsDirty = dirtyEditions.length > 0;
 
+  const leagueSig = (l: League) =>
+    JSON.stringify([l.name, l.short_name, l.logo_url ?? ""]);
+  const isLeaguesDirty = leagues.some((l) => {
+    const base = savedBaseline.leagues.find((b) => b.id === l.id);
+    return base ? leagueSig(l) !== leagueSig(base) : false;
+  });
+
   const isActiveTabDirty =
-    tab === "config"
+    tab === "seasons"
+      ? isLeaguesDirty
+      : tab === "config"
       ? isConfigDirty
       : tab === "divisions"
       ? isDivisionsDirty
@@ -2543,6 +2560,7 @@ export function AdminDashboard({
   useUnsavedChangesGuard(isActiveTabDirty);
 
   function discardUnsavedEdits() {
+    setLeagues(savedBaseline.leagues);
     setSeasons(savedBaseline.seasons);
     setDivisions(savedBaseline.divisions);
     setThemes(savedBaseline.themes);

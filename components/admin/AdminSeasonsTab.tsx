@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   ExternalLink,
@@ -37,7 +37,7 @@ interface AdminSeasonsTabProps {
   onSaveLeague: (league: League) => void;
   onDeleteLeague: (league: League) => void;
   onLeagueLogoUpload: (leagueId: string, file: File) => void;
-  onAddSeason: (e: React.FormEvent) => void;
+  onAddSeason: (e: React.FormEvent, targetLeagueId?: string) => void;
   onSaveSeason: (season: Season) => void;
   onSetSeasonStatus: (season: Season, nextStatus: SeasonLifecycleStatus) => void;
   onToggleSeasonStatsFreeze: (
@@ -76,6 +76,14 @@ export function AdminSeasonsTab({
   onPreviewRunbackLiveSite,
   onDeleteSeason,
 }: AdminSeasonsTabProps) {
+  const [addSeasonLeagueId, setAddSeasonLeagueId] = useState<string>(
+    leagues[0]?.id ?? ""
+  );
+  const effectiveAddLeagueId =
+    newSeasonLeagueId ||
+    (leagues.some((l) => l.id === addSeasonLeagueId)
+      ? addSeasonLeagueId
+      : leagues[0]?.id ?? "");
   const leagueSeasons = newSeasonLeagueId
     ? seasons.filter((s) => s.league_id === newSeasonLeagueId)
     : seasons;
@@ -418,13 +426,30 @@ export function AdminSeasonsTab({
             })
           )}
         </div>
-        <form onSubmit={onAddSeason} className="flex gap-2 pt-2">
+        <form
+          onSubmit={(e) => onAddSeason(e, effectiveAddLeagueId)}
+          className="flex flex-wrap gap-2 pt-2"
+        >
+          {!newSeasonLeagueId && leagues.length > 1 && (
+            <select
+              aria-label="League for new season"
+              value={effectiveAddLeagueId}
+              onChange={(e) => setAddSeasonLeagueId(e.target.value)}
+              className="xp-inset px-2 py-1 text-xs font-bold max-w-[160px]"
+            >
+              {leagues.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.short_name || l.name}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             type="text"
             value={newSeasonName}
             onChange={(e) => setNewSeasonName(e.target.value)}
             placeholder="e.g. Season 5"
-            className="flex-1 xp-inset px-2 py-1 text-xs"
+            className="flex-1 min-w-[140px] xp-inset px-2 py-1 text-xs"
           />
           <button type="submit" disabled={busy} className="xp-btn text-xs">
             <Plus className="w-3.5 h-3.5" />
