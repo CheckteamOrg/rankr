@@ -1165,7 +1165,18 @@ export const AdminPickemsTab = forwardRef<
           </div>
         ) : (
           questions.length > 0 && (
-            <div className="divide-y divide-white/8 text-xs">
+            <div
+              className="divide-y divide-white/8 text-xs"
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setDragOverQuestionId(null);
+                }
+              }}
+            >
               {questions.map((q) => {
                 const currentOverride = q.manual_answer?.winners?.[0] ?? "";
                 const isDragging = draggedQuestionId === q.id;
@@ -1178,17 +1189,13 @@ export const AdminPickemsTab = forwardRef<
                     onDragStart={(e) => {
                       setDraggedQuestionId(q.id);
                       e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", q.id);
                     }}
                     onDragOver={(e) => {
                       e.preventDefault();
                       e.dataTransfer.dropEffect = "move";
                       if (dragOverQuestionId !== q.id) {
                         setDragOverQuestionId(q.id);
-                      }
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverQuestionId === q.id) {
-                        setDragOverQuestionId(null);
                       }
                     }}
                     onDrop={(e) => {
@@ -1199,11 +1206,11 @@ export const AdminPickemsTab = forwardRef<
                       setDraggedQuestionId(null);
                       setDragOverQuestionId(null);
                     }}
-                    className={`py-2 flex flex-wrap items-center justify-between gap-2 transition ${
+                    className={`py-2 flex flex-wrap items-center justify-between gap-2 transition-colors ${
                       isDragging ? "opacity-45" : ""
                     } ${
                       isDragOver
-                        ? "border-t-2 border-t-[#f0c020] bg-[#f0c020]/5"
+                        ? "shadow-[inset_0_2px_0_0_#f0c020] bg-[#f0c020]/5"
                         : ""
                     }`}
                   >
