@@ -2549,6 +2549,7 @@ export function AdminDashboard({
   const themeSig = (t: DivisionTheme) =>
     JSON.stringify([
       t.name,
+      t.scope ?? "division",
       t.primary_color,
       t.secondary_color,
       t.accent_text_color,
@@ -2581,6 +2582,12 @@ export function AdminDashboard({
     const base = savedBaseline.themes.find((b) => b.key === th.key);
     return base ? themeSig(th) !== themeSig(base) : false;
   });
+  const allDirtyThemeKeys = themes
+    .filter((th) => {
+      const base = savedBaseline.themes.find((b) => b.key === th.key);
+      return base ? themeSig(th) !== themeSig(base) : false;
+    })
+    .map((th) => th.key);
   const isDivisionsDirty = dirtyDivisions.length > 0 || dirtyThemes.length > 0;
 
   const dirtyTeams = filteredTeams.filter((t) => {
@@ -2606,7 +2613,7 @@ export function AdminDashboard({
     tab === "seasons"
       ? isLeaguesDirty || dirtyDivisions.length > 0
       : tab === "themes"
-      ? dirtyThemes.length > 0
+      ? allDirtyThemeKeys.length > 0
       : tab === "config"
       ? isConfigDirty
       : tab === "teams"
@@ -3673,6 +3680,7 @@ export function AdminDashboard({
           seasons={seasons}
           divisions={divisions}
           themes={themes}
+          dirtyThemeKeys={allDirtyThemeKeys}
           setThemes={setThemes}
           onCreateTheme={handleCreateTheme}
           onSaveTheme={handleSaveTheme}

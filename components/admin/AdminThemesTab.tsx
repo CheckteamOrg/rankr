@@ -39,6 +39,7 @@ interface AdminThemesTabProps {
   seasons: Season[];
   divisions: Division[];
   themes: DivisionTheme[];
+  dirtyThemeKeys?: string[];
   setThemes: React.Dispatch<React.SetStateAction<DivisionTheme[]>>;
   onCreateTheme: (draft: {
     league_id: string | null;
@@ -70,6 +71,7 @@ export function AdminThemesTab({
   seasons,
   divisions,
   themes,
+  dirtyThemeKeys = [],
   setThemes,
   onCreateTheme,
   onSaveTheme,
@@ -100,20 +102,10 @@ export function AdminThemesTab({
   const [activeKey, setActiveKey] = useState<string>("__new__");
   const [newDraft, setNewDraft] = useState(DEFAULT_DRAFT);
   const [activeSlot, setActiveSlot] = useState<ColorSlot>("primary_color");
-  const [samplerUrl, setSamplerUrl] = useState<string>("");
-  const [localSamplerObjectUrl, setLocalSamplerObjectUrl] = useState<string | null>(
-    null
-  );
   const [extractedPalette, setExtractedPalette] = useState<string[]>([]);
   const [samplerError, setSamplerError] = useState<string | null>(null);
   const [hoverHex, setHoverHex] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (localSamplerObjectUrl) URL.revokeObjectURL(localSamplerObjectUrl);
-    };
-  }, [localSamplerObjectUrl]);
 
   // Select first theme in league when switching leagues if current activeKey isn't in scope
   useEffect(() => {
@@ -144,41 +136,10 @@ export function AdminThemesTab({
     };
   }, [activeTheme, effectiveLeagueId, newDraft]);
 
-  // Collect all logos belonging to this league for quick one-click loading into the Logo Sampler
-  const leagueLogoOptions = useMemo(() => {
-    const list: { label: string; url: string }[] = [];
-    const seen = new Set<string>();
-    const add = (label: string, url: string | null | undefined) => {
-      const clean = url?.trim();
-      if (!clean || seen.has(clean)) return;
-      seen.add(clean);
-      list.push({ label, url: clean });
-    };
-    if (editorTheme.default_logo_url) {
-      add("Theme Logo", editorTheme.default_logo_url);
-    }
-    if (leagueObj?.logo_url) {
-      add(`${leagueObj.short_name || leagueObj.name} Logo`, leagueObj.logo_url);
-    }
-    const leagueSeasonIds = new Set(
-      seasons
-        .filter((s) => s.league_id === effectiveLeagueId)
-        .map((s) => s.id)
-    );
-    for (const d of divisions) {
-      if (leagueSeasonIds.has(d.season_id) && d.logo_url) {
-        add(d.name, d.logo_url);
-      }
-    }
-    return list;
-  }, [editorTheme.default_logo_url, leagueObj, seasons, divisions, effectiveLeagueId]);
-
-  const effectiveSamplerUrl =
-    samplerUrl ||
-    editorTheme.default_logo_url ||
-    leagueObj?.logo_url ||
-    leagueLogoOptions[0]?.url ||
-    "";
+  // Eyedropper only uses the logo uploaded/set on the active theme (or new draft)
+  const effectiveSamplerUrl = (
+    activeTheme ? activeTheme.default_logo_url : newDraft.default_logo_url
+  )?.trim() || "";
 
   // Draw chosen logo onto the interactive sampler canvas and extract dominant palette
   useEffect(() => {
@@ -258,13 +219,6 @@ export function AdminThemesTab({
     }
   }
 
-  function handleLocalSamplerFile(file: File) {
-    if (localSamplerObjectUrl) URL.revokeObjectURL(localSamplerObjectUrl);
-    const url = URL.createObjectURL(file);
-    setLocalSamplerObjectUrl(url);
-    setSamplerUrl(url);
-  }
-
   function getUsageLabel(themeKey: string): string {
     const lCount = leagues.filter((l) => l.theme_key === themeKey).length;
     const sCount = seasons.filter((s) => s.theme_key === themeKey).length;
@@ -323,7 +277,6 @@ export function AdminThemesTab({
               value={effectiveLeagueId}
               onChange={(e) => {
                 setSelectedLeagueId(e.target.value);
-                setSamplerUrl("");
               }}
               className="xp-inset px-2 py-1 text-xs font-bold"
             >
@@ -349,7 +302,6 @@ export function AdminThemesTab({
               disabled={busy}
               onClick={() => {
                 setActiveKey("__new__");
-                setSamplerUrl("");
               }}
               className={`xp-btn text-[11px] px-2 py-1 ${
                 activeKey === "__new__" ? "xp-btn-primary" : ""
@@ -390,7 +342,6 @@ export function AdminThemesTab({
                           type="button"
                           onClick={() => {
                             setActiveKey(th.key);
-                            setSamplerUrl(th.default_logo_url ?? "");
                           }}
                           style={{
                             borderLeftWidth: "4px",
@@ -538,7 +489,11 @@ export function AdminThemesTab({
                       className="xp-btn xp-btn-primary text-xs"
                     >
                       <Save className="w-3.5 h-3.5" />
-                      <span>Save Theme</span>
+                      <span>
+                        {dirtyThemeKeys.includes(activeTheme.key)
+                          ? "Save Theme*"
+                          : "Save Theme"}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -624,7 +579,6 @@ export function AdminThemesTab({
                           default_logo_url: url,
                         }));
                       }
-                      setSamplerUrl(url);
                     });
                   }}
                 />
@@ -671,35 +625,6 @@ export function AdminThemesTab({
                   <Pipette className="w-3.5 h-3.5" />
                   <span>Logo Eyedropper &amp; Auto-Palette</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {leagueLogoOptions.map((opt) => (
-                    <button
-                      key={opt.url}
-                      type="button"
-                      onClick={() => setSamplerUrl(opt.url)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition ${
-                        effectiveSamplerUrl === opt.url
-                          ? "border-[#f0c020] bg-[#f0c020]/15 text-[#f0c020]"
-                          : "border-white/15 bg-black/30 text-[#c7c5b8] hover:border-white/30"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                  <label className="xp-btn text-[10px] px-2 py-0.5 cursor-pointer">
-                    <ImageIcon className="w-3 h-3" />
-                    <span>Sample Local Logo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleLocalSamplerFile(f);
-                      }}
-                    />
-                  </label>
-                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
@@ -719,7 +644,7 @@ export function AdminThemesTab({
                   ) : (
                     <div className="w-[150px] h-[150px] rounded border border-dashed border-white/15 flex flex-col items-center justify-center text-center p-3 text-[11px] text-[#8f948b]">
                       <ImageIcon className="w-5 h-5 mb-1 opacity-60" />
-                      <span>Upload or choose a logo to sample colors</span>
+                      <span>Upload a logo to use the eyedropper.</span>
                     </div>
                   )}
                   <div className="h-4 flex items-center gap-1.5 text-[10px] font-mono text-[#c7c5b8]">
