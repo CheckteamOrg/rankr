@@ -33,7 +33,8 @@ export async function GET(req: Request) {
     .from("crystal_ball_questions")
     .select("*")
     .eq("season_id", access.season.id)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
   if (divisionId) {
     query = query.eq("division_id", divisionId);
   }
@@ -92,14 +93,46 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json({ error: "Invalid preset." }, { status: 400 });
     }
+    const divisionId = body.divisionId ?? null;
+    let existingQuery = supabase
+      .from("crystal_ball_questions")
+      .select("id, prompt, stat_metric, sort_order")
+      .eq("season_id", access.season.id);
+    existingQuery = divisionId
+      ? existingQuery.eq("division_id", divisionId)
+      : existingQuery.is("division_id", null);
+    const { data: existingRows } = await existingQuery;
+
+    const existingPrompts = new Set(
+      (existingRows ?? []).map((r) => String(r.prompt ?? "").trim().toLowerCase())
+    );
+    const existingMetrics = new Set(
+      (existingRows ?? [])
+        .map((r) => (r.stat_metric ? String(r.stat_metric) : ""))
+        .filter(Boolean)
+    );
+    const maxSort = (existingRows ?? []).reduce(
+      (max, r) => Math.max(max, Number(r.sort_order) || 0),
+      0
+    );
+
     const templates = buildCrystalBallPreset(
       body.applyPreset,
       body.teamCount ?? 8
-    );
+    ).filter((t) => {
+      if (existingPrompts.has(t.prompt.trim().toLowerCase())) return false;
+      if (t.stat_metric && existingMetrics.has(t.stat_metric)) return false;
+      return true;
+    });
+
+    if (templates.length === 0) {
+      return NextResponse.json({ questions: [], skippedDuplicates: true });
+    }
+
     const rows = templates.map((t, idx) => ({
       season_id: access.season.id,
-      division_id: body.divisionId ?? null,
-      sort_order: idx + 1,
+      division_id: divisionId,
+      sort_order: maxSort + idx + 1,
       category: t.category,
       prompt: t.prompt,
       answer_type: t.answer_type,
@@ -162,6 +195,8 @@ export async function POST(req: Request) {
 interface PutCrystalBallBody {
   seasonId?: string;
   questionId?: string;
+  divisionId?: string | null;
+  lockAll?: boolean;
   prompt?: string;
   manual_answer?: CrystalBallManualAnswer | null;
   is_locked?: boolean;
@@ -178,9 +213,9 @@ export async function PUT(req: Request) {
     req,
     "api/admin/pickems/crystal-ball"
   );
-  if (!body?.seasonId || !body?.questionId) {
+  if (!body?.seasonId) {
     return NextResponse.json(
-      { error: "seasonId and questionId are required." },
+      { error: "seasonId is required." },
       { status: 400 }
     );
   }
@@ -188,6 +223,42 @@ export async function PUT(req: Request) {
   const access = await assertSeasonOperatorAccess(auth, supabase, body.seasonId);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+
+  // Bulk lock/unlock all questions in the season (or active division)
+  if (typeof body.lockAll === "boolean") {
+    let bulkQuery = supabase
+      .from("crystal_ball_questions")
+      .update({
+        is_locked: body.lockAll,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("season_id", access.season.id);
+    if (body.divisionId !== undefined) {
+      bulkQuery = body.divisionId
+        ? bulkQuery.eq("division_id", body.divisionId)
+        : bulkQuery.is("division_id", null);
+    }
+    const { data, error } = await bulkQuery
+      .select("*")
+      .order("sort_order", { ascending: true });
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to update question locks." },
+        { status: 500 }
+      );
+    }
+    revalidateTag("pickems-data");
+    return NextResponse.json({
+      questions: (data ?? []) as CrystalBallQuestion[],
+    });
+  }
+
+  if (!body.questionId) {
+    return NextResponse.json(
+      { error: "questionId is required." },
+      { status: 400 }
+    );
   }
 
   const patch: Record<string, unknown> = {
@@ -236,9 +307,13 @@ export async function DELETE(req: Request) {
   const { searchParams } = new URL(req.url);
   const seasonId = searchParams.get("seasonId")?.trim() ?? "";
   const questionId = searchParams.get("questionId")?.trim() ?? "";
-  if (!seasonId || !questionId) {
+  const divisionId = searchParams.get("divisionId")?.trim() || null;
+  const deleteAll = searchParams.get("deleteAll") === "true";
+  const preset = searchParams.get("preset")?.trim() ?? "";
+
+  if (!seasonId) {
     return NextResponse.json(
-      { error: "seasonId and questionId are required." },
+      { error: "seasonId is required." },
       { status: 400 }
     );
   }
@@ -246,6 +321,81 @@ export async function DELETE(req: Request) {
   const access = await assertSeasonOperatorAccess(auth, supabase, seasonId);
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+
+  if (deleteAll) {
+    let delQuery = supabase
+      .from("crystal_ball_questions")
+      .delete()
+      .eq("season_id", access.season.id);
+    delQuery = divisionId
+      ? delQuery.eq("division_id", divisionId)
+      : delQuery.is("division_id", null);
+    const { error } = await delQuery;
+    if (error) {
+      return NextResponse.json(
+        { error: "Failed to delete questions." },
+        { status: 500 }
+      );
+    }
+    revalidateTag("pickems-data");
+    return NextResponse.json({ ok: true, deletedAll: true });
+  }
+
+  if (preset === "scdl_standard" || preset === "lol_esports_meta") {
+    const scdlTemplates = buildCrystalBallPreset("scdl_standard", 8);
+    const targetTemplates =
+      preset === "scdl_standard"
+        ? scdlTemplates
+        : buildCrystalBallPreset("lol_esports_meta", 8).filter(
+            (t) => t.category === "champion_meta"
+          );
+    const targetMetrics = new Set(
+      targetTemplates.map((t) => t.stat_metric).filter(Boolean) as string[]
+    );
+    const targetPrompts = new Set(
+      targetTemplates.map((t) => t.prompt.trim().toLowerCase())
+    );
+
+    let listQuery = supabase
+      .from("crystal_ball_questions")
+      .select("id, prompt, stat_metric")
+      .eq("season_id", access.season.id);
+    listQuery = divisionId
+      ? listQuery.eq("division_id", divisionId)
+      : listQuery.is("division_id", null);
+    const { data: rows } = await listQuery;
+
+    const idsToDelete = (rows ?? [])
+      .filter(
+        (r) =>
+          (r.stat_metric && targetMetrics.has(String(r.stat_metric))) ||
+          targetPrompts.has(String(r.prompt ?? "").trim().toLowerCase())
+      )
+      .map((r) => String(r.id));
+
+    if (idsToDelete.length > 0) {
+      const { error } = await supabase
+        .from("crystal_ball_questions")
+        .delete()
+        .in("id", idsToDelete)
+        .eq("season_id", access.season.id);
+      if (error) {
+        return NextResponse.json(
+          { error: "Failed to remove preset questions." },
+          { status: 500 }
+        );
+      }
+      revalidateTag("pickems-data");
+    }
+    return NextResponse.json({ ok: true, deletedIds: idsToDelete });
+  }
+
+  if (!questionId) {
+    return NextResponse.json(
+      { error: "questionId is required." },
+      { status: 400 }
+    );
   }
 
   const { error } = await supabase

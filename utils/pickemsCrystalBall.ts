@@ -92,7 +92,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Most solo kills per game",
+      prompt: "Most Solo Kills per Game",
       answer_type: "player",
       stat_metric: "most_solo_kills_pg",
       role_filter: null,
@@ -100,7 +100,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Highest damage per minute",
+      prompt: "Highest Damage per Minute",
       answer_type: "player",
       stat_metric: "highest_dpm",
       role_filter: null,
@@ -108,7 +108,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Gets a pentakill",
+      prompt: "Gets a Pentakill",
       answer_type: "player",
       stat_metric: "gets_pentakill",
       role_filter: null,
@@ -116,7 +116,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Most kills per game",
+      prompt: "Most Kills per Game",
       answer_type: "player",
       stat_metric: "most_kills_pg",
       role_filter: null,
@@ -124,7 +124,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Most assists per game",
+      prompt: "Most Assists per Game",
       answer_type: "player",
       stat_metric: "most_assists_pg",
       role_filter: null,
@@ -132,7 +132,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Most unique champions",
+      prompt: "Most Unique Champions",
       answer_type: "player",
       stat_metric: "most_unique_champs",
       role_filter: null,
@@ -140,7 +140,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Highest first blood participation",
+      prompt: "Highest First Blood Participation",
       answer_type: "player",
       stat_metric: "highest_fb_pct",
       role_filter: null,
@@ -157,7 +157,7 @@ export function buildCrystalBallPreset(
     ...scdlCore,
     {
       category: "champion_meta",
-      prompt: "Most picked champion",
+      prompt: "Most Picked Champion",
       answer_type: "champion",
       stat_metric: "most_picked_champ",
       role_filter: null,
@@ -165,7 +165,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "champion_meta",
-      prompt: "Most banned champion",
+      prompt: "Most Banned Champion",
       answer_type: "champion",
       stat_metric: "most_banned_champ",
       role_filter: null,
@@ -173,7 +173,7 @@ export function buildCrystalBallPreset(
     },
     {
       category: "champion_meta",
-      prompt: "Highest win rate champion (min 4 games)",
+      prompt: "Highest Win Rate Champion (Min 4 Games)",
       answer_type: "champion",
       stat_metric: "highest_wr_champ",
       role_filter: null,

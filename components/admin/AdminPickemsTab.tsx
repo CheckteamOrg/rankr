@@ -11,12 +11,15 @@ import Link from "next/link";
 import {
   Check,
   ExternalLink,
+  HelpCircle,
   Lock,
+  Minus,
   Plus,
   Sparkles,
   Trash2,
   Unlock,
 } from "lucide-react";
+import { buildCrystalBallPreset } from "@/utils/pickemsCrystalBall";
 import type {
   CrystalBallQuestion,
   Division,
@@ -48,6 +51,18 @@ interface AdminPickemsTabProps {
   onCacheUpdate?: (seasonId: string, entry: PickemsCacheEntry) => void;
   onEnabledChange?: (enabled: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
+}
+
+function InfoTip({ text }: { text: string }) {
+  return (
+    <span
+      title={text}
+      aria-label={text}
+      className="inline-flex items-center text-[#a6a89e] hover:text-[#f0c020] cursor-help shrink-0"
+    >
+      <HelpCircle className="w-3.5 h-3.5" />
+    </span>
+  );
 }
 
 function toDatetimeLocal(iso: string | null | undefined): string {
@@ -382,21 +397,155 @@ export const AdminPickemsTab = forwardRef<
       });
       const j = (await res.json()) as {
         questions?: CrystalBallQuestion[];
+        skippedDuplicates?: boolean;
         error?: string;
       };
       if (!res.ok) {
         setStatus({ ok: false, msg: j.error ?? "Failed to apply preset." });
         return;
       }
-      updateQuestionsList((prev) => [...prev, ...(j.questions ?? [])]);
+      const added = j.questions ?? [];
+      if (added.length === 0) {
+        setStatus({
+          ok: true,
+          msg: "All questions from that preset are already added.",
+        });
+        return;
+      }
+      updateQuestionsList((prev) => [...prev, ...added]);
       setStatus({
         ok: true,
-        msg: `Added ${j.questions?.length ?? 0} Crystal Ball questions.`,
+        msg: `Added ${added.length} Crystal Ball questions.`,
       });
     } finally {
       setMutating(false);
     }
   }
+
+  async function removePreset(preset: "scdl_standard" | "lol_esports_meta") {
+    const label =
+      preset === "scdl_standard" ? "SCDL Preset" : "LoL Esports Meta preset";
+    if (!confirm(`Remove all ${label} questions from this division?`)) return;
+    setMutating(true);
+    setStatus(null);
+    try {
+      const res = await fetch(
+        `/api/admin/pickems/crystal-ball?seasonId=${season.id}&preset=${preset}${cbDivId ? `&divisionId=${cbDivId}` : ""}`,
+        { method: "DELETE" }
+      );
+      const j = (await res.json()) as {
+        deletedIds?: string[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setStatus({ ok: false, msg: j.error ?? "Failed to remove preset." });
+        return;
+      }
+      const removed = new Set(j.deletedIds ?? []);
+      updateQuestionsList((prev) => prev.filter((item) => !removed.has(item.id)));
+      setStatus({
+        ok: true,
+        msg: `Removed ${removed.size} questions from ${label}.`,
+      });
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function deleteAllQuestions() {
+    if (questions.length === 0) return;
+    if (
+      !confirm(
+        `Delete all ${questions.length} Crystal Ball questions for this division?`
+      )
+    ) {
+      return;
+    }
+    setMutating(true);
+    setStatus(null);
+    try {
+      const res = await fetch(
+        `/api/admin/pickems/crystal-ball?seasonId=${season.id}&deleteAll=true${cbDivId ? `&divisionId=${cbDivId}` : ""}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        setStatus({ ok: false, msg: "Failed to delete questions." });
+        return;
+      }
+      updateQuestionsList(() => []);
+      setStatus({ ok: true, msg: "Cleared all Crystal Ball questions." });
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function toggleLockAll(nextLocked: boolean) {
+    if (questions.length === 0) return;
+    setMutating(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/admin/pickems/crystal-ball", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          divisionId: cbDivId || null,
+          lockAll: nextLocked,
+        }),
+      });
+      const j = (await res.json()) as {
+        questions?: CrystalBallQuestion[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setStatus({ ok: false, msg: j.error ?? "Failed to update locks." });
+        return;
+      }
+      if (j.questions) {
+        updateQuestionsList(() => j.questions!);
+      }
+      setStatus({
+        ok: true,
+        msg: nextLocked
+          ? "Locked all Crystal Ball questions."
+          : "Unlocked all Crystal Ball questions.",
+      });
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  const scdlPresetCore = useMemo(
+    () => buildCrystalBallPreset("scdl_standard", Math.max(4, Math.min(8, divTeams.length || 8))),
+    [divTeams.length]
+  );
+  const metaPresetOnly = useMemo(
+    () =>
+      buildCrystalBallPreset("lol_esports_meta", 8).filter(
+        (t) => t.category === "champion_meta"
+      ),
+    []
+  );
+  const hasScdlPreset = useMemo(() => {
+    const prompts = new Set(questions.map((q) => q.prompt.trim().toLowerCase()));
+    const metrics = new Set(questions.map((q) => q.stat_metric).filter(Boolean));
+    return scdlPresetCore.some(
+      (t) =>
+        prompts.has(t.prompt.trim().toLowerCase()) ||
+        (t.stat_metric && metrics.has(t.stat_metric))
+    );
+  }, [questions, scdlPresetCore]);
+  const hasMetaPreset = useMemo(() => {
+    const prompts = new Set(questions.map((q) => q.prompt.trim().toLowerCase()));
+    const metrics = new Set(questions.map((q) => q.stat_metric).filter(Boolean));
+    return metaPresetOnly.some(
+      (t) =>
+        prompts.has(t.prompt.trim().toLowerCase()) ||
+        (t.stat_metric && metrics.has(t.stat_metric))
+    );
+  }, [questions, metaPresetOnly]);
+  const allLocked =
+    questions.length > 0 && questions.every((q) => q.is_locked);
 
   async function addCustomQuestion() {
     if (!newPrompt.trim()) return;
@@ -564,8 +713,9 @@ export const AdminPickemsTab = forwardRef<
         {/* Lock mode & deadlines */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Match Lock Mode
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Match Lock Mode</span>
+              <InfoTip text="Controls when users can no longer change weekly match picks: before each individual match, before the round's first match, or before the preseason deadline." />
             </label>
             <select
               value={config.lock_mode}
@@ -582,8 +732,9 @@ export const AdminPickemsTab = forwardRef<
             </select>
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Preseason / Crystal Ball Lock
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Preseason / Crystal Ball Lock</span>
+              <InfoTip text="Deadline when all Crystal Ball predictions (and preseason-mode match picks) automatically lock for everyone." />
             </label>
             <input
               type="datetime-local"
@@ -738,6 +889,7 @@ export const AdminPickemsTab = forwardRef<
                 }
               />
               <span>Crystal Ball finalized</span>
+              <InfoTip text="Marks Crystal Ball answers as final so scores count as locked/official on the leaderboard." />
             </label>
           </div>
         </div>
@@ -746,10 +898,11 @@ export const AdminPickemsTab = forwardRef<
       {/* Crystal Ball Questions & Answer Key */}
       <div className="xp-panel p-3 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xs font-bold uppercase text-[#f0c020]">
               Crystal Ball Questions &amp; Answer Key ({questions.length})
             </h3>
+            <InfoTip text="Questions are scoped per division because standings, champions, players, and stats differ by division (and divisions can have different team counts)." />
             {divisions.length > 1 && (
               <select
                 value={cbDivId}
@@ -766,24 +919,93 @@ export const AdminPickemsTab = forwardRef<
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              disabled={mutating}
-              onClick={() => void applyPreset("scdl_standard")}
-              className="xp-btn text-[11px] px-2 py-1"
-            >
-              + SCDL Preset
-            </button>
-            <button
-              type="button"
-              disabled={mutating}
-              onClick={() => void applyPreset("lol_esports_meta")}
-              className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
-            >
-              + LoL Esports Preset
-            </button>
+            {hasScdlPreset ? (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => void removePreset("scdl_standard")}
+                className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+              >
+                <Minus className="w-3 h-3" />
+                <span>SCDL Preset</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => void applyPreset("scdl_standard")}
+                className="xp-btn text-[11px] px-2 py-1"
+              >
+                <Plus className="w-3 h-3" />
+                <span>SCDL Preset</span>
+              </button>
+            )}
+            {hasMetaPreset ? (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => void removePreset("lol_esports_meta")}
+                className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+              >
+                <Minus className="w-3 h-3" />
+                <span>LoL Esports Preset</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => void applyPreset("lol_esports_meta")}
+                className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+              >
+                <Plus className="w-3 h-3" />
+                <span>LoL Esports Preset</span>
+              </button>
+            )}
+            {questions.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void toggleLockAll(!allLocked)}
+                  className="xp-btn text-[11px] px-2 py-1"
+                  title={
+                    allLocked
+                      ? "Unlock all questions in this division"
+                      : "Lock all questions in this division"
+                  }
+                >
+                  {allLocked ? (
+                    <Unlock className="w-3 h-3 text-[#f0c020]" />
+                  ) : (
+                    <Lock className="w-3 h-3 text-[#a6a89e]" />
+                  )}
+                  <span>{allLocked ? "Unlock All" : "Lock All"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void deleteAllQuestions()}
+                  className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                  title="Delete all questions in this division"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Delete All</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
+
+        {questions.length > 0 && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[#a6a89e]">
+            <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline." />
+            <span>
+              <strong>Auto / TBD</strong> grades from live stats; pick a value
+              to override manually. Use the padlock to lock/unlock individual
+              questions.
+            </span>
+          </div>
+        )}
 
         {/* Question list with manual Answer Key override */}
         {loadingQuestions && questions.length === 0 ? (
