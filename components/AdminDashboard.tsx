@@ -98,14 +98,18 @@ import { DEFAULT_DIVISION_THEMES } from "@/utils/themes";
 import {
   Archive,
   ArrowRightLeft,
+  BarChart3,
   CheckCircle2,
   ExternalLink,
   Eye,
+  Gavel,
+  Lock,
   Palette,
   Plus,
   Save,
   ShieldAlert,
   Trash2,
+  Trophy,
   User,
   X,
   XCircle,
@@ -3076,8 +3080,17 @@ export function AdminDashboard({
               onClick={() => handleSelectTab(key)}
               className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
             >
+              {key === "seasons" && (
+                <Trophy className="w-3.5 h-3.5 text-[#f0c020]" />
+              )}
               {key === "themes" && (
                 <Palette className="w-3.5 h-3.5 text-[#f0c020]" />
+              )}
+              {key === "access" && (
+                <Lock className="w-3.5 h-3.5 text-[#f0c020]" />
+              )}
+              {key === "moderation" && (
+                <Gavel className="w-3.5 h-3.5 text-[#f0c020]" />
               )}
               <span>{label}</span>
             </button>
@@ -3086,6 +3099,7 @@ export function AdminDashboard({
             href="/admin/stats"
             className="xp-btn text-xs border-[#c89b3c]/70 text-[#f0c020]"
           >
+            <BarChart3 className="w-3.5 h-3.5" />
             <span>Stats Management</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>

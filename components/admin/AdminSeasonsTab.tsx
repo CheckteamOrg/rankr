@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import {
+  Archive,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
   Eye,
   Flame,
-  Palette,
   Plus,
   Save,
   Snowflake,
@@ -17,7 +15,6 @@ import {
   Upload,
 } from "lucide-react";
 import type { Division, DivisionTheme, League, Season } from "@/types/database";
-import { runbackHref } from "@/utils/statsLinks";
 
 export type SeasonLifecycleStatus = "inactive" | "active" | "archived";
 
@@ -97,7 +94,6 @@ export function AdminSeasonsTab({
   onSaveDivision,
   onDeleteDivision,
   onDivisionLogoUpload,
-  onOpenThemesTab,
 }: AdminSeasonsTabProps) {
   const [addSeasonLeagueId, setAddSeasonLeagueId] = useState<string>(
     leagues[0]?.id ?? ""
@@ -130,15 +126,6 @@ export function AdminSeasonsTab({
       <div className="lg:col-span-5 xp-panel p-3 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold text-xs uppercase text-[#f0c020]">Leagues</h2>
-          <button
-            type="button"
-            onClick={onOpenThemesTab}
-            className="xp-btn text-[10px] px-2 py-0.5"
-            title="Open Themes Studio to create or customize color palettes"
-          >
-            <Palette className="w-3 h-3 text-[#f0c020]" />
-            <span>Themes Studio</span>
-          </button>
         </div>
         <div className="space-y-2">
           {leagues.map((l) => {
@@ -174,6 +161,7 @@ export function AdminSeasonsTab({
                   />
                   <input
                     type="text"
+                    maxLength={10}
                     value={l.short_name ?? ""}
                     onChange={(e) =>
                       setLeagues((prev) =>
@@ -184,9 +172,9 @@ export function AdminSeasonsTab({
                         )
                       )
                     }
-                    placeholder="Abbr."
-                    className="w-16 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
-                    title="Short abbreviation (e.g. SCDL)"
+                    placeholder="e.g. LBLCS"
+                    className="w-20 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
+                    title="League shorthand (max 10 chars, e.g. LBLCS)"
                   />
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     <button
@@ -260,9 +248,12 @@ export function AdminSeasonsTab({
                     aria-label={`Theme for ${l.name}`}
                   >
                     <option value="">None (Rankr Default)</option>
-                    {l.theme_key === "scdl" && (
-                      <option value="scdl">SCDL Built-in Theme</option>
-                    )}
+                    {l.theme_key &&
+                      !leagueThemeOptions.some((th) => th.key === l.theme_key) && (
+                        <option value={l.theme_key}>
+                          {l.theme_key.toUpperCase()}
+                        </option>
+                      )}
                     {leagueThemeOptions.map((th) => (
                       <option key={th.key} value={th.key}>
                         {th.name}
@@ -275,21 +266,35 @@ export function AdminSeasonsTab({
           })}
         </div>
         {isSiteAdmin && (
-          <form onSubmit={onAddLeague} className="flex flex-wrap gap-2 pt-2">
-            <input
-              type="text"
-              value={newLeagueName}
-              onChange={(e) => setNewLeagueName(e.target.value)}
-              placeholder="e.g. LCS Amateur"
-              className="flex-1 min-w-[140px] xp-inset px-2 py-1 text-xs"
-            />
-            <input
-              type="text"
-              value={newLeagueShortName}
-              onChange={(e) => setNewLeagueShortName(e.target.value)}
-              placeholder="Abbr. (e.g. LCSA)"
-              className="w-28 xp-inset px-2 py-1 text-xs uppercase"
-            />
+          <form
+            onSubmit={onAddLeague}
+            className="flex flex-wrap items-end gap-2 pt-2 border-t border-white/10"
+          >
+            <div className="flex-1 min-w-[140px]">
+              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                League Name
+              </label>
+              <input
+                type="text"
+                value={newLeagueName}
+                onChange={(e) => setNewLeagueName(e.target.value)}
+                placeholder="e.g. Low Budget LCS"
+                className="w-full xp-inset px-2 py-1 text-xs"
+              />
+            </div>
+            <div className="w-28 shrink-0">
+              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                Shorthand
+              </label>
+              <input
+                type="text"
+                maxLength={10}
+                value={newLeagueShortName}
+                onChange={(e) => setNewLeagueShortName(e.target.value)}
+                placeholder="e.g. LBLCS"
+                className="w-full xp-inset px-2 py-1 text-xs uppercase"
+              />
+            </div>
             <button type="submit" disabled={busy} className="xp-btn text-xs">
               <Plus className="w-3.5 h-3.5" />
               <span>Add League</span>
@@ -301,15 +306,9 @@ export function AdminSeasonsTab({
       {/* Seasons & Optional Divisions */}
       <div className="lg:col-span-7 xp-panel p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-bold text-xs uppercase text-[#f0c020]">
-              Seasons &amp; Divisions
-            </h2>
-            <p className="text-[10px] text-[#a6a89e]">
-              Divisions are optional — leave a season at 0 divisions for a clean
-              divisionless league table.
-            </p>
-          </div>
+          <h2 className="font-bold text-xs uppercase text-[#f0c020]">
+            Seasons &amp; Divisions
+          </h2>
           <select
             value={newSeasonLeagueId}
             onChange={(e) => setNewSeasonLeagueId(e.target.value)}
@@ -351,8 +350,15 @@ export function AdminSeasonsTab({
               return (
                 <div key={s.id} className="xp-inset p-2.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] uppercase text-[#a6a89e]">
-                      {league?.name ?? "League"}
+                    <span className="inline-flex items-center gap-1.5 text-[10px] uppercase text-[#a6a89e] min-w-0">
+                      {league?.logo_url && (
+                        <img
+                          src={league.logo_url}
+                          alt=""
+                          className="w-4 h-4 object-contain shrink-0"
+                        />
+                      )}
+                      <span className="truncate">{league?.name ?? "League"}</span>
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span
@@ -398,39 +404,68 @@ export function AdminSeasonsTab({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                      <input
-                        type="text"
-                        value={s.name}
-                        onChange={(e) =>
-                          setSeasons((prev) =>
-                            prev.map((item) =>
-                              item.id === s.id
-                                ? { ...item, name: e.target.value }
-                                : item
-                            )
+                    <input
+                      type="text"
+                      value={s.name}
+                      onChange={(e) =>
+                        setSeasons((prev) =>
+                          prev.map((item) =>
+                            item.id === s.id
+                              ? { ...item, name: e.target.value }
+                              : item
                           )
-                        }
-                        className="min-w-0 flex-1 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
-                      />
-                      <select
-                        value={status}
-                        disabled={busy}
-                        onChange={(e) =>
+                        )
+                      }
+                      className="flex-1 min-w-[160px] bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                      <button
+                        type="button"
+                        disabled={busy || status === "archived"}
+                        onClick={() =>
                           onSetSeasonStatus(
                             s,
-                            e.target.value as SeasonLifecycleStatus
+                            status === "active" ? "inactive" : "active"
                           )
                         }
-                        className="xp-inset px-2 py-1 text-[11px] font-bold shrink-0"
-                        aria-label={`Status for ${s.name}`}
+                        className={`xp-btn text-[11px] !px-2 !py-1 justify-center ${
+                          status === "active"
+                            ? "xp-btn-danger"
+                            : "xp-btn-primary"
+                        } disabled:opacity-40`}
+                        title={
+                          status === "archived"
+                            ? "Unarchive first to activate"
+                            : status === "active"
+                            ? "Set season inactive"
+                            : "Activate season"
+                        }
                       >
-                        <option value="inactive">Inactive</option>
-                        <option value="active">Active</option>
-                        <option value="archived">Archived</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                        {status === "active" ? "Deactivate" : "Activate"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          onSetSeasonStatus(
+                            s,
+                            status === "archived" ? "inactive" : "archived"
+                          )
+                        }
+                        className={`xp-btn text-[11px] !px-2 !py-1 justify-center ${
+                          status === "archived" ? "xp-btn-primary" : ""
+                        }`}
+                        title={
+                          status === "archived"
+                            ? "Unarchive season"
+                            : "Archive past season"
+                        }
+                      >
+                        <Archive className="w-3 h-3 shrink-0" />
+                        <span>
+                          {status === "archived" ? "Unarchive" : "Archive"}
+                        </span>
+                      </button>
                       <button
                         type="button"
                         disabled={busy}
@@ -500,7 +535,7 @@ export function AdminSeasonsTab({
                         Inherit from League (
                         {league?.theme_key
                           ? themes.find((t) => t.key === league.theme_key)
-                              ?.name ?? league.theme_key
+                              ?.name ?? league.theme_key.toUpperCase()
                           : "Rankr Default"}
                         )
                       </option>
@@ -736,55 +771,42 @@ export function AdminSeasonsTab({
                   )}
 
                   {(status === "active" || status === "archived") && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
-                      <div className="flex items-center gap-1.5">
-                        {status === "active" && onToggleRunback && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/5">
+                      {status === "active" && onToggleRunback && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onToggleRunback(s)}
+                          className={`xp-btn text-[10px] px-2 py-0.5 font-bold ${
+                            s.runback_enabled ? "xp-btn-gold" : ""
+                          }`}
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>
+                            {s.runback_enabled
+                              ? "Runback Live"
+                              : "Publish Runback"}
+                          </span>
+                        </button>
+                      )}
+                      {status === "active" &&
+                        !s.runback_enabled &&
+                        onPreviewRunbackLiveSite && (
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => onToggleRunback(s)}
-                            className={`xp-btn text-[10px] px-2 py-0.5 font-bold ${
-                              s.runback_enabled ? "xp-btn-gold" : ""
-                            }`}
+                            onClick={() => onPreviewRunbackLiveSite(s)}
+                            className="xp-btn text-[10px] px-2 py-0.5 font-bold"
+                            title="Preview live Runback banners & links across Home, Stats, and Player/Team pages (visible only to you)"
                           >
-                            <Sparkles className="w-3 h-3" />
-                            <span>
-                              {s.runback_enabled
-                                ? "Runback Live"
-                                : "Publish Runback"}
-                            </span>
+                            <Eye className="w-3 h-3 text-[#f0c020]" />
+                            <span>Preview Runback</span>
                           </button>
                         )}
-                        {status === "active" &&
-                          !s.runback_enabled &&
-                          onPreviewRunbackLiveSite && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => onPreviewRunbackLiveSite(s)}
-                              className="xp-btn text-[10px] px-2 py-0.5 font-bold"
-                              title="Preview live Runback banners & links across Home, Stats, and Player/Team pages (visible only to you)"
-                            >
-                              <Eye className="w-3 h-3 text-[#f0c020]" />
-                              <span>Preview Runback</span>
-                            </button>
-                          )}
-                        {status === "archived" && (
-                          <span className="text-[10px] font-bold text-[#7cd438]">
-                            Runback Live (Archived)
-                          </span>
-                        )}
-                      </div>
-                      {(status === "archived" || s.runback_enabled) && (
-                        <Link
-                          href={runbackHref(s.slug)}
-                          target="_blank"
-                          prefetch={false}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-[#a6a89e] hover:text-[#f0c020] transition"
-                        >
-                          <span>Open Runback</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </Link>
+                      {status === "archived" && (
+                        <span className="text-[10px] font-bold text-[#7cd438]">
+                          Runback Live (Archived)
+                        </span>
                       )}
                     </div>
                   )}
@@ -795,29 +817,39 @@ export function AdminSeasonsTab({
         </div>
         <form
           onSubmit={(e) => onAddSeason(e, effectiveAddLeagueId)}
-          className="flex flex-wrap gap-2 pt-2"
+          className="flex flex-wrap items-end gap-2 pt-2 border-t border-white/10"
         >
           {!newSeasonLeagueId && leagues.length > 1 && (
-            <select
-              aria-label="League for new season"
-              value={effectiveAddLeagueId}
-              onChange={(e) => setAddSeasonLeagueId(e.target.value)}
-              className="xp-inset px-2 py-1 text-xs font-bold max-w-[160px]"
-            >
-              {leagues.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.short_name || l.name}
-                </option>
-              ))}
-            </select>
+            <div className="shrink-0">
+              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                League
+              </label>
+              <select
+                aria-label="League for new season"
+                value={effectiveAddLeagueId}
+                onChange={(e) => setAddSeasonLeagueId(e.target.value)}
+                className="xp-inset px-2 py-1 text-xs font-bold max-w-[160px]"
+              >
+                {leagues.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.short_name || l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
-          <input
-            type="text"
-            value={newSeasonName}
-            onChange={(e) => setNewSeasonName(e.target.value)}
-            placeholder="e.g. Season 5"
-            className="flex-1 min-w-[140px] xp-inset px-2 py-1 text-xs"
-          />
+          <div className="flex-1 min-w-[140px]">
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Season Name
+            </label>
+            <input
+              type="text"
+              value={newSeasonName}
+              onChange={(e) => setNewSeasonName(e.target.value)}
+              placeholder="e.g. Season 5"
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
           <button type="submit" disabled={busy} className="xp-btn text-xs">
             <Plus className="w-3.5 h-3.5" />
             <span>Add Season</span>
