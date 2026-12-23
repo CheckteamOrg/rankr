@@ -31,7 +31,7 @@ export function ThemeColorControl({
 
   return (
     <div
-      className={`xp-inset p-2.5 space-y-2 border transition-colors ${
+      className={`xp-inset p-2.5 flex flex-col justify-between gap-2 border transition-colors ${
         isLogoSamplerTarget
           ? "border-[#f0c020]/70 bg-[#2a2210]/30"
           : "border-white/10"
@@ -62,7 +62,7 @@ export function ThemeColorControl({
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 mt-auto">
         <label
           className="relative w-9 h-8 rounded border border-white/25 shrink-0 cursor-pointer overflow-hidden shadow-inner"
           style={{ backgroundColor: safeHex }}

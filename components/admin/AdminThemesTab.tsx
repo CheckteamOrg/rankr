@@ -268,8 +268,8 @@ export function AdminThemesTab({
           </h2>
         </div>
         {leagues.length > 1 && (
-          <div className="flex items-center gap-2">
-            <label className="text-[10px] font-bold uppercase text-[#a6a89e]">
+          <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
+            <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
               League
             </label>
             <select
@@ -277,7 +277,7 @@ export function AdminThemesTab({
               onChange={(e) => {
                 setSelectedLeagueId(e.target.value);
               }}
-              className="xp-inset px-2 py-1 text-xs font-bold"
+              className="xp-inset px-2 py-1 text-xs font-bold min-w-0 flex-1 sm:flex-none max-w-full"
             >
               {leagues.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -463,27 +463,28 @@ export function AdminThemesTab({
         {/* Right: Color Studio + Logo Sampler + Live Multi-Surface Previews */}
         <div className="lg:col-span-8 space-y-4">
           <div className="xp-panel p-3.5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-                <input
-                  type="text"
-                  value={activeTheme ? activeTheme.name : newDraft.name}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (activeTheme) {
-                      setThemes((prev) =>
-                        prev.map((t) =>
-                          t.key === activeTheme.key ? { ...t, name: val } : t
-                        )
-                      );
-                    } else {
-                      setNewDraft((prev) => ({ ...prev, name: val }));
-                    }
-                  }}
-                  maxLength={20}
-                  placeholder="Theme Name (max 20)"
-                  className="flex-1 min-w-[120px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
-                />
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 pb-2 border-b border-white/10">
+              <input
+                type="text"
+                value={activeTheme ? activeTheme.name : newDraft.name}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (activeTheme) {
+                    setThemes((prev) =>
+                      prev.map((t) =>
+                        t.key === activeTheme.key ? { ...t, name: val } : t
+                      )
+                    );
+                  } else {
+                    setNewDraft((prev) => ({ ...prev, name: val }));
+                  }
+                }}
+                maxLength={20}
+                placeholder="Theme Name (max 20)"
+                className="w-full sm:flex-1 sm:min-w-[140px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
+              />
+
+              <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
                 <select
                   aria-label="Theme scope"
                   value={activeTheme ? activeTheme.scope ?? "division" : newDraft.scope}
@@ -505,9 +506,7 @@ export function AdminThemesTab({
                   <option value="season">Season</option>
                   <option value="division">Division</option>
                 </select>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                 {activeTheme ? (
                   <>
                     <button
@@ -559,6 +558,7 @@ export function AdminThemesTab({
                     </button>
                   </>
                 )}
+                </div>
               </div>
             </div>
 

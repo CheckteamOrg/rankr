@@ -449,7 +449,7 @@ export function AdminSeasonsTab({
                       }
                       className="flex-1 min-w-[160px] bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
                     />
-                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
                       <button
                         type="button"
                         disabled={busy || status === "archived"}
