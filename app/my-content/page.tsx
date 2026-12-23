@@ -42,7 +42,7 @@ export default async function MyContentPage() {
     return (
       <SignInRequiredWindow
         title="My Content"
-        message="Sign in with Discord to view your saved and published content."
+        message="Only authorized creators can view and manage saved content."
         requireAllowlist={Boolean(appSettings?.require_allowlist)}
       />
     );

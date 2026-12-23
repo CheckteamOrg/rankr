@@ -25,12 +25,12 @@ export function AllowlistBlockedWindow({
           <ShieldAlert className="w-6 h-6 text-[#f0c020]" />
         </div>
         <h1 className="text-lg font-bold text-[#f0ede0]">
-          Invite-Only Authoring
+          Authorized Creators Only
         </h1>
         <p className="text-xs sm:text-sm text-[#c7c5b8] max-w-md mx-auto">
-          Creating and editing publishable content is currently invite-only. You
-          can still browse all published content, or contact a league organizer
-          with your Discord ID
+          Only authorized creators are permitted to publish content. You can
+          still browse all published content, or contact a league organizer with
+          your Discord ID
           {user.discordId ? (
             <>
               :{" "}
@@ -44,7 +44,7 @@ export function AllowlistBlockedWindow({
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           <Link href="/browse" className="xp-btn xp-btn-primary text-xs">
-            Browse Rankings
+            Browse Content
           </Link>
           <AuthButton
             user={{

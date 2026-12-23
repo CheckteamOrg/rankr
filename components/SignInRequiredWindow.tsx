@@ -12,8 +12,8 @@ interface SignInRequiredWindowProps {
 
 export function SignInRequiredWindow({
   requireAllowlist = false,
-  title = "Authorized Users Only",
-  message = "Sign in with Discord is required to create publishable content.",
+  title = "Authorized Creators Only",
+  message = "Only authorized creators are permitted to publish content.",
 }: SignInRequiredWindowProps) {
   return (
     <RetroWindow title={title} theme="scdl">
