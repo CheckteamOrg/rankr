@@ -3294,8 +3294,9 @@ export function AdminDashboard({
               disabled={busy}
               onClick={() => void handleUndoLastDelete()}
               className="xp-btn xp-btn-primary text-[11px] px-2.5 py-1"
+              title="Restore this deleted item from backup"
             >
-              Undo Restore
+              Undo Delete
             </button>
             <button
               type="button"
