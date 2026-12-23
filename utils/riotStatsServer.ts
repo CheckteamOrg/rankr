@@ -495,7 +495,7 @@ async function loadStatsContextInternal(
           ? (divisions ?? []).find((d) => d.id === tr.division_id)
           : null;
         return dr
-          ? allRawSeasons.find((s) => s.id === dr.season_id) ?? null
+          ? visibleSeasons.find((s) => s.id === dr.season_id) ?? null
           : null;
       })()
     : null;

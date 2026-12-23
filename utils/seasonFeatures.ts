@@ -10,6 +10,7 @@ export const DEFAULT_SEASON_FEATURES: SeasonFeatures = {
   standings: true,
   scouting: true,
   playerStats: true,
+  pickems: false,
 };
 
 export interface SeasonPresetDefinition {
@@ -91,8 +92,12 @@ export function resolveSeasonFeatures(
     (typeof raw.standings === "boolean"
       ? raw.standings
       : DEFAULT_SEASON_FEATURES.standings);
+  const pickems =
+    typeof raw.pickems === "boolean"
+      ? raw.pickems
+      : Boolean(DEFAULT_SEASON_FEATURES.pickems);
 
-  return { content, schedules, standings, scouting, playerStats };
+  return { content, schedules, standings, scouting, playerStats, pickems };
 }
 
 /** True if the season should appear on the public /stats route (full stats OR standings/brackets). */
@@ -122,7 +127,14 @@ export function hasAnyPublicFeature(
   } | null
 ): boolean {
   const f = resolveSeasonFeatures(season);
-  return f.content || f.schedules || f.standings || f.scouting || f.playerStats;
+  return (
+    f.content ||
+    f.schedules ||
+    f.standings ||
+    f.scouting ||
+    f.playerStats ||
+    Boolean(f.pickems)
+  );
 }
 
 /** Returns matching preset key if the features match one of the built-in presets, else null. */

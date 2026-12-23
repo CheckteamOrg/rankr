@@ -11,9 +11,11 @@ import {
   ListOrdered,
   Menu,
   Shield,
+  Sparkles,
   Trophy,
   X,
 } from "lucide-react";
+import { PICKEMS_ADMIN_ONLY } from "@/utils/pickemsFeatureGate";
 
 interface HeaderNavProps {
   isLoggedIn: boolean;
@@ -107,6 +109,21 @@ export function HeaderNav({
           <Calendar className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
           <span>Schedules</span>
         </Link>
+        {!PICKEMS_ADMIN_ONLY || isAdmin ? (
+          <Link href="/pickems" className={desktopLinkClass("/pickems")}>
+            <Sparkles className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
+            <span>Pick&apos;ems</span>
+          </Link>
+        ) : (
+          <span
+            aria-disabled="true"
+            title="Pick'ems — Coming Soon"
+            className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded border border-transparent text-white/40 cursor-not-allowed select-none whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#f0c020]/40 shrink-0" />
+            <span>Pick&apos;ems</span>
+          </span>
+        )}
         {isLoggedIn && (
           <Link href="/my-content" className={desktopLinkClass("/my-content")}>
             <FolderOpen className="w-3.5 h-3.5 text-[#f0c020] shrink-0" />
@@ -182,6 +199,30 @@ export function HeaderNav({
               <Calendar className="w-4 h-4 text-[#f0c020] shrink-0" />
               <span>Schedules</span>
             </Link>
+            {!PICKEMS_ADMIN_ONLY || isAdmin ? (
+              <Link
+                href="/pickems"
+                onClick={() => setMobileMenuOpen(false)}
+                className={mobileLinkClass("/pickems")}
+              >
+                <Sparkles className="w-4 h-4 text-[#f0c020] shrink-0" />
+                <span>Pick&apos;ems</span>
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                title="Pick'ems — Coming Soon"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded border bg-black/15 text-white/40 border-white/5 cursor-not-allowed select-none"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#f0c020]/40 shrink-0" />
+                  <span>Pick&apos;ems</span>
+                </span>
+                <span className="text-[10px] uppercase tracking-wider text-white/35">
+                  Soon
+                </span>
+              </span>
+            )}
             {isLoggedIn && (
               <Link
                 href="/my-content"

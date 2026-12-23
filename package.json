@@ -14,6 +14,8 @@
     "audit:visual": "node scripts/visual-audit.mjs",
     "audit:functional": "node scripts/functional-audit.mjs",
     "audit:perf": "node scripts/perf-audit.mjs",
+    "audit:pickems": "node scripts/audit-pickems.mjs",
+    "seed:sim": "node scripts/seed-sim-seasons.mjs",
     "audit:all": "node scripts/run-all-audits.mjs"
   },
   "dependencies": {

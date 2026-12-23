@@ -5,12 +5,19 @@ import {
   DEFAULT_SEASON_FEATURES,
   type SeasonFeatures,
 } from "@/utils/seasonFeatures";
+import { PICKEMS_ADMIN_ONLY } from "@/utils/pickemsFeatureGate";
 
 interface ArchivedSeasonBannerProps {
   seasonSlug: string;
   seasonName: string;
   leagueShortName?: string | null;
-  activePage: "stats" | "consensus" | "schedules" | "browse" | "runback";
+  activePage:
+    | "stats"
+    | "consensus"
+    | "schedules"
+    | "browse"
+    | "runback"
+    | "pickems";
   enabledFeatures?: Partial<SeasonFeatures> | null;
   /** True only when Runback is genuinely active & backed by recorded season stats. */
   runbackAvailable?: boolean;
@@ -25,6 +32,7 @@ const ARCHIVE_LINKS: {
   { key: "runback", label: "Runback", path: "/stats/runback" },
   { key: "consensus", label: "Consensus", path: "/consensus" },
   { key: "schedules", label: "Schedules", path: "/schedules" },
+  { key: "pickems", label: "Pick'ems", path: "/pickems" },
   { key: "browse", label: "Browse", path: "/browse" },
 ];
 
@@ -49,12 +57,15 @@ export function ArchivedSeasonBanner({
       return features.content;
     }
     if (item.key === "schedules") return features.schedules;
+    if (item.key === "pickems") return !PICKEMS_ADMIN_ONLY && Boolean(features.pickems);
     return true;
   });
 
   const liveHref =
     activePage === "schedules"
       ? "/schedules?season=all"
+      : activePage === "pickems"
+      ? "/pickems"
       : activePage === "consensus"
       ? "/consensus?season=all"
       : activePage === "browse"

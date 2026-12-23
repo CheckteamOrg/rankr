@@ -135,6 +135,7 @@ export interface SeasonEnabledFeatures {
   standings: boolean;
   scouting: boolean;
   playerStats: boolean;
+  pickems?: boolean;
 }
 export type PlayoffBracketFormat =
   | "4-team"
@@ -499,6 +500,141 @@ export interface BroadcastChannel {
   scene_config: BroadcastSceneConfig | null;
   is_shared?: boolean;
   is_match_locked?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PickemLockMode = "per_match" | "per_round" | "preseason";
+
+export interface PickemScoringRules {
+  matchWinner: number;
+  exactSeriesScore: number;
+  bracketRoundPoints: number[];
+}
+
+export interface PickemConfig {
+  season_id: string;
+  match_pickems_enabled: boolean;
+  bracket_enabled: boolean;
+  crystal_ball_enabled: boolean;
+  lock_mode: PickemLockMode;
+  preseason_lock_at: string | null;
+  bracket_lock_at: string | null;
+  scoring_rules: PickemScoringRules;
+  manual_locked_rounds: number[];
+  manual_locked_match_ids: string[];
+  require_allowlist: boolean;
+  show_prelock_split: boolean;
+  min_entries_for_split: number;
+  crystal_ball_finalized_at: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PickemMatchPick {
+  id: string;
+  season_id: string;
+  division_id: string | null;
+  match_id: string;
+  user_id: string;
+  picked_team_id: string;
+  picked_score_a: number | null;
+  picked_score_b: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PickemBracketSlotPick {
+  winnerTeamId: string;
+  loserTeamId?: string | null;
+  seriesScore?: string | null;
+}
+
+export interface PickemBracketPick {
+  id: string;
+  season_id: string;
+  division_scope: string;
+  user_id: string;
+  picks: Record<string, PickemBracketSlotPick>;
+  champion_team_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CrystalBallCategory =
+  | "standings"
+  | "team"
+  | "player_stat"
+  | "champion_meta"
+  | "award";
+
+export type CrystalBallAnswerType =
+  | "team"
+  | "player"
+  | "champion"
+  | "standings_rank";
+
+export type CrystalBallMetricKey =
+  | "final_rank_1"
+  | "final_rank_2"
+  | "final_rank_3"
+  | "final_rank_4"
+  | "final_rank_5"
+  | "final_rank_6"
+  | "final_rank_7"
+  | "final_rank_8"
+  | "champion"
+  | "most_solo_kills_pg"
+  | "highest_dpm"
+  | "most_kills_pg"
+  | "most_assists_pg"
+  | "most_unique_champs"
+  | "highest_fb_pct"
+  | "gets_pentakill"
+  | "most_picked_champ"
+  | "most_banned_champ"
+  | "highest_wr_champ";
+
+export interface CrystalBallPointsConfig {
+  exact?: number;
+  podium?: [number, number, number];
+  anyMatch?: number;
+}
+
+export interface CrystalBallManualAnswer {
+  /** Single winner value or array of tied winner values */
+  winners?: string[];
+  /** Optional 1st / 2nd / 3rd tiers (each tier may have tied values) */
+  podium?: [string[], string[], string[]];
+  /** Optional display label override */
+  displayLabel?: string;
+}
+
+export interface CrystalBallQuestion {
+  id: string;
+  season_id: string;
+  division_id: string | null;
+  sort_order: number;
+  category: CrystalBallCategory;
+  prompt: string;
+  answer_type: CrystalBallAnswerType;
+  stat_metric: CrystalBallMetricKey | null;
+  role_filter: "Top" | "Jungle" | "Mid" | "Bot" | "Support" | null;
+  points_config: CrystalBallPointsConfig;
+  manual_answer: CrystalBallManualAnswer | null;
+  is_locked: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CrystalBallPick {
+  id: string;
+  season_id: string;
+  question_id: string;
+  user_id: string;
+  picked_value: string;
+  picked_label_snapshot: string;
   created_at: string;
   updated_at: string;
 }

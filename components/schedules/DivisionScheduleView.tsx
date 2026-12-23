@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Copy,
   History,
+  Sparkles,
   Swords,
 } from "lucide-react";
 
@@ -40,6 +41,17 @@ interface DivisionScheduleViewProps {
   hasStandings?: boolean;
   hasScouting?: boolean;
   swissConfig?: SwissConfig | null;
+  pickemsEnabled?: boolean;
+  pickemSplitsByMatchId?: Record<
+    string,
+    {
+      teamAPct: number;
+      teamBPct: number;
+      totalPicks: number;
+      isSplitVisible: boolean;
+    }
+  >;
+  divisionSlug?: string | null;
 }
 
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -87,6 +99,9 @@ export function DivisionScheduleView({
   hasStandings = true,
   hasScouting,
   swissConfig = null,
+  pickemsEnabled = false,
+  pickemSplitsByMatchId = {},
+  divisionSlug = null,
 }: DivisionScheduleViewProps) {
   const canScout = hasScouting ?? hasPlayerStats;
   const router = useRouter();
@@ -486,6 +501,31 @@ export function DivisionScheduleView({
           {renderTeamSide(rightTeam, rightStat, rightHref)}
         </div>
 
+        {/* Community Pick'em Split (when enabled) */}
+        {pickemsEnabled && (() => {
+          const split = pickemSplitsByMatchId[m.id];
+          if (!split || !split.isSplitVisible || split.totalPicks === 0) return null;
+          const swapped =
+            m.game1_blue_team_id && m.game1_blue_team_id === m.team_b_id;
+          const leftPct = swapped ? split.teamBPct : split.teamAPct;
+          const rightPct = 100 - leftPct;
+          return (
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center justify-between text-[10px] text-[#a6a89e]">
+                <span>{leftPct}%</span>
+                <span className="text-[9px] uppercase tracking-wider text-[#f0c020]/90 font-bold">
+                  Pick&apos;ems ({split.totalPicks})
+                </span>
+                <span>{rightPct}%</span>
+              </div>
+              <div className="h-1.5 rounded-full overflow-hidden bg-black/50 flex">
+                <div className="h-full bg-[#3ba55c]" style={{ width: `${leftPct}%` }} />
+                <div className="h-full bg-[#6b2d8b]" style={{ width: `${rightPct}%` }} />
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Bottom Timestamp & Matchup CTA */}
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
           <span className="text-[10px] sm:text-[11px] text-[#c7c5b8] tabular-nums truncate">
@@ -495,20 +535,32 @@ export function DivisionScheduleView({
               <span className="text-[#a6a89e]">Time TBD</span>
             )}
           </span>
-          {showMatchup && leftTeam && rightTeam && (
-            <Link
-              href={matchupStatsHref(selectedSeasonSlug, {
-                teamA: leftTeam.id,
-                teamB: rightTeam.id,
-                matchId: m.id,
-              })}
-              prefetch={false}
-              className="xp-btn text-[10px] sm:text-[11px] !px-2 sm:!px-2.5 !py-0.5 sm:!py-1 shrink-0"
-            >
-              <Swords className="w-3 h-3 text-white shrink-0" />
-              <span>Matchup</span>
-            </Link>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {pickemsEnabled && (
+              <Link
+                href={`/pickems?season=${encodeURIComponent(selectedSeasonSlug)}${divisionSlug ? `&division=${encodeURIComponent(divisionSlug)}` : ""}`}
+                prefetch={false}
+                className="xp-btn text-[10px] sm:text-[11px] !px-2 !py-0.5 sm:!py-1 shrink-0"
+              >
+                <Sparkles className="w-3 h-3 text-[#f0c020] shrink-0" />
+                <span>Pick</span>
+              </Link>
+            )}
+            {showMatchup && leftTeam && rightTeam && (
+              <Link
+                href={matchupStatsHref(selectedSeasonSlug, {
+                  teamA: leftTeam.id,
+                  teamB: rightTeam.id,
+                  matchId: m.id,
+                })}
+                prefetch={false}
+                className="xp-btn text-[10px] sm:text-[11px] !px-2 sm:!px-2.5 !py-0.5 sm:!py-1 shrink-0"
+              >
+                <Swords className="w-3 h-3 text-white shrink-0" />
+                <span>Matchup</span>
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     );

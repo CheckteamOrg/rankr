@@ -29,8 +29,9 @@ Rankr is a Next.js 15 (App Router, React 19, Tailwind CSS v4) platform for amate
 
 ### Utility & Admin Console Routes
 - `/my-content`: Authenticated creator content history & draft/published management.
-- `/schedules` (`app/schedules/page.tsx`, `components/schedules/SchedulesHub.tsx`, `components/schedules/DivisionScheduleView.tsx`, `components/schedules/scheduleTypes.ts`): Public Schedules & Team Hub (division schedule, match history, scouting links) with Tournament Lobby Code generation gated to Site Admins, League Operators, and assigned Team Captains.
-- `/admin`, `/admin/users`, `/admin/published-content` (`components/AdminPublishedContentLog.tsx`): League/season/division/team/player/schedule/moderation/recovery management (`components/AdminDashboard.tsx`, with lazy-loaded secondary tabs).
+- `/schedules` (`app/schedules/page.tsx`, `components/schedules/SchedulesHub.tsx`, `components/schedules/DivisionScheduleView.tsx`, `components/schedules/scheduleTypes.ts`): Public Schedules & Team Hub (division schedule, match history, scouting links, inline Pick'ems community split bars) with Tournament Lobby Code generation gated to Site Admins, League Operators, and assigned Team Captains.
+- `/pickems` (`app/pickems/page.tsx`, `components/pickems/{PickemsHub,WeeklyPicksPanel,BracketChallengePanel,CrystalBallPanel,PickemsLeaderboardPanel,PickemShareCardModal}.tsx`): Public Weekly Match Pick'ems, Playoff Bracket Challenge, Season Crystal Ball, Leaderboard, and PNG Share Cards (`utils/pickemsScoring.ts`, `utils/pickemsBracketEngine.ts`, `utils/pickemsCrystalBall.ts`, `utils/pickemsServer.ts`).
+- `/admin`, `/admin/users`, `/admin/published-content` (`components/AdminPublishedContentLog.tsx`): League/season/division/team/player/schedule/pickems/moderation/recovery management (`components/AdminDashboard.tsx`, with lazy-loaded secondary tabs including `components/admin/AdminPickemsTab.tsx`).
 
 ## RBAC & Server Auth (`utils/supabase/serverAuth.ts`, `utils/apiAuth.ts`, `utils/allowlist.ts`)
 - `getServerAuthContext()` (wrapped in `React.cache()`): resolves `user`, `profile`, `discordId`, `isAdmin`, `realIsAdmin`, `viewAs`, `isBanned`, `operatorLeagueIds`, `isOperator`, and `hasMatchHubAccess`.
@@ -53,11 +54,12 @@ Rankr is a Next.js 15 (App Router, React 19, Tailwind CSS v4) platform for amate
 - `utils/supabase/server.ts`: single source of truth for `createClient`, `createPublicClient`, `createServiceClient`, and `tryCreateServiceClient`.
 
 ## Stats Data Pipeline, Modular Formats & Cache Tags
-- Modular seasons & competitive formats: per-season feature toggles (`seasons.enabled_features`: `content`, `schedules`, `standings`, `scouting`, `playerStats` via `utils/seasonFeatures.ts`), manual series results (`utils/manualSeriesResults.ts`), Round Robin & Swiss regular seasons (`utils/swissEngine.ts`, `components/stats/SwissStandingsView.tsx`), Fearless Draft flag, editable/cross-division (`playoff_brackets["all"]`, nullable `season_matches.division_id`) & 4/6/8-team single/double elimination brackets (`utils/playoffBrackets.ts`).
+- Modular seasons & competitive formats: per-season feature toggles (`seasons.enabled_features`: `content`, `schedules`, `standings`, `scouting`, `playerStats`, `pickems` via `utils/seasonFeatures.ts`), manual series results (`utils/manualSeriesResults.ts`), Round Robin & Swiss regular seasons (`utils/swissEngine.ts`, `components/stats/SwissStandingsView.tsx`), Fearless Draft flag, editable/cross-division (`playoff_brackets["all"]`, nullable `season_matches.division_id`) & 4/6/8-team single/double elimination brackets (`utils/playoffBrackets.ts`).
 - Data ingestion & analysis: `utils/leagueStats.ts`, `utils/leagueStatsTypes.ts`, `utils/stats/csvParser.ts`, `utils/draftImporter.ts`, `utils/riotTypes.ts`, `utils/riotApi.ts`, `utils/riotStatsAggregation.ts`, `utils/riotStatsServer.ts`, `utils/frozenSeasonStats.ts`, `utils/statsOverview.ts`, `utils/lolalyticsMatchups.ts`, `utils/matchupAnalysis.ts`, `utils/matchupPageLoader.ts`, `utils/runbackEngine.ts`, `utils/runback/{types.ts,helpers.ts,highlights.ts}`, `utils/runbackServer.ts`.
 - Precomputed `riot_player_stats` summary columns (`solo_top_prio_by_role`, `solo_champs_by_role`, `solo_role_counts` from migration `065`) allow team, matchup, and broadcast pages to load lightweight ~670 B summaries instead of 33 KB+ raw `matches` JSONB arrays; full `matches` are fetched only on `/stats/player/[playerKey]`.
 - Admin & webhook endpoints:
   - `/api/admin/league-sheet-stats` (legacy alias `/api/admin/scdl-sheet-stats`), `/api/admin/import-drafts`, `/api/admin/import-matches`, `/api/admin/ingest-riot-match`, `/api/admin/riot-sync`, `/api/admin/season-stats-freeze`, `/api/admin/snapshots`, `/api/admin/delete-entity`, `/api/admin/stats-notice`, `/api/admin/revalidate-stats`
   - `/api/matches/tournament-code`, `/api/webhooks/riot-tournament`, `/api/recent-content`, `/api/champions`, `/api/champions/matchups`
-- `unstable_cache` tags invalidated by `/api/admin/revalidate-stats` and `/api/publish`:
-  - `app-settings`, `home-stats`, `browse-content`, `consensus-data`, `public-stats`, `match-drafts`.
+  - `/api/pickems/{picks,bracket,crystal-ball,user-card}`, `/api/admin/pickems/{config,crystal-ball}`
+- `unstable_cache` tags invalidated by `/api/admin/revalidate-stats`, `/api/publish`, and `/api/pickems/*`:
+  - `app-settings`, `home-stats`, `browse-content`, `consensus-data`, `public-stats`, `match-drafts`, `pickems-data`.

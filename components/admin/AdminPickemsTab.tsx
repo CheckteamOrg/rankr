@@ -1,0 +1,745 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  ExternalLink,
+  Lock,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+  Unlock,
+} from "lucide-react";
+import type {
+  CrystalBallQuestion,
+  Division,
+  PickemConfig,
+  PickemLockMode,
+  Season,
+  SeasonPlayer,
+  Team,
+} from "@/types/database";
+
+interface AdminPickemsTabProps {
+  season: Season;
+  divisions: Division[];
+  selectedDivId: string;
+  teams: Team[];
+  players: SeasonPlayer[];
+  onEnabledChange?: (enabled: boolean) => void;
+}
+
+function toDatetimeLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function AdminPickemsTab({
+  season,
+  divisions,
+  selectedDivId,
+  teams,
+  players,
+  onEnabledChange,
+}: AdminPickemsTabProps) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const [config, setConfig] = useState<PickemConfig | null>(null);
+  const [questions, setQuestions] = useState<CrystalBallQuestion[]>([]);
+  const [cbDivId, setCbDivId] = useState<string>(
+    selectedDivId || divisions[0]?.id || ""
+  );
+  const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(
+    null
+  );
+  const [newPrompt, setNewPrompt] = useState("");
+  const [newCategory, setNewCategory] =
+    useState<CrystalBallQuestion["category"]>("award");
+  const [newAnswerType, setNewAnswerType] =
+    useState<CrystalBallQuestion["answer_type"]>("player");
+  const [newPoints, setNewPoints] = useState(2);
+
+  useEffect(() => {
+    setCbDivId(selectedDivId || divisions[0]?.id || "");
+  }, [selectedDivId, divisions]);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setStatus(null);
+      try {
+        const [cfgRes, qRes] = await Promise.all([
+          fetch(`/api/admin/pickems/config?seasonId=${season.id}`),
+          fetch(
+            `/api/admin/pickems/crystal-ball?seasonId=${season.id}${cbDivId ? `&divisionId=${cbDivId}` : ""}`
+          ),
+        ]);
+        if (!active) return;
+        if (cfgRes.ok) {
+          const j = (await cfgRes.json()) as {
+            enabled: boolean;
+            config: PickemConfig;
+          };
+          setEnabled(j.enabled);
+          setConfig(j.config);
+        }
+        if (qRes.ok) {
+          const j = (await qRes.json()) as { questions: CrystalBallQuestion[] };
+          setQuestions(j.questions ?? []);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [season.id, cbDivId]);
+
+  const divTeams = teams.filter((t) => !cbDivId || t.division_id === cbDivId);
+  const divPlayers = players.filter(
+    (p) => p.season_id === season.id && (!cbDivId || p.division_id === cbDivId)
+  );
+
+  async function saveConfig() {
+    if (!config) return;
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/admin/pickems/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          enabled,
+          match_pickems_enabled: config.match_pickems_enabled,
+          bracket_enabled: config.bracket_enabled,
+          crystal_ball_enabled: config.crystal_ball_enabled,
+          lock_mode: config.lock_mode,
+          preseason_lock_at: config.preseason_lock_at,
+          bracket_lock_at: config.bracket_lock_at,
+          scoring_rules: config.scoring_rules,
+          manual_locked_rounds: config.manual_locked_rounds,
+          manual_locked_match_ids: config.manual_locked_match_ids,
+          require_allowlist: config.require_allowlist,
+          show_prelock_split: config.show_prelock_split,
+          min_entries_for_split: config.min_entries_for_split,
+          crystal_ball_finalized_at: config.crystal_ball_finalized_at,
+        }),
+      });
+      const j = (await res.json()) as {
+        config?: PickemConfig;
+        error?: string;
+      };
+      if (!res.ok) {
+        setStatus({ ok: false, msg: j.error ?? "Failed to save settings." });
+        return;
+      }
+      if (j.config) setConfig(j.config);
+      onEnabledChange?.(enabled);
+      setStatus({ ok: true, msg: "Pick'ems settings saved." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function applyPreset(preset: "scdl_standard" | "lol_esports_meta") {
+    setSaving(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/admin/pickems/crystal-ball", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          divisionId: cbDivId || null,
+          applyPreset: preset,
+          teamCount: Math.max(4, Math.min(8, divTeams.length || 8)),
+        }),
+      });
+      const j = (await res.json()) as {
+        questions?: CrystalBallQuestion[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setStatus({ ok: false, msg: j.error ?? "Failed to apply preset." });
+        return;
+      }
+      setQuestions((prev) => [...prev, ...(j.questions ?? [])]);
+      setStatus({
+        ok: true,
+        msg: `Added ${j.questions?.length ?? 0} Crystal Ball questions.`,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addCustomQuestion() {
+    if (!newPrompt.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/pickems/crystal-ball", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seasonId: season.id,
+          divisionId: cbDivId || null,
+          question: {
+            category: newCategory,
+            prompt: newPrompt.trim(),
+            answer_type: newAnswerType,
+            points_config: { exact: Math.max(1, newPoints) },
+            sort_order: questions.length + 1,
+          },
+        }),
+      });
+      const j = (await res.json()) as {
+        question?: CrystalBallQuestion;
+        error?: string;
+      };
+      if (res.ok && j.question) {
+        setQuestions((prev) => [...prev, j.question!]);
+        setNewPrompt("");
+        setStatus({ ok: true, msg: "Question added." });
+      } else {
+        setStatus({ ok: false, msg: j.error ?? "Could not add question." });
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateQuestion(
+    q: CrystalBallQuestion,
+    patch: Partial<Pick<CrystalBallQuestion, "manual_answer" | "is_locked">>
+  ) {
+    const res = await fetch("/api/admin/pickems/crystal-ball", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        seasonId: season.id,
+        questionId: q.id,
+        ...patch,
+      }),
+    });
+    if (res.ok) {
+      const j = (await res.json()) as { question: CrystalBallQuestion };
+      setQuestions((prev) =>
+        prev.map((item) => (item.id === q.id ? j.question : item))
+      );
+      setStatus({ ok: true, msg: `Updated "${q.prompt}".` });
+    }
+  }
+
+  async function deleteQuestion(qId: string) {
+    const res = await fetch(
+      `/api/admin/pickems/crystal-ball?seasonId=${season.id}&questionId=${qId}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setQuestions((prev) => prev.filter((item) => item.id !== qId));
+    }
+  }
+
+  if (loading || !config) {
+    return (
+      <div className="xp-panel p-4 text-xs text-[#a6a89e]">
+        Loading Pick&apos;ems configuration...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Main config card */}
+      <div className="xp-panel p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#f0c020]" />
+            <h3 className="text-xs font-bold uppercase text-[#f0c020]">
+              Pick&apos;ems &amp; Crystal Ball Settings
+            </h3>
+          </div>
+          <div className="flex items-center gap-2">
+            {enabled && (
+              <Link
+                href={`/pickems?season=${encodeURIComponent(season.slug)}`}
+                target="_blank"
+                className="xp-btn text-[11px] px-2 py-1"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>View Public Page</span>
+              </Link>
+            )}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void saveConfig()}
+              className="xp-btn xp-btn-gold text-xs font-bold"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "Saving..." : "Save Settings"}</span>
+            </button>
+          </div>
+        </div>
+
+        {status && (
+          <div
+            className={`px-3 py-1.5 rounded text-xs font-bold border ${
+              status.ok
+                ? "bg-[#2d5a3f]/40 border-[#7cd438]/50 text-[#b5f279]"
+                : "bg-[#e84a1b]/20 border-[#e84a1b]/50 text-[#ff9f87]"
+            }`}
+          >
+            {status.msg}
+          </div>
+        )}
+
+        {/* Feature toggles */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          {[
+            {
+              label: "Enable Pick'ems Hub",
+              checked: enabled,
+              onToggle: () => setEnabled((v) => !v),
+            },
+            {
+              label: "Weekly Match Picks",
+              checked: config.match_pickems_enabled,
+              onToggle: () =>
+                setConfig((c) =>
+                  c
+                    ? { ...c, match_pickems_enabled: !c.match_pickems_enabled }
+                    : c
+                ),
+            },
+            {
+              label: "Playoff Bracket",
+              checked: config.bracket_enabled,
+              onToggle: () =>
+                setConfig((c) =>
+                  c ? { ...c, bracket_enabled: !c.bracket_enabled } : c
+                ),
+            },
+            {
+              label: "Crystal Ball",
+              checked: config.crystal_ball_enabled,
+              onToggle: () =>
+                setConfig((c) =>
+                  c
+                    ? { ...c, crystal_ball_enabled: !c.crystal_ball_enabled }
+                    : c
+                ),
+            },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={item.onToggle}
+              className={`px-2.5 py-2 rounded border text-left font-bold flex items-center justify-between gap-2 transition ${
+                item.checked
+                  ? "bg-[#2d5a3f]/55 border-[#7cd438]/65 text-[#ffe57f]"
+                  : "bg-[#121615] border-white/15 text-[#a6a89e]"
+              }`}
+            >
+              <span className="truncate">{item.label}</span>
+              {item.checked && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+          ))}
+        </div>
+
+        {/* Lock mode & deadlines */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Match Lock Mode
+            </label>
+            <select
+              value={config.lock_mode}
+              onChange={(e) =>
+                setConfig((c) =>
+                  c ? { ...c, lock_mode: e.target.value as PickemLockMode } : c
+                )
+              }
+              className="w-full xp-inset px-2 py-1.5 text-xs"
+            >
+              <option value="per_match">Per Match (at start time)</option>
+              <option value="per_round">Per Round (at first match)</option>
+              <option value="preseason">All Preseason (SCDL style)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Preseason / Crystal Ball Lock
+            </label>
+            <input
+              type="datetime-local"
+              value={toDatetimeLocal(config.preseason_lock_at)}
+              onChange={(e) =>
+                setConfig((c) =>
+                  c
+                    ? {
+                        ...c,
+                        preseason_lock_at: e.target.value
+                          ? new Date(e.target.value).toISOString()
+                          : null,
+                      }
+                    : c
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Playoff Bracket Lock
+            </label>
+            <input
+              type="datetime-local"
+              value={toDatetimeLocal(config.bracket_lock_at)}
+              onChange={(e) =>
+                setConfig((c) =>
+                  c
+                    ? {
+                        ...c,
+                        bracket_lock_at: e.target.value
+                          ? new Date(e.target.value).toISOString()
+                          : null,
+                      }
+                    : c
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Scoring & Privacy */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Match Winner Pts
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={10}
+              value={config.scoring_rules.matchWinner}
+              onChange={(e) =>
+                setConfig((c) =>
+                  c
+                    ? {
+                        ...c,
+                        scoring_rules: {
+                          ...c.scoring_rules,
+                          matchWinner: Math.max(0, Number(e.target.value) || 0),
+                        },
+                      }
+                    : c
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Exact Bo3/Bo5 Bonus
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={10}
+              value={config.scoring_rules.exactSeriesScore}
+              onChange={(e) =>
+                setConfig((c) =>
+                  c
+                    ? {
+                        ...c,
+                        scoring_rules: {
+                          ...c.scoring_rules,
+                          exactSeriesScore: Math.max(
+                            0,
+                            Number(e.target.value) || 0
+                          ),
+                        },
+                      }
+                    : c
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              Min Entries for Split %
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={config.min_entries_for_split}
+              onChange={(e) =>
+                setConfig((c) =>
+                  c
+                    ? {
+                        ...c,
+                        min_entries_for_split: Math.max(
+                          1,
+                          Math.min(50, Number(e.target.value) || 5)
+                        ),
+                      }
+                    : c
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            />
+          </div>
+          <div className="flex flex-col justify-end gap-1">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#e8e5d8] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.show_prelock_split}
+                onChange={(e) =>
+                  setConfig((c) =>
+                    c ? { ...c, show_prelock_split: e.target.checked } : c
+                  )
+                }
+              />
+              <span>Show pre-lock %</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#e8e5d8] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(config.crystal_ball_finalized_at)}
+                onChange={(e) =>
+                  setConfig((c) =>
+                    c
+                      ? {
+                          ...c,
+                          crystal_ball_finalized_at: e.target.checked
+                            ? new Date().toISOString()
+                            : null,
+                        }
+                      : c
+                  )
+                }
+              />
+              <span>Crystal Ball finalized</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Crystal Ball Questions & Answer Key */}
+      <div className="xp-panel p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+          <div className="flex items-center gap-2">
+            <h3 className="text-xs font-bold uppercase text-[#f0c020]">
+              Crystal Ball Questions &amp; Answer Key ({questions.length})
+            </h3>
+            {divisions.length > 1 && (
+              <select
+                value={cbDivId}
+                onChange={(e) => setCbDivId(e.target.value)}
+                className="xp-inset px-2 py-0.5 text-xs"
+              >
+                {divisions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void applyPreset("scdl_standard")}
+              className="xp-btn text-[11px] px-2 py-1"
+            >
+              + SCDL Preset
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void applyPreset("lol_esports_meta")}
+              className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+            >
+              + LoL Esports Preset
+            </button>
+          </div>
+        </div>
+
+        {/* Question list with manual Answer Key override */}
+        {questions.length > 0 && (
+          <div className="divide-y divide-white/8 text-xs">
+            {questions.map((q) => {
+              const currentOverride = q.manual_answer?.winners?.[0] ?? "";
+              return (
+                <div
+                  key={q.id}
+                  className="py-2 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="font-bold text-[#e8e5d8]">{q.prompt}</span>
+                    <span className="ml-2 text-[10px] text-[#a6a89e]">
+                      {q.stat_metric ? `Auto: ${q.stat_metric}` : "Staff entry"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {q.answer_type === "team" ||
+                    q.answer_type === "standings_rank" ? (
+                      <select
+                        value={currentOverride}
+                        onChange={(e) =>
+                          void updateQuestion(q, {
+                            manual_answer: e.target.value
+                              ? { winners: [e.target.value] }
+                              : null,
+                          })
+                        }
+                        className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
+                      >
+                        <option value="">Auto / TBD</option>
+                        {divTeams.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : q.answer_type === "player" ? (
+                      <select
+                        value={currentOverride}
+                        onChange={(e) =>
+                          void updateQuestion(q, {
+                            manual_answer: e.target.value
+                              ? { winners: [e.target.value] }
+                              : null,
+                          })
+                        }
+                        className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
+                      >
+                        <option value="">Auto / TBD</option>
+                        {divPlayers.map((p) => (
+                          <option
+                            key={p.id}
+                            value={p.name.trim().toLowerCase()}
+                          >
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        defaultValue={currentOverride}
+                        placeholder="Override champion..."
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== currentOverride) {
+                            void updateQuestion(q, {
+                              manual_answer: v ? { winners: [v] } : null,
+                            });
+                          }
+                        }}
+                        className="xp-inset px-2 py-1 text-[11px] w-36"
+                      />
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updateQuestion(q, { is_locked: !q.is_locked })
+                      }
+                      className="xp-btn !px-1.5 !py-1"
+                      title={q.is_locked ? "Unlock question" : "Lock question"}
+                    >
+                      {q.is_locked ? (
+                        <Lock className="w-3 h-3 text-[#f0c020]" />
+                      ) : (
+                        <Unlock className="w-3 h-3 text-[#a6a89e]" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteQuestion(q.id)}
+                      className="xp-btn xp-btn-danger !px-1.5 !py-1"
+                      title="Delete question"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Quick add custom question */}
+        <div className="pt-2 border-t border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+          <input
+            type="text"
+            value={newPrompt}
+            onChange={(e) => setNewPrompt(e.target.value)}
+            placeholder="Custom Crystal Ball question..."
+            className="sm:col-span-5 xp-inset px-2 py-1 text-xs"
+          />
+          <select
+            value={newCategory}
+            onChange={(e) =>
+              setNewCategory(e.target.value as CrystalBallQuestion["category"])
+            }
+            className="sm:col-span-2 xp-inset px-2 py-1 text-xs"
+          >
+            <option value="award">Award</option>
+            <option value="team">Team</option>
+            <option value="player_stat">Player Stat</option>
+            <option value="champion_meta">Champion</option>
+          </select>
+          <select
+            value={newAnswerType}
+            onChange={(e) =>
+              setNewAnswerType(
+                e.target.value as CrystalBallQuestion["answer_type"]
+              )
+            }
+            className="sm:col-span-2 xp-inset px-2 py-1 text-xs"
+          >
+            <option value="player">Player</option>
+            <option value="team">Team</option>
+            <option value="champion">Champion</option>
+          </select>
+          <input
+            type="number"
+            min={1}
+            max={10}
+            value={newPoints}
+            onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
+            className="sm:col-span-1 xp-inset px-2 py-1 text-xs"
+          />
+          <button
+            type="button"
+            disabled={saving || !newPrompt.trim()}
+            onClick={() => void addCustomQuestion()}
+            className="sm:col-span-2 xp-btn xp-btn-primary text-xs justify-center"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

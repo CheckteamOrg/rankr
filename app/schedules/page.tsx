@@ -24,6 +24,8 @@ import {
 } from "@/utils/focusedSeasonServer";
 import { loadCachedTeamHubPublicData } from "@/utils/cachedConfig";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
+import { loadSchedulesPickemSplits } from "@/utils/pickemsServer";
+import { PICKEMS_ADMIN_ONLY } from "@/utils/pickemsFeatureGate";
 import { resolveSeasonFeatures } from "@/utils/seasonFeatures";
 import { createClient } from "@/utils/supabase/server";
 import {
@@ -67,7 +69,7 @@ export default async function SchedulesPage({
     await loadCachedTeamHubPublicData();
 
   const allVisibleSeasons = (seasons as Season[]).filter(
-    (s) => Boolean(s.is_active) || Boolean(s.is_archived)
+    (s) => Boolean(s.is_active) || Boolean(s.is_archived) || auth.isAdmin
   );
   const seasonList = allVisibleSeasons.filter(
     (s) => resolveSeasonFeatures(s).schedules
@@ -194,8 +196,16 @@ export default async function SchedulesPage({
   const defaultTeamId = defaultTeam?.id ?? "";
   const defaultDivisionId = defaultTeam?.division_id ?? defaultDiv?.id ?? "";
 
+  const isSelectedSandbox = Boolean(
+    auth.isAdmin &&
+      selectedSeason &&
+      !selectedSeason.is_active &&
+      !selectedSeason.is_archived
+  );
   const statsCtx = await loadPublicStatsContext(selectedSeason?.slug, {
     includeRiotStats: false,
+    includeInactive: isSelectedSandbox,
+    isExplicitSeason: isSelectedSandbox,
   }).catch(() => null);
 
   const teamStatsMap: Record<string, MatchHubTeamStatInfo> = {};
@@ -322,6 +332,16 @@ export default async function SchedulesPage({
     }
   }
 
+  const pickemsEnabled = Boolean(
+    (!PICKEMS_ADMIN_ONLY || auth.isAdmin) &&
+      selectedSeason &&
+      resolveSeasonFeatures(selectedSeason).pickems
+  );
+  const pickemSplitsByMatchId =
+    pickemsEnabled && selectedSeason
+      ? await loadSchedulesPickemSplits([selectedSeason.id])
+      : {};
+
   return (
     <SchedulesHub
       seasons={seasonList}
@@ -340,6 +360,8 @@ export default async function SchedulesPage({
       ddVersion={statsCtx?.ddVersion ?? "16.24.1"}
       divisionThemes={statsCtx?.divisionThemes ?? []}
       isOperatorOrAdmin={auth.isAdmin || auth.isOperator}
+      pickemsEnabled={pickemsEnabled}
+      pickemSplitsByMatchId={pickemSplitsByMatchId}
     />
   );
 }

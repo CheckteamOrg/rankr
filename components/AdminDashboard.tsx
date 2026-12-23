@@ -71,6 +71,11 @@ const AdminModerationTab = dynamic(
     ),
   { ssr: false }
 );
+const AdminPickemsTab = dynamic(
+  () =>
+    import("@/components/admin/AdminPickemsTab").then((m) => m.AdminPickemsTab),
+  { ssr: false }
+);
 import { RetroConfirmModal } from "@/components/RetroConfirmModal";
 import { useUnsavedChangesGuard } from "@/utils/useUnsavedChangesGuard";
 import {
@@ -180,6 +185,7 @@ export function AdminDashboard({
     "teams",
     "schedule",
     "editions",
+    "pickems",
     "recovery",
   ] as const;
   type AdminTab = (typeof validTabs)[number];
@@ -2896,10 +2902,16 @@ export function AdminDashboard({
                       filteredEditions.length === 1 ? "edition" : "editions"
                     }${openEditionsCount > 0 ? ` · ${openEditionsCount} open` : ""}`,
               },
+              {
+                key: "pickems",
+                step: "7",
+                title: "Pick'ems",
+                sub: selectedFeatures.pickems ? "Enabled" : "Off",
+              },
             ];
 
             return (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
                 {setupSteps.map((s) => {
                   const active = tab === s.key;
                   return (
@@ -3136,6 +3148,32 @@ export function AdminDashboard({
           onRevalidate={() => revalidateStatsCache({ seasonId: selectedSeasonId })}
           onRefresh={refreshAll}
           onStatusMsg={(msg) => setStatusMsg(msg)}
+        />
+      )}
+
+      {/* TAB: PICK'EMS */}
+      {tab === "pickems" && selectedSeason && (
+        <AdminPickemsTab
+          season={selectedSeason}
+          divisions={seasonDivisions}
+          selectedDivId={selectedDivisionId}
+          teams={teams}
+          players={seasonPlayers}
+          onEnabledChange={(en) =>
+            setSeasons((prev) =>
+              prev.map((item) =>
+                item.id === selectedSeason.id
+                  ? {
+                      ...item,
+                      enabled_features: {
+                        ...resolveSeasonFeatures(item),
+                        pickems: en,
+                      },
+                    }
+                  : item
+              )
+            )
+          }
         />
       )}
 

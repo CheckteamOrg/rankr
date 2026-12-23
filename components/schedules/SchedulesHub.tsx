@@ -161,6 +161,16 @@ interface SchedulesHubProps {
   ddVersion?: string;
   divisionThemes?: DivisionTheme[];
   isOperatorOrAdmin?: boolean;
+  pickemsEnabled?: boolean;
+  pickemSplitsByMatchId?: Record<
+    string,
+    {
+      teamAPct: number;
+      teamBPct: number;
+      totalPicks: number;
+      isSplitVisible: boolean;
+    }
+  >;
 }
 
 export function SchedulesHub({
@@ -179,6 +189,8 @@ export function SchedulesHub({
   playedSeries = [],
   ddVersion = "16.24.1",
   divisionThemes = [],
+  pickemsEnabled = false,
+  pickemSplitsByMatchId = {},
 }: SchedulesHubProps) {
   const router = useRouter();
   const accessibleTeams = useMemo(
@@ -1200,6 +1212,9 @@ export function SchedulesHub({
                 ? mySeason.swiss_config ?? null
                 : null
             }
+            pickemsEnabled={pickemsEnabled}
+            pickemSplitsByMatchId={pickemSplitsByMatchId}
+            divisionSlug={myDiv?.slug ?? null}
           />
         ) : (
         <div className="space-y-4">
