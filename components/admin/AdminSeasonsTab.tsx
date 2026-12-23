@@ -15,6 +15,29 @@ import {
   Upload,
 } from "lucide-react";
 import type { Division, DivisionTheme, League, Season } from "@/types/database";
+import { DEFAULT_RANKR_THEME, resolveDivisionTheme } from "@/utils/themes";
+
+function ThemeDots({ theme }: { theme: DivisionTheme }) {
+  return (
+    <span className="inline-flex items-center gap-1 shrink-0">
+      <span
+        className="w-2.5 h-2.5 rounded-full border border-white/25"
+        style={{ backgroundColor: theme.primary_color }}
+        title={`Primary ${theme.primary_color}`}
+      />
+      <span
+        className="w-2.5 h-2.5 rounded-full border border-white/25"
+        style={{ backgroundColor: theme.secondary_color }}
+        title={`Secondary ${theme.secondary_color}`}
+      />
+      <span
+        className="w-2.5 h-2.5 rounded-full border border-white/25"
+        style={{ backgroundColor: theme.accent_text_color }}
+        title={`Text ${theme.accent_text_color}`}
+      />
+    </span>
+  );
+}
 
 export type SeasonLifecycleStatus = "inactive" | "active" | "archived";
 
@@ -116,6 +139,19 @@ export function AdminSeasonsTab({
   const nonArchivedSeasons = leagueSeasons.filter((s) => !s.is_archived);
   const archivedSeasons = leagueSeasons.filter((s) => Boolean(s.is_archived));
   const [archivedOpen, setArchivedOpen] = useState(false);
+
+  function getEffectiveTheme(
+    ...keys: Array<string | null | undefined>
+  ): DivisionTheme {
+    for (const k of keys) {
+      if (k) {
+        const found = themes.find((t) => t.key === k);
+        if (found) return found;
+        return resolveDivisionTheme(k, themes);
+      }
+    }
+    return DEFAULT_RANKR_THEME;
+  }
 
   function getThemesForLeague(
     leagueId: string,
@@ -244,6 +280,7 @@ export function AdminSeasonsTab({
                         </option>
                       ))}
                     </select>
+                    <ThemeDots theme={getEffectiveTheme(l.theme_key)} />
                   </div>
                   <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
                     <Upload className="w-3 h-3" />
@@ -561,6 +598,9 @@ export function AdminSeasonsTab({
                           </option>
                         ))}
                       </select>
+                      <ThemeDots
+                        theme={getEffectiveTheme(s.theme_key, league?.theme_key)}
+                      />
                     </div>
                     <button
                       type="button"
@@ -656,6 +696,13 @@ export function AdminSeasonsTab({
                                     </option>
                                   ))}
                                 </select>
+                                <ThemeDots
+                                  theme={getEffectiveTheme(
+                                    div.theme_key,
+                                    s.theme_key,
+                                    league?.theme_key
+                                  )}
+                                />
                                 <div className="flex items-center gap-1 shrink-0 ml-auto">
                                   <button
                                     type="button"
@@ -736,26 +783,35 @@ export function AdminSeasonsTab({
                           <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                             Theme
                           </label>
-                          <select
-                            value={divDraft.themeKey}
-                            onChange={(e) =>
-                              setNewDivDraftBySeason((prev) => ({
-                                ...prev,
-                                [s.id]: {
-                                  ...divDraft,
-                                  themeKey: e.target.value,
-                                },
-                              }))
-                            }
-                            className="xp-inset px-2 py-1 text-[11px] w-36 max-w-[160px]"
-                          >
-                            <option value="">Inherit</option>
-                            {divThemeOptions.map((th) => (
-                              <option key={th.key} value={th.key}>
-                                {th.name}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={divDraft.themeKey}
+                              onChange={(e) =>
+                                setNewDivDraftBySeason((prev) => ({
+                                  ...prev,
+                                  [s.id]: {
+                                    ...divDraft,
+                                    themeKey: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="xp-inset px-2 py-1 text-[11px] w-36 max-w-[160px]"
+                            >
+                              <option value="">Inherit</option>
+                              {divThemeOptions.map((th) => (
+                                <option key={th.key} value={th.key}>
+                                  {th.name}
+                                </option>
+                              ))}
+                            </select>
+                            <ThemeDots
+                              theme={getEffectiveTheme(
+                                divDraft.themeKey,
+                                s.theme_key,
+                                league?.theme_key
+                              )}
+                            />
+                          </div>
                         </div>
                         <button
                           type="submit"
