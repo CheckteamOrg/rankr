@@ -13,6 +13,7 @@ npm run audit:all -- --prod --quiet
 npm run audit:functional -- --prod
 npm run audit:visual -- --prod
 npm run audit:perf -- --prod
+npm run audit:divisionless -- --skip-build
 ```
 
 Common flags:

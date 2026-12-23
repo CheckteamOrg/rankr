@@ -242,8 +242,10 @@ export default async function RankPage({
   const scopedEditions = (editions ?? []).filter((e) =>
     allowedSeasonIdSet.has(e.season_id)
   );
-  const scopedTeams = (teams ?? []).filter((t) =>
-    scopedDivIdSet.has(t.division_id)
+  const scopedTeams = (teams ?? []).filter(
+    (t) =>
+      (t.season_id && allowedSeasonIdSet.has(t.season_id)) ||
+      (t.division_id && scopedDivIdSet.has(t.division_id))
   );
   const scopedSeasonPlayers = (seasonPlayers ?? []).filter((sp) =>
     allowedSeasonIdSet.has(sp.season_id)

@@ -147,7 +147,8 @@ export function PickemShareCardModal({
                   )}
                   <div className="min-w-0">
                     <div className="text-xs font-bold uppercase tracking-wider text-white/85">
-                      {leagueName} {seasonName} • {divisionName}
+                      {leagueName} {seasonName}
+                      {divisionName ? ` • ${divisionName}` : ""}
                     </div>
                     <h2 className="wow-heading text-2xl font-bold text-[#f0c020] leading-tight">
                       Pick&apos;ems Card
@@ -265,7 +266,8 @@ export function PickemShareCardModal({
                 <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-[#a6a89e]">
                   <span>leaguerankr.com/pickems</span>
                   <span>
-                    {leagueName} {seasonName} • {divisionName}
+                    {leagueName} {seasonName}
+                    {divisionName ? ` • ${divisionName}` : ""}
                   </span>
                 </div>
               </div>

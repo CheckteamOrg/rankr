@@ -35,7 +35,7 @@ export interface League {
   short_name: string | null;
   slug: string;
   logo_url: string | null;
-  theme_key: string;
+  theme_key: string | null;
   require_allowlist?: boolean;
   created_at: string;
 }
@@ -189,6 +189,7 @@ export interface Season {
   league_id: string;
   name: string;
   slug: string;
+  theme_key?: string | null;
   is_active: boolean;
   is_archived?: boolean;
   runback_enabled?: boolean;
@@ -252,7 +253,7 @@ export interface Division {
   name: string;
   slug: string;
   logo_url: string | null;
-  theme_key: "baron" | "dragon" | string;
+  theme_key: string | null;
   created_at: string;
 }
 
@@ -326,7 +327,8 @@ export interface PlayerTierListPayload {
 
 export interface Team {
   id: string;
-  division_id: string;
+  season_id: string;
+  division_id: string | null;
   name: string;
   captain: string | null;
   logo_url: string | null;

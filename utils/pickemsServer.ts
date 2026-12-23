@@ -331,20 +331,12 @@ const loadDivisionPickemsPublicCached = async (
       configRes.data as Partial<PickemConfig> | null
     );
 
-    const seasonDivIds = new Set(
-      ((allDivisionsRes.data ?? []) as Pick<Division, "id">[]).map((d) => d.id)
-    );
-    const seasonDivIdList = [...seasonDivIds];
-
-    const teamsRes =
-      seasonDivIdList.length > 0
-        ? await sb
-            .from("teams")
-            .select("*")
-            .in("division_id", seasonDivIdList)
-            .eq("is_active", true)
-            .order("default_order", { ascending: true })
-        : { data: [] as Team[] };
+    const teamsRes = await sb
+      .from("teams")
+      .select("*")
+      .eq("season_id", seasonId)
+      .eq("is_active", true)
+      .order("default_order", { ascending: true });
 
     const allSeasonTeams = (teamsRes.data ?? []) as Team[];
     const scopedTeams = divisionId

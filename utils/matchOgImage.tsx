@@ -1,7 +1,10 @@
 import { ImageResponse } from "next/og";
 import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { fetchAllLeagueSeries } from "@/utils/leagueStats";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
 
 export const MATCH_OG_SIZE = { width: 1200, height: 630 };
@@ -56,9 +59,14 @@ export async function renderMatchOpenGraphImage(
   );
   const teamAObj = teamByName.get(series.teamA.trim().toLowerCase()) ?? null;
   const teamBObj = teamByName.get(series.teamB.trim().toLowerCase()) ?? null;
-  const divId = teamAObj?.divisionId ?? teamBObj?.divisionId ?? null;
+  const divId = teamAObj?.divisionId || teamBObj?.divisionId || null;
   const divObj = divId ? ctx.divisions.find((d) => d.id === divId) : null;
-  const theme = resolveDivisionTheme(divObj?.theme_key ?? "scdl");
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: divObj?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
   const { bannerGradient } = getThemeGradients(theme);
 
   const [leagueLogoSrc, divLogoSrc, teamALogoSrc, teamBLogoSrc] =

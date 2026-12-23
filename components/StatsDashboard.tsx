@@ -62,7 +62,10 @@ const StatsUnrosteredModal = dynamic(
 );
 import { RoleLeaderboardExportCard } from "@/components/stats/RoleLeaderboardExportCard";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import { setPreferredDivisionCookie } from "@/utils/visitorPreferences";
 import { playerStatsHref, statsHref } from "@/utils/statsLinks";
 import {
@@ -116,7 +119,7 @@ interface DivisionItem {
   name: string;
   slug: string;
   logo_url: string | null;
-  theme_key: string;
+  theme_key: string | null;
 }
 
 function CreepScoreIcon({ className }: { className?: string }) {
@@ -142,9 +145,11 @@ interface StatsDashboardProps {
   ddVersion: string;
   leagueName: string;
   leagueLogoUrl: string | null;
+  leagueThemeKey?: string | null;
   seasonName: string;
   seasonId: string | null;
   seasonSlug?: string | null;
+  seasonThemeKey?: string | null;
   isSeasonArchived?: boolean;
   runbackEnabled?: boolean;
   isRunbackLive?: boolean;
@@ -204,9 +209,11 @@ export function StatsDashboard({
   ddVersion,
   leagueName,
   leagueLogoUrl,
+  leagueThemeKey = null,
   seasonName,
   seasonId,
   seasonSlug,
+  seasonThemeKey = null,
   isSeasonArchived = false,
   runbackEnabled = false,
   isRunbackLive = false,
@@ -437,6 +444,8 @@ export function StatsDashboard({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
+  const isDivisionless = divisions.length === 0;
+
   const selectedDivision = useMemo(
     () =>
       divisionFilter !== "all"
@@ -447,33 +456,47 @@ export function StatsDashboard({
 
   const selectedDivisionTheme = useMemo(
     () =>
-      selectedDivision
-        ? resolveDivisionTheme(selectedDivision.theme_key, divisionThemes)
+      selectedDivision || isDivisionless
+        ? resolveEffectiveTheme({
+            divisionThemeKey: selectedDivision?.theme_key,
+            seasonThemeKey,
+            leagueThemeKey,
+            themes: divisionThemes,
+          })
         : null,
-    [selectedDivision, divisionThemes]
+    [selectedDivision, isDivisionless, seasonThemeKey, leagueThemeKey, divisionThemes]
   );
 
   const kpiCardStyle = useMemo<React.CSSProperties>(() => {
-    const theme = selectedDivisionTheme ?? {
-      primary_color: "#1b5e36",
-      secondary_color: "#0f2e1f",
-    };
+    const theme =
+      selectedDivisionTheme ??
+      resolveEffectiveTheme({
+        seasonThemeKey,
+        leagueThemeKey,
+        themes: divisionThemes,
+      });
     return {
       borderLeftWidth: "3px",
       borderLeftColor: theme.primary_color,
       backgroundImage: `linear-gradient(110deg, ${theme.primary_color}5c 0%, ${theme.primary_color}26 46%, rgba(18, 22, 21, 0.92) 100%)`,
     };
-  }, [selectedDivisionTheme]);
+  }, [selectedDivisionTheme, seasonThemeKey, leagueThemeKey, divisionThemes]);
 
   const bannerGradient = useMemo(
     () =>
       selectedDivisionTheme
         ? getThemeGradients(selectedDivisionTheme).bannerGradient
-        : "linear-gradient(135deg, #1b3626 0%, #121615 100%)",
-    [selectedDivisionTheme]
+        : getThemeGradients(
+            resolveEffectiveTheme({
+              seasonThemeKey,
+              leagueThemeKey,
+              themes: divisionThemes,
+            })
+          ).bannerGradient,
+    [selectedDivisionTheme, seasonThemeKey, leagueThemeKey, divisionThemes]
   );
 
-  const showLeaderboards = selectedDivision !== null;
+  const showLeaderboards = selectedDivision !== null || isDivisionless;
 
   async function handleExportLeaderboardPng() {
     if (!leaderboardCardRef.current) return;
@@ -1137,7 +1160,9 @@ export function StatsDashboard({
       {/* Modern Consensus-Style League, Division & Quick Search Row */}
       <div
         ref={selectorContainerRef}
-        className="grid grid-cols-1 md:grid-cols-3 gap-3"
+        className={`grid grid-cols-1 ${
+          isDivisionless ? "md:grid-cols-2" : "md:grid-cols-3"
+        } gap-3`}
       >
         {/* League Selector Card */}
         <div className="relative">
@@ -1317,7 +1342,8 @@ export function StatsDashboard({
           )}
         </div>
 
-        {/* Division Selector Card */}
+        {/* Division Selector Card (hidden for divisionless seasons) */}
+        {!isDivisionless && (
         <div className="relative">
           <button
             type="button"
@@ -1373,10 +1399,12 @@ export function StatsDashboard({
           {openDropdown === "division" && (
             <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
               {divisions.map((div) => {
-                const divTheme = resolveDivisionTheme(
-                  div.theme_key,
-                  divisionThemes
-                );
+                const divTheme = resolveEffectiveTheme({
+                  divisionThemeKey: div.theme_key,
+                  seasonThemeKey,
+                  leagueThemeKey,
+                  themes: divisionThemes,
+                });
                 const count = activePlayers.filter(
                   (p) => p.divisionId === div.id
                 ).length;
@@ -1448,6 +1476,7 @@ export function StatsDashboard({
             </div>
           )}
         </div>
+        )}
 
         {/* 3rd Column: Categorized Quick Search (Ctrl+K / ⌘K) */}
         {!isStatsDisabledForPublic &&
@@ -1782,7 +1811,8 @@ export function StatsDashboard({
             <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-4">
               No playoff player stats recorded for{" "}
               <strong className="text-[#f0ede0]">
-                {selectedDivision?.name ?? "this division"}
+                {selectedDivision?.name ??
+                  (divisions.length > 0 ? "this division" : "this season")}
               </strong>{" "}
               yet. Switch to Regular Season to view regular season leaderboards.
             </div>
@@ -2675,7 +2705,8 @@ export function StatsDashboard({
             <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-4">
               No player stats recorded for{" "}
               <strong className="text-[#f0ede0]">
-                {selectedDivision?.name ?? "this division"}
+                {selectedDivision?.name ??
+                  (divisions.length > 0 ? "this division" : "this season")}
               </strong>{" "}
               yet.
             </div>
@@ -2709,6 +2740,8 @@ export function StatsDashboard({
           <StatsTeamsTab
             selectedDivision={selectedDivision}
             divisions={divisions}
+            seasonThemeKey={seasonThemeKey}
+            leagueThemeKey={leagueThemeKey}
             divisionThemes={divisionThemes}
             filteredTeams={filteredTeams}
             activeTeams={activeTeams}
@@ -2755,7 +2788,7 @@ export function StatsDashboard({
               leagueName={leagueName}
               leagueLogoUrl={leagueLogoUrl}
               seasonName={seasonName}
-              divisionName={selectedDivision?.name ?? "League"}
+              divisionName={selectedDivision?.name ?? ""}
               divisionLogoUrl={selectedDivision?.logo_url ?? null}
               currentEditionName={currentEditionName}
               subtitleSuffix={exportSubtitle}

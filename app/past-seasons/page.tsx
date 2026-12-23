@@ -107,9 +107,11 @@ export default async function PastSeasonsPage() {
                         {s.name}
                       </div>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded bg-[#c89b3c]/15 border border-[#c89b3c]/50 text-[10px] font-bold uppercase text-[#f0c020] shrink-0">
-                      {divCount} {divCount === 1 ? "Div" : "Divs"}
-                    </span>
+                    {divCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#c89b3c]/15 border border-[#c89b3c]/50 text-[10px] font-bold uppercase text-[#f0c020] shrink-0">
+                        {divCount} {divCount === 1 ? "Div" : "Divs"}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">

@@ -72,9 +72,11 @@ export default async function AdminStatsPage({
       ddVersion={ctx.ddVersion}
       leagueName={ctx.leagueName}
       leagueLogoUrl={ctx.leagueLogoUrl}
+      leagueThemeKey={ctx.leagueThemeKey}
       seasonName={ctx.seasonName}
       seasonId={ctx.seasonId}
       seasonSlug={ctx.seasonSlug}
+      seasonThemeKey={ctx.seasonThemeKey}
       statsProvider={ctx.sheetConfig?.provider ?? "google_sheet"}
       allSeasons={ctx.allSeasons}
       currentEditionName={ctx.currentEditionName}

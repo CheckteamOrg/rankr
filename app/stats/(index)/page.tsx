@@ -217,9 +217,11 @@ const loadCachedPublicStatsDashboard = async (
       ddVersion: ctx.ddVersion,
       leagueName: ctx.leagueName,
       leagueLogoUrl: ctx.leagueLogoUrl,
+      leagueThemeKey: ctx.leagueThemeKey ?? null,
       seasonName: ctx.seasonName,
       seasonId: ctx.seasonId,
       seasonSlug: ctx.seasonSlug,
+      seasonThemeKey: ctx.seasonThemeKey ?? null,
       isSeasonArchived: ctx.isSeasonArchived,
       runbackEnabled: ctx.runbackEnabled,
       isRunbackLive: ctx.isRunbackLive,
@@ -279,9 +281,11 @@ export default async function PublicStatsPage({
       ddVersion={data.ddVersion}
       leagueName={data.leagueName}
       leagueLogoUrl={data.leagueLogoUrl}
+      leagueThemeKey={data.leagueThemeKey}
       seasonName={data.seasonName}
       seasonId={data.seasonId}
       seasonSlug={data.seasonSlug}
+      seasonThemeKey={data.seasonThemeKey}
       isSeasonArchived={data.isSeasonArchived}
       runbackEnabled={data.runbackEnabled || previewLive}
       isRunbackLive={data.isRunbackLive || previewLive}

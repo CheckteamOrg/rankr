@@ -579,7 +579,11 @@ export async function loadMatchupPageData(
     seasonSlug: ctx.seasonSlug,
     divisionName:
       activeDiv?.name ?? (ctx.divisions.length > 1 ? "All Divisions" : ""),
-    divisionThemeKey: activeDiv?.theme_key ?? "baron",
+    divisionThemeKey:
+      activeDiv?.theme_key ??
+      ctx.seasonThemeKey ??
+      ctx.leagueThemeKey ??
+      "rankr",
     divisionThemes: ctx.divisionThemes,
     divisionOptions,
     selectedDivisionId:

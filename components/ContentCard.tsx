@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Award, User } from "lucide-react";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { UserAvatar } from "@/components/UserAvatar";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
 import { getLeaguePrefix, unwrap, type MaybeArray } from "@/utils/formatters";
 import type {
@@ -35,11 +35,13 @@ export interface ContentCardData {
   seasons?: MaybeArray<{
     name: string;
     slug?: string;
+    theme_key?: string | null;
     leagues?: MaybeArray<{
       name?: string;
       short_name?: string | null;
       slug?: string;
       logo_url?: string | null;
+      theme_key?: string | null;
     }>;
   }>;
   divisions?: MaybeArray<{
@@ -107,15 +109,13 @@ export function ContentCard({
       })
     : null;
 
-  const resolvedTheme = hasDivision
-    ? resolveDivisionTheme(
-        division?.theme_key ?? ballot.division_theme_snapshot
-      )
-    : {
-        primary_color: "#1b5e36",
-        secondary_color: "#0f2e1f",
-        accent_text_color: "#7cd438",
-      };
+  const resolvedTheme = resolveEffectiveTheme({
+    divisionThemeKey: hasDivision
+      ? division?.theme_key ?? ballot.division_theme_snapshot
+      : ballot.division_theme_snapshot,
+    seasonThemeKey: season?.theme_key,
+    leagueThemeKey: league?.theme_key,
+  });
 
   const cardStyle: React.CSSProperties = {
     borderLeftWidth: "3px",
@@ -259,12 +259,14 @@ export function ContentCard({
                 </span>
               </div>
             </div>
-            <div
-              style={{ color: resolvedTheme.accent_text_color }}
-              className="text-xs font-bold truncate"
-            >
-              {hasDivision ? divName : "All Divisions"}
-            </div>
+            {(hasDivision || isPlayer) && (
+              <div
+                style={{ color: resolvedTheme.accent_text_color }}
+                className="text-xs font-bold truncate"
+              >
+                {hasDivision ? divName : "All Divisions"}
+              </div>
+            )}
             <div className="lg:hidden text-[11px] text-[#c7c5b8] truncate">
               {edName} •{" "}
               <span className="text-[#a6a89e]">{leagueSeasonLabel}</span>
@@ -438,12 +440,14 @@ export function ContentCard({
               {isPlayer ? "Player Tier List" : "Power Ranking"}
             </span>
           </div>
-          <div
-            style={{ color: resolvedTheme.accent_text_color }}
-            className="text-xs font-bold truncate"
-          >
-            {hasDivision ? divName : "All Divisions"}
-          </div>
+          {(hasDivision || isPlayer) && (
+            <div
+              style={{ color: resolvedTheme.accent_text_color }}
+              className="text-xs font-bold truncate"
+            >
+              {hasDivision ? divName : "All Divisions"}
+            </div>
+          )}
           <div className="text-xs font-semibold text-[#c7c5b8] truncate">
             {edName}
           </div>

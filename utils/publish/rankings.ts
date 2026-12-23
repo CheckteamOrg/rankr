@@ -38,7 +38,7 @@ export async function handleRankingOrTierPublish(params: {
   const [{ data: seasonRow }, { data: editionRow }] = await Promise.all([
     adminDb
       .from("seasons")
-      .select("id, name, league_id, leagues ( name, short_name )")
+      .select("id, name, theme_key, league_id, leagues ( name, short_name, theme_key )")
       .eq("id", seasonId)
       .maybeSingle(),
     adminDb
@@ -117,25 +117,53 @@ export async function handleRankingOrTierPublish(params: {
   }
 
   const leagueRel = seasonRow.leagues as
-    | { name?: string; short_name?: string | null }
-    | { name?: string; short_name?: string | null }[]
+    | { name?: string; short_name?: string | null; theme_key?: string | null }
+    | { name?: string; short_name?: string | null; theme_key?: string | null }[]
     | null
     | undefined;
   const currentLeague = Array.isArray(leagueRel) ? leagueRel[0] : leagueRel;
+  const seasonThemeKey =
+    (seasonRow as { theme_key?: string | null }).theme_key ?? null;
+  const leagueThemeKey = currentLeague?.theme_key ?? null;
 
   if (body.kind === "team_ranking") {
-    const divisionId = String(body.divisionId ?? "").trim();
-    const { data: divisionRow } = await adminDb
-      .from("divisions")
-      .select("id, name, season_id, logo_url, theme_key")
-      .eq("id", divisionId)
-      .maybeSingle();
+    const rawDivisionId = String(body.divisionId ?? "").trim();
+    const dbDivisionId: string | null = rawDivisionId || null;
 
-    if (!divisionRow || divisionRow.season_id !== seasonId) {
-      return NextResponse.json(
-        { error: "Division not found for this season." },
-        { status: 404 }
-      );
+    let divisionRow: {
+      id: string;
+      name: string;
+      season_id: string;
+      logo_url: string | null;
+      theme_key: string | null;
+    } | null = null;
+
+    if (dbDivisionId) {
+      const { data } = await adminDb
+        .from("divisions")
+        .select("id, name, season_id, logo_url, theme_key")
+        .eq("id", dbDivisionId)
+        .maybeSingle();
+
+      if (!data || data.season_id !== seasonId) {
+        return NextResponse.json(
+          { error: "Division not found for this season." },
+          { status: 404 }
+        );
+      }
+      divisionRow = data;
+    } else {
+      // Divisionless team ranking is only permitted when the season has 0 divisions
+      const { count: seasonDivCount } = await adminDb
+        .from("divisions")
+        .select("id", { count: "exact", head: true })
+        .eq("season_id", seasonId);
+      if ((seasonDivCount ?? 0) > 0) {
+        return NextResponse.json(
+          { error: "A division must be selected for this season." },
+          { status: 400 }
+        );
+      }
     }
 
     const entries = Array.isArray(body.entries) ? body.entries : [];
@@ -146,10 +174,13 @@ export async function handleRankingOrTierPublish(params: {
       );
     }
 
-    const { data: divTeams } = await adminDb
+    const teamsQuery = adminDb
       .from("teams")
-      .select("id, division_id, name, logo_url, roster, captain")
-      .eq("division_id", divisionId);
+      .select("id, season_id, division_id, name, logo_url, roster, captain")
+      .eq("season_id", seasonId);
+    const { data: divTeams } = dbDivisionId
+      ? await teamsQuery.eq("division_id", dbDivisionId)
+      : await teamsQuery.is("division_id", null);
 
     const teamMap = new Map((divTeams ?? []).map((t) => [t.id, t]));
     for (const entry of entries) {
@@ -161,7 +192,12 @@ export async function handleRankingOrTierPublish(params: {
       }
     }
 
-    const defaultTitle = `${divisionRow.name} — ${editionRow.name}`;
+    const leaguePrefix =
+      currentLeague?.short_name?.trim() || currentLeague?.name?.trim() || "";
+    const scopeTitlePrefix = divisionRow
+      ? divisionRow.name
+      : `${leaguePrefix} ${seasonRow.name}`.trim() || seasonRow.name;
+    const defaultTitle = `${scopeTitlePrefix} — ${editionRow.name}`;
     const authorNotes = String(body.authorNotes ?? "").trim();
 
     let modResult: Awaited<
@@ -204,15 +240,17 @@ export async function handleRankingOrTierPublish(params: {
         return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       }
     } else {
-      const { data: existingRow } = await adminDb
+      let existingLookup = adminDb
         .from("rankings")
         .select("id")
         .eq("user_id", userId)
         .eq("season_id", seasonId)
-        .eq("division_id", divisionId)
         .eq("edition_id", editionId)
-        .eq("ranking_type", "team")
-        .maybeSingle();
+        .eq("ranking_type", "team");
+      existingLookup = dbDivisionId
+        ? existingLookup.eq("division_id", dbDivisionId)
+        : existingLookup.is("division_id", null);
+      const { data: existingRow } = await existingLookup.maybeSingle();
       if (existingRow?.id) targetRankingId = existingRow.id;
     }
 
@@ -226,10 +264,13 @@ export async function handleRankingOrTierPublish(params: {
       existingTeamPublishedAt = existingTeamRow?.published_at ?? null;
     }
 
+    const effectiveThemeSnapshot =
+      divisionRow?.theme_key ?? seasonThemeKey ?? leagueThemeKey ?? null;
+
     const payload = {
       ...(targetRankingId ? {} : { user_id: userId }),
       season_id: seasonId,
-      division_id: divisionId,
+      division_id: dbDivisionId,
       edition_id: editionId,
       ranking_type: "team" as const,
       title: defaultTitle,
@@ -242,9 +283,9 @@ export async function handleRankingOrTierPublish(params: {
       ...(targetStatus === "published" ? { preview_token: null } : {}),
       league_name_snapshot: currentLeague?.name ?? null,
       season_name_snapshot: seasonRow.name ?? null,
-      division_name_snapshot: divisionRow.name ?? null,
-      division_logo_snapshot: divisionRow.logo_url ?? null,
-      division_theme_snapshot: divisionRow.theme_key ?? null,
+      division_name_snapshot: divisionRow?.name ?? null,
+      division_logo_snapshot: divisionRow?.logo_url ?? null,
+      division_theme_snapshot: effectiveThemeSnapshot,
       edition_name_snapshot: editionRow.name ?? null,
       updated_at: now,
     };
@@ -457,7 +498,9 @@ export async function handleRankingOrTierPublish(params: {
     division_logo_snapshot:
       divisionScope === "all" ? null : divisionRow?.logo_url ?? null,
     division_theme_snapshot:
-      divisionScope === "all" ? "scdl" : divisionRow?.theme_key ?? null,
+      divisionScope === "all"
+        ? seasonThemeKey ?? leagueThemeKey ?? null
+        : divisionRow?.theme_key ?? seasonThemeKey ?? leagueThemeKey ?? null,
     edition_name_snapshot: editionRow.name ?? null,
     updated_at: now,
   };

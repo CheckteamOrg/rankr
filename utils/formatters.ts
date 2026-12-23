@@ -158,3 +158,21 @@ export function formatGameKda(
   return deaths > 0 ? ((kills + assists) / deaths).toFixed(2) : "Perfect";
 }
 
+/**
+ * Formats a league/season/division scope header following the Rankr ordering
+ * invariant (`<League> <Season> • <Division>`), cleanly omitting the bullet
+ * separator and division suffix when a season is divisionless.
+ */
+export function formatLeagueSeasonScope(
+  leagueLabel: string | null | undefined,
+  seasonName: string | null | undefined,
+  divisionName?: string | null
+): string {
+  const base = [leagueLabel?.trim(), seasonName?.trim()]
+    .filter(Boolean)
+    .join(" ");
+  const div = divisionName?.trim();
+  if (base && div) return `${base} \u2022 ${div}`;
+  return base || div || "";
+}
+

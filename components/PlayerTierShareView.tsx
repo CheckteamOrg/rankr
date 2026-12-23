@@ -45,7 +45,11 @@ import {
   LEAGUE_ROLES,
   type LeagueRole,
 } from "@/utils/roles";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveLogo,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import { getRoleSectionTitle } from "@/utils/tierPresets";
 
 interface PlayerTierShareViewProps {
@@ -380,20 +384,23 @@ export function PlayerTierShareView({
     edition?.name ?? ballot.edition_name_snapshot ?? "Edition";
 
   const isDivisionless = !ballot.division_id && !divisionName;
-  const divisionThemeKey = isDivisionless
-    ? "scdl"
-    : division?.theme_key ?? ballot.division_theme_snapshot ?? "baron";
-
-  const resolvedTheme = isDivisionless
-    ? SCDL_GREEN_THEME
-    : resolveDivisionTheme(divisionThemeKey, themes);
+  const resolvedTheme = resolveEffectiveTheme({
+    divisionThemeKey: isDivisionless
+      ? ballot.division_theme_snapshot
+      : division?.theme_key ?? ballot.division_theme_snapshot,
+    seasonThemeKey: (season as { theme_key?: string | null } | null)?.theme_key,
+    leagueThemeKey: (league as { theme_key?: string | null } | null)?.theme_key,
+    themes,
+  });
 
   const divisionLogo = isDivisionless
     ? null
-    : division?.logo_url ??
-      ballot.division_logo_snapshot ??
-      resolvedTheme.default_logo_url ??
-      null;
+    : resolveEffectiveLogo({
+        divisionLogoUrl: division?.logo_url ?? ballot.division_logo_snapshot,
+        divisionThemeKey: division?.theme_key ?? ballot.division_theme_snapshot,
+        leagueLogoUrl: null,
+        theme: resolvedTheme,
+      });
 
   const tierData: PlayerTierListPayload = useMemo(() => {
     const raw = ballot.tier_data;
@@ -1043,10 +1050,7 @@ export function PlayerTierShareView({
                                             renderPlayerPill(
                                               pl,
                                               pillSize,
-                                              Boolean(
-                                                ballot.season_id &&
-                                                  ballot.division_id
-                                              ),
+                                              Boolean(ballot.season_id),
                                               ballot.seasons?.slug
                                             )
                                           )}
@@ -1061,9 +1065,7 @@ export function PlayerTierShareView({
                                     renderPlayerPill(
                                       pl,
                                       pillSize,
-                                      Boolean(
-                                        ballot.season_id && ballot.division_id
-                                      ),
+                                      Boolean(ballot.season_id),
                                       ballot.seasons?.slug
                                     )
                                   )}

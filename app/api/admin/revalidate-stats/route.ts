@@ -27,6 +27,9 @@ export async function POST(req: Request) {
 
   if (body?.scope === "settings") {
     revalidateTag("app-settings");
+    revalidateTag("browse-content");
+    revalidateTag("consensus-data");
+    revalidateTag("pickems-data");
   }
   if (body?.scope === "content") {
     revalidateTag("home-stats");

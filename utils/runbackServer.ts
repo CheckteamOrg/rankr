@@ -31,7 +31,7 @@ export interface LoadedSeasonRunback {
     name: string;
     slug: string;
     logo_url: string | null;
-    theme_key: string;
+    theme_key: string | null;
   }[];
   divisionThemes: DivisionTheme[];
   allSeasons: StatsSeasonOption[];

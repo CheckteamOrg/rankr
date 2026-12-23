@@ -4,7 +4,10 @@ import { computeRoleNormalizedRatings } from "@/utils/riotStatsAggregation";
 import { fetchLeagueSheetStats } from "@/utils/leagueStats";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
 
 export const PLAYER_OG_SIZE = { width: 1200, height: 630 };
@@ -100,8 +103,15 @@ export async function renderPlayerOpenGraphImage(
   );
   const roleRank = roleRankIdx >= 0 ? roleRankIdx + 1 : null;
 
-  const divObj = ctx.divisions.find((d) => d.id === soloPlayer.divisionId);
-  const theme = resolveDivisionTheme(divObj?.theme_key ?? "scdl");
+  const divObj = soloPlayer.divisionId
+    ? ctx.divisions.find((d) => d.id === soloPlayer.divisionId)
+    : undefined;
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: divObj?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
   const { bannerGradient } = getThemeGradients(theme);
   const roleKey = (soloPlayer.role?.toLowerCase() || "mid") as LeagueRole;
   const roleMeta = getRoleMeta(roleKey);
@@ -218,7 +228,9 @@ export async function renderPlayerOpenGraphImage(
                   textOverflow: "ellipsis",
                 }}
               >
-                {soloPlayer.teamName} • {soloPlayer.divisionName}
+                {[soloPlayer.teamName, soloPlayer.divisionName]
+                  .filter(Boolean)
+                  .join(" • ")}
               </span>
             </div>
           </div>

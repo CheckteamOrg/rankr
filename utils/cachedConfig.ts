@@ -47,7 +47,7 @@ export const loadCachedTeamHubPublicData = async () =>
         await Promise.all([
           supabase
             .from("seasons")
-            .select("*, leagues ( id, name, short_name, slug, logo_url )")
+            .select("*, leagues ( id, name, short_name, slug, logo_url, theme_key )")
             .order("is_active", { ascending: false })
             .order("created_at", { ascending: false }),
           supabase.from("divisions").select("*").order("name"),

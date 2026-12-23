@@ -237,7 +237,7 @@ export function buildSeasonRunback(
   // Include team-assigned subs strictly for 5-player team match aggregation & division game totals
   const allTeamParticipantPlayers: AggregatedPlayerStats[] = [
     ...sheetSummary.players,
-    ...(sheetSummary.subPlayers ?? []).filter((s) => s.teamId && s.divisionId),
+    ...(sheetSummary.subPlayers ?? []).filter((s) => Boolean(s.teamId)),
   ];
 
   // League-wide regular & playoff rostered pools for exact default /stats parity
@@ -273,12 +273,33 @@ export function buildSeasonRunback(
   const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
   const gamesWordTitle = (n: number) => `${n} ${n === 1 ? "Game" : "Games"}`;
 
-  for (const div of ctx.divisions) {
-    const divTeamsRaw = sheetSummary.teams.filter((t) => t.divisionId === div.id);
-    const divPlayersRaw = allRosterPlayers.filter((p) => p.divisionId === div.id);
-    const divTeamParticipantsRaw = allTeamParticipantPlayers.filter(
-      (p) => p.divisionId === div.id
-    );
+  const runbackScopes =
+    ctx.divisions.length > 0
+      ? ctx.divisions.map((d) => ({
+          ...d,
+          theme_key:
+            d.theme_key ?? ctx.seasonThemeKey ?? ctx.leagueThemeKey ?? "rankr",
+        }))
+      : [
+          {
+            id: "",
+            name: "",
+            slug: "",
+            logo_url: ctx.leagueLogoUrl,
+            theme_key: ctx.seasonThemeKey ?? ctx.leagueThemeKey ?? "rankr",
+          },
+        ];
+
+  for (const div of runbackScopes) {
+    const divTeamsRaw = div.id
+      ? sheetSummary.teams.filter((t) => t.divisionId === div.id)
+      : sheetSummary.teams;
+    const divPlayersRaw = div.id
+      ? allRosterPlayers.filter((p) => p.divisionId === div.id)
+      : allRosterPlayers;
+    const divTeamParticipantsRaw = div.id
+      ? allTeamParticipantPlayers.filter((p) => p.divisionId === div.id)
+      : allTeamParticipantPlayers;
     if (divTeamsRaw.length === 0 && divPlayersRaw.length === 0) continue;
 
     // 1. Determine Top-2 Editions (Champion Gold & Runner-Up Silver)
@@ -288,22 +309,22 @@ export function buildSeasonRunback(
         (ctx.swissConfig?.winsToQualify ?? 0) > 0 ||
           (ctx.swissConfig?.lossesToEliminate ?? 0) > 0
       );
-    const divPlayoffSeries: PlayoffSeriesMatchup[] = (
-      sheetSummary.playoffSeries ?? []
-    ).filter(
-      (ps) =>
-        ps.divisionId === div.id ||
-        ps.divisionId === "all" ||
-        ps.teamADivisionId === div.id ||
-        ps.teamBDivisionId === div.id
-    );
+    const divPlayoffSeries: PlayoffSeriesMatchup[] = div.id
+      ? (sheetSummary.playoffSeries ?? []).filter(
+          (ps) =>
+            ps.divisionId === div.id ||
+            ps.divisionId === "all" ||
+            ps.teamADivisionId === div.id ||
+            ps.teamBDivisionId === div.id
+        )
+      : sheetSummary.playoffSeries ?? [];
 
     let championTeamId: string | null = null;
     let runnerUpTeamId: string | null = null;
     const isRegularOnly = seasonStructure === "regular_only";
 
     if (isRegularOnly) {
-      const sorted = sortTeamsForStandings(divTeamsRaw, div.id);
+      const sorted = sortTeamsForStandings(divTeamsRaw, div.id || "all");
       championTeamId = sorted[0]?.teamId ?? null;
       runnerUpTeamId = sorted[1]?.teamId ?? null;
     } else {
@@ -324,7 +345,7 @@ export function buildSeasonRunback(
         runnerUpTeamId = isTeamAWinner
           ? finalsSeries.teamBId
           : finalsSeries.teamAId;
-        divisionsWithFinalsWinner.add(div.id);
+        divisionsWithFinalsWinner.add(div.id || "all");
       }
     }
 
@@ -445,14 +466,14 @@ export function buildSeasonRunback(
     const frozenReg = applyFrozenRatings(
       divRegularRoster,
       sheetSummary.frozenRatings,
-      div.id,
+      div.id || "all",
       "regular",
       false
     );
     const frozenPo = applyFrozenRatings(
       divPlayoffRoster,
       sheetSummary.frozenRatings,
-      div.id,
+      div.id || "all",
       "playoffs",
       false
     );
@@ -2194,7 +2215,7 @@ export function buildSeasonRunback(
     };
 
     // 10. Build Team Runback Cards (Scale-Invariant Team Superlatives vs Division Teams)
-    const sortedTeamsStandings = sortTeamsForStandings(divTeamsRaw, div.id);
+    const sortedTeamsStandings = sortTeamsForStandings(divTeamsRaw, div.id || "all");
     const seedByTeamId = new Map<string, number>();
     const seedByTeamNameLower = new Map<string, number>();
     const teamIdByNameLower = new Map<string, string>();
@@ -3455,14 +3476,20 @@ export function buildSeasonRunback(
                 ed.edition === "runner_up" ||
                 (seed !== null && seed <= Math.ceil(divisionTeamCount / 2));
               if (!showPlacement && tm.winRate < 50) {
-                return `${div.name} • ${gamesWordTitle(tm.games)} Played`;
+                return [div.name, `${gamesWordTitle(tm.games)} Played`]
+                  .filter(Boolean)
+                  .join(" • ");
               }
               if (tm.seriesWins >= tm.seriesLosses) {
-                return `${placementLine} • ${tm.seriesWins}W-${tm.seriesLosses}L`;
+                return [placementLine, `${tm.seriesWins}W-${tm.seriesLosses}L`]
+                  .filter(Boolean)
+                  .join(" • ");
               }
               return showPlacement
                 ? placementLine
-                : `${div.name} • ${gamesWordTitle(tm.games)} Played`;
+                : [div.name, `${gamesWordTitle(tm.games)} Played`]
+                    .filter(Boolean)
+                    .join(" • ");
             })(),
           },
         };
@@ -3697,14 +3724,14 @@ export function buildSeasonRunback(
         const frozenRegSubs = applyFrozenRatings(
           divRegWithSubs,
           sheetSummary.frozenRatings,
-          div.id,
+          div.id || "all",
           "regular",
           true
         );
         const frozenPoSubs = applyFrozenRatings(
           divPoWithSubs,
           sheetSummary.frozenRatings,
-          div.id,
+          div.id || "all",
           "playoffs",
           true
         );

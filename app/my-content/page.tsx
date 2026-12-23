@@ -10,7 +10,7 @@ import { ChampionPoolHistoryCard } from "@/components/ChampionPoolHistoryCard";
 import { UnpublishButton } from "@/components/DraftActionButtons";
 import { getLeaguePrefix } from "@/components/ContentCard";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { Award, Edit3, FileText, Lock, User } from "lucide-react";
 
 import type { Metadata } from "next";
@@ -128,7 +128,7 @@ export default async function MyContentPage() {
       division_logo_snapshot,
       division_theme_snapshot,
       edition_name_snapshot,
-      seasons ( name, slug, leagues ( name, short_name, slug, logo_url ) ),
+      seasons ( name, slug, theme_key, leagues ( name, short_name, slug, logo_url, theme_key ) ),
       divisions ( name, slug, logo_url, theme_key ),
       editions ( name, slug, sort_order, is_open, is_archived )
     `
@@ -422,15 +422,17 @@ export default async function MyContentPage() {
                   timeZone: "America/New_York",
                 })}`;
 
-            const resolvedTheme = hasDivision
-              ? resolveDivisionTheme(
-                  division?.theme_key ?? b.division_theme_snapshot
-                )
-              : {
-                  primary_color: "#1b5e36",
-                  secondary_color: "#0f2e1f",
-                  accent_text_color: "#7cd438",
-                };
+            const seasonThemeKey =
+              (season as { theme_key?: string | null } | null)?.theme_key ?? null;
+            const leagueThemeKey =
+              (league as { theme_key?: string | null } | null)?.theme_key ?? null;
+            const resolvedTheme = resolveEffectiveTheme({
+              divisionThemeKey: hasDivision
+                ? division?.theme_key ?? b.division_theme_snapshot
+                : b.division_theme_snapshot,
+              seasonThemeKey,
+              leagueThemeKey,
+            });
 
             const cardStyle: React.CSSProperties = {
               borderLeftWidth: "3px",

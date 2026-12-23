@@ -169,12 +169,12 @@ export function AdminDivisionsEditionsTab({
                       className="min-w-0 flex-1 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
                     />
                     <select
-                      value={d.theme_key}
+                      value={d.theme_key ?? ""}
                       onChange={(e) =>
                         setDivisions((prev) =>
                           prev.map((item) =>
                             item.id === d.id
-                              ? { ...item, theme_key: e.target.value }
+                              ? { ...item, theme_key: e.target.value || null }
                               : item
                           )
                         )

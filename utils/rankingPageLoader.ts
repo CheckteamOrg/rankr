@@ -19,7 +19,7 @@ import type {
 
 const RANKING_SELECT = `
   *,
-  seasons ( id, league_id, name, slug, leagues ( id, name, short_name, slug, logo_url, theme_key ) ),
+  seasons ( id, league_id, name, slug, theme_key, leagues ( id, name, short_name, slug, logo_url, theme_key ) ),
   divisions ( id, name, slug, logo_url, theme_key ),
   editions ( id, name, slug, sort_order, is_open, is_archived, is_players_only, is_graded ),
   ranking_entries ( * )
@@ -115,8 +115,9 @@ export async function generateRankingMetadata(
   const title =
     divisionName && editionName
       ? `${divisionName} — ${editionName}`
-      : `${seasonName} ${divisionName} — ${editionName}`.trim() ||
-        leagueShortName ||
+      : editionName
+      ? `${[leagueShortName, seasonName].filter(Boolean).join(" ") || "Rankr"} — ${editionName}`
+      : [leagueShortName, seasonName, divisionName].filter(Boolean).join(" ") ||
         "Rankr";
 
   const rawNotes = ballot.author_notes?.trim() ?? "";

@@ -467,9 +467,15 @@ export function HomeView({
                     </div>
                   </div>
                   <Link
-                    href={`/consensus?season=${encodeURIComponent(
-                      snap.seasonSlug
-                    )}&division=${encodeURIComponent(snap.divisionSlug)}`}
+                    href={
+                      snap.divisionSlug
+                        ? `/consensus?season=${encodeURIComponent(
+                            snap.seasonSlug
+                          )}&division=${encodeURIComponent(snap.divisionSlug)}`
+                        : `/consensus?season=${encodeURIComponent(
+                            snap.seasonSlug
+                          )}`
+                    }
                     prefetch={false}
                     className="xp-btn text-xs shrink-0"
                   >

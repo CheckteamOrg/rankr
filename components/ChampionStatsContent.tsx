@@ -15,7 +15,7 @@ import { StatsDataCredits } from "@/components/stats/StatsDataCredits";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { formatMinutesSeconds } from "@/utils/riotStatsAggregation";
 import { getRoleMeta, type LeagueRole } from "@/utils/roles";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { formatGameKda, formatSigned as formatSignedBase } from "@/utils/formatters";
 import { computeChampionStats, type ChampionStatsPayload } from "@/utils/championStats";
 import {
@@ -31,8 +31,10 @@ import type { DivisionTheme } from "@/types/database";
 export interface ChampionStatsViewMeta {
   ddVersion: string;
   leagueName: string;
+  leagueThemeKey?: string | null;
   seasonName: string;
   seasonSlug: string | null;
+  seasonThemeKey?: string | null;
   divisions: LoadedStatsContext["divisions"];
   divisionThemes: DivisionTheme[];
   sheetConfig?: SheetSourceConfig;
@@ -105,11 +107,13 @@ export function ChampionStatsContent({
 
   const divTheme = useMemo(
     () =>
-      resolveDivisionTheme(
-        selectedDiv?.theme_key ?? "scdl",
-        ctx.divisionThemes
-      ),
-    [selectedDiv, ctx.divisionThemes]
+      resolveEffectiveTheme({
+        divisionThemeKey: selectedDiv?.theme_key,
+        seasonThemeKey: ctx.seasonThemeKey,
+        leagueThemeKey: ctx.leagueThemeKey,
+        themes: ctx.divisionThemes,
+      }),
+    [selectedDiv, ctx.seasonThemeKey, ctx.leagueThemeKey, ctx.divisionThemes]
   );
 
   const stats = useMemo(
@@ -161,12 +165,12 @@ export function ChampionStatsContent({
           <span className="hidden sm:inline">Back to Stats Dashboard</span>
         </Link>
 
-        <div
-          className="xp-seg flex-wrap w-full sm:w-auto sm:inline-flex"
-          role="tablist"
-          aria-label="Filter champion stats by division"
-        >
-          {ctx.divisions.length > 1 && (
+        {ctx.divisions.length > 1 && (
+          <div
+            className="xp-seg flex-wrap w-full sm:w-auto sm:inline-flex"
+            role="tablist"
+            aria-label="Filter champion stats by division"
+          >
             <button
               type="button"
               role="tab"
@@ -179,43 +183,45 @@ export function ChampionStatsContent({
               <span className="sm:hidden">All</span>
               <span className="hidden sm:inline">All Divisions</span>
             </button>
-          )}
-          {ctx.divisions.map((div) => (
-            <button
-              key={div.id}
-              type="button"
-              role="tab"
-              aria-selected={divisionFilter === div.slug}
-              onClick={() => selectDivision(div.slug)}
-              className={`xp-seg-item flex-1 sm:flex-initial ${
-                divisionFilter === div.slug ? "xp-seg-active" : ""
-              }`}
-            >
-              {div.logo_url && (
-                <img
-                  src={div.logo_url}
-                  alt={div.name}
-                  width={16}
-                  height={16}
-                  className="w-4 h-4 object-contain shrink-0"
-                />
-              )}
-              <span>{div.name}</span>
-            </button>
-          ))}
-        </div>
+            {ctx.divisions.map((div) => (
+              <button
+                key={div.id}
+                type="button"
+                role="tab"
+                aria-selected={divisionFilter === div.slug}
+                onClick={() => selectDivision(div.slug)}
+                className={`xp-seg-item flex-1 sm:flex-initial ${
+                  divisionFilter === div.slug ? "xp-seg-active" : ""
+                }`}
+              >
+                {div.logo_url && (
+                  <img
+                    src={div.logo_url}
+                    alt={div.name}
+                    width={16}
+                    height={16}
+                    className="w-4 h-4 object-contain shrink-0"
+                  />
+                )}
+                <span>{div.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <RetroWindow
         title="Champion Stats"
         theme={
-          selectedDiv?.theme_key === "dragon"
+          divTheme.key === "dragon"
             ? "dragon"
-            : selectedDiv?.theme_key === "baron"
+            : divTheme.key === "baron"
             ? "baron"
             : "scdl"
         }
-        customTheme={selectedDiv ? divTheme : undefined}
+        customTheme={
+          selectedDiv || ctx.divisions.length === 0 ? divTheme : undefined
+        }
       >
         <div className="space-y-6">
           {/* Header (matches PlayerStatsContent & TeamScoutingView) */}
@@ -233,16 +239,21 @@ export function ChampionStatsContent({
                   {championName}
                 </h1>
                 <div className="mt-1 text-sm font-bold text-[#f0c020]">
-                  {leaguePrefix} {ctx.seasonName} •{" "}
-                  <span
-                    style={
-                      selectedDiv
-                        ? { color: divTheme.accent_text_color }
-                        : undefined
-                    }
-                  >
-                    {selectedDiv ? selectedDiv.name : "All Divisions"}
-                  </span>
+                  {leaguePrefix} {ctx.seasonName}
+                  {(selectedDiv || ctx.divisions.length > 1) && (
+                    <>
+                      {" "}•{" "}
+                      <span
+                        style={
+                          selectedDiv
+                            ? { color: divTheme.accent_text_color }
+                            : undefined
+                        }
+                      >
+                        {selectedDiv ? selectedDiv.name : "All Divisions"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

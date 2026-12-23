@@ -25,7 +25,10 @@ import {
   fetchAllLeagueSeries,
   fetchLeagueSheetStats,
 } from "@/utils/leagueStats";
-import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  resolveEffectiveLogo,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import {
   hasScoutingAccess,
   hasStatsPageAccess,
@@ -45,13 +48,16 @@ export interface HomeSeasonSummary {
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
+  seasonThemeKey?: string | null;
+  leagueThemeKey?: string | null;
+  teamCount?: number;
   playerCount: number;
   divisions: {
     id: string;
     name: string;
     slug: string;
     logoUrl: string | null;
-    themeKey: string;
+    themeKey: string | null;
     primaryColor: string;
     accentTextColor: string;
     teamCount: number;
@@ -236,10 +242,14 @@ const loadCachedHomeStatsBlock = async (statsSeasonSlug: string | undefined) =>
       const allowPlayerStats = statsFeatures ? statsFeatures.playerStats : true;
 
       if (allowStandings || allowPlayerStats) {
-        divisionStandings = statsCtx.divisions.map((d) => {
-          const divTheme = resolveDivisionTheme(d.theme_key);
-          const divTeams = activeTeams
-            .filter((t) => t.divisionId === d.id)
+        const isDivisionless = statsCtx.divisions.length === 0;
+        if (isDivisionless) {
+          const effTheme = resolveEffectiveTheme({
+            seasonThemeKey: statsCtx.seasonThemeKey,
+            leagueThemeKey: statsCtx.leagueThemeKey,
+            themes: statsCtx.divisionThemes,
+          });
+          const seasonStandingsTeams = [...activeTeams]
             .sort((a, b) => {
               const sa = a.seed ?? 999;
               const sb = b.seed ?? 999;
@@ -258,46 +268,97 @@ const loadCachedHomeStatsBlock = async (statsSeasonSlug: string | undefined) =>
               gamesLosses: Math.max(0, t.games - t.wins),
               swissStatus: t.swissStatus,
             }));
+          if (
+            seasonStandingsTeams.some(
+              (t) =>
+                t.gamesWins > 0 ||
+                t.gamesLosses > 0 ||
+                t.seriesWins > 0 ||
+                t.seriesLosses > 0
+            )
+          ) {
+            divisionStandings = [
+              {
+                divisionId: "",
+                divisionName: statsCtx.seasonName,
+                divisionSlug: "",
+                logoUrl: resolveEffectiveLogo({
+                  leagueLogoUrl: statsCtx.leagueLogoUrl,
+                  theme: effTheme,
+                  isDivisionless: true,
+                }),
+                primaryColor: effTheme.primary_color,
+                accentTextColor: effTheme.accent_text_color,
+                teams: seasonStandingsTeams,
+              },
+            ];
+          }
+        } else {
+          divisionStandings = statsCtx.divisions
+            .map((d) => {
+              const divTheme = resolveEffectiveTheme({
+                divisionThemeKey: d.theme_key,
+                seasonThemeKey: statsCtx.seasonThemeKey,
+                leagueThemeKey: statsCtx.leagueThemeKey,
+                themes: statsCtx.divisionThemes,
+              });
+              const divTeams = activeTeams
+                .filter((t) => t.divisionId === d.id)
+                .sort((a, b) => {
+                  const sa = a.seed ?? 999;
+                  const sb = b.seed ?? 999;
+                  if (sa !== sb) return sa - sb;
+                  return (b.seriesWins ?? b.wins) - (a.seriesWins ?? a.wins);
+                })
+                .slice(0, 4)
+                .map((t) => ({
+                  teamId: t.teamId,
+                  teamName: t.teamName,
+                  logoUrl: t.logoUrl,
+                  seed: t.seed ?? null,
+                  seriesWins: t.seriesWins ?? t.wins,
+                  seriesLosses: t.seriesLosses ?? Math.max(0, t.games - t.wins),
+                  gamesWins: t.wins,
+                  gamesLosses: Math.max(0, t.games - t.wins),
+                  swissStatus: t.swissStatus,
+                }));
 
-          return {
-            divisionId: d.id,
-            divisionName: d.name,
-            divisionSlug: d.slug,
-            logoUrl: d.logo_url,
-            primaryColor: divTheme.primary_color,
-            accentTextColor: divTheme.accent_text_color,
-            teams: divTeams,
-          };
-        }).filter((d) =>
-          d.teams.some(
-            (t) =>
-              t.gamesWins > 0 ||
-              t.gamesLosses > 0 ||
-              t.seriesWins > 0 ||
-              t.seriesLosses > 0
-          )
-        );
+              return {
+                divisionId: d.id,
+                divisionName: d.name,
+                divisionSlug: d.slug,
+                logoUrl: resolveEffectiveLogo({
+                  divisionLogoUrl: d.logo_url,
+                  divisionThemeKey: d.theme_key,
+                  leagueLogoUrl: statsCtx.leagueLogoUrl,
+                  theme: divTheme,
+                }),
+                primaryColor: divTheme.primary_color,
+                accentTextColor: divTheme.accent_text_color,
+                teams: divTeams,
+              };
+            })
+            .filter((d) =>
+              d.teams.some(
+                (t) =>
+                  t.gamesWins > 0 ||
+                  t.gamesLosses > 0 ||
+                  t.seriesWins > 0 ||
+                  t.seriesLosses > 0
+              )
+            );
+        }
       }
 
       if (allowPlayerStats) {
-        divisionTopPerformers = statsCtx.divisions.map((d) => {
-          const divTheme = resolveDivisionTheme(d.theme_key);
-          const divPool = stagePlayers.filter((p) => p.divisionId === d.id);
-          const divRated =
-            applyFrozenRatings(
-              divPool,
-              sheetSummary?.frozenRatings,
-              d.id,
-              "regular",
-              false
-            ) ??
-            computeRoleNormalizedRatings(divPool, {
-              anchorPool: stagePlayers,
-              anchorMeanWeight: 0.25,
-              anchorSdWeight: 0.35,
-              isEliminationOrShortBucket: isEliminationOrShort,
-            });
-          const topDivPlayers = divRated
+        const isDivisionless = statsCtx.divisions.length === 0;
+        if (isDivisionless) {
+          const effTheme = resolveEffectiveTheme({
+            seasonThemeKey: statsCtx.seasonThemeKey,
+            leagueThemeKey: statsCtx.leagueThemeKey,
+            themes: statsCtx.divisionThemes,
+          });
+          const topAllPlayers = ratedPlayers
             .filter((p) => p.games > 0)
             .sort((a, b) => (b.leagueRating ?? 0) - (a.leagueRating ?? 0))
             .slice(0, 5)
@@ -312,17 +373,80 @@ const loadCachedHomeStatsBlock = async (statsSeasonSlug: string | undefined) =>
               kda: p.kda,
               dpm: p.dpm,
             }));
+          if (topAllPlayers.length > 0) {
+            divisionTopPerformers = [
+              {
+                divisionId: "",
+                divisionName: statsCtx.seasonName,
+                divisionSlug: "",
+                logoUrl: resolveEffectiveLogo({
+                  leagueLogoUrl: statsCtx.leagueLogoUrl,
+                  theme: effTheme,
+                  isDivisionless: true,
+                }),
+                primaryColor: effTheme.primary_color,
+                accentTextColor: effTheme.accent_text_color,
+                players: topAllPlayers,
+              },
+            ];
+          }
+        } else {
+          divisionTopPerformers = statsCtx.divisions
+            .map((d) => {
+              const divTheme = resolveEffectiveTheme({
+                divisionThemeKey: d.theme_key,
+                seasonThemeKey: statsCtx.seasonThemeKey,
+                leagueThemeKey: statsCtx.leagueThemeKey,
+                themes: statsCtx.divisionThemes,
+              });
+              const divPool = stagePlayers.filter((p) => p.divisionId === d.id);
+              const divRated =
+                applyFrozenRatings(
+                  divPool,
+                  sheetSummary?.frozenRatings,
+                  d.id,
+                  "regular",
+                  false
+                ) ??
+                computeRoleNormalizedRatings(divPool, {
+                  anchorPool: stagePlayers,
+                  anchorMeanWeight: 0.25,
+                  anchorSdWeight: 0.35,
+                  isEliminationOrShortBucket: isEliminationOrShort,
+                });
+              const topDivPlayers = divRated
+                .filter((p) => p.games > 0)
+                .sort((a, b) => (b.leagueRating ?? 0) - (a.leagueRating ?? 0))
+                .slice(0, 5)
+                .map((p) => ({
+                  playerKey: p.playerKey,
+                  displayName: p.displayName,
+                  role: p.role,
+                  teamName: p.teamName,
+                  teamLogoUrl: p.teamLogoUrl,
+                  rating: p.leagueRating ?? 0,
+                  games: p.games,
+                  kda: p.kda,
+                  dpm: p.dpm,
+                }));
 
-          return {
-            divisionId: d.id,
-            divisionName: d.name,
-            divisionSlug: d.slug,
-            logoUrl: d.logo_url,
-            primaryColor: divTheme.primary_color,
-            accentTextColor: divTheme.accent_text_color,
-            players: topDivPlayers,
-          };
-        }).filter((d) => d.players.length > 0);
+              return {
+                divisionId: d.id,
+                divisionName: d.name,
+                divisionSlug: d.slug,
+                logoUrl: resolveEffectiveLogo({
+                  divisionLogoUrl: d.logo_url,
+                  divisionThemeKey: d.theme_key,
+                  leagueLogoUrl: statsCtx.leagueLogoUrl,
+                  theme: divTheme,
+                }),
+                primaryColor: divTheme.primary_color,
+                accentTextColor: divTheme.accent_text_color,
+                players: topDivPlayers,
+              };
+            })
+            .filter((d) => d.players.length > 0);
+        }
 
         topPerformers = ratedPlayers
           .filter((p) => p.games > 0)
@@ -353,9 +477,12 @@ const loadCachedHomeStatsBlock = async (statsSeasonSlug: string | undefined) =>
             const div = divId
               ? statsCtx.divisions.find((d) => d.id === divId)
               : null;
-            const theme = resolveDivisionTheme(
-              isCrossDiv ? "scdl" : div?.theme_key
-            );
+            const theme = resolveEffectiveTheme({
+              divisionThemeKey: isCrossDiv ? null : div?.theme_key,
+              seasonThemeKey: statsCtx.seasonThemeKey,
+              leagueThemeKey: statsCtx.leagueThemeKey,
+              themes: statsCtx.divisionThemes,
+            });
             return {
               seriesKey: s.seriesKey,
               roundLabel: s.roundLabel,
@@ -410,7 +537,7 @@ const fetchHomeDataStable = async (
   ] = await Promise.all([
     supabase
       .from("seasons")
-      .select("id, name, slug, is_active, is_archived, runback_enabled, stats_sheet_id, enabled_features, created_at, leagues ( * )")
+      .select("id, name, slug, theme_key, is_active, is_archived, runback_enabled, stats_sheet_id, enabled_features, created_at, leagues ( * )")
       .order("is_active", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
@@ -418,7 +545,7 @@ const fetchHomeDataStable = async (
       .select("id, season_id, name, slug, logo_url, theme_key")
       .order("name"),
     supabase.from("division_themes").select("*").order("name"),
-    supabase.from("teams").select("id, division_id").eq("is_active", true),
+    supabase.from("teams").select("id, season_id, division_id").eq("is_active", true),
     supabase
       .from("season_players")
       .select("id, season_id")
@@ -441,14 +568,22 @@ const fetchHomeDataStable = async (
     .map((s) => {
     const league = unwrap(
       s.leagues as unknown as
-        | { name?: string; short_name?: string; logo_url?: string | null }
-        | { name?: string; short_name?: string; logo_url?: string | null }[]
+        | { name?: string; short_name?: string; logo_url?: string | null; theme_key?: string | null }
+        | { name?: string; short_name?: string; logo_url?: string | null; theme_key?: string | null }[]
         | null
     );
+    const seasonThemeKey =
+      (s as { theme_key?: string | null }).theme_key ?? null;
+    const leagueThemeKey = league?.theme_key ?? null;
     const seasonDivs = (divisionsRaw ?? [])
       .filter((d) => d.season_id === s.id)
       .map((d) => {
-        const theme = resolveDivisionTheme(d.theme_key, divisionThemesRaw);
+        const theme = resolveEffectiveTheme({
+          divisionThemeKey: d.theme_key,
+          seasonThemeKey,
+          leagueThemeKey,
+          themes: divisionThemesRaw,
+        });
         const teamCount = (activeTeamsRaw ?? []).filter(
           (t) => t.division_id === d.id
         ).length;
@@ -456,13 +591,21 @@ const fetchHomeDataStable = async (
           id: d.id,
           name: d.name,
           slug: d.slug,
-          logoUrl: d.logo_url,
-          themeKey: d.theme_key,
+          logoUrl: resolveEffectiveLogo({
+            divisionLogoUrl: d.logo_url,
+            divisionThemeKey: d.theme_key,
+            leagueLogoUrl: league?.logo_url,
+            theme,
+          }),
+          themeKey: d.theme_key ?? null,
           primaryColor: theme.primary_color,
           accentTextColor: theme.accent_text_color,
           teamCount,
         };
       });
+    const seasonTeamCount = (activeTeamsRaw ?? []).filter(
+      (t) => t.season_id === s.id
+    ).length;
     const playerCount = (seasonPlayersRaw ?? []).filter(
       (p) => p.season_id === s.id
     ).length;
@@ -484,6 +627,9 @@ const fetchHomeDataStable = async (
       leagueName: league?.name ?? "League",
       leagueShortName: league?.short_name ?? league?.name ?? "League",
       leagueLogoUrl: league?.logo_url ?? null,
+      seasonThemeKey,
+      leagueThemeKey,
+      teamCount: seasonTeamCount,
       playerCount,
       divisions: seasonDivs,
     };
@@ -671,9 +817,41 @@ const fetchHomeDataStable = async (
     const latestOpenEdition =
       seasonEditionsDesc.find((ed) => ed.is_open && !ed.is_archived) ?? null;
 
-    for (const d of s.divisions) {
+    const snapshotScopes =
+      s.divisions.length > 0
+        ? s.divisions.map((d) => ({
+            divId: d.id as string | null,
+            name: d.name,
+            slug: d.slug,
+            logoUrl: d.logoUrl,
+            primaryColor: d.primaryColor,
+          }))
+        : (() => {
+            const effTheme = resolveEffectiveTheme({
+              seasonThemeKey: s.seasonThemeKey,
+              leagueThemeKey: s.leagueThemeKey,
+              themes: divisionThemesRaw,
+            });
+            return [
+              {
+                divId: null as string | null,
+                name: `${s.leagueShortName || s.leagueName} ${s.name}`.trim(),
+                slug: "",
+                logoUrl: resolveEffectiveLogo({
+                  leagueLogoUrl: s.leagueLogoUrl,
+                  theme: effTheme,
+                  isDivisionless: true,
+                }),
+                primaryColor: effTheme.primary_color,
+              },
+            ];
+          })();
+
+    for (const d of snapshotScopes) {
       const divRankings = allConsensusRankings.filter(
-        (r) => r.season_id === s.id && r.division_id === d.id
+        (r) =>
+          r.season_id === s.id &&
+          (d.divId ? r.division_id === d.divId : r.division_id === null)
       );
       const countByEdition = new Map<string, number>();
       for (const r of divRankings) {

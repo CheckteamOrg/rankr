@@ -634,8 +634,31 @@ export function computePlayoffsCompleteByDiv(
       ? [...participating]
       : divisions.map((d) => d.id);
 
-  out["all"] =
-    targetDivIds.length > 0 && targetDivIds.every((id) => Boolean(out[id]));
+  if (targetDivIds.length === 0) {
+    const anyFinals =
+      seasonWideFinals ?? playoffSeries.find((ps) => isFinalsSeries(ps));
+    const allPlayoffSched = sched.filter((m) => m.stage === "playoffs");
+    const finalsSched =
+      allPlayoffSched.find((m) => {
+        const pk = parsePlayoffRoundKey(m.round_label);
+        return pk === "finals" || pk === "grand_finals";
+      }) ??
+      [...allPlayoffSched].sort((a, b) => b.round_number - a.round_number)[0];
+    const bestOf =
+      finalsSched?.best_of &&
+      Number.isFinite(finalsSched.best_of) &&
+      finalsSched.best_of >= 1
+        ? finalsSched.best_of
+        : null;
+    const winsNeeded = bestOf ? Math.ceil(bestOf / 2) : 2;
+    out["all"] = Boolean(
+      anyFinals &&
+        anyFinals.winnerTeamName &&
+        Math.max(anyFinals.teamAWins, anyFinals.teamBWins) >= winsNeeded
+    );
+  } else {
+    out["all"] = targetDivIds.every((id) => Boolean(out[id]));
+  }
 
   return out;
 }

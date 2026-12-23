@@ -18,13 +18,13 @@ import {
 
 const loadDivisionFinalStandingsCached = async (
   seasonSlug: string,
-  divisionId: string
+  divisionId: string | null
 ): Promise<{
   isRegularSeasonComplete: boolean;
   standings: FinalStandingEntry[];
 }> =>
   getOrComputeMemory(
-    `${seasonSlug}::${divisionId}`,
+    `${seasonSlug}::${divisionId ?? "__all__"}`,
     {
       namespace: "division-final-standings",
       ttlMs: 3_600_000,
@@ -48,15 +48,17 @@ const loadDivisionFinalStandingsCached = async (
       return { isRegularSeasonComplete: false, standings: [] };
     }
 
-    const divisionTeams = sheetSummary.teams.filter(
-      (t) => t.divisionId === divisionId
-    );
+    const divisionTeams = divisionId
+      ? sheetSummary.teams.filter((t) => t.divisionId === divisionId)
+      : sheetSummary.teams;
     const hasPlayoffStatsForDivision = sheetSummary.players.some(
       (p) =>
-        p.divisionId === divisionId && p.matches.some((m) => isMatchPlayoff(m))
+        (!divisionId || p.divisionId === divisionId) &&
+        p.matches.some((m) => isMatchPlayoff(m))
     );
     const divTeamIds = new Set(divisionTeams.map((t) => t.teamId));
-    const directSeeds = ctx.playoffBrackets?.[divisionId]?.seeds ?? null;
+    const directSeeds =
+      divisionId ? ctx.playoffBrackets?.[divisionId]?.seeds ?? null : null;
     const seasonSeeds = ctx.playoffBrackets?.["all"]?.seeds
       ? ctx.playoffBrackets["all"].seeds.filter((s) => divTeamIds.has(s.teamId))
       : null;
@@ -81,9 +83,9 @@ const loadDivisionFinalStandingsCached = async (
 
 export async function loadDivisionFinalStandings(
   seasonSlug: string,
-  divisionId: string
+  divisionId: string | null
 ) {
-  if (!seasonSlug || !divisionId) {
+  if (!seasonSlug) {
     return { isRegularSeasonComplete: false, standings: [] as FinalStandingEntry[] };
   }
   return loadDivisionFinalStandingsCached(seasonSlug, divisionId);
@@ -93,7 +95,7 @@ const loadBallotReceiptCached = async (
   ballotId: string,
   seasonId: string,
   seasonSlug: string,
-  divisionId: string,
+  divisionId: string | null,
   divisionSlug: string,
   editionId: string,
   editionName: string,
@@ -102,7 +104,7 @@ const loadBallotReceiptCached = async (
   editionIsArchived: boolean
 ): Promise<BallotReceiptPayload | null> =>
   getOrComputeMemory(
-    `${ballotId}::${seasonId}::${divisionId}::${editionId}::${editionIsOpen ? "1" : "0"}::${editionIsArchived ? "1" : "0"}`,
+    `${ballotId}::${seasonId}::${divisionId ?? "__all__"}::${editionId}::${editionIsOpen ? "1" : "0"}::${editionIsArchived ? "1" : "0"}`,
     {
       namespace: "ballot-receipt",
       ttlMs: 3_600_000,
@@ -111,29 +113,32 @@ const loadBallotReceiptCached = async (
     },
     async () => {
     const supabase = createPublicClient();
-    const [{ data: rankingRows }, standingsRes] = await Promise.all([
-      supabase
-        .from("rankings")
-        .select(
-          `
-          id,
-          user_id,
-          published_at,
-          ranking_entries (
-            rank,
-            team_id,
-            team_name_snapshot,
-            team_logo_snapshot,
-            teams ( id, name, logo_url )
-          )
+    let rankingsQ = supabase
+      .from("rankings")
+      .select(
         `
+        id,
+        user_id,
+        published_at,
+        ranking_entries (
+          rank,
+          team_id,
+          team_name_snapshot,
+          team_logo_snapshot,
+          teams ( id, name, logo_url )
         )
-        .eq("status", "published")
-        .eq("ranking_type", "team")
-        .eq("season_id", seasonId)
-        .eq("division_id", divisionId)
-        .eq("edition_id", editionId)
-        .order("published_at", { ascending: false }),
+      `
+      )
+      .eq("status", "published")
+      .eq("ranking_type", "team")
+      .eq("season_id", seasonId)
+      .eq("edition_id", editionId);
+    rankingsQ = divisionId
+      ? rankingsQ.eq("division_id", divisionId)
+      : rankingsQ.is("division_id", null);
+
+    const [{ data: rankingRows }, standingsRes] = await Promise.all([
+      rankingsQ.order("published_at", { ascending: false }),
       loadDivisionFinalStandings(seasonSlug, divisionId),
     ]);
 
@@ -180,7 +185,7 @@ export async function loadBallotReceipt(params: {
   ballotId: string;
   seasonId: string;
   seasonSlug: string;
-  divisionId: string;
+  divisionId: string | null;
   divisionSlug: string;
   edition: {
     id: string;

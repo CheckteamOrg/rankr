@@ -5,14 +5,16 @@ import Link from "next/link";
 import { ChevronRight, Flame, LayoutGrid, List } from "lucide-react";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { teamStatsHref } from "@/utils/statsLinks";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { isEliminationSwiss, resolveSwissStatus } from "@/utils/swissEngine";
 import type { AggregatedTeamStats } from "@/utils/riotStatsAggregation";
 import type { DivisionTheme, SwissConfig } from "@/types/database";
 import type { StatsDivisionItem } from "@/components/stats/StatsTeamsTab";
 
 interface SwissStandingsViewProps {
-  division: StatsDivisionItem;
+  division: StatsDivisionItem | null;
+  seasonThemeKey?: string | null;
+  leagueThemeKey?: string | null;
   divisionThemes?: DivisionTheme[];
   teams: AggregatedTeamStats[];
   swissConfig?: SwissConfig | null;
@@ -32,6 +34,8 @@ interface SwissPoolBucket {
 
 export function SwissStandingsView({
   division,
+  seasonThemeKey,
+  leagueThemeKey,
   divisionThemes,
   teams,
   swissConfig,
@@ -40,7 +44,12 @@ export function SwissStandingsView({
   canLinkTeams,
 }: SwissStandingsViewProps) {
   const [viewMode, setViewMode] = useState<"pools" | "table">("pools");
-  const theme = resolveDivisionTheme(division.theme_key, divisionThemes);
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: division?.theme_key,
+    seasonThemeKey,
+    leagueThemeKey,
+    themes: divisionThemes,
+  });
   const elimMode = isEliminationSwiss(swissConfig);
   const tiebreakerLabel =
     (swissConfig?.tiebreaker ?? "buchholz") === "buchholz"
@@ -58,7 +67,10 @@ export function SwissStandingsView({
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
         No Swiss rounds recorded for{" "}
-        <strong className="text-[#f0ede0]">{division.name}</strong> yet.
+        <strong className="text-[#f0ede0]">
+          {division?.name ?? "this season"}
+        </strong>{" "}
+        yet.
       </div>
     );
   }

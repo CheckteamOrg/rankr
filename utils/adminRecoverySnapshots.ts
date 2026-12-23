@@ -251,16 +251,22 @@ export async function captureEntitySnapshot(
     if (!data) return null;
     payload.teams = [data as Record<string, unknown>];
     entityName = String(data.name ?? "Team");
-    const { data: divRow } = await adminDb
-      .from("divisions")
-      .select("season_id")
-      .eq("id", data.division_id)
-      .maybeSingle();
-    if (divRow?.season_id) {
+    let resolvedSeasonId: string | null = data.season_id
+      ? String(data.season_id)
+      : null;
+    if (!resolvedSeasonId && data.division_id) {
+      const { data: divRow } = await adminDb
+        .from("divisions")
+        .select("season_id")
+        .eq("id", data.division_id)
+        .maybeSingle();
+      resolvedSeasonId = divRow?.season_id ? String(divRow.season_id) : null;
+    }
+    if (resolvedSeasonId) {
       const { data: seasonRow } = await adminDb
         .from("seasons")
         .select("league_id")
-        .eq("id", divRow.season_id)
+        .eq("id", resolvedSeasonId)
         .maybeSingle();
       leagueId = seasonRow?.league_id ? String(seasonRow.league_id) : null;
     }
@@ -321,23 +327,28 @@ export async function captureEntitySnapshot(
     );
   }
 
-  if (divisionIds.length > 0) {
+  if (seasonIds.length > 0) {
+    payload.teams = await safeSelectIn(
+      adminDb,
+      "teams",
+      "season_id",
+      seasonIds
+    );
+  } else if (divisionIds.length > 0) {
     payload.teams = await safeSelectIn(
       adminDb,
       "teams",
       "division_id",
       divisionIds
     );
-    if (seasonIds.length === 0) {
-      payload.season_matches = await safeSelectIn(
-        adminDb,
-        "season_matches",
-        "division_id",
-        divisionIds,
-        "*",
-        true
-      );
-    }
+    payload.season_matches = await safeSelectIn(
+      adminDb,
+      "season_matches",
+      "division_id",
+      divisionIds,
+      "*",
+      true
+    );
   }
 
   const teamIds = payload.teams.map((t) => String(t.id));
@@ -814,6 +825,26 @@ export async function restoreEntitySnapshot(
     }
 
     if (entityType === "team" && payload.teams.length > 0) {
+      const parentSeasonIds = [
+        ...new Set(
+          payload.teams
+            .map((t) => t.season_id)
+            .filter((v): v is string => typeof v === "string" && v.length > 0)
+        ),
+      ];
+      if (parentSeasonIds.length > 0) {
+        const { data: existingSeasons } = await adminDb
+          .from("seasons")
+          .select("id")
+          .in("id", parentSeasonIds);
+        if ((existingSeasons ?? []).length < parentSeasonIds.length) {
+          return {
+            ok: false,
+            error:
+              "Parent season no longer exists. Restore the parent Season snapshot first.",
+          };
+        }
+      }
       const parentDivIds = [
         ...new Set(
           payload.teams

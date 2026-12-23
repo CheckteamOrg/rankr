@@ -40,7 +40,11 @@ import { RankChangeBadge } from "@/components/RankChangeBadge";
 import { ScaledGraphicFrame } from "@/components/ScaledGraphicFrame";
 import { CAPTAIN_ICON, getRoleMeta, normalizeRoster } from "@/utils/roles";
 import { getRankColor } from "@/utils/rankColors";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveLogo,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 
 interface TeamRankingShareViewProps {
   ballot: Ranking;
@@ -173,8 +177,8 @@ export function TeamRankingShareView({
   const seasonLeague = (
     season as {
       leagues?:
-        | { name?: string; logo_url?: string | null }
-        | { name?: string; logo_url?: string | null }[];
+        | { name?: string; logo_url?: string | null; theme_key?: string | null }
+        | { name?: string; logo_url?: string | null; theme_key?: string | null }[];
     } | null
   )?.leagues;
   const league = Array.isArray(seasonLeague) ? seasonLeague[0] : seasonLeague;
@@ -184,20 +188,37 @@ export function TeamRankingShareView({
   const leagueLogo = league?.logo_url ?? null;
   const seasonName =
     season?.name ?? ballot.season_name_snapshot ?? "Season";
-  const divisionName =
-    division?.name ?? ballot.division_name_snapshot ?? "Division";
-  const divisionTheme =
-    division?.theme_key ?? ballot.division_theme_snapshot ?? "baron";
-  const resolvedTheme = resolveDivisionTheme(divisionTheme, themes);
-  const divisionLogo =
-    division?.logo_url ??
-    ballot.division_logo_snapshot ??
-    resolvedTheme.default_logo_url ??
-    null;
+  const hasDivision = Boolean(
+    ballot.division_id || division?.name || ballot.division_name_snapshot
+  );
+  const divisionName = hasDivision
+    ? division?.name ?? ballot.division_name_snapshot ?? ""
+    : "";
+  const resolvedTheme = resolveEffectiveTheme({
+    divisionThemeKey: hasDivision
+      ? division?.theme_key ?? ballot.division_theme_snapshot
+      : ballot.division_theme_snapshot,
+    seasonThemeKey: (season as { theme_key?: string | null } | null)?.theme_key,
+    leagueThemeKey: league?.theme_key,
+    themes,
+  });
+  const divisionLogo = hasDivision
+    ? resolveEffectiveLogo({
+        divisionLogoUrl: division?.logo_url ?? ballot.division_logo_snapshot,
+        divisionThemeKey: division?.theme_key ?? ballot.division_theme_snapshot,
+        leagueLogoUrl: null,
+        theme: resolvedTheme,
+      })
+    : null;
   const editionName =
     edition?.name ?? ballot.edition_name_snapshot ?? "Edition";
 
-  const theme = divisionTheme === "dragon" ? "dragon" : "baron";
+  const theme =
+    resolvedTheme.key === "dragon"
+      ? "dragon"
+      : resolvedTheme.key === "baron"
+      ? "baron"
+      : "scdl";
 
   async function handleCopyLink() {
     await navigator.clipboard.writeText(window.location.href);
@@ -413,7 +434,11 @@ export function TeamRankingShareView({
             <div className="flex flex-wrap items-center justify-end gap-2">
               {isOwner && isEditionEditable && !isDraftPreview && (
                 <Link
-                  href={`/create?season=${season?.slug}&division=${division?.slug}&edition=${edition?.slug}`}
+                  href={`/create?season=${encodeURIComponent(season?.slug ?? "")}${
+                    division?.slug
+                      ? `&division=${encodeURIComponent(division.slug)}`
+                      : ""
+                  }&edition=${encodeURIComponent(edition?.slug ?? "")}`}
                   prefetch={false}
                   title="Edit Ranking"
                   aria-label="Edit Ranking"
@@ -560,13 +585,15 @@ export function TeamRankingShareView({
                     } font-bold text-white/90 leading-snug`}
                   >
                     {divisionName && <span>{divisionName}</span>}
-                    {season?.slug && division?.slug && edition?.slug ? (
+                    {season?.slug && edition?.slug && (!hasDivision || division?.slug) ? (
                       <Link
                         href={`/consensus?season=${encodeURIComponent(
                           season.slug
-                        )}&division=${encodeURIComponent(
-                          division.slug
-                        )}&edition=${encodeURIComponent(edition.slug)}`}
+                        )}${
+                          division?.slug
+                            ? `&division=${encodeURIComponent(division.slug)}`
+                            : ""
+                        }&edition=${encodeURIComponent(edition.slug)}`}
                         prefetch={false}
                         className="inline-flex items-center px-2 py-0.5 rounded bg-[#f0c020]/15 border border-[#f0c020]/60 text-[11px] font-extrabold uppercase tracking-wider text-[#f7d560] leading-tight hover:bg-[#f0c020]/25 hover:border-[#f0c020] transition-colors"
                         title="View consensus power ranking for this edition"
@@ -675,7 +702,7 @@ export function TeamRankingShareView({
                   )}
 
                   <div className={`flex items-center gap-3 min-w-0 ${!showChange ? "pl-3" : ""}`}>
-                    {ballot.season_id && ballot.division_id && entry.team_id ? (
+                    {ballot.season_id && entry.team_id ? (
                       <Link
                         href={teamStatsHref(entry.team_id, "/stats", season?.slug)}
                         prefetch={false}
@@ -711,7 +738,7 @@ export function TeamRankingShareView({
                     )}
 
                     <div className="min-w-0 flex-1">
-                      {ballot.season_id && ballot.division_id && entry.team_id ? (
+                      {ballot.season_id && entry.team_id ? (
                         <Link
                           href={teamStatsHref(entry.team_id, "/stats", season?.slug)}
                           prefetch={false}
@@ -773,9 +800,7 @@ export function TeamRankingShareView({
                                     )}
                                   </>
                                 );
-                                return ballot.season_id &&
-                                  ballot.division_id &&
-                                  displayName ? (
+                                return ballot.season_id && displayName ? (
                                   <Link
                                     key={pIdx}
                                     href={`/stats/player/${encodeURIComponent(

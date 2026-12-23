@@ -4,11 +4,13 @@ import React, { useMemo, useState } from "react";
 import { Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { BulkTeamRosterImporter } from "@/components/admin/AdminDataImportPanel";
 import { CAPTAIN_ICON, LEAGUE_ROLES, normalizeRoster } from "@/utils/roles";
-import type { Profile, Team, TeamCaptain } from "@/types/database";
+import type { Division, Profile, Team, TeamCaptain } from "@/types/database";
 
 interface AdminTeamsTabProps {
   busy: boolean;
+  selectedSeasonId: string;
   selectedDivisionId: string;
+  seasonDivisions?: Division[];
   filteredTeams: Team[];
   setTeams: React.Dispatch<React.SetStateAction<Team[]>>;
   teamCaptains: TeamCaptain[];
@@ -40,7 +42,9 @@ interface AdminTeamsTabProps {
 
 export function AdminTeamsTab({
   busy,
+  selectedSeasonId,
   selectedDivisionId,
+  seasonDivisions = [],
   filteredTeams,
   setTeams,
   teamCaptains,
@@ -74,16 +78,50 @@ export function AdminTeamsTab({
 
   return (
     <div className="space-y-4">
-      {!selectedDivisionId ? (
+      {!selectedSeasonId ? (
         <div className="xp-inset p-6 text-center text-xs text-[#a6a89e]">
-          Create a division for this season under &quot;Setup Divisions and
-          Editions&quot; before adding teams.
+          Select or create a season under &quot;Leagues &amp; Seasons&quot;
+          before adding teams.
         </div>
       ) : (
         <>
+          {seasonDivisions.length === 0 && (
+            <div className="xp-inset px-3 py-2 text-[11px] text-[#c7c5b8] flex flex-wrap items-center justify-between gap-2 border border-white/10">
+              <span>
+                This season is <strong className="text-[#f0c020]">Divisionless</strong> — all teams compete in a single season-wide table.
+              </span>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {filteredTeams.map((team) => (
               <div key={team.id} className="xp-panel p-3 space-y-2.5">
+                {seasonDivisions.length > 0 && (
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10 text-[11px]">
+                    <span className="text-[#a6a89e] font-bold uppercase text-[10px]">
+                      Division
+                    </span>
+                    <select
+                      value={team.division_id ?? ""}
+                      onChange={(e) =>
+                        setTeams((prev) =>
+                          prev.map((t) =>
+                            t.id === team.id
+                              ? { ...t, division_id: e.target.value || null }
+                              : t
+                          )
+                        )
+                      }
+                      className="xp-inset px-2 py-0.5 text-[11px] font-bold"
+                    >
+                      <option value="">Unassigned (Divisionless)</option>
+                      {seasonDivisions.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="flex items-start gap-3">
                   <div className="w-14 h-14 shrink-0 xp-inset p-1 flex items-center justify-center">
                     {team.logo_url ? (
@@ -470,7 +508,12 @@ export function AdminTeamsTab({
           </form>
 
           <BulkTeamRosterImporter
-            divisionId={selectedDivisionId}
+            seasonId={selectedSeasonId}
+            divisionId={
+              selectedDivisionId && selectedDivisionId !== "__unassigned__"
+                ? selectedDivisionId
+                : null
+            }
             existingTeamCount={filteredTeams.length}
             busy={busy}
             onRevalidate={onRevalidate}

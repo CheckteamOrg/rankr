@@ -8,7 +8,10 @@ import {
   type AverageTeamRow,
   type ConsensusRankingInput,
 } from "@/utils/averageRankings";
-import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  resolveEffectiveLogo,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import type { DivisionTheme } from "@/types/database";
 import {
   gradeEditionReceipts,
@@ -39,7 +42,7 @@ export interface ConsensusDataResult {
     logoUrl: string | null;
     accentColor: string;
     primaryColor: string;
-    themeKey: string;
+    themeKey: string | null;
   }[];
   editions: {
     id: string;
@@ -188,15 +191,19 @@ const fetchConsensusPageData = async (
 
   const seasonEditionsDesc = [...seasonEditionsAsc].reverse();
 
+  const isDivisionless = Boolean(selectedSeason) && seasonDivisions.length === 0;
   const rankingCountByEditionId = new Map<string, number>();
-  if (selectedSeason && selectedDivision) {
-    const { data: countRows } = await supabase
+  if (selectedSeason && (selectedDivision || isDivisionless)) {
+    let countQ = supabase
       .from("rankings")
       .select("edition_id")
       .eq("status", "published")
       .eq("ranking_type", "team")
-      .eq("season_id", selectedSeason.id)
-      .eq("division_id", selectedDivision.id);
+      .eq("season_id", selectedSeason.id);
+    countQ = selectedDivision
+      ? countQ.eq("division_id", selectedDivision.id)
+      : countQ.is("division_id", null);
+    const { data: countRows } = await countQ;
 
     for (const row of countRows ?? []) {
       if (!row.edition_id) continue;
@@ -263,27 +270,38 @@ const fetchConsensusPageData = async (
 
   let rankings: (ConsensusRankingInput & { published_at?: string | null })[] = [];
   let prevRankings: ConsensusRankingInput[] = [];
-  if (selectedSeason && selectedDivision && selectedEdition) {
-    const [{ data: rankingRows }, prevRes] = await Promise.all([
-      supabase
+  if (selectedSeason && (selectedDivision || isDivisionless) && selectedEdition) {
+    let currQ = supabase
+      .from("rankings")
+      .select(rankingSelectQuery)
+      .eq("status", "published")
+      .eq("ranking_type", "team")
+      .eq("season_id", selectedSeason.id)
+      .eq("edition_id", selectedEdition.id);
+    currQ = selectedDivision
+      ? currQ.eq("division_id", selectedDivision.id)
+      : currQ.is("division_id", null);
+
+    let prevPromise: PromiseLike<{ data: unknown[] | null }> = Promise.resolve({
+      data: [],
+    });
+    if (previousEdition) {
+      let prevQ = supabase
         .from("rankings")
         .select(rankingSelectQuery)
         .eq("status", "published")
         .eq("ranking_type", "team")
         .eq("season_id", selectedSeason.id)
-        .eq("division_id", selectedDivision.id)
-        .eq("edition_id", selectedEdition.id)
-        .order("published_at", { ascending: false }),
-      previousEdition
-        ? supabase
-            .from("rankings")
-            .select(rankingSelectQuery)
-            .eq("status", "published")
-            .eq("ranking_type", "team")
-            .eq("season_id", selectedSeason.id)
-            .eq("division_id", selectedDivision.id)
-            .eq("edition_id", previousEdition.id)
-        : Promise.resolve({ data: [] }),
+        .eq("edition_id", previousEdition.id);
+      prevQ = selectedDivision
+        ? prevQ.eq("division_id", selectedDivision.id)
+        : prevQ.is("division_id", null);
+      prevPromise = prevQ.then((r) => ({ data: r.data ?? [] }));
+    }
+
+    const [{ data: rankingRows }, prevRes] = await Promise.all([
+      currQ.order("published_at", { ascending: false }),
+      prevPromise,
     ]);
 
     const rawCurrent = (rankingRows ?? []) as unknown as (ConsensusRankingInput & {
@@ -342,16 +360,43 @@ const fetchConsensusPageData = async (
     };
   });
 
+  const selectedSeasonLeague = selectedSeason
+    ? unwrap(
+        selectedSeason.leagues as
+          | {
+              name?: string;
+              short_name?: string | null;
+              slug?: string;
+              logo_url?: string | null;
+              theme_key?: string | null;
+            }
+          | null
+      )
+    : null;
+  const selectedSeasonThemeKey =
+    (selectedSeason as { theme_key?: string | null } | null)?.theme_key ?? null;
+  const selectedLeagueThemeKey = selectedSeasonLeague?.theme_key ?? null;
+
   const divisionOptions = seasonDivisions.map((d) => {
-    const theme = resolveDivisionTheme(d.theme_key, divisionThemes);
+    const theme = resolveEffectiveTheme({
+      divisionThemeKey: d.theme_key,
+      seasonThemeKey: selectedSeasonThemeKey,
+      leagueThemeKey: selectedLeagueThemeKey,
+      themes: divisionThemes,
+    });
     return {
       id: d.id,
       name: d.name,
       slug: d.slug,
-      logoUrl: d.logo_url ?? theme.default_logo_url ?? null,
+      logoUrl: resolveEffectiveLogo({
+        divisionLogoUrl: d.logo_url,
+        divisionThemeKey: d.theme_key,
+        leagueLogoUrl: selectedSeasonLeague?.logo_url,
+        theme,
+      }),
       accentColor: theme.accent_text_color,
       primaryColor: theme.primary_color,
-      themeKey: d.theme_key,
+      themeKey: d.theme_key ?? null,
     };
   });
 
@@ -371,7 +416,7 @@ const fetchConsensusPageData = async (
   );
   if (
     selectedSeason &&
-    selectedDivision &&
+    (selectedDivision || isDivisionless) &&
     selectedEdition &&
     selectedIsGraded &&
     (!selectedEdition.is_open || Boolean(selectedEdition.is_archived)) &&
@@ -379,7 +424,7 @@ const fetchConsensusPageData = async (
   ) {
     const standingsRes = await loadDivisionFinalStandings(
       selectedSeason.slug,
-      selectedDivision.id
+      selectedDivision?.id ?? null
     ).catch(() => ({ isRegularSeasonComplete: false, standings: [] }));
     receipts = gradeEditionReceipts({
       edition: {
@@ -395,23 +440,12 @@ const fetchConsensusPageData = async (
     });
   }
 
-  const selectedSeasonLeague = selectedSeason
-    ? unwrap(
-        selectedSeason.leagues as
-          | {
-              name?: string;
-              short_name?: string | null;
-              slug?: string;
-              logo_url?: string | null;
-            }
-          | null
-      )
-    : null;
-
-  const selectedDivTheme = resolveDivisionTheme(
-    selectedDivision?.theme_key ?? "scdl",
-    divisionThemes
-  );
+  const selectedDivTheme = resolveEffectiveTheme({
+    divisionThemeKey: selectedDivision?.theme_key,
+    seasonThemeKey: selectedSeasonThemeKey,
+    leagueThemeKey: selectedLeagueThemeKey,
+    themes: divisionThemes,
+  });
 
   return {
     seasons: seasonOptions,
@@ -424,8 +458,14 @@ const fetchConsensusPageData = async (
     leagueLogoUrl: selectedSeasonLeague?.logo_url ?? null,
     seasonName: selectedSeason?.name ?? "",
     divisionName: selectedDivision?.name ?? "",
-    divisionLogoUrl:
-      selectedDivision?.logo_url ?? selectedDivTheme.default_logo_url ?? null,
+    divisionLogoUrl: isDivisionless
+      ? null
+      : resolveEffectiveLogo({
+          divisionLogoUrl: selectedDivision?.logo_url,
+          divisionThemeKey: selectedDivision?.theme_key,
+          leagueLogoUrl: null,
+          theme: selectedDivTheme,
+        }),
     divisionTheme: selectedDivTheme,
     editionName: selectedEdition?.name ?? "",
     submissionCount: rankings.length,

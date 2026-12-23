@@ -132,33 +132,35 @@ export function BrowseFilterForm({
         </select>
       </div>
 
-      <div>
-        <label className="block text-[11px] font-bold text-[#d4d2c5] mb-1">
-          Division
-        </label>
-        <select
-          name="division"
-          value={selectedDivision}
-          disabled={!activeSeasonObj}
-          onChange={(e) => setSelectedDivision(e.target.value)}
-          className="w-full xp-inset px-2 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {!activeSeasonObj ? (
-            <option value="">Select a season first...</option>
-          ) : (
-            <>
-              {seasonDivisions.length !== 1 && (
-                <option value="">All Divisions</option>
-              )}
-              {seasonDivisions.map((d) => (
-                <option key={d.id} value={d.slug}>
-                  {d.name}
-                </option>
-              ))}
-            </>
-          )}
-        </select>
-      </div>
+      {(!activeSeasonObj || seasonDivisions.length > 0) && (
+        <div>
+          <label className="block text-[11px] font-bold text-[#d4d2c5] mb-1">
+            Division
+          </label>
+          <select
+            name="division"
+            value={selectedDivision}
+            disabled={!activeSeasonObj}
+            onChange={(e) => setSelectedDivision(e.target.value)}
+            className="w-full xp-inset px-2 py-1.5 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {!activeSeasonObj ? (
+              <option value="">Select a season first...</option>
+            ) : (
+              <>
+                {seasonDivisions.length !== 1 && (
+                  <option value="">All Divisions</option>
+                )}
+                {seasonDivisions.map((d) => (
+                  <option key={d.id} value={d.slug}>
+                    {d.name}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        </div>
+      )}
 
       <div>
         <label className="block text-[11px] font-bold text-[#d4d2c5] mb-1">

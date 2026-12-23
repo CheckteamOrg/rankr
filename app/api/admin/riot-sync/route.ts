@@ -62,18 +62,11 @@ export async function POST(request: Request) {
 
   let players = rawPlayers;
   if (!auth.isAdmin && seasonId) {
-    const { data: seasonDivs } = await supabase
-      .from("divisions")
-      .select("id")
-      .eq("season_id", seasonId);
+    const [{ data: seasonDivs }, { data: seasonTeams }] = await Promise.all([
+      supabase.from("divisions").select("id").eq("season_id", seasonId),
+      supabase.from("teams").select("id").eq("season_id", seasonId),
+    ]);
     const allowedDivIds = new Set((seasonDivs ?? []).map((d) => String(d.id)));
-    const { data: seasonTeams } =
-      allowedDivIds.size > 0
-        ? await supabase
-            .from("teams")
-            .select("id")
-            .in("division_id", [...allowedDivIds])
-        : { data: [] };
     const allowedTeamIds = new Set((seasonTeams ?? []).map((t) => String(t.id)));
 
     for (const p of rawPlayers) {

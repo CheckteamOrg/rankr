@@ -8,7 +8,10 @@ import { computeRoleNormalizedRatings } from "@/utils/riotStatsAggregation";
 import { fetchScdlSheetStats } from "@/utils/leagueStats";
 import { getChampionIconUrl } from "@/utils/riotApi";
 import { LEAGUE_ROLES, type LeagueRole } from "@/utils/roles";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import {
   loadOgFonts,
   resolveOgImageSrc,
@@ -93,8 +96,15 @@ export default async function TeamOpenGraphImage({
   }
 
   const { team, leagueTeam, divisionThemeKey, roleRankByPlayerKey } = scouting;
-  const divObj = ctx.divisions.find((d) => d.id === team.divisionId);
-  const theme = resolveDivisionTheme(divisionThemeKey);
+  const divObj = team.divisionId
+    ? ctx.divisions.find((d) => d.id === team.divisionId)
+    : undefined;
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: divObj?.theme_key ?? divisionThemeKey,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
   const { bannerGradient } = getThemeGradients(theme);
 
   const sheetSummary = await fetchScdlSheetStats(
@@ -249,8 +259,9 @@ export default async function TeamOpenGraphImage({
                   textOverflow: "ellipsis",
                 }}
               >
-                {team.divisionName} • {recordStr}
-                {seedStr}
+                {team.divisionName
+                  ? `${team.divisionName} • ${recordStr}${seedStr}`
+                  : `${recordStr}${seedStr}`}
               </span>
             </div>
           </div>

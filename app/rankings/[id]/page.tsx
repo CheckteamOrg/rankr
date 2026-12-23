@@ -47,17 +47,16 @@ export default async function TeamRankingPage({
     ballot.status === "published" &&
     ballot.ranking_type !== "player" &&
     ballot.season_id &&
-    ballot.division_id &&
     season?.slug &&
-    division?.slug &&
+    (!ballot.division_id || division?.slug) &&
     edition?.is_graded &&
     (!edition.is_open || edition.is_archived)
       ? await loadBallotReceipt({
           ballotId: ballot.id,
           seasonId: ballot.season_id,
           seasonSlug: season.slug,
-          divisionId: ballot.division_id,
-          divisionSlug: division.slug,
+          divisionId: ballot.division_id ?? null,
+          divisionSlug: division?.slug ?? "",
           edition,
         }).catch(() => null)
       : null;

@@ -263,19 +263,11 @@ export async function ingestRiotMatchById(
   const blueParticipants = participants.filter((p) => p.teamId === 100);
   const redParticipants = participants.filter((p) => p.teamId === 200);
 
-  // Load teams in this season to resolve Blue/Red team names
-  const { data: divisions } = await params.adminDb
-    .from("divisions")
-    .select("id")
+  // Load teams in this season to resolve Blue/Red team names (supports divisionless seasons)
+  const { data: seasonTeams } = await params.adminDb
+    .from("teams")
+    .select("id, name, roster")
     .eq("season_id", params.seasonId);
-  const divIds = (divisions ?? []).map((d) => d.id);
-  const { data: seasonTeams } =
-    divIds.length > 0
-      ? await params.adminDb
-          .from("teams")
-          .select("id, name, roster")
-          .in("division_id", divIds)
-      : { data: [] };
 
   let matchRow: {
     id: string;

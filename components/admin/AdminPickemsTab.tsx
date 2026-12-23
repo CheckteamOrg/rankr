@@ -340,7 +340,9 @@ export const AdminPickemsTab = forwardRef<
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const divTeams = teams.filter((t) => !cbDivId || t.division_id === cbDivId);
+  const divTeams = teams.filter(
+    (t) => t.season_id === season.id && (!cbDivId || t.division_id === cbDivId)
+  );
   const divPlayers = players.filter(
     (p) => p.season_id === season.id && (!cbDivId || p.division_id === cbDivId)
   );

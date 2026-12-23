@@ -61,6 +61,8 @@ export async function generateMetadata({
   const ogTitle =
     data.divisionName && data.editionName
       ? `${data.divisionName} — ${data.editionName} Consensus`
+      : data.seasonName && data.editionName
+      ? `${data.seasonName} — ${data.editionName} Consensus`
       : "Consensus Power Ranking";
   const pageTitle = `${ogTitle} | Rankr`;
 

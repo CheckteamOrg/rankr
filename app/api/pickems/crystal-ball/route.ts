@@ -60,15 +60,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const [qRes, divRes, playerRes] = await Promise.all([
+  const [qRes, teamsRes, playerRes] = await Promise.all([
     serviceSupabase
       .from("crystal_ball_questions")
       .select("*")
       .eq("season_id", season.id),
     serviceSupabase
-      .from("divisions")
-      .select("id")
-      .eq("season_id", season.id),
+      .from("teams")
+      .select("id, season_id, division_id, name")
+      .eq("season_id", season.id)
+      .eq("is_active", true),
     serviceSupabase
       .from("season_players")
       .select("id, division_id, name, role")
@@ -79,16 +80,10 @@ export async function POST(req: Request) {
   const questions = (qRes.data ?? []) as CrystalBallQuestion[];
   const qById = new Map(questions.map((q) => [q.id, q]));
 
-  const divIds = (divRes.data ?? []).map((d) => String(d.id));
-  const teamsRes =
-    divIds.length > 0
-      ? await serviceSupabase
-          .from("teams")
-          .select("id, division_id, name")
-          .in("division_id", divIds)
-          .eq("is_active", true)
-      : { data: [] as Team[] };
-  const teams = (teamsRes.data ?? []) as Pick<Team, "id" | "division_id" | "name">[];
+  const teams = (teamsRes.data ?? []) as Pick<
+    Team,
+    "id" | "season_id" | "division_id" | "name"
+  >[];
   const teamById = new Map(teams.map((t) => [t.id, t]));
 
   const players = (playerRes.data ?? []) as Pick<

@@ -33,7 +33,7 @@ import {
   fetchLeagueSheetStats,
   type LeagueGamePlayerRow,
 } from "@/utils/leagueStats";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { deriveLeaguePrefix, formatGameKda, formatSigned as formatSignedBase } from "@/utils/formatters";
 
 export const dynamic = "force-dynamic";
@@ -562,12 +562,19 @@ export async function PlayerStatsContent({
     soloPlayer.soloLp
   );
   const leaguePrefix = deriveLeaguePrefix(ctx.leagueName);
-  const playerDiv = ctx.divisions.find((d) => d.id === soloPlayer.divisionId);
-  const divThemeKey = playerDiv?.theme_key ?? "scdl";
+  const playerDiv = soloPlayer.divisionId
+    ? ctx.divisions.find((d) => d.id === soloPlayer.divisionId)
+    : undefined;
+  const divTheme = resolveEffectiveTheme({
+    divisionThemeKey: playerDiv?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
+  const divThemeKey = divTheme.key;
   const divisionSlug = playerDiv?.slug ?? null;
   const champHref = (name: string) =>
     championStatsHref(name, basePath, ctx.seasonSlug, divisionSlug);
-  const divTheme = resolveDivisionTheme(divThemeKey, ctx.divisionThemes);
   const windowTheme =
     divThemeKey === "dragon"
       ? "dragon"
@@ -691,10 +698,15 @@ export async function PlayerStatsContent({
                   </div>
                 )}
                 <div className="font-bold text-[#f0c020]">
-                  {leaguePrefix} {ctx.seasonName} •{" "}
-                  <span style={{ color: divTheme.accent_text_color }}>
-                    {soloPlayer.divisionName}
-                  </span>
+                  {leaguePrefix} {ctx.seasonName}
+                  {soloPlayer.divisionName && (
+                    <>
+                      {" "}•{" "}
+                      <span style={{ color: divTheme.accent_text_color }}>
+                        {soloPlayer.divisionName}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
                   <span>
@@ -761,10 +773,15 @@ export async function PlayerStatsContent({
                     </div>
                   )}
                   <div className="font-bold text-[#f0c020]">
-                    {leaguePrefix} {ctx.seasonName} •{" "}
-                    <span style={{ color: divTheme.accent_text_color }}>
-                      {soloPlayer.divisionName}
-                    </span>
+                    {leaguePrefix} {ctx.seasonName}
+                    {soloPlayer.divisionName && (
+                      <>
+                        {" "}•{" "}
+                        <span style={{ color: divTheme.accent_text_color }}>
+                          {soloPlayer.divisionName}
+                        </span>
+                      </>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 font-bold text-[#a6a89e]">
                     <span>

@@ -6,7 +6,8 @@ import { LEAGUE_ROLES } from "@/utils/roles";
 import { Plus, Upload } from "lucide-react";
 
 interface BulkTeamRosterImporterProps {
-  divisionId: string;
+  seasonId: string;
+  divisionId: string | null;
   existingTeamCount: number;
   busy: boolean;
   onRevalidate: () => void;
@@ -15,6 +16,7 @@ interface BulkTeamRosterImporterProps {
 }
 
 export function BulkTeamRosterImporter({
+  seasonId,
   divisionId,
   existingTeamCount,
   busy,
@@ -44,10 +46,11 @@ export function BulkTeamRosterImporter({
   }, [rawText]);
 
   async function handleImport() {
-    if (!divisionId || parsedTeams.length === 0) return;
+    if (!seasonId || parsedTeams.length === 0) return;
     setImporting(true);
     const rows = parsedTeams.map((t, idx) => ({
-      division_id: divisionId,
+      season_id: seasonId,
+      division_id: divisionId || null,
       name: t.name,
       captain: t.players[0] ? t.players[0].split("#")[0].trim() : null,
       roster: LEAGUE_ROLES.map((r, rIdx) => ({
@@ -64,7 +67,11 @@ export function BulkTeamRosterImporter({
       onStatusMsg(`Error importing teams: ${error.message}`);
     } else {
       setRawText("");
-      onStatusMsg(`Imported ${rows.length} teams into division.`);
+      onStatusMsg(
+        divisionId
+          ? `Imported ${rows.length} teams into division.`
+          : `Imported ${rows.length} teams into season.`
+      );
       onRevalidate();
       await onRefresh();
     }

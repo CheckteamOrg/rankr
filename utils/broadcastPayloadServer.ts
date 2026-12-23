@@ -8,7 +8,7 @@ import {
   fetchLeagueSheetStats,
   type PlayoffSeriesMatchup,
 } from "@/utils/leagueStats";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { sortTeamsForStandings } from "@/utils/statsOverview";
 import {
   buildMatchupBreakdown,
@@ -91,14 +91,15 @@ export async function loadBroadcastPayload(params: {
     ctx.divisions[0]?.id ||
     null;
 
-  const divObj =
-    ctx.divisions.find((d) => d.id === resolvedDivisionId) ??
-    ctx.divisions[0] ??
-    null;
-  const theme = resolveDivisionTheme(
-    divObj?.theme_key ?? "baron",
-    ctx.divisionThemes
-  );
+  const divObj = resolvedDivisionId
+    ? ctx.divisions.find((d) => d.id === resolvedDivisionId) ?? null
+    : ctx.divisions[0] ?? null;
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: divObj?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
 
   const leagueTeams = sheetSummary?.teams ?? [];
   const leaguePlayers = sheetSummary?.players ?? [];

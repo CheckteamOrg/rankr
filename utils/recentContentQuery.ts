@@ -15,8 +15,9 @@ export const RECENT_CONTENT_SELECT = `
       season_name_snapshot,
       division_name_snapshot,
       division_logo_snapshot,
+      division_theme_snapshot,
       edition_name_snapshot,
-      seasons ( name, slug, leagues ( name, short_name, slug, logo_url ) ),
+      seasons ( name, slug, theme_key, leagues ( name, short_name, slug, logo_url, theme_key ) ),
       divisions ( name, slug, theme_key, logo_url ),
       editions ( name ),
       ranking_entries ( rank, team_name_snapshot, teams ( name, logo_url ) )

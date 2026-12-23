@@ -1,6 +1,16 @@
 import type { DivisionTheme } from "@/types/database";
 
+export const DEFAULT_RANKR_THEME: DivisionTheme = {
+  key: "rankr",
+  name: "Rankr Default",
+  primary_color: "#1b4332",
+  secondary_color: "#c89b3c",
+  accent_text_color: "#f0c020",
+  default_logo_url: null,
+};
+
 export const DEFAULT_DIVISION_THEMES: Record<string, DivisionTheme> = {
+  rankr: DEFAULT_RANKR_THEME,
   baron: {
     key: "baron",
     name: "Baron Theme",
@@ -27,14 +37,89 @@ export const DEFAULT_DIVISION_THEMES: Record<string, DivisionTheme> = {
   },
 };
 
-export function resolveDivisionTheme(
+function lookupThemeByKey(
   themeKey: string | null | undefined,
   themes?: DivisionTheme[] | null
-): DivisionTheme {
-  const key = themeKey || "baron";
-  const fromDb = themes?.find((t) => t.key === key);
+): DivisionTheme | null {
+  const clean = themeKey?.trim();
+  if (!clean) return null;
+  const fromDb = themes?.find((t) => t.key === clean);
   if (fromDb) return fromDb;
-  return DEFAULT_DIVISION_THEMES[key] ?? DEFAULT_DIVISION_THEMES.baron;
+  return DEFAULT_DIVISION_THEMES[clean] ?? null;
+}
+
+/**
+ * Resolves a single theme key against DB themes & built-in defaults.
+ * Defaults to `fallbackKey` (`"rankr"` — neutral Rankr forest/gold with no
+ * hardcoded division logo) instead of purple Baron branding.
+ */
+export function resolveDivisionTheme(
+  themeKey: string | null | undefined,
+  themes?: DivisionTheme[] | null,
+  fallbackKey = "rankr"
+): DivisionTheme {
+  const matched = lookupThemeByKey(themeKey, themes);
+  if (matched) return matched;
+  return (
+    lookupThemeByKey(fallbackKey, themes) ??
+    DEFAULT_DIVISION_THEMES[fallbackKey] ??
+    DEFAULT_RANKR_THEME
+  );
+}
+
+export interface ThemeCascadeInput {
+  divisionThemeKey?: string | null;
+  seasonThemeKey?: string | null;
+  leagueThemeKey?: string | null;
+  themes?: DivisionTheme[] | null;
+}
+
+/**
+ * 3-tier hierarchical theme resolution:
+ *   Division theme_key -> Season theme_key -> League theme_key -> DEFAULT_RANKR_THEME
+ * Any tier may be null/empty to inherit from the next level up.
+ */
+export function resolveEffectiveTheme(input: ThemeCascadeInput): DivisionTheme {
+  const { divisionThemeKey, seasonThemeKey, leagueThemeKey, themes } = input;
+  return (
+    lookupThemeByKey(divisionThemeKey, themes) ??
+    lookupThemeByKey(seasonThemeKey, themes) ??
+    lookupThemeByKey(leagueThemeKey, themes) ??
+    DEFAULT_RANKR_THEME
+  );
+}
+
+export interface LogoCascadeInput {
+  divisionLogoUrl?: string | null;
+  divisionThemeKey?: string | null;
+  leagueLogoUrl?: string | null;
+  theme?: DivisionTheme | null;
+  isDivisionless?: boolean;
+}
+
+/**
+ * Resolves the appropriate emblem/logo URL without leaking another league's
+ * or division's `default_logo_url` onto divisionless or custom-logo leagues.
+ */
+export function resolveEffectiveLogo(input: LogoCascadeInput): string | null {
+  const {
+    divisionLogoUrl,
+    divisionThemeKey,
+    leagueLogoUrl,
+    theme,
+    isDivisionless = false,
+  } = input;
+
+  if (!isDivisionless) {
+    if (divisionLogoUrl?.trim()) return divisionLogoUrl.trim();
+    if (divisionThemeKey?.trim() && theme?.default_logo_url?.trim()) {
+      return theme.default_logo_url.trim();
+    }
+  }
+
+  if (leagueLogoUrl?.trim()) return leagueLogoUrl.trim();
+  if (theme?.default_logo_url?.trim()) return theme.default_logo_url.trim();
+  return null;
 }
 
 function parseHex(hex: string): [number, number, number] {
@@ -47,7 +132,7 @@ function parseHex(hex: string): [number, number, number] {
           .join("")
       : clean.padEnd(6, "0").slice(0, 6);
   const num = parseInt(full, 16);
-  if (Number.isNaN(num)) return [107, 45, 139];
+  if (Number.isNaN(num)) return [27, 67, 50];
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 

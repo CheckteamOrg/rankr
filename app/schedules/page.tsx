@@ -92,12 +92,17 @@ export default async function SchedulesPage({
   const captainDefaultTeam =
     teamList.find((t) => {
       if (!captainTeamSet.has(t.id)) return false;
-      const d = divById.get(t.division_id);
-      const s = d ? seasonById.get(d.season_id) : undefined;
+      const d = t.division_id ? divById.get(t.division_id) : undefined;
+      const s = seasonById.get(t.season_id || d?.season_id || "");
       return Boolean(s?.is_active && !s?.is_archived);
     }) ?? teamList.find((t) => captainTeamSet.has(t.id));
   const captainSeason = captainDefaultTeam
-    ? seasonById.get(divById.get(captainDefaultTeam.division_id)?.season_id ?? "")
+    ? seasonById.get(
+        captainDefaultTeam.season_id ||
+          (captainDefaultTeam.division_id
+            ? divById.get(captainDefaultTeam.division_id)?.season_id ?? ""
+            : "")
+      )
     : undefined;
 
   const selectedSeason =
@@ -123,7 +128,13 @@ export default async function SchedulesPage({
     ? divisionList.filter((d) => d.season_id === selectedSeason.id)
     : [];
   const seasonDivIds = new Set(seasonDivisions.map((d) => d.id));
-  const seasonTeams = teamList.filter((t) => seasonDivIds.has(t.division_id));
+  const seasonTeams = selectedSeason
+    ? teamList.filter(
+        (t) =>
+          t.season_id === selectedSeason.id ||
+          (t.division_id ? seasonDivIds.has(t.division_id) : false)
+      )
+    : [];
   const seasonMatches = selectedSeason
     ? matchList.filter((m) => m.season_id === selectedSeason.id)
     : [];
@@ -133,8 +144,8 @@ export default async function SchedulesPage({
         .filter((t) => {
           if (auth.isAdmin) return true;
           if (captainTeamSet.has(t.id)) return true;
-          const div = divById.get(t.division_id);
-          const season = div ? seasonById.get(div.season_id) : null;
+          const div = t.division_id ? divById.get(t.division_id) : undefined;
+          const season = seasonById.get(t.season_id || div?.season_id || "");
           return Boolean(season && opLeagueSet.has(season.league_id));
         })
         .map((t) => t.id)

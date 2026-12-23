@@ -21,7 +21,8 @@ import type {
 } from "@/types/database";
 import { RetroWindow } from "@/components/RetroWindow";
 import { ArchivedSeasonBanner } from "@/components/ArchivedSeasonBanner";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
+import { formatLeagueSeasonScope } from "@/utils/formatters";
 import {
   setPreferredDivisionCookie,
 } from "@/utils/visitorPreferences";
@@ -42,12 +43,14 @@ export interface PickemsSeasonOption {
   id: string;
   slug: string;
   name: string;
+  themeKey?: string | null;
   is_active: boolean;
   is_archived: boolean;
   isSandbox?: boolean;
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
+  leagueThemeKey?: string | null;
 }
 
 interface PickemsHubProps {
@@ -141,11 +144,19 @@ export function PickemsHub({
 
   const activeTheme = useMemo(
     () =>
-      resolveDivisionTheme(
-        selectedDivision?.theme_key ?? selectedDivision?.slug,
-        divisionThemes
-      ),
-    [selectedDivision?.theme_key, selectedDivision?.slug, divisionThemes]
+      resolveEffectiveTheme({
+        divisionThemeKey: selectedDivision?.theme_key ?? selectedDivision?.slug,
+        seasonThemeKey: selectedSeason.themeKey,
+        leagueThemeKey: selectedSeason.leagueThemeKey,
+        themes: divisionThemes,
+      }),
+    [
+      selectedDivision?.theme_key,
+      selectedDivision?.slug,
+      selectedSeason.themeKey,
+      selectedSeason.leagueThemeKey,
+      divisionThemes,
+    ]
   );
 
   const myIndex = currentUser
@@ -154,8 +165,13 @@ export function PickemsHub({
   const myRank = myIndex >= 0 ? myIndex + 1 : null;
   const myStats = myIndex >= 0 ? publicPayload.leaderboard[myIndex] : null;
 
-  const divisionLabel = selectedDivision?.name ?? "All Divisions";
-  const headerTitle = `${selectedSeason.leagueShortName || selectedSeason.leagueName} ${selectedSeason.name} • ${divisionLabel}`;
+  const divisionLabel =
+    selectedDivision?.name ?? (divisions.length > 0 ? "All Divisions" : "");
+  const headerTitle = formatLeagueSeasonScope(
+    selectedSeason.leagueShortName || selectedSeason.leagueName,
+    selectedSeason.name,
+    divisionLabel
+  );
 
   function navigateScope(nextSeasonSlug: string, nextDivSlug?: string | null) {
     const scopeKey = `${nextSeasonSlug}:${nextDivSlug ?? "__default__"}`;

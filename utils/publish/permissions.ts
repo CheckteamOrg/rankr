@@ -24,7 +24,7 @@ export type PublishRequestBody =
       targetStatus: "draft" | "published";
       existingId?: string | null;
       seasonId: string;
-      divisionId: string;
+      divisionId: string | null;
       editionId: string;
       authorName?: string | null;
       authorNotes?: string;

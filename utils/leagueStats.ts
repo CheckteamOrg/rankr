@@ -998,16 +998,10 @@ async function loadSeasonTeamsNameMap(
   const sb = getSnapshotClient(false);
   if (!sb) return new Map();
   try {
-    const { data: divs } = await sb
-      .from("divisions")
-      .select("id")
-      .eq("season_id", seasonId);
-    const divIds = (divs ?? []).map((d: { id: string }) => d.id);
-    if (divIds.length === 0) return new Map();
     const { data: teams } = await sb
       .from("teams")
       .select("id, name")
-      .in("division_id", divIds);
+      .eq("season_id", seasonId);
     const map = new Map<string, string>();
     for (const t of teams ?? []) {
       const row = t as { id: string; name: string };
@@ -1214,7 +1208,7 @@ export async function fetchLeagueSheetStats(
             teamName: "",
             teamLogoUrl: null,
             divisionId: teamMeta?.divisionId ?? null,
-            divisionName: teamMeta?.divisionName ?? "Division",
+            divisionName: teamMeta?.divisionName ?? "",
             role: r.role,
           },
           matches: [],

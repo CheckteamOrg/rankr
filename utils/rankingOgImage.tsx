@@ -1,7 +1,10 @@
 import { ImageResponse } from "next/og";
 import { createPublicClient } from "@/utils/supabase/server";
 import { fetchPublicProfilesMap } from "@/utils/publicProfiles";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import {
   loadOgFonts,
   OG_CACHE_HEADERS,
@@ -44,8 +47,9 @@ export async function renderRankingOpenGraphImage(id: string) {
         division_theme_snapshot,
         author_notes,
         division_name_snapshot,
+        division_theme_snapshot,
         edition_name_snapshot,
-        seasons ( name, leagues ( name, logo_url ) ),
+        seasons ( name, theme_key, leagues ( name, logo_url, theme_key ) ),
         divisions ( name, theme_key, logo_url ),
         editions ( name ),
         ranking_entries ( rank, team_name_snapshot, team_logo_snapshot, commentary, teams ( name, logo_url ) )
@@ -110,7 +114,7 @@ export async function renderRankingOpenGraphImage(id: string) {
     ballot.division_id || division?.name || ballot.division_name_snapshot
   );
   const divisionName =
-    division?.name ?? ballot.division_name_snapshot ?? "Division";
+    division?.name ?? ballot.division_name_snapshot ?? "";
   const editionName = edition?.name ?? ballot.edition_name_snapshot ?? "";
   const authorName = profile?.username ?? "Voter";
   const truncatedAuthor =
@@ -119,23 +123,24 @@ export async function renderRankingOpenGraphImage(id: string) {
   const headlineTitle =
     editionName ||
     ballot.title ||
-    (isPlayerTierList ? "Player Tier List" : divisionName);
+    (isPlayerTierList ? "Player Tier List" : divisionName || "Power Rankings");
 
   const subTitle = isPlayerTierList
     ? hasDivision
       ? `${divisionName} Player Tier List`
       : "Player Tier List"
-    : editionName
+    : hasDivision && editionName
     ? `${divisionName} Team Power Rankings`
     : "Team Power Rankings";
 
-  const theme =
-    isPlayerTierList && !hasDivision
-      ? SCDL_GREEN_THEME
-      : resolveDivisionTheme(
-          division?.theme_key ?? ballot.division_theme_snapshot,
-          (themesData ?? []) as DivisionTheme[]
-        );
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: hasDivision
+      ? division?.theme_key ?? ballot.division_theme_snapshot
+      : ballot.division_theme_snapshot,
+    seasonThemeKey: (season as { theme_key?: string | null } | null)?.theme_key,
+    leagueThemeKey: (leagueObj as { theme_key?: string | null } | null)?.theme_key,
+    themes: (themesData ?? []) as DivisionTheme[],
+  });
   const { bannerGradient } = getThemeGradients(theme);
 
   const ROLE_PNG_ICONS: Record<LeagueRole, string> = {

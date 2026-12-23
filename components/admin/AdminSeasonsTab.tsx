@@ -3,9 +3,12 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
   Eye,
   Flame,
+  Palette,
   Plus,
   Save,
   Snowflake,
@@ -13,7 +16,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import type { League, Season } from "@/types/database";
+import type { Division, DivisionTheme, League, Season } from "@/types/database";
 import { runbackHref } from "@/utils/statsLinks";
 
 export type SeasonLifecycleStatus = "inactive" | "active" | "archived";
@@ -25,6 +28,9 @@ interface AdminSeasonsTabProps {
   setLeagues: React.Dispatch<React.SetStateAction<League[]>>;
   seasons: Season[];
   setSeasons: React.Dispatch<React.SetStateAction<Season[]>>;
+  divisions: Division[];
+  setDivisions: React.Dispatch<React.SetStateAction<Division[]>>;
+  themes: DivisionTheme[];
   newLeagueName: string;
   setNewLeagueName: (v: string) => void;
   newLeagueShortName: string;
@@ -47,6 +53,15 @@ interface AdminSeasonsTabProps {
   onToggleRunback?: (season: Season) => void;
   onPreviewRunbackLiveSite?: (season: Season) => void;
   onDeleteSeason: (season: Season) => void;
+  onAddDivisionForSeason: (
+    seasonId: string,
+    name: string,
+    themeKey: string | null
+  ) => Promise<void>;
+  onSaveDivision: (division: Division) => void;
+  onDeleteDivision: (division: Division) => void;
+  onDivisionLogoUpload: (divisionId: string, file: File) => void;
+  onOpenThemesTab: () => void;
 }
 
 export function AdminSeasonsTab({
@@ -56,6 +71,9 @@ export function AdminSeasonsTab({
   setLeagues,
   seasons,
   setSeasons,
+  divisions,
+  setDivisions,
+  themes,
   newLeagueName,
   setNewLeagueName,
   newLeagueShortName,
@@ -75,10 +93,22 @@ export function AdminSeasonsTab({
   onToggleRunback,
   onPreviewRunbackLiveSite,
   onDeleteSeason,
+  onAddDivisionForSeason,
+  onSaveDivision,
+  onDeleteDivision,
+  onDivisionLogoUpload,
+  onOpenThemesTab,
 }: AdminSeasonsTabProps) {
   const [addSeasonLeagueId, setAddSeasonLeagueId] = useState<string>(
     leagues[0]?.id ?? ""
   );
+  const [expandedSeasonIds, setExpandedSeasonIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [newDivDraftBySeason, setNewDivDraftBySeason] = useState<
+    Record<string, { name: string; themeKey: string }>
+  >({});
+
   const effectiveAddLeagueId =
     newSeasonLeagueId ||
     (leagues.some((l) => l.id === addSeasonLeagueId)
@@ -88,112 +118,161 @@ export function AdminSeasonsTab({
     ? seasons.filter((s) => s.league_id === newSeasonLeagueId)
     : seasons;
 
+  function getThemesForLeague(leagueId: string): DivisionTheme[] {
+    return themes.filter(
+      (t) => t.league_id === leagueId || (!t.league_id && isSiteAdmin)
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Leagues */}
-      <div className="xp-panel p-3 space-y-3">
-        <h2 className="font-bold text-xs uppercase text-[#f0c020]">Leagues</h2>
+      <div className="lg:col-span-5 xp-panel p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold text-xs uppercase text-[#f0c020]">Leagues</h2>
+          <button
+            type="button"
+            onClick={onOpenThemesTab}
+            className="xp-btn text-[10px] px-2 py-0.5"
+            title="Open Themes Studio to create or customize color palettes"
+          >
+            <Palette className="w-3 h-3 text-[#f0c020]" />
+            <span>Themes Studio</span>
+          </button>
+        </div>
         <div className="space-y-2">
-          {leagues.map((l) => (
-            <div key={l.id} className="xp-inset p-2 space-y-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="w-8 h-8 shrink-0 bg-black/30 border border-white/10 p-0.5 flex items-center justify-center">
-                  {l.logo_url ? (
-                    <img
-                      src={l.logo_url}
-                      alt={l.name}
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <span className="text-[9px] text-[#7e8781]">LOGO</span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={l.name}
-                  onChange={(e) =>
-                    setLeagues((prev) =>
-                      prev.map((item) =>
-                        item.id === l.id
-                          ? { ...item, name: e.target.value }
-                          : item
+          {leagues.map((l) => {
+            const leagueThemeOptions = getThemesForLeague(l.id);
+            return (
+              <div key={l.id} className="xp-inset p-2.5 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="w-8 h-8 shrink-0 bg-black/30 border border-white/10 p-0.5 flex items-center justify-center">
+                    {l.logo_url ? (
+                      <img
+                        src={l.logo_url}
+                        alt={l.name}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-[9px] text-[#7e8781]">LOGO</span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={l.name}
+                    onChange={(e) =>
+                      setLeagues((prev) =>
+                        prev.map((item) =>
+                          item.id === l.id
+                            ? { ...item, name: e.target.value }
+                            : item
+                        )
                       )
-                    )
-                  }
-                  placeholder="League Name"
-                  className="flex-1 min-w-[120px] bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
-                />
-                <input
-                  type="text"
-                  value={l.short_name ?? ""}
-                  onChange={(e) =>
-                    setLeagues((prev) =>
-                      prev.map((item) =>
-                        item.id === l.id
-                          ? { ...item, short_name: e.target.value }
-                          : item
+                    }
+                    placeholder="League Name"
+                    className="flex-1 min-w-[120px] bg-transparent border border-white/10 px-2 py-1 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
+                  />
+                  <input
+                    type="text"
+                    value={l.short_name ?? ""}
+                    onChange={(e) =>
+                      setLeagues((prev) =>
+                        prev.map((item) =>
+                          item.id === l.id
+                            ? { ...item, short_name: e.target.value }
+                            : item
+                        )
                       )
-                    )
-                  }
-                  placeholder="Abbr."
-                  className="w-16 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
-                  title="Short abbreviation (e.g. SCDL)"
-                />
-                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onSaveLeague(l)}
-                    className="xp-btn text-[11px] px-2 py-1"
-                    title="Save League"
-                  >
-                    <Save className="w-3 h-3" />
-                  </button>
-                  {isSiteAdmin && (
+                    }
+                    placeholder="Abbr."
+                    className="w-16 shrink-0 bg-transparent border border-white/10 px-2 py-1 text-xs font-bold uppercase focus:outline-none focus:border-[#c89b3c]"
+                    title="Short abbreviation (e.g. SCDL)"
+                  />
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => onDeleteLeague(l)}
-                      className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                      title="Delete League"
+                      onClick={() => onSaveLeague(l)}
+                      className="xp-btn text-[11px] px-2 py-1"
+                      title="Save League"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Save className="w-3 h-3" />
                     </button>
-                  )}
+                    {isSiteAdmin && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onDeleteLeague(l)}
+                        className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                        title="Delete League"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={l.logo_url ?? ""}
+                    onChange={(e) =>
+                      setLeagues((prev) =>
+                        prev.map((item) =>
+                          item.id === l.id
+                            ? { ...item, logo_url: e.target.value }
+                            : item
+                        )
+                      )
+                    }
+                    placeholder="Logo URL"
+                    className="flex-1 min-w-[120px] bg-transparent border border-white/10 px-2 py-1 text-[11px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
+                  />
+                  <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
+                    <Upload className="w-3 h-3" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) onLeagueLogoUpload(l.id, f);
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
+                    League Theme
+                  </label>
+                  <select
+                    value={l.theme_key ?? ""}
+                    onChange={(e) =>
+                      setLeagues((prev) =>
+                        prev.map((item) =>
+                          item.id === l.id
+                            ? { ...item, theme_key: e.target.value || null }
+                            : item
+                        )
+                      )
+                    }
+                    className="flex-1 min-w-0 xp-inset px-2 py-1 text-[11px]"
+                    aria-label={`Theme for ${l.name}`}
+                  >
+                    <option value="">None (Rankr Default)</option>
+                    {l.theme_key === "scdl" && (
+                      <option value="scdl">SCDL Built-in Theme</option>
+                    )}
+                    {leagueThemeOptions.map((th) => (
+                      <option key={th.key} value={th.key}>
+                        {th.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={l.logo_url ?? ""}
-                  onChange={(e) =>
-                    setLeagues((prev) =>
-                      prev.map((item) =>
-                        item.id === l.id
-                          ? { ...item, logo_url: e.target.value }
-                          : item
-                      )
-                    )
-                  }
-                  placeholder="Logo URL"
-                  className="flex-1 min-w-0 bg-transparent border border-white/10 px-2 py-1 text-[11px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
-                />
-                <label className="xp-btn text-[11px] px-2 py-1 cursor-pointer shrink-0">
-                  <Upload className="w-3 h-3" />
-                  <span>Upload</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) onLeagueLogoUpload(l.id, f);
-                    }}
-                  />
-                </label>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
         {isSiteAdmin && (
           <form onSubmit={onAddLeague} className="flex flex-wrap gap-2 pt-2">
@@ -219,12 +298,18 @@ export function AdminSeasonsTab({
         )}
       </div>
 
-      {/* Seasons */}
-      <div className="xp-panel p-3 space-y-3">
+      {/* Seasons & Optional Divisions */}
+      <div className="lg:col-span-7 xp-panel p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-bold text-xs uppercase text-[#f0c020]">
-            Seasons
-          </h2>
+          <div>
+            <h2 className="font-bold text-xs uppercase text-[#f0c020]">
+              Seasons &amp; Divisions
+            </h2>
+            <p className="text-[10px] text-[#a6a89e]">
+              Divisions are optional — leave a season at 0 divisions for a clean
+              divisionless league table.
+            </p>
+          </div>
           <select
             value={newSeasonLeagueId}
             onChange={(e) => setNewSeasonLeagueId(e.target.value)}
@@ -239,7 +324,7 @@ export function AdminSeasonsTab({
             ))}
           </select>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {leagueSeasons.length === 0 ? (
             <div className="xp-inset p-3 text-xs text-[#a6a89e]">
               No seasons found.
@@ -247,6 +332,16 @@ export function AdminSeasonsTab({
           ) : (
             leagueSeasons.map((s) => {
               const league = leagues.find((l) => l.id === s.league_id);
+              const seasonDivs = divisions
+                .filter((d) => d.season_id === s.id)
+                .sort((a, b) => a.name.localeCompare(b.name));
+              const seasonThemeOptions = getThemesForLeague(s.league_id);
+              const isExpanded = Boolean(expandedSeasonIds[s.id]);
+              const divDraft = newDivDraftBySeason[s.id] ?? {
+                name: "",
+                themeKey: "",
+              };
+
               const status: SeasonLifecycleStatus = s.is_archived
                 ? "archived"
                 : s.is_active
@@ -254,12 +349,25 @@ export function AdminSeasonsTab({
                 : "inactive";
 
               return (
-                <div key={s.id} className="xp-inset p-2 space-y-1.5 text-xs">
+                <div key={s.id} className="xp-inset p-2.5 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] uppercase text-[#a6a89e]">
                       {league?.name ?? "League"}
                     </span>
                     <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded-xs border ${
+                          seasonDivs.length === 0
+                            ? "bg-white/5 text-[#c7c5b8] border-white/15"
+                            : "bg-[#1a2433] text-[#93c5fd] border-[#3b82f6]/40"
+                        }`}
+                      >
+                        {seasonDivs.length === 0
+                          ? "Divisionless"
+                          : `${seasonDivs.length} ${
+                              seasonDivs.length === 1 ? "Division" : "Divisions"
+                            }`}
+                      </span>
                       {s.stats_frozen_at && (
                         <span
                           title={`Stats & Rankr Ratings frozen on ${new Date(
@@ -328,7 +436,7 @@ export function AdminSeasonsTab({
                         disabled={busy}
                         onClick={() => onSaveSeason(s)}
                         className="xp-btn text-[11px] px-2 py-1"
-                        title="Save Season Name"
+                        title="Save Season"
                       >
                         <Save className="w-3 h-3" />
                       </button>
@@ -368,6 +476,265 @@ export function AdminSeasonsTab({
                       </button>
                     </div>
                   </div>
+
+                  {/* Season Theme Selector */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
+                      Season Theme
+                    </label>
+                    <select
+                      value={s.theme_key ?? ""}
+                      onChange={(e) =>
+                        setSeasons((prev) =>
+                          prev.map((item) =>
+                            item.id === s.id
+                              ? { ...item, theme_key: e.target.value || null }
+                              : item
+                          )
+                        )
+                      }
+                      className="flex-1 min-w-[160px] xp-inset px-2 py-1 text-[11px]"
+                      aria-label={`Theme for ${s.name}`}
+                    >
+                      <option value="">
+                        Inherit from League (
+                        {league?.theme_key
+                          ? themes.find((t) => t.key === league.theme_key)
+                              ?.name ?? league.theme_key
+                          : "Rankr Default"}
+                        )
+                      </option>
+                      {seasonThemeOptions.map((th) => (
+                        <option key={th.key} value={th.key}>
+                          {th.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSeasonIds((prev) => ({
+                          ...prev,
+                          [s.id]: !prev[s.id],
+                        }))
+                      }
+                      className="xp-btn text-[11px] px-2 py-1 shrink-0"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="w-3 h-3" />
+                      ) : (
+                        <ChevronRight className="w-3 h-3" />
+                      )}
+                      <span>
+                        Divisions ({seasonDivs.length})
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Inline Divisions Drawer */}
+                  {isExpanded && (
+                    <div className="mt-2 pt-2 border-t border-white/10 space-y-2 bg-black/20 rounded p-2">
+                      {seasonDivs.length === 0 ? (
+                        <div className="text-[11px] text-[#a6a89e]">
+                          No divisions — this season runs cleanly as a{" "}
+                          <strong className="text-[#f0ede0]">
+                            divisionless
+                          </strong>{" "}
+                          season using its Season/League theme and logo. Add
+                          divisions below only if you want split conferences or
+                          tiers.
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {seasonDivs.map((div) => (
+                            <div
+                              key={div.id}
+                              className="p-2 rounded bg-black/30 border border-white/10 space-y-1.5"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="w-7 h-7 shrink-0 bg-black/40 border border-white/10 p-0.5 flex items-center justify-center">
+                                  {div.logo_url ? (
+                                    <img
+                                      src={div.logo_url}
+                                      alt={div.name}
+                                      className="w-full h-full object-contain"
+                                    />
+                                  ) : (
+                                    <span className="text-[8px] text-[#7e8781]">
+                                      LOGO
+                                    </span>
+                                  )}
+                                </div>
+                                <input
+                                  type="text"
+                                  value={div.name}
+                                  onChange={(e) =>
+                                    setDivisions((prev) =>
+                                      prev.map((d) =>
+                                        d.id === div.id
+                                          ? { ...d, name: e.target.value }
+                                          : d
+                                      )
+                                    )
+                                  }
+                                  className="flex-1 min-w-[120px] bg-transparent border border-white/10 px-2 py-0.5 text-xs font-bold focus:outline-none focus:border-[#c89b3c]"
+                                />
+                                <select
+                                  value={div.theme_key ?? ""}
+                                  onChange={(e) =>
+                                    setDivisions((prev) =>
+                                      prev.map((d) =>
+                                        d.id === div.id
+                                          ? {
+                                              ...d,
+                                              theme_key:
+                                                e.target.value || null,
+                                            }
+                                          : d
+                                      )
+                                    )
+                                  }
+                                  className="xp-inset px-2 py-0.5 text-[11px] max-w-[190px]"
+                                  aria-label={`Theme for ${div.name}`}
+                                >
+                                  <option value="">
+                                    Inherit (Season / League)
+                                  </option>
+                                  {div.theme_key &&
+                                    !seasonThemeOptions.some(
+                                      (t) => t.key === div.theme_key
+                                    ) && (
+                                      <option value={div.theme_key}>
+                                        {div.theme_key}
+                                      </option>
+                                    )}
+                                  {seasonThemeOptions.map((th) => (
+                                    <option key={th.key} value={th.key}>
+                                      {th.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <div className="flex items-center gap-1 shrink-0 ml-auto">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => onSaveDivision(div)}
+                                    className="xp-btn text-[10px] px-1.5 py-1"
+                                    title="Save Division"
+                                  >
+                                    <Save className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => onDeleteDivision(div)}
+                                    className="xp-btn xp-btn-danger text-[10px] px-1.5 py-1"
+                                    title="Delete Division"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={div.logo_url ?? ""}
+                                  onChange={(e) =>
+                                    setDivisions((prev) =>
+                                      prev.map((d) =>
+                                        d.id === div.id
+                                          ? {
+                                              ...d,
+                                              logo_url: e.target.value || null,
+                                            }
+                                          : d
+                                      )
+                                    )
+                                  }
+                                  placeholder="Optional Division Logo URL"
+                                  className="flex-1 min-w-0 bg-transparent border border-white/10 px-2 py-0.5 text-[10px] text-[#c7c5b8] focus:outline-none focus:border-[#c89b3c]"
+                                />
+                                <label className="xp-btn text-[10px] px-1.5 py-0.5 cursor-pointer shrink-0">
+                                  <Upload className="w-2.5 h-2.5" />
+                                  <span>Logo</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) onDivisionLogoUpload(div.id, f);
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const trimmed = divDraft.name.trim();
+                          if (!trimmed) return;
+                          void onAddDivisionForSeason(
+                            s.id,
+                            trimmed,
+                            divDraft.themeKey || null
+                          ).then(() => {
+                            setNewDivDraftBySeason((prev) => ({
+                              ...prev,
+                              [s.id]: { name: "", themeKey: "" },
+                            }));
+                          });
+                        }}
+                        className="flex flex-wrap items-center gap-1.5 pt-1"
+                      >
+                        <input
+                          type="text"
+                          value={divDraft.name}
+                          onChange={(e) =>
+                            setNewDivDraftBySeason((prev) => ({
+                              ...prev,
+                              [s.id]: { ...divDraft, name: e.target.value },
+                            }))
+                          }
+                          placeholder="Add division (e.g. Baron Division)"
+                          className="flex-1 min-w-[140px] xp-inset px-2 py-1 text-[11px]"
+                        />
+                        <select
+                          value={divDraft.themeKey}
+                          onChange={(e) =>
+                            setNewDivDraftBySeason((prev) => ({
+                              ...prev,
+                              [s.id]: {
+                                ...divDraft,
+                                themeKey: e.target.value,
+                              },
+                            }))
+                          }
+                          className="xp-inset px-2 py-1 text-[11px] max-w-[170px]"
+                        >
+                          <option value="">Theme: Inherit</option>
+                          {seasonThemeOptions.map((th) => (
+                            <option key={th.key} value={th.key}>
+                              {th.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="submit"
+                          disabled={busy || !divDraft.name.trim()}
+                          className="xp-btn text-[11px] px-2 py-1"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Division</span>
+                        </button>
+                      </form>
+                    </div>
+                  )}
+
                   {(status === "active" || status === "archived") && (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
                       <div className="flex items-center gap-1.5">

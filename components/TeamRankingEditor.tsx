@@ -48,7 +48,10 @@ import { useUnsavedChangesGuard } from "@/utils/useUnsavedChangesGuard";
 import { RankChangeBadge } from "@/components/RankChangeBadge";
 import { CAPTAIN_ICON, getRoleMeta, normalizeRoster } from "@/utils/roles";
 import { getRankColor } from "@/utils/rankColors";
-import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  resolveEffectiveLogo,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 
 interface RankedTeamItem {
   team: Team;
@@ -425,12 +428,17 @@ export function TeamRankingEditor({
     }
   }, [currentSeason, currentDivision, currentEdition, pathname]);
 
+  const isDivisionlessSeason = Boolean(seasonId) && seasonDivisions.length === 0;
   const divisionTeams = useMemo(
     () =>
       teams
-        .filter((t) => t.division_id === divisionId)
+        .filter((t) =>
+          isDivisionlessSeason
+            ? t.season_id === seasonId && !t.division_id
+            : t.division_id === divisionId
+        )
         .sort((a, b) => a.default_order - b.default_order),
-    [teams, divisionId]
+    [teams, divisionId, isDivisionlessSeason, seasonId]
   );
 
   const [rankedItems, setRankedItems] = useState<RankedTeamItem[]>([]);
@@ -502,16 +510,17 @@ export function TeamRankingEditor({
       setDivisionId("");
     }
 
+    const readyForEdition = isDivisionlessSeason || Boolean(divisionId);
     if (
-      !divisionId ||
+      !readyForEdition ||
       seasonEditions.length === 0 ||
       !seasonEditions.some((e) => e.id === editionId)
     ) {
-      if (!divisionId && !initialEditionSlug) {
+      if (!readyForEdition && !initialEditionSlug) {
         if (editionId !== "") setEditionId("");
       } else if (seasonEditions.length === 0) {
         if (editionId !== "") setEditionId("");
-      } else if (divisionId && !seasonEditions.some((e) => e.id === editionId)) {
+      } else if (readyForEdition && !seasonEditions.some((e) => e.id === editionId)) {
         const reversedEds = [...seasonEditions].reverse();
         const latestOpen = reversedEds.find((e) => e.is_open && !e.is_archived);
         const latestActive = reversedEds.find((e) => !e.is_archived);
@@ -523,6 +532,7 @@ export function TeamRankingEditor({
     seasonDivisions,
     seasonEditions,
     divisionId,
+    isDivisionlessSeason,
     editionId,
     initialEditionSlug,
   ]);
@@ -530,7 +540,8 @@ export function TeamRankingEditor({
   const isSeasonInactive = currentSeason ? !currentSeason.is_active : false;
 
   useEffect(() => {
-    if (!seasonId || !divisionId || !editionId) {
+    const scopeReady = isDivisionlessSeason || Boolean(divisionId);
+    if (!seasonId || !scopeReady || !editionId) {
       lastLoadedKeyRef.current = "";
       setRankedItems([]);
       setExistingBallotId(null);
@@ -539,7 +550,7 @@ export function TeamRankingEditor({
       return;
     }
 
-    const selectionKey = `${seasonId}:${divisionId}:${editionId}`;
+    const selectionKey = `${seasonId}:${isDivisionlessSeason ? "__none__" : divisionId}:${editionId}`;
     if (lastLoadedKeyRef.current === selectionKey) {
       return;
     }
@@ -562,16 +573,20 @@ export function TeamRankingEditor({
 
         const prevRankMap = new Map<string, number>();
         if (earlierEds.length > 0) {
-          const { data: earlierBallots } = await supabase
+          let earlierQuery = supabase
             .from("rankings")
             .select("id, edition_id")
             .eq("user_id", userId)
-            .eq("division_id", divisionId)
+            .eq("season_id", seasonId)
             .in(
               "edition_id",
               earlierEds.map((e) => e.id)
             )
             .eq("ranking_type", "team");
+          earlierQuery = isDivisionlessSeason
+            ? earlierQuery.is("division_id", null)
+            : earlierQuery.eq("division_id", divisionId);
+          const { data: earlierBallots } = await earlierQuery;
 
           const prevBallot = earlierEds
             .map((ed) =>
@@ -593,14 +608,17 @@ export function TeamRankingEditor({
           }
         }
 
-        const { data: currentBallot } = await supabase
+        let currentQuery = supabase
           .from("rankings")
           .select("*")
           .eq("user_id", userId)
-          .eq("division_id", divisionId)
+          .eq("season_id", seasonId)
           .eq("edition_id", editionId)
-          .eq("ranking_type", "team")
-          .maybeSingle();
+          .eq("ranking_type", "team");
+        currentQuery = isDivisionlessSeason
+          ? currentQuery.is("division_id", null)
+          : currentQuery.eq("division_id", divisionId);
+        const { data: currentBallot } = await currentQuery.maybeSingle();
 
         if (cancelled) return;
 
@@ -690,6 +708,7 @@ export function TeamRankingEditor({
   }, [
     seasonId,
     divisionId,
+    isDivisionlessSeason,
     editionId,
     userId,
     divisionTeams,
@@ -724,7 +743,7 @@ export function TeamRankingEditor({
   }
 
   async function saveBallot(targetStatus: "draft" | "published") {
-    if (!seasonId || !divisionId || !editionId) return;
+    if (!seasonId || (!isDivisionlessSeason && !divisionId) || !editionId) return;
     if (isEditionArchived) {
       setMessage({
         type: "error",
@@ -734,6 +753,8 @@ export function TeamRankingEditor({
     }
     setSaving(true);
     setMessage(null);
+
+    const dbDivisionId: string | null = isDivisionlessSeason ? null : divisionId;
 
     try {
       const now = new Date().toISOString();
@@ -748,7 +769,7 @@ export function TeamRankingEditor({
             targetStatus,
             existingId: existingBallotId,
             seasonId,
-            divisionId,
+            divisionId: dbDivisionId,
             editionId,
             authorName: resolvedAuthor,
             authorNotes,
@@ -811,18 +832,23 @@ export function TeamRankingEditor({
         setSavedAuthorName(resolvedAuthor);
       }
 
-      const defaultTitle = `${currentDivision?.name ?? "Division"} — ${
-        currentEdition?.name ?? "Edition"
-      }`;
-
       const currentLeague = Array.isArray(currentSeason?.leagues)
         ? currentSeason?.leagues[0]
         : currentSeason?.leagues;
 
+      const leaguePrefix =
+        currentLeague?.short_name?.trim() || currentLeague?.name?.trim() || "";
+      const scopePrefix = currentDivision
+        ? currentDivision.name
+        : `${leaguePrefix} ${currentSeason?.name ?? ""}`.trim() || "Season";
+      const defaultTitle = `${scopePrefix} — ${
+        currentEdition?.name ?? "Edition"
+      }`;
+
       const payload = {
         user_id: userId,
         season_id: seasonId,
-        division_id: divisionId,
+        division_id: dbDivisionId,
         edition_id: editionId,
         ranking_type: "team" as const,
         title: defaultTitle,
@@ -833,22 +859,28 @@ export function TeamRankingEditor({
         season_name_snapshot: currentSeason?.name ?? null,
         division_name_snapshot: currentDivision?.name ?? null,
         division_logo_snapshot: currentDivision?.logo_url ?? null,
-        division_theme_snapshot: currentDivision?.theme_key ?? null,
+        division_theme_snapshot:
+          currentDivision?.theme_key ??
+          currentSeason?.theme_key ??
+          currentLeague?.theme_key ??
+          null,
         edition_name_snapshot: currentEdition?.name ?? null,
         updated_at: now,
       };
 
       let targetBallotId = existingBallotId;
       if (!targetBallotId) {
-        const { data: existingRow } = await supabase
+        let lookup = supabase
           .from("rankings")
           .select("id")
           .eq("user_id", userId)
           .eq("season_id", seasonId)
-          .eq("division_id", divisionId)
           .eq("edition_id", editionId)
-          .eq("ranking_type", "team")
-          .maybeSingle();
+          .eq("ranking_type", "team");
+        lookup = dbDivisionId
+          ? lookup.eq("division_id", dbDivisionId)
+          : lookup.is("division_id", null);
+        const { data: existingRow } = await lookup.maybeSingle();
         if (existingRow?.id) {
           targetBallotId = existingRow.id;
         }
@@ -978,27 +1010,43 @@ export function TeamRankingEditor({
       "Changing Season, Division, or Edition will clear unsaved changes. Continue?"
     );
   }
+  const currentLeagueObj = Array.isArray(currentSeason?.leagues)
+    ? currentSeason?.leagues[0]
+    : currentSeason?.leagues;
+  const activeTheme = resolveEffectiveTheme({
+    divisionThemeKey: currentDivision?.theme_key,
+    seasonThemeKey: currentSeason?.theme_key,
+    leagueThemeKey: currentLeagueObj?.theme_key,
+    themes,
+  });
+  const activeLogo = resolveEffectiveLogo({
+    divisionLogoUrl: currentDivision?.logo_url,
+    divisionThemeKey: currentDivision?.theme_key,
+    leagueLogoUrl: currentLeagueObj?.logo_url,
+    theme: activeTheme,
+    isDivisionless: isDivisionlessSeason,
+  });
+  const hasThemedScope = Boolean(currentDivision || isDivisionlessSeason);
   const windowTheme =
-    currentDivision?.theme_key === "dragon"
+    activeTheme.key === "dragon"
       ? "dragon"
-      : currentDivision
+      : activeTheme.key === "baron"
       ? "baron"
       : "scdl";
-  const activeTheme = resolveDivisionTheme(currentDivision?.theme_key, themes);
 
   return (
     <div className="space-y-4">
       <RetroWindow
         title="Team Power Ranking Editor"
         theme={windowTheme}
-        customTheme={currentDivision ? activeTheme : undefined}
-        iconSrc={
-          currentDivision
-            ? currentDivision.logo_url ?? activeTheme.default_logo_url ?? undefined
-            : undefined
-        }
+        customTheme={hasThemedScope ? activeTheme : undefined}
+        iconSrc={hasThemedScope ? activeLogo ?? undefined : undefined}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 xp-panel p-3">
+        <div
+          className={`grid grid-cols-1 ${
+            isDivisionlessSeason ? "sm:grid-cols-2" : "sm:grid-cols-3"
+          } gap-3 mb-4 xp-panel p-3`}
+        >
           <div>
             <label
               className={`block text-[11px] font-bold mb-1 ${
@@ -1045,56 +1093,58 @@ export function TeamRankingEditor({
             </div>
           </div>
 
-          <div>
-            <label
-              className={`block text-[11px] font-bold mb-1 ${
-                seasonId && !divisionId ? "text-[#f0c020]" : "text-[#c7c5b8]"
-              }`}
-            >
-              Division
-            </label>
-            <div
-              className={
-                seasonId && !divisionId ? "select-attention" : undefined
-              }
-            >
-              <select
-                value={divisionId}
-                disabled={!seasonId}
-                onChange={(e) => {
-                  const nextDivId = e.target.value;
-                  if (nextDivId === divisionId) return;
-                  if (!confirmSwitchScope()) return;
-                  setDivisionId(nextDivId);
-                  if (nextDivId && !editionId && seasonEditions.length > 0) {
-                    const reversedEds = [...seasonEditions].reverse();
-                    const latestOpen = reversedEds.find(
-                      (ed) => ed.is_open && !ed.is_archived
-                    );
-                    const latestActive = reversedEds.find(
-                      (ed) => !ed.is_archived
-                    );
-                    setEditionId(
-                      (latestOpen ?? latestActive ?? reversedEds[0]).id
-                    );
-                  }
-                }}
-                className="w-full xp-inset px-2 py-1.5 text-xs font-bold disabled:opacity-50"
+          {!isDivisionlessSeason && (
+            <div>
+              <label
+                className={`block text-[11px] font-bold mb-1 ${
+                  seasonId && !divisionId ? "text-[#f0c020]" : "text-[#c7c5b8]"
+                }`}
               >
-                <option value="">Select a division...</option>
-                {seasonDivisions.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+                Division
+              </label>
+              <div
+                className={
+                  seasonId && !divisionId ? "select-attention" : undefined
+                }
+              >
+                <select
+                  value={divisionId}
+                  disabled={!seasonId}
+                  onChange={(e) => {
+                    const nextDivId = e.target.value;
+                    if (nextDivId === divisionId) return;
+                    if (!confirmSwitchScope()) return;
+                    setDivisionId(nextDivId);
+                    if (nextDivId && !editionId && seasonEditions.length > 0) {
+                      const reversedEds = [...seasonEditions].reverse();
+                      const latestOpen = reversedEds.find(
+                        (ed) => ed.is_open && !ed.is_archived
+                      );
+                      const latestActive = reversedEds.find(
+                        (ed) => !ed.is_archived
+                      );
+                      setEditionId(
+                        (latestOpen ?? latestActive ?? reversedEds[0]).id
+                      );
+                    }
+                  }}
+                  className="w-full xp-inset px-2 py-1.5 text-xs font-bold disabled:opacity-50"
+                >
+                  <option value="">Select a division...</option>
+                  {seasonDivisions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label
               className={`block text-[11px] font-bold mb-1 ${
-                seasonId && divisionId && !editionId
+                seasonId && (isDivisionlessSeason || divisionId) && !editionId
                   ? "text-[#f0c020]"
                   : "text-[#c7c5b8]"
               }`}
@@ -1103,7 +1153,7 @@ export function TeamRankingEditor({
             </label>
             <div
               className={
-                seasonId && divisionId && !editionId
+                seasonId && (isDivisionlessSeason || divisionId) && !editionId
                   ? "select-attention"
                   : undefined
               }

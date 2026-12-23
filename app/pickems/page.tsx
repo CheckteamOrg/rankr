@@ -199,20 +199,25 @@ export default async function PickemsPage({
     id: s.id,
     slug: s.slug,
     name: s.name,
+    themeKey: s.theme_key ?? null,
     is_active: Boolean(s.is_active),
     is_archived: Boolean(s.is_archived),
     isSandbox: !Boolean(s.is_active) && !Boolean(s.is_archived),
     leagueName: s.leagues?.name ?? "League",
     leagueShortName: s.leagues?.short_name ?? s.leagues?.name ?? "League",
     leagueLogoUrl: s.leagues?.logo_url ?? null,
+    leagueThemeKey:
+      (s.leagues as { theme_key?: string | null } | null)?.theme_key ?? null,
   }));
 
   const selectedSeasonOption =
     seasonOptions.find((s) => s.id === selectedSeasonRow.id) ?? seasonOptions[0];
 
   const divIds = new Set(seasonDivisions.map((d) => d.id));
-  const seasonTeams = (hubData.teams as Team[]).filter((t) =>
-    divIds.has(t.division_id)
+  const seasonTeams = (hubData.teams as Team[]).filter(
+    (t) =>
+      t.season_id === selectedSeasonRow.id ||
+      (t.division_id ? divIds.has(t.division_id) : false)
   );
 
   const rawTab = params.tab?.trim().toLowerCase() as PickemsTabKey | undefined;

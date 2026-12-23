@@ -245,14 +245,21 @@ export function TeamRunbackCard({
       ? card.seed <= Math.ceil(card.divisionTeamCount / 2)
       : true);
   const showPlacement = isPlayoffOrMedal || isTopHalfRegular;
-  const teamRibbonText =
+  const teamRibbonText = (
     !showPlacement && card.winRate < 50
-      ? `${card.divisionName} \u2022 ${card.games} Games Played`
+      ? [card.divisionName, `${card.games} Games Played`]
       : hasWinningOrEvenSeries
-      ? `${card.divisionName} \u2022 ${placementText} \u2022 ${card.seriesWins}W-${card.seriesLosses}L`
+      ? [
+          card.divisionName,
+          placementText,
+          `${card.seriesWins}W-${card.seriesLosses}L`,
+        ]
       : !showPlacement
-      ? `${card.divisionName} \u2022 ${card.games} Games Played`
-      : `${card.divisionName} \u2022 ${placementText}`;
+      ? [card.divisionName, `${card.games} Games Played`]
+      : [card.divisionName, placementText]
+  )
+    .filter(Boolean)
+    .join(" \u2022 ");
 
   const isChampion = card.edition === "champion";
   const isRunnerUp = card.edition === "runner_up";

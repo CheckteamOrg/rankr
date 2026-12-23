@@ -48,7 +48,7 @@ interface DivisionOption {
   logoUrl: string | null;
   accentColor: string;
   primaryColor: string;
-  themeKey: string;
+  themeKey: string | null;
 }
 
 interface EditionOption {
@@ -277,7 +277,9 @@ export function ConsensusRankingsView({
         {/* Modern Logo-Rich Rounded Selector Cards */}
         <div
           ref={selectorContainerRef}
-          className="grid grid-cols-1 md:grid-cols-3 gap-3"
+          className={`grid grid-cols-1 ${
+            divisions.length === 0 ? "md:grid-cols-2" : "md:grid-cols-3"
+          } gap-3`}
         >
           {/* Season Selector Card */}
           <div className="relative">
@@ -431,7 +433,8 @@ export function ConsensusRankingsView({
             )}
           </div>
 
-          {/* Division Selector Card */}
+          {/* Division Selector Card (hidden for divisionless seasons) */}
+          {divisions.length > 0 && (
           <div className="relative">
             <button
               type="button"
@@ -512,6 +515,7 @@ export function ConsensusRankingsView({
               </div>
             )}
           </div>
+          )}
 
           {/* Edition Selector Card */}
           <div className="relative">

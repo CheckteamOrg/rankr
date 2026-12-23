@@ -329,6 +329,8 @@ export function BroadcastStudioClient({
         : null;
       const divTeams = defaultDiv
         ? teams.filter((t) => t.division_id === defaultDiv.id)
+        : defaultSeason
+        ? teams.filter((t) => t.season_id === defaultSeason.id)
         : [];
       const res = await fetch("/api/broadcast/channel", {
         method: "POST",
@@ -451,11 +453,15 @@ export function BroadcastStudioClient({
   const divisionTeams = useMemo(() => {
     const filtered = activeChannel?.division_id
       ? teams.filter((t) => t.division_id === activeChannel.division_id)
-      : teams.filter((t) =>
-          seasonDivisions.some((d) => d.id === t.division_id)
-        );
+      : activeChannel?.season_id
+      ? teams.filter(
+          (t) =>
+            t.season_id === activeChannel.season_id ||
+            seasonDivisions.some((d) => d.id === t.division_id)
+        )
+      : teams;
     return [...filtered].sort((a, b) => a.name.localeCompare(b.name));
-  }, [teams, activeChannel?.division_id, seasonDivisions]);
+  }, [teams, activeChannel?.division_id, activeChannel?.season_id, seasonDivisions]);
 
   const { upcomingDivisionMatches, pastDivisionMatches, allDivisionMatches } =
     useMemo(() => {
@@ -1011,6 +1017,10 @@ export function BroadcastStudioClient({
                             ? teams
                                 .filter((t) => t.division_id === nextDiv.id)
                                 .sort((a, b) => a.name.localeCompare(b.name))
+                            : nextSeasonId
+                            ? teams
+                                .filter((t) => t.season_id === nextSeasonId)
+                                .sort((a, b) => a.name.localeCompare(b.name))
                             : [];
                           setPickedMatchId(firstMatch?.id ?? null);
                           void patchChannel({
@@ -1033,40 +1043,42 @@ export function BroadcastStudioClient({
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#c7c5b8] mb-1">
-                        Division
-                      </label>
-                      <select
-                        value={activeChannel.division_id ?? ""}
-                        onChange={(e) => {
-                          const nextDivId = e.target.value || null;
-                          const firstMatch = pickFirstUpcomingMatch(
-                            activeChannel.season_id,
-                            nextDivId
-                          );
-                          const nextTeams = teams
-                            .filter((t) => t.division_id === nextDivId)
-                            .sort((a, b) => a.name.localeCompare(b.name));
-                          setPickedMatchId(firstMatch?.id ?? null);
-                          void patchChannel({
-                            divisionId: nextDivId,
-                            teamAId: firstMatch?.teamAId ?? nextTeams[0]?.id ?? null,
-                            teamBId: firstMatch?.teamBId ?? nextTeams[1]?.id ?? null,
-                            roundLabel: firstMatch?.roundLabel ?? null,
-                            ...(firstMatch?.bestOf ? { bestOf: firstMatch.bestOf } : {}),
-                            sceneConfig: { subbedOut: [] },
-                          });
-                        }}
-                        className="w-full xp-inset px-2 py-1.5 text-xs"
-                      >
-                        {seasonDivisions.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    {seasonDivisions.length > 0 && (
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#c7c5b8] mb-1">
+                          Division
+                        </label>
+                        <select
+                          value={activeChannel.division_id ?? ""}
+                          onChange={(e) => {
+                            const nextDivId = e.target.value || null;
+                            const firstMatch = pickFirstUpcomingMatch(
+                              activeChannel.season_id,
+                              nextDivId
+                            );
+                            const nextTeams = teams
+                              .filter((t) => t.division_id === nextDivId)
+                              .sort((a, b) => a.name.localeCompare(b.name));
+                            setPickedMatchId(firstMatch?.id ?? null);
+                            void patchChannel({
+                              divisionId: nextDivId,
+                              teamAId: firstMatch?.teamAId ?? nextTeams[0]?.id ?? null,
+                              teamBId: firstMatch?.teamBId ?? nextTeams[1]?.id ?? null,
+                              roundLabel: firstMatch?.roundLabel ?? null,
+                              ...(firstMatch?.bestOf ? { bestOf: firstMatch.bestOf } : {}),
+                              sceneConfig: { subbedOut: [] },
+                            });
+                          }}
+                          className="w-full xp-inset px-2 py-1.5 text-xs"
+                        >
+                          {seasonDivisions.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
 
                   {/* Quick-Load Scheduled Match (scoped to active Division) */}

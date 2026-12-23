@@ -121,7 +121,11 @@ export default async function AdminPage() {
     allowedSeasonSet.has(d.season_id)
   );
   const allowedDivSet = new Set(scopedDivisions.map((d) => d.id));
-  const scopedTeams = (teams ?? []).filter((t) => allowedDivSet.has(t.division_id));
+  const scopedTeams = (teams ?? []).filter(
+    (t) =>
+      (t.season_id && allowedSeasonSet.has(t.season_id)) ||
+      (t.division_id && allowedDivSet.has(t.division_id))
+  );
   const allowedTeamSet = new Set(scopedTeams.map((t) => t.id));
 
   const rawLeagueOps = !leagueOpsRes.error ? leagueOpsRes.data ?? [] : [];

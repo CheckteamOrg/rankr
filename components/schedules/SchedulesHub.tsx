@@ -26,7 +26,7 @@ import {
   type LeagueRole,
 } from "@/utils/roles";
 import { getChampionIconUrl } from "@/utils/riotApi";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { matchupStatsHref } from "@/utils/statsLinks";
 import {
   deriveWeekGroupsFromSchedule,
@@ -210,7 +210,7 @@ export function SchedulesHub({
   const [selectedDivisionId, setSelectedDivisionId] = useState<string>(() => {
     if (defaultTeamId) {
       const t = accessibleTeams.find((x) => x.id === defaultTeamId);
-      if (t) return t.division_id;
+      if (t) return t.division_id ?? "";
     }
     if (defaultDivisionId && divisions.some((d) => d.id === defaultDivisionId)) {
       return defaultDivisionId;
@@ -231,7 +231,7 @@ export function SchedulesHub({
     setSelectedTeamId(nextTeam);
     if (nextTeam) {
       const t = accessibleTeams.find((x) => x.id === nextTeam);
-      if (t) setSelectedDivisionId(t.division_id);
+      if (t) setSelectedDivisionId(t.division_id ?? "");
     } else if (
       defaultDivisionId &&
       divisions.some((d) => d.id === defaultDivisionId)
@@ -325,19 +325,26 @@ export function SchedulesHub({
   const canManageCodes = myTeam ? codeAccessSet.has(myTeam.id) : false;
 
   const myDiv =
-    (myTeam ? divisionById.get(myTeam.division_id) : null) ??
+    (myTeam && myTeam.division_id ? divisionById.get(myTeam.division_id) : null) ??
     divisionById.get(selectedDivisionId) ??
     divisions[0] ??
     null;
-  const divTheme = resolveDivisionTheme(
-    myDiv?.theme_key ?? "scdl",
-    divisionThemes
-  );
-  const windowTheme =
-    myDiv?.theme_key === "baron" || myDiv?.theme_key === "dragon"
-      ? myDiv.theme_key
-      : "scdl";
   const mySeason = (myDiv ? seasonById.get(myDiv.season_id) : null) ?? activeSeason;
+  const mySeasonLeague = mySeason?.leagues
+    ? Array.isArray(mySeason.leagues)
+      ? mySeason.leagues[0]
+      : mySeason.leagues
+    : null;
+  const divTheme = resolveEffectiveTheme({
+    divisionThemeKey: myDiv?.theme_key,
+    seasonThemeKey: mySeason?.theme_key,
+    leagueThemeKey: (mySeasonLeague as { theme_key?: string | null } | null)?.theme_key,
+    themes: divisionThemes,
+  });
+  const windowTheme =
+    divTheme.key === "baron" || divTheme.key === "dragon"
+      ? divTheme.key
+      : "scdl";
   const seasonQuery = mySeason?.slug
     ? `?season=${encodeURIComponent(mySeason.slug)}`
     : "";
@@ -599,9 +606,9 @@ export function SchedulesHub({
     setPreferredTeamCookie(teamId);
     const selectedTeamObj = teamById.get(teamId);
     if (selectedTeamObj) {
-      setSelectedDivisionId(selectedTeamObj.division_id);
+      setSelectedDivisionId(selectedTeamObj.division_id ?? "");
     }
-    const selectedDivObj = selectedTeamObj
+    const selectedDivObj = selectedTeamObj?.division_id
       ? divisionById.get(selectedTeamObj.division_id)
       : undefined;
     if (selectedDivObj?.slug) {
@@ -752,7 +759,9 @@ export function SchedulesHub({
       {/* Consensus/Stats-Style Season, Division & Team Selectors */}
       <div
         ref={selectorContainerRef}
-        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3"
+        className={`grid grid-cols-1 ${
+          availableDivisions.length === 0 ? "sm:grid-cols-2" : "sm:grid-cols-3"
+        } gap-2.5 sm:gap-3`}
       >
         {/* Season Selector Card */}
         <div className="relative">
@@ -945,7 +954,8 @@ export function SchedulesHub({
           )}
         </div>
 
-        {/* Division Selector Card */}
+        {/* Division Selector Card (hidden for divisionless seasons) */}
+        {availableDivisions.length > 0 && (
         <div className="relative">
           {availableDivisions.length > 1 ? (
             <>
@@ -989,10 +999,14 @@ export function SchedulesHub({
               {openDropdown === "division" && (
                 <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#c89b3c]/60 bg-[#121816] shadow-2xl p-1.5 max-h-72 overflow-y-auto space-y-1">
                   {availableDivisions.map((d) => {
-                    const dTheme = resolveDivisionTheme(
-                      d.theme_key,
-                      divisionThemes
-                    );
+                    const dTheme = resolveEffectiveTheme({
+                      divisionThemeKey: d.theme_key,
+                      seasonThemeKey: mySeason?.theme_key,
+                      leagueThemeKey: (
+                        mySeasonLeague as { theme_key?: string | null } | null
+                      )?.theme_key,
+                      themes: divisionThemes,
+                    });
                     const dLogo = d.logo_url ?? dTheme.default_logo_url ?? null;
                     const isSelected = d.id === activeDivId;
                     return (
@@ -1062,6 +1076,7 @@ export function SchedulesHub({
             </div>
           )}
         </div>
+        )}
 
         {/* Viewing Team / Schedule Scope Selector Card */}
         <div className="relative">
@@ -1664,7 +1679,9 @@ export function SchedulesHub({
             </div>
             <button
               type="button"
-              onClick={() => selectDivisionScheduleAndSyncUrl(myTeam.division_id)}
+              onClick={() =>
+                selectDivisionScheduleAndSyncUrl(myTeam.division_id ?? "")
+              }
               className="xp-btn text-[11px] !px-2.5 !py-1 shrink-0"
               title={`View full ${divisionScheduleLabel.toLowerCase()}`}
             >

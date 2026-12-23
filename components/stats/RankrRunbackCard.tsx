@@ -784,7 +784,9 @@ export function RankrRunbackCard({
       : card.scope === "regular_and_playoffs"
       ? "Season + Playoffs"
       : "Season";
-  const playerRibbonParts: string[] = [card.divisionName];
+  const playerRibbonParts: string[] = card.divisionName
+    ? [card.divisionName]
+    : [];
   if (card.isSub) {
     playerRibbonParts.push(roleMeta.label);
     playerRibbonParts.push(

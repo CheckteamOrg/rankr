@@ -3,7 +3,7 @@ import { loadPublicStatsContext } from "@/utils/riotStatsServer";
 import { fetchAllLeagueSeries } from "@/utils/leagueStats";
 import { computeChampionStats } from "@/utils/championStats";
 import { getChampionIconUrl } from "@/utils/riotApi";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import {
   getOgChampionCenteredSplashJpg,
   loadOgFonts,
@@ -40,8 +40,14 @@ export async function renderChampionOpenGraphImage(
   );
   const displayChampName = stats.championName || championName;
 
-  const theme = divObj ? resolveDivisionTheme(divObj.theme_key) : null;
-  const borderColor = theme ? theme.primary_color : "#5c6662";
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: divObj?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
+  const borderColor =
+    divObj || ctx.divisions.length === 0 ? theme.primary_color : "#5c6662";
   const subtitle = divObj
     ? `${ctx.seasonName} • ${divObj.name}`
     : `Champion Stats • ${ctx.seasonName}`;

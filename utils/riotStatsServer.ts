@@ -68,6 +68,7 @@ export interface StatsSeasonOption {
   id: string;
   name: string;
   slug: string;
+  themeKey?: string | null;
   isActive: boolean;
   isArchived?: boolean;
   runbackEnabled?: boolean;
@@ -76,6 +77,7 @@ export interface StatsSeasonOption {
   leagueName: string;
   leagueShortName: string;
   leagueLogoUrl: string | null;
+  leagueThemeKey?: string | null;
 }
 
 export interface LoadedStatsContext {
@@ -86,15 +88,17 @@ export interface LoadedStatsContext {
   leagueId?: string | null;
   leagueName: string;
   leagueLogoUrl: string | null;
+  leagueThemeKey?: string | null;
   seasonName: string;
   seasonId: string | null;
   seasonSlug: string | null;
+  seasonThemeKey?: string | null;
   isSeasonArchived?: boolean;
   runbackEnabled?: boolean;
   isRunbackLive?: boolean;
   currentEditionName: string;
   allSeasons?: StatsSeasonOption[];
-  divisions: { id: string; name: string; slug: string; logo_url: string | null; theme_key: string }[];
+  divisions: { id: string; name: string; slug: string; logo_url: string | null; theme_key: string | null }[];
   divisionThemes: DivisionTheme[];
   players: AggregatedPlayerStats[];
   teams: AggregatedTeamStats[];
@@ -182,7 +186,7 @@ const loadCachedTeamSeasonSlugMap = async (): Promise<Record<string, string>> =>
       const [{ data: teams }, { data: divisions }, { data: seasons }] =
         await Promise.all([
           fetchAllPages((from, to) =>
-            supabase.from("teams").select("id, division_id").range(from, to)
+            supabase.from("teams").select("id, season_id, division_id").range(from, to)
           ),
           supabase.from("divisions").select("id, season_id"),
           supabase.from("seasons").select("id, slug, is_active, is_archived"),
@@ -200,7 +204,9 @@ const loadCachedTeamSeasonSlugMap = async (): Promise<Record<string, string>> =>
       );
       const out: Record<string, string> = {};
       for (const t of teams ?? []) {
-        const slug = seasonSlugByDivId.get(String(t.division_id));
+        const slug =
+          (t.season_id ? seasonSlugById.get(String(t.season_id)) : undefined) ??
+          (t.division_id ? seasonSlugByDivId.get(String(t.division_id)) : undefined);
         if (slug) out[String(t.id)] = slug;
       }
       return out;
@@ -749,7 +755,7 @@ async function loadStatsContextInternal(
   ] = await Promise.all([
     supabase
       .from("seasons")
-      .select("*, leagues ( id, name, short_name, logo_url )")
+      .select("*, leagues ( id, name, short_name, logo_url, theme_key )")
       .order("is_active", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
@@ -759,7 +765,7 @@ async function loadStatsContextInternal(
     loadCachedDivisionThemes(),
     supabase
       .from("teams")
-      .select("id, name, logo_url, division_id, roster, captain, default_order")
+      .select("id, name, logo_url, season_id, division_id, roster, captain, default_order")
       .order("default_order"),
     supabase
       .from("editions")
@@ -791,7 +797,12 @@ async function loadStatsContextInternal(
   const teamOwnerSeason = teamIdFilter
     ? (() => {
         const tr = (teams ?? []).find((t) => t.id === teamIdFilter);
-        const dr = tr
+        if (!tr) return null;
+        if (tr.season_id) {
+          const direct = visibleSeasons.find((s) => s.id === tr.season_id);
+          if (direct) return direct;
+        }
+        const dr = tr.division_id
           ? (divisions ?? []).find((d) => d.id === tr.division_id)
           : null;
         return dr
@@ -851,22 +862,33 @@ async function loadStatsContextInternal(
         name?: string;
         short_name?: string | null;
         logo_url?: string | null;
+        theme_key?: string | null;
       } | null;
     } | null
   )?.leagues;
   const leagueName = leagueInfo?.name ?? "League";
   const leagueLogoUrl = leagueInfo?.logo_url ?? null;
+  const leagueThemeKey = leagueInfo?.theme_key ?? null;
+  const seasonThemeKey =
+    (activeSeason as unknown as { theme_key?: string | null } | null)?.theme_key ??
+    null;
 
   const allSeasons: StatsSeasonOption[] = statsEligibleSeasons.map((s) => {
     const lg = Array.isArray(s.leagues) ? s.leagues[0] : s.leagues;
     const lgObj = lg as
-      | { name?: string; short_name?: string | null; logo_url?: string | null }
+      | {
+          name?: string;
+          short_name?: string | null;
+          logo_url?: string | null;
+          theme_key?: string | null;
+        }
       | null
       | undefined;
     return {
       id: String(s.id),
       name: String(s.name),
       slug: String(s.slug),
+      themeKey: (s as { theme_key?: string | null }).theme_key ?? null,
       isActive: Boolean(s.is_active),
       isArchived: Boolean((s as { is_archived?: boolean | null }).is_archived),
       runbackEnabled: Boolean(
@@ -879,6 +901,7 @@ async function loadStatsContextInternal(
       leagueName: lgObj?.name ?? "League",
       leagueShortName: lgObj?.short_name || lgObj?.name || "League",
       leagueLogoUrl: lgObj?.logo_url ?? null,
+      leagueThemeKey: lgObj?.theme_key ?? null,
     };
   });
 
@@ -896,7 +919,12 @@ async function loadStatsContextInternal(
   );
   const divMap = new Map(seasonDivisions.map((d) => [d.id, d]));
 
-  const seasonTeams = (teams ?? []).filter((t) => divMap.has(t.division_id));
+  const seasonTeams = (teams ?? []).filter((t) =>
+    !activeSeason
+      ? true
+      : t.season_id === activeSeason.id ||
+        (t.division_id ? divMap.has(t.division_id) : false)
+  );
 
   const effectiveDetail: RiotDetailLevel =
     riotDetailLevel ?? (!includeRiotStats ? "none" : playerKeyFilter ? "full" : "summary");
@@ -1010,7 +1038,7 @@ async function loadStatsContextInternal(
   const aggregatedTeams: AggregatedTeamStats[] = [];
 
   for (const team of seasonTeams) {
-    const div = divMap.get(team.division_id);
+    const div = team.division_id ? divMap.get(team.division_id) : undefined;
     const roster = normalizeRoster(team.roster, team.captain);
     const teamPlayers: AggregatedPlayerStats[] = [];
 
@@ -1026,8 +1054,8 @@ async function loadStatsContextInternal(
         teamId: team.id,
         teamName: team.name,
         teamLogoUrl: team.logo_url ?? null,
-        divisionId: team.division_id,
-        divisionName: div?.name ?? "Division",
+        divisionId: team.division_id ?? "",
+        divisionName: div?.name ?? "",
         role: slot.role,
         altAccounts: slot.alt_accounts ?? [],
       });
@@ -1114,8 +1142,8 @@ async function loadStatsContextInternal(
       teamId: team.id,
       teamName: team.name,
       logoUrl: team.logo_url ?? null,
-      divisionId: team.division_id,
-      divisionName: div?.name ?? "Division",
+      divisionId: team.division_id ?? "",
+      divisionName: div?.name ?? "",
       players: teamPlayers,
       games,
       wins,
@@ -1177,9 +1205,11 @@ async function loadStatsContextInternal(
     ddVersion,
     leagueName,
     leagueLogoUrl,
+    leagueThemeKey,
     seasonName: activeSeason?.name ?? "Active Season",
     seasonId: activeSeason?.id ?? null,
     seasonSlug: activeSeason?.slug ?? null,
+    seasonThemeKey,
     currentEditionName,
     allSeasons,
     divisions: seasonDivisions.map((d) => ({
@@ -1187,7 +1217,7 @@ async function loadStatsContextInternal(
       name: d.name,
       slug: d.slug,
       logo_url: d.logo_url ?? null,
-      theme_key: d.theme_key,
+      theme_key: d.theme_key ?? null,
     })),
     divisionThemes: (divisionThemes ?? []) as DivisionTheme[],
     players: aggregatedPlayers,
@@ -1345,8 +1375,14 @@ export async function loadTeamScoutingData(
     teamLogoMap[t.teamName.toLowerCase()] = t.logoUrl;
   }
 
-  const divisionObj = ctx.divisions.find((d) => d.id === team.divisionId);
-  const divisionThemeKey = divisionObj?.theme_key ?? "scdl";
+  const divisionObj = team.divisionId
+    ? ctx.divisions.find((d) => d.id === team.divisionId)
+    : undefined;
+  const divisionThemeKey =
+    divisionObj?.theme_key ??
+    ctx.seasonThemeKey ??
+    ctx.leagueThemeKey ??
+    "rankr";
   const divisionSlug = divisionObj?.slug ?? null;
 
   const allSheetPlayers = sheetSummary?.players ?? [];

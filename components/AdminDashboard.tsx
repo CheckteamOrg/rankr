@@ -71,6 +71,11 @@ const AdminModerationTab = dynamic(
     ),
   { ssr: false }
 );
+const AdminThemesTab = dynamic(
+  () =>
+    import("@/components/admin/AdminThemesTab").then((m) => m.AdminThemesTab),
+  { ssr: false }
+);
 import {
   AdminPickemsTab,
   type AdminPickemsTabHandle,
@@ -96,6 +101,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  Palette,
   Plus,
   Save,
   ShieldAlert,
@@ -176,11 +182,11 @@ export function AdminDashboard({
 
   const validTabs = [
     "seasons",
+    "themes",
     "access",
     "moderation",
     "site-admin",
     "config",
-    "divisions",
     "players",
     "teams",
     "schedule",
@@ -190,10 +196,12 @@ export function AdminDashboard({
   ] as const;
   type AdminTab = (typeof validTabs)[number];
   const initialTabParam = searchParams.get("tab");
+  const normalizedInitialTab =
+    initialTabParam === "divisions" ? "seasons" : initialTabParam;
   const [tab, setTab] = useState<AdminTab>(
-    validTabs.includes(initialTabParam as AdminTab) &&
-      (isSiteAdmin || initialTabParam !== "site-admin")
-      ? (initialTabParam as AdminTab)
+    validTabs.includes(normalizedInitialTab as AdminTab) &&
+      (isSiteAdmin || normalizedInitialTab !== "site-admin")
+      ? (normalizedInitialTab as AdminTab)
       : "seasons"
   );
 
@@ -588,7 +596,11 @@ export function AdminDashboard({
             .filter((d) => d.season_id === effectiveSeasonId)
             .map((d) => d.id)
         );
-        const seasonTeams = teams.filter((t) => seasonDivIds.has(t.division_id));
+        const seasonTeams = teams.filter(
+          (t) =>
+            t.season_id === effectiveSeasonId ||
+            (t.division_id ? seasonDivIds.has(t.division_id) : false)
+        );
         const team =
           seasonTeams.find((t) => t.id === previewTeamId) ?? seasonTeams[0];
         if (!team) {
@@ -822,11 +834,15 @@ export function AdminDashboard({
       ? new Set((scopedDivisions ?? []).map((row) => row.id))
       : null;
     const scopedTeams = t.data
-      ? opDivSet
-        ? t.data.filter((row) => opDivSet.has(row.division_id))
+      ? opSeasonSet
+        ? t.data.filter(
+            (row) =>
+              (row.season_id && opSeasonSet.has(row.season_id)) ||
+              (row.division_id && opDivSet?.has(row.division_id))
+          )
         : t.data
       : null;
-    const opTeamSet = opDivSet
+    const opTeamSet = opSeasonSet
       ? new Set((scopedTeams ?? []).map((row) => row.id))
       : null;
 
@@ -972,7 +988,7 @@ export function AdminDashboard({
       name: newLeagueName.trim(),
       short_name: newLeagueShortName.trim() || null,
       slug: slugify(newLeagueName),
-      theme_key: "scdl",
+      theme_key: null,
     });
     if (!error) {
       setNewLeagueName("");
@@ -995,6 +1011,7 @@ export function AdminDashboard({
         name: league.name.trim(),
         short_name: league.short_name?.trim() || null,
         logo_url: league.logo_url?.trim() || null,
+        theme_key: league.theme_key?.trim() || null,
         slug: slugify(league.name),
       })
       .eq("id", league.id);
@@ -1068,6 +1085,7 @@ export function AdminDashboard({
     const { error } = await supabase
       .from("teams")
       .update({
+        division_id: team.division_id || null,
         name: team.name,
         captain: derivedCaptain || null,
         logo_url: team.logo_url,
@@ -1097,11 +1115,20 @@ export function AdminDashboard({
 
   async function handleAddTeam(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedDivisionId || !newTeamName.trim()) return;
+    if (!selectedSeasonId || !newTeamName.trim()) return;
     setBusy(true);
-    const divTeams = teams.filter((t) => t.division_id === selectedDivisionId);
+    const targetDivisionId =
+      seasonDivisions.length > 0 &&
+      selectedDivisionId &&
+      selectedDivisionId !== "__unassigned__"
+        ? selectedDivisionId
+        : null;
+    const scopeTeams = targetDivisionId
+      ? teams.filter((t) => t.division_id === targetDivisionId)
+      : teams.filter((t) => t.season_id === selectedSeasonId);
     const { error } = await supabase.from("teams").insert({
-      division_id: selectedDivisionId,
+      season_id: selectedSeasonId,
+      division_id: targetDivisionId,
       name: newTeamName.trim(),
       captain: null,
       roster: LEAGUE_ROLES.map((r, i) => ({
@@ -1109,7 +1136,7 @@ export function AdminDashboard({
         name: `Player ${i + 1}`,
         is_captain: false,
       })),
-      default_order: divTeams.length + 1,
+      default_order: scopeTeams.length + 1,
     });
     if (!error) {
       setNewTeamName("");
@@ -1157,6 +1184,7 @@ export function AdminDashboard({
     const basePayload: Record<string, unknown> = {
       name: season.name.trim(),
       slug: slugify(season.name),
+      theme_key: season.theme_key?.trim() || null,
       is_active: season.is_active,
       stats_provider: season.stats_provider ?? "google_sheet",
       riot_tournament_id: season.riot_tournament_id?.trim() || null,
@@ -1451,23 +1479,27 @@ export function AdminDashboard({
   }
 
 
-  async function handleAddDivision(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedSeasonId || !newDivName.trim()) return;
+  async function handleAddDivisionForSeason(
+    seasonId: string,
+    name: string,
+    themeKey: string | null
+  ) {
+    if (!seasonId || !name.trim()) return;
     setBusy(true);
-    const matchedTheme = themes.find((t) => t.key === newDivTheme);
+    const matchedTheme = themeKey
+      ? themes.find((t) => t.key === themeKey)
+      : undefined;
     const logoUrl = matchedTheme?.default_logo_url ?? null;
     const { error } = await supabase.from("divisions").insert({
-      season_id: selectedSeasonId,
-      name: newDivName.trim(),
-      slug: slugify(newDivName),
+      season_id: seasonId,
+      name: name.trim(),
+      slug: slugify(name),
       logo_url: logoUrl,
-      theme_key: newDivTheme,
+      theme_key: themeKey?.trim() || null,
     });
     if (!error) {
-      setNewDivName("");
       setStatusMsg("Division created.");
-      revalidateStatsCache();
+      revalidateStatsCache({ scope: "settings" });
       await refreshAll();
     } else {
       setStatusMsg(`Error: ${error.message}`);
@@ -1484,13 +1516,13 @@ export function AdminDashboard({
         name: division.name.trim(),
         slug: slugify(division.name),
         logo_url: division.logo_url?.trim() || null,
-        theme_key: division.theme_key,
+        theme_key: division.theme_key?.trim() || null,
       })
       .eq("id", division.id);
     setStatusMsg(
       error ? `Error: ${error.message}` : `Saved ${division.name}.`
     );
-    if (!error) revalidateStatsCache();
+    if (!error) revalidateStatsCache({ scope: "settings" });
     await refreshAll();
     setBusy(false);
   }
@@ -1504,7 +1536,7 @@ export function AdminDashboard({
         d.id === divisionId ? { ...d, logo_url: publicUrl } : d
       )
     );
-    setStatusMsg("Division logo uploaded. Click Save Divisions* above.");
+    setStatusMsg("Division logo uploaded. Click Save on that division.");
     setBusy(false);
   }
 
@@ -1529,44 +1561,58 @@ export function AdminDashboard({
   }
 
 
-  async function handleThemeLogoUpload(themeKey: string, file: File) {
+  async function handleThemeLogoUpload(
+    themeKey: string,
+    file: File
+  ): Promise<string | null> {
     const publicUrl = await uploadLogoAsset(`theme-${themeKey}`, file);
-    if (!publicUrl) return;
+    if (!publicUrl) return null;
     setThemes((prev) =>
       prev.map((t) =>
         t.key === themeKey ? { ...t, default_logo_url: publicUrl } : t
       )
     );
-    setStatusMsg("Theme logo uploaded. Click Save Divisions* above.");
+    setStatusMsg("Theme logo uploaded. Click Save Theme.");
     setBusy(false);
+    return publicUrl;
   }
 
-  async function handleAddTheme(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newThemeName.trim()) return;
-    const baseSlug = slugify(newThemeName);
-    if (!baseSlug) return;
-    const leagueSlug = selectedSeasonLeague?.slug?.trim();
+  async function handleCreateTheme(draft: {
+    league_id: string | null;
+    name: string;
+    primary_color: string;
+    secondary_color: string;
+    accent_text_color: string;
+    default_logo_url: string | null;
+  }): Promise<string | null> {
+    if (!draft.name.trim()) return null;
+    const baseSlug = slugify(draft.name);
+    if (!baseSlug) return null;
+    const targetLeague = draft.league_id
+      ? leagues.find((l) => l.id === draft.league_id)
+      : null;
+    const leagueSlug = targetLeague?.slug?.trim();
     const key = leagueSlug ? `${leagueSlug}-${baseSlug}` : baseSlug;
     setBusy(true);
     const { error } = await supabase.from("division_themes").insert({
       key,
-      league_id: selectedSeason?.league_id ?? null,
-      name: newThemeName.trim(),
-      primary_color: newThemePrimary,
-      secondary_color: newThemeSecondary,
-      accent_text_color: newThemeText,
-      default_logo_url: null,
+      league_id: draft.league_id,
+      name: draft.name.trim(),
+      primary_color: draft.primary_color,
+      secondary_color: draft.secondary_color,
+      accent_text_color: draft.accent_text_color,
+      default_logo_url: draft.default_logo_url?.trim() || null,
     });
     if (!error) {
-      setNewThemeName("");
-      setStatusMsg("Theme created.");
+      setStatusMsg(`Created theme "${draft.name.trim()}".`);
       revalidateStatsCache({ scope: "settings" });
       await refreshAll();
-    } else {
-      setStatusMsg(`Error: ${error.message}`);
+      setBusy(false);
+      return key;
     }
+    setStatusMsg(`Error: ${error.message}`);
     setBusy(false);
+    return null;
   }
 
   async function handleDeleteTheme(theme: DivisionTheme) {
@@ -2215,7 +2261,11 @@ export function AdminDashboard({
     const leagueSeasonIds = new Set(leagueSeasons.map((s) => s.id));
     const leagueDivs = divisions.filter((d) => leagueSeasonIds.has(d.season_id));
     const leagueDivIds = new Set(leagueDivs.map((d) => d.id));
-    const leagueTeams = teams.filter((t) => leagueDivIds.has(t.division_id));
+    const leagueTeams = teams.filter(
+      (t) =>
+        leagueSeasonIds.has(t.season_id) ||
+        (t.division_id ? leagueDivIds.has(t.division_id) : false)
+    );
     const hasActiveSeason = leagueSeasons.some((s) => s.is_active);
 
     setPendingDelete({
@@ -2239,7 +2289,11 @@ export function AdminDashboard({
     const sDivs = divisions.filter((d) => d.season_id === season.id);
     const sDivIds = new Set(sDivs.map((d) => d.id));
     const sEds = editions.filter((e) => e.season_id === season.id);
-    const sTeams = teams.filter((t) => sDivIds.has(t.division_id));
+    const sTeams = teams.filter(
+      (t) =>
+        t.season_id === season.id ||
+        (t.division_id ? sDivIds.has(t.division_id) : false)
+    );
     const sPlayers = seasonPlayers.filter((p) => p.season_id === season.id);
 
     setPendingDelete({
@@ -2282,10 +2336,12 @@ export function AdminDashboard({
   }
 
   function handleDeleteTeam(team: Team) {
-    const parentDiv = divisions.find((d) => d.id === team.division_id);
-    const parentSeason = parentDiv
-      ? seasons.find((s) => s.id === parentDiv.season_id)
+    const parentDiv = team.division_id
+      ? divisions.find((d) => d.id === team.division_id)
       : undefined;
+    const parentSeason =
+      seasons.find((s) => s.id === team.season_id) ??
+      (parentDiv ? seasons.find((s) => s.id === parentDiv.season_id) : undefined);
 
     setPendingDelete({
       title: "Delete Team",
@@ -2407,9 +2463,26 @@ export function AdminDashboard({
   }, [visibleThemes, newDivTheme]);
   const isSelectedSeasonDraft =
     (selectedSeason?.roster_type ?? "draft") === "draft";
-  const filteredTeams = selectedDivisionId
-    ? teams.filter((t) => t.division_id === selectedDivisionId)
-    : [];
+  const seasonAllTeams = useMemo(() => {
+    const divIdSet = new Set(seasonDivisions.map((d) => d.id));
+    return teams.filter(
+      (t) =>
+        t.season_id === selectedSeasonId ||
+        (t.division_id ? divIdSet.has(t.division_id) : false)
+    );
+  }, [teams, selectedSeasonId, seasonDivisions]);
+  const unassignedSeasonTeamsCount = useMemo(
+    () => seasonAllTeams.filter((t) => !t.division_id).length,
+    [seasonAllTeams]
+  );
+  const filteredTeams =
+    seasonDivisions.length === 0
+      ? seasonAllTeams
+      : selectedDivisionId === "__unassigned__"
+      ? seasonAllTeams.filter((t) => !t.division_id)
+      : selectedDivisionId
+      ? seasonAllTeams.filter((t) => t.division_id === selectedDivisionId)
+      : seasonAllTeams;
   const filteredEditions = editions
     .filter((e) => e.season_id === selectedSeasonId)
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -2450,6 +2523,7 @@ export function AdminDashboard({
     ]);
   const teamSig = (t: Team) =>
     JSON.stringify([
+      t.division_id ?? "",
       t.name,
       t.captain ?? "",
       t.logo_url ?? "",
@@ -2489,7 +2563,7 @@ export function AdminDashboard({
   const isEditionsDirty = dirtyEditions.length > 0;
 
   const leagueSig = (l: League) =>
-    JSON.stringify([l.name, l.short_name, l.logo_url ?? ""]);
+    JSON.stringify([l.name, l.short_name, l.logo_url ?? "", l.theme_key ?? ""]);
   const isLeaguesDirty = leagues.some((l) => {
     const base = savedBaseline.leagues.find((b) => b.id === l.id);
     return base ? leagueSig(l) !== leagueSig(base) : false;
@@ -2497,11 +2571,11 @@ export function AdminDashboard({
 
   const isActiveTabDirty =
     tab === "seasons"
-      ? isLeaguesDirty
+      ? isLeaguesDirty || dirtyDivisions.length > 0
+      : tab === "themes"
+      ? dirtyThemes.length > 0
       : tab === "config"
       ? isConfigDirty
-      : tab === "divisions"
-      ? isDivisionsDirty
       : tab === "teams"
       ? isTeamsDirty
       : tab === "schedule"
@@ -2697,6 +2771,7 @@ export function AdminDashboard({
           return supabase
             .from("teams")
             .update({
+              division_id: team.division_id || null,
               name: team.name,
               captain: derivedCaptain || null,
               logo_url: team.logo_url,
@@ -2771,8 +2846,6 @@ export function AdminDashboard({
       if (!selectedSeason) return;
       const res = await handleSaveSeason(selectedSeason);
       setSaveReceipt(res);
-    } else if (tab === "divisions") {
-      await handleSaveAllDivisions();
     } else if (tab === "teams") {
       await handleSaveAllTeams();
     } else if (tab === "schedule") {
@@ -2805,8 +2878,6 @@ export function AdminDashboard({
   const activeSaveLabel =
     tab === "config"
       ? "Save Format & Sources"
-      : tab === "divisions"
-      ? "Save Divisions"
       : tab === "teams"
       ? "Save Teams"
       : tab === "schedule"
@@ -2886,8 +2957,10 @@ export function AdminDashboard({
                 .filter((d) => d.season_id === effectiveSeasonId)
                 .sort((a, b) => a.name.localeCompare(b.name));
               const divIds = new Set(captainDivs.map((d) => d.id));
-              const seasonTeams = teams.filter((t) =>
-                divIds.has(t.division_id)
+              const seasonTeams = teams.filter(
+                (t) =>
+                  t.season_id === effectiveSeasonId ||
+                  (t.division_id ? divIds.has(t.division_id) : false)
               );
               const effectiveTeamId = seasonTeams.some(
                 (t) => t.id === previewTeamId
@@ -2909,7 +2982,11 @@ export function AdminDashboard({
                           .map((d) => d.id)
                       );
                       const firstTeam = teams
-                        .filter((t) => nextDivIds.has(t.division_id))
+                        .filter(
+                          (t) =>
+                            t.season_id === nextSeasonId ||
+                            (t.division_id ? nextDivIds.has(t.division_id) : false)
+                        )
                         .sort((a, b) => a.name.localeCompare(b.name))[0];
                       setPreviewTeamId(firstTeam?.id ?? "");
                     }}
@@ -2942,6 +3019,14 @@ export function AdminDashboard({
                   >
                     {seasonTeams.length === 0 ? (
                       <option value="">No teams in this season</option>
+                    ) : captainDivs.length === 0 ? (
+                      [...seasonTeams]
+                        .sort((a, b) => a.name.localeCompare(b.name))
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))
                     ) : (
                       captainDivs.map((div) => {
                         const divTeams = seasonTeams
@@ -2980,6 +3065,7 @@ export function AdminDashboard({
           {(
             [
               ["seasons", "Leagues & Seasons"],
+              ["themes", "Themes"],
               ["access", "Access Control"],
               ["moderation", "Moderation"],
             ] as const
@@ -2990,7 +3076,10 @@ export function AdminDashboard({
               onClick={() => handleSelectTab(key)}
               className={`xp-btn text-xs ${tab === key ? "xp-btn-primary" : ""}`}
             >
-              {label}
+              {key === "themes" && (
+                <Palette className="w-3.5 h-3.5 text-[#f0c020]" />
+              )}
+              <span>{label}</span>
             </button>
           ))}
           <Link
@@ -3063,10 +3152,7 @@ export function AdminDashboard({
             </button>
           </div>
           {(() => {
-            const seasonDivIdSet = new Set(seasonDivisions.map((d) => d.id));
-            const seasonTeamsCount = teams.filter((t) =>
-              seasonDivIdSet.has(t.division_id)
-            ).length;
+            const seasonTeamsCount = seasonAllTeams.length;
             const seasonMatchesCount = seasonMatches.filter(
               (m) => m.season_id === selectedSeasonId
             ).length;
@@ -3091,16 +3177,8 @@ export function AdminDashboard({
                 sub: providerLabel,
               },
               {
-                key: "divisions",
-                step: "2",
-                title: "Divisions",
-                sub: `${seasonDivisions.length} ${
-                  seasonDivisions.length === 1 ? "division" : "divisions"
-                }`,
-              },
-              {
                 key: "players",
-                step: "3",
+                step: "2",
                 title: "Draft Pool",
                 sub: isSelectedSeasonDraft
                   ? `${filteredSeasonPlayers.length} players`
@@ -3108,7 +3186,7 @@ export function AdminDashboard({
               },
               {
                 key: "teams",
-                step: "4",
+                step: "3",
                 title: "Teams",
                 sub: `${seasonTeamsCount} ${
                   seasonTeamsCount === 1 ? "team" : "teams"
@@ -3116,7 +3194,7 @@ export function AdminDashboard({
               },
               {
                 key: "schedule",
-                step: "5",
+                step: "4",
                 title: "Schedule",
                 sub: scheduleDisabled
                   ? "Disabled"
@@ -3126,7 +3204,7 @@ export function AdminDashboard({
               },
               {
                 key: "editions",
-                step: "6",
+                step: "5",
                 title: "Content Editions",
                 sub: contentDisabled
                   ? "Disabled"
@@ -3136,14 +3214,14 @@ export function AdminDashboard({
               },
               {
                 key: "pickems",
-                step: "7",
+                step: "6",
                 title: "Pick'ems",
                 sub: selectedFeatures.pickems ? "Enabled" : "Off",
               },
             ];
 
             return (
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
                 {setupSteps.map((s) => {
                   const active = tab === s.key;
                   return (
@@ -3249,12 +3327,12 @@ export function AdminDashboard({
                 {showDivisionPicker && (
                   <div className="flex items-center gap-2">
                     <label className="text-[10px] font-bold uppercase text-[#a6a89e] shrink-0">
-                      Division
+                      Scope
                     </label>
                     {seasonDivisions.length === 0 ? (
-                      <div className="text-xs text-[#a6a89e] py-1">
-                        No divisions in this season
-                      </div>
+                      <span className="px-2 py-0.5 rounded bg-white/5 border border-white/15 text-[11px] font-bold text-[#c7c5b8]">
+                        Divisionless (Season-wide)
+                      </span>
                     ) : (
                       <select
                         value={selectedDivisionId}
@@ -3266,6 +3344,11 @@ export function AdminDashboard({
                             {d.name}
                           </option>
                         ))}
+                        {tab === "teams" && unassignedSeasonTeamsCount > 0 && (
+                          <option value="__unassigned__">
+                            Unassigned ({unassignedSeasonTeamsCount})
+                          </option>
+                        )}
                       </select>
                     )}
                   </div>
@@ -3358,7 +3441,9 @@ export function AdminDashboard({
         <AdminTeamsTab
           busy={busy}
           hideSaveButtons
+          selectedSeasonId={selectedSeasonId}
           selectedDivisionId={selectedDivisionId}
+          seasonDivisions={seasonDivisions}
           filteredTeams={filteredTeams}
           setTeams={setTeams}
           teamCaptains={teamCaptains}
@@ -3390,7 +3475,7 @@ export function AdminDashboard({
           season={selectedSeason}
           divisions={seasonDivisions}
           selectedDivId={selectedDivisionId}
-          teams={teams}
+          teams={seasonAllTeams}
           players={seasonPlayers}
           cachedData={pickemsCache[selectedSeason.id]}
           onCacheUpdate={(seasonId, entry) =>
@@ -3490,7 +3575,7 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* TAB 2: SETUP SEASONS (Leagues & Seasons) */}
+      {/* TAB: LEAGUES, SEASONS & DIVISIONS */}
       {tab === "seasons" && (
         <AdminSeasonsTab
           busy={busy}
@@ -3499,6 +3584,9 @@ export function AdminDashboard({
           setLeagues={setLeagues}
           seasons={seasons}
           setSeasons={setSeasons}
+          divisions={divisions}
+          setDivisions={setDivisions}
+          themes={themes}
           newLeagueName={newLeagueName}
           setNewLeagueName={setNewLeagueName}
           newLeagueShortName={newLeagueShortName}
@@ -3524,13 +3612,35 @@ export function AdminDashboard({
             void handlePreviewRunbackLiveSite(s)
           }
           onDeleteSeason={handleDeleteSeason}
+          onAddDivisionForSeason={handleAddDivisionForSeason}
+          onSaveDivision={handleSaveDivision}
+          onDeleteDivision={handleDeleteDivision}
+          onDivisionLogoUpload={handleDivisionLogoUpload}
+          onOpenThemesTab={() => handleSelectTab("themes")}
         />
       )}
 
-      {/* TAB: DIVISIONS OR CONTENT EDITIONS */}
-      {(tab === "divisions" || tab === "editions") && (
+      {/* TAB: THEMES STUDIO (LEAGUE-SCOPED) */}
+      {tab === "themes" && (
+        <AdminThemesTab
+          busy={busy}
+          isSiteAdmin={isSiteAdmin}
+          leagues={leagues}
+          seasons={seasons}
+          divisions={divisions}
+          themes={themes}
+          setThemes={setThemes}
+          onCreateTheme={handleCreateTheme}
+          onSaveTheme={handleSaveTheme}
+          onDeleteTheme={handleDeleteTheme}
+          onThemeLogoUpload={handleThemeLogoUpload}
+        />
+      )}
+
+      {/* TAB: CONTENT EDITIONS */}
+      {tab === "editions" && (
         <AdminDivisionsEditionsTab
-          mode={tab === "divisions" ? "divisions" : "editions"}
+          mode="editions"
           busy={busy}
           hideSaveButtons
           seasonDivisions={seasonDivisions}
@@ -3557,7 +3667,9 @@ export function AdminDashboard({
           setNewThemeSecondary={setNewThemeSecondary}
           newThemeText={newThemeText}
           setNewThemeText={setNewThemeText}
-          onAddDivision={handleAddDivision}
+          onAddDivision={(e) => {
+            e.preventDefault();
+          }}
           onSaveDivision={handleSaveDivision}
           onDeleteDivision={handleDeleteDivision}
           onDivisionLogoUpload={handleDivisionLogoUpload}
@@ -3573,8 +3685,10 @@ export function AdminDashboard({
           onToggleEditionArchived={handleToggleEditionArchived}
           onSaveTheme={handleSaveTheme}
           onDeleteTheme={handleDeleteTheme}
-          onThemeLogoUpload={handleThemeLogoUpload}
-          onAddTheme={handleAddTheme}
+          onThemeLogoUpload={(key, f) => void handleThemeLogoUpload(key, f)}
+          onAddTheme={(e) => {
+            e.preventDefault();
+          }}
         />
       )}
 

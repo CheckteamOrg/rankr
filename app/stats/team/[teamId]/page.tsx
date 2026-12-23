@@ -31,17 +31,24 @@ export async function generateMetadata({
     const pub = createPublicClient();
     const { data } = await pub
       .from("teams")
-      .select("name, divisions(seasons(name, leagues(short_name, name)))")
+      .select(
+        "name, seasons(name, leagues(short_name, name)), divisions(seasons(name, leagues(short_name, name)))"
+      )
       .eq("id", decodedId)
       .maybeSingle();
     if (data?.name) teamName = String(data.name);
+    const directSeason = data?.seasons as
+      | { name?: string; leagues?: { short_name?: string | null; name?: string } | null }
+      | null
+      | undefined;
     const divRel = data?.divisions as
       | { seasons?: { name?: string; leagues?: { short_name?: string | null; name?: string } | null } | null }
       | null
       | undefined;
-    const seasonName = divRel?.seasons?.name ?? "";
+    const seasonObj = directSeason ?? divRel?.seasons;
+    const seasonName = seasonObj?.name ?? "";
     const leagueLabel =
-      divRel?.seasons?.leagues?.short_name || divRel?.seasons?.leagues?.name || "";
+      seasonObj?.leagues?.short_name || seasonObj?.leagues?.name || "";
     const ls = [leagueLabel, seasonName].filter(Boolean).join(" ").trim();
     if (ls) description = ls;
   } catch {

@@ -112,7 +112,9 @@ export async function GET(request: Request) {
                   lineHeight: 1.2,
                 }}
               >
-                {data.divisionName} Consensus Power Ranking
+                {data.divisionName
+                  ? `${data.divisionName} Consensus Power Ranking`
+                  : "Consensus Power Ranking"}
               </span>
             </div>
           </div>

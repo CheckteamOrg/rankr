@@ -109,8 +109,10 @@ export default async function PublicChampionStatsPage({
       meta={{
         ddVersion: ctx.ddVersion,
         leagueName: ctx.leagueName,
+        leagueThemeKey: ctx.leagueThemeKey,
         seasonName: ctx.seasonName,
         seasonSlug: ctx.seasonSlug,
+        seasonThemeKey: ctx.seasonThemeKey,
         divisions: ctx.divisions,
         divisionThemes: ctx.divisionThemes,
         sheetConfig: ctx.sheetConfig,

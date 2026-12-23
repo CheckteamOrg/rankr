@@ -58,7 +58,10 @@ import {
   normalizeRoster,
   type LeagueRole,
 } from "@/utils/roles";
-import { resolveDivisionTheme } from "@/utils/themes";
+import {
+  resolveEffectiveLogo,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import { getTierContrastText } from "@/utils/formatters";
 import {
   createEmptyTierRow,
@@ -771,7 +774,24 @@ export function PlayerTierEditor({
     }
   }, [initialSeasonSlug, seasons]);
 
+  const isDivisionlessSeason = Boolean(seasonId) && seasonDivisions.length === 0;
+
   useEffect(() => {
+    if (isDivisionlessSeason) {
+      if (divisionScope !== "all") {
+        setDivisionScope("all");
+      }
+      if (seasonEditions.length === 0) {
+        if (editionId !== "") setEditionId("");
+      } else if (!seasonEditions.some((e) => e.id === editionId)) {
+        const reversedEds = [...seasonEditions].reverse();
+        const latestOpen = reversedEds.find((e) => e.is_open && !e.is_archived);
+        const latestActive = reversedEds.find((e) => !e.is_archived);
+        setEditionId((latestOpen ?? latestActive ?? reversedEds[0]).id);
+      }
+      return;
+    }
+
     if (
       divisionScope !== "" &&
       divisionScope !== "all" &&
@@ -795,7 +815,14 @@ export function PlayerTierEditor({
       const latestActive = reversedEds.find((e) => !e.is_archived);
       setEditionId((latestOpen ?? latestActive ?? reversedEds[0]).id);
     }
-  }, [seasonId, seasonDivisions, seasonEditions, divisionScope, editionId]);
+  }, [
+    seasonId,
+    seasonDivisions,
+    seasonEditions,
+    divisionScope,
+    isDivisionlessSeason,
+    editionId,
+  ]);
 
   // Resolve available player pool for this scope
   const availablePlayers = useMemo<PlayerTierItem[]>(() => {
@@ -806,7 +833,11 @@ export function PlayerTierEditor({
     const seasonDivIds = new Set(seasonDivisions.map((d) => d.id));
     const relevantTeams =
       divisionScope === "all"
-        ? teams.filter((t) => seasonDivIds.has(t.division_id))
+        ? teams.filter(
+            (t) =>
+              t.season_id === seasonId ||
+              (t.division_id ? seasonDivIds.has(t.division_id) : false)
+          )
         : teams.filter((t) => t.division_id === divisionScope);
 
     const teamRosterPlayers: PlayerTierItem[] = [];
@@ -1618,8 +1649,11 @@ export function PlayerTierEditor({
           divisionScope === "all" ? null : currentDivision?.logo_url ?? null,
         division_theme_snapshot:
           divisionScope === "all"
-            ? "scdl"
-            : currentDivision?.theme_key ?? null,
+            ? currentSeason?.theme_key ?? currentLeague?.theme_key ?? null
+            : currentDivision?.theme_key ??
+              currentSeason?.theme_key ??
+              currentLeague?.theme_key ??
+              null,
         edition_name_snapshot: currentEdition?.name ?? null,
         updated_at: now,
       };
@@ -1698,31 +1732,43 @@ export function PlayerTierEditor({
     isSeasonInactive || isEditionArchived || isEditionLocked;
 
   const isDivisionless = divisionScope === "all" || !currentDivision;
-  const windowTheme = isDivisionless
-    ? "scdl"
-    : currentDivision.theme_key === "dragon"
-    ? "dragon"
-    : "baron";
-  const activeTheme = !isDivisionless
-    ? resolveDivisionTheme(currentDivision.theme_key, themes)
-    : undefined;
+  const currentLeagueObj = Array.isArray(currentSeason?.leagues)
+    ? currentSeason?.leagues[0]
+    : currentSeason?.leagues;
+  const activeTheme = resolveEffectiveTheme({
+    divisionThemeKey: isDivisionless ? null : currentDivision?.theme_key,
+    seasonThemeKey: currentSeason?.theme_key,
+    leagueThemeKey: currentLeagueObj?.theme_key,
+    themes,
+  });
+  const activeLogo = resolveEffectiveLogo({
+    divisionLogoUrl: isDivisionless ? null : currentDivision?.logo_url,
+    divisionThemeKey: isDivisionless ? null : currentDivision?.theme_key,
+    leagueLogoUrl: currentLeagueObj?.logo_url,
+    theme: activeTheme,
+    isDivisionless,
+  });
+  const windowTheme =
+    activeTheme.key === "dragon"
+      ? "dragon"
+      : activeTheme.key === "baron"
+      ? "baron"
+      : "scdl";
 
   return (
     <div className="space-y-4">
       <RetroWindow
         title="Player Tier List Editor"
         theme={windowTheme}
-        customTheme={activeTheme}
-        iconSrc={
-          !isDivisionless
-            ? currentDivision.logo_url ??
-              activeTheme?.default_logo_url ??
-              undefined
-            : undefined
-        }
+        customTheme={seasonId ? activeTheme : undefined}
+        iconSrc={seasonId ? activeLogo ?? undefined : undefined}
       >
         {/* Season / Division Scope / Edition Selectors */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 xp-panel p-3">
+        <div
+          className={`grid grid-cols-1 ${
+            isDivisionlessSeason ? "sm:grid-cols-2" : "sm:grid-cols-3"
+          } gap-3 mb-4 xp-panel p-3`}
+        >
           <div>
             <label
               className={`block text-[11px] font-bold mb-1 ${
@@ -1771,64 +1817,66 @@ export function PlayerTierEditor({
             </div>
           </div>
 
-          <div>
-            <label
-              className={`block text-[11px] font-bold mb-1 ${
-                seasonId && !divisionScope ? "text-[#f0c020]" : "text-[#c7c5b8]"
-              }`}
-            >
-              Player Pool
-            </label>
-            <div
-              className={
-                seasonId && !divisionScope ? "select-attention" : undefined
-              }
-            >
-              <select
-                value={divisionScope}
-                disabled={!seasonId}
-                onChange={(e) => {
-                  const nextScope = e.target.value;
-                  if (nextScope === divisionScope) return;
-                  if (!confirmSwitchScope()) return;
-                  setDivisionScope(nextScope);
-                  if (nextScope && nextScope !== "all") {
-                    setSelectedPreset("standard");
-                  }
-                  if (!nextScope) {
-                    setEditionId("");
-                  } else if (!editionId && seasonEditions.length > 0) {
-                    const reversedEds = [...seasonEditions].reverse();
-                    const latestOpen = reversedEds.find(
-                      (ed) => ed.is_open && !ed.is_archived
-                    );
-                    const latestActive = reversedEds.find(
-                      (ed) => !ed.is_archived
-                    );
-                    setEditionId(
-                      (latestOpen ?? latestActive ?? reversedEds[0]).id
-                    );
-                  }
-                }}
-                className="w-full xp-inset px-2 py-1.5 text-xs font-bold disabled:opacity-50"
+          {!isDivisionlessSeason && (
+            <div>
+              <label
+                className={`block text-[11px] font-bold mb-1 ${
+                  seasonId && !divisionScope ? "text-[#f0c020]" : "text-[#c7c5b8]"
+                }`}
               >
-                <option value="">Select a player pool...</option>
-                {seasonDivisions.length > 1 ? (
-                  <option value="all">All Divisions</option>
-                ) : (
-                  (currentSeason?.roster_type === "draft" ||
-                    seasonEditions.some((e) => e.is_players_only)) && (
-                    <option value="all">Draft Pool</option>
-                  )
-                )}
-                {seasonDivisions.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {seasonDivisions.length > 1 ? `${d.name} Only` : d.name}
-                  </option>
-                ))}
-              </select>
+                Player Pool
+              </label>
+              <div
+                className={
+                  seasonId && !divisionScope ? "select-attention" : undefined
+                }
+              >
+                <select
+                  value={divisionScope}
+                  disabled={!seasonId}
+                  onChange={(e) => {
+                    const nextScope = e.target.value;
+                    if (nextScope === divisionScope) return;
+                    if (!confirmSwitchScope()) return;
+                    setDivisionScope(nextScope);
+                    if (nextScope && nextScope !== "all") {
+                      setSelectedPreset("standard");
+                    }
+                    if (!nextScope) {
+                      setEditionId("");
+                    } else if (!editionId && seasonEditions.length > 0) {
+                      const reversedEds = [...seasonEditions].reverse();
+                      const latestOpen = reversedEds.find(
+                        (ed) => ed.is_open && !ed.is_archived
+                      );
+                      const latestActive = reversedEds.find(
+                        (ed) => !ed.is_archived
+                      );
+                      setEditionId(
+                        (latestOpen ?? latestActive ?? reversedEds[0]).id
+                      );
+                    }
+                  }}
+                  className="w-full xp-inset px-2 py-1.5 text-xs font-bold disabled:opacity-50"
+                >
+                  <option value="">Select a player pool...</option>
+                  {seasonDivisions.length > 1 ? (
+                    <option value="all">All Divisions</option>
+                  ) : (
+                    (currentSeason?.roster_type === "draft" ||
+                      seasonEditions.some((e) => e.is_players_only)) && (
+                      <option value="all">Draft Pool</option>
+                    )
+                  )}
+                  {seasonDivisions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {seasonDivisions.length > 1 ? `${d.name} Only` : d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label

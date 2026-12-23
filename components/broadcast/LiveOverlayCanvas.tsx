@@ -186,7 +186,9 @@ export function LiveOverlayCanvas({
       ? "DRAFT INTEL"
       : standingsView === "bracket"
       ? "PLAYOFF BRACKET"
-      : "DIVISION STANDINGS";
+      : payload.divisionName
+      ? "DIVISION STANDINGS"
+      : "STANDINGS";
 
   return (
     <div

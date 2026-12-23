@@ -52,8 +52,10 @@ export default async function BroadcastStudioDemoPage() {
     (d) => seasonIdSet.has(d.season_id)
   );
   const divIdSet = new Set(scopedDivisions.map((d) => d.id));
-  const scopedTeams = ((teamsRes.data ?? []) as Team[]).filter((t) =>
-    divIdSet.has(t.division_id)
+  const scopedTeams = ((teamsRes.data ?? []) as Team[]).filter(
+    (t) =>
+      (t.season_id && seasonIdSet.has(t.season_id)) ||
+      (t.division_id && divIdSet.has(t.division_id))
   );
   const teamIdSet = new Set(scopedTeams.map((t) => t.id));
   const scopedMatches = ((matchesRes.data ?? []) as SeasonMatch[]).filter((m) =>

@@ -7,7 +7,10 @@ import {
   type MatchupSideMode,
 } from "@/utils/matchupAnalysis";
 import { deriveLeaguePrefix } from "@/utils/formatters";
-import { getThemeGradients, resolveDivisionTheme } from "@/utils/themes";
+import {
+  getThemeGradients,
+  resolveEffectiveTheme,
+} from "@/utils/themes";
 import { loadOgFonts, resolveOgImageSrc } from "@/utils/ogFonts";
 
 export const MATCHUP_OG_SIZE = { width: 1200, height: 630 };
@@ -226,10 +229,12 @@ export async function renderMatchupOpenGraphImage(params: MatchupOgParams) {
     sideMode,
   });
 
-  const theme = resolveDivisionTheme(
-    activeDiv?.theme_key ?? "baron",
-    ctx.divisionThemes
-  );
+  const theme = resolveEffectiveTheme({
+    divisionThemeKey: activeDiv?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
   const { bannerGradient } = getThemeGradients(theme);
   const leaguePrefix = deriveLeaguePrefix(ctx.leagueName);
 

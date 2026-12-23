@@ -11,7 +11,7 @@ import {
   type LeagueGameDetail,
   type LeagueGamePlayerRow,
 } from "@/utils/leagueStats";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import { sanitizeExternalUrl } from "@/utils/sanitizeUrl";
 import {
   formatChampionDisplayName,
@@ -467,10 +467,15 @@ export async function MatchSeriesContent({
   );
   const teamAData = teamByName.get(series.teamA.toLowerCase());
   const teamBData = teamByName.get(series.teamB.toLowerCase());
-  const divId = teamAData?.divisionId ?? teamBData?.divisionId;
-  const division = ctx.divisions.find((d) => d.id === divId);
-  const divThemeKey = division?.theme_key ?? "scdl";
-  const divTheme = resolveDivisionTheme(divThemeKey, ctx.divisionThemes);
+  const divId = teamAData?.divisionId || teamBData?.divisionId;
+  const division = divId ? ctx.divisions.find((d) => d.id === divId) : undefined;
+  const divTheme = resolveEffectiveTheme({
+    divisionThemeKey: division?.theme_key,
+    seasonThemeKey: ctx.seasonThemeKey,
+    leagueThemeKey: ctx.leagueThemeKey,
+    themes: ctx.divisionThemes,
+  });
+  const divThemeKey = divTheme.key;
   const windowTheme =
     divThemeKey === "dragon"
       ? "dragon"

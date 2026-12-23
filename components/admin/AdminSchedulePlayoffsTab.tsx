@@ -252,19 +252,24 @@ export const AdminSchedulePlayoffsTab = forwardRef<
 
   const activeDiv =
     divisions.find((d) => d.id === selectedDivId) ?? divisions[0] ?? null;
+  const isDivisionless = divisions.length === 0;
+  const divId: string | null = activeDiv?.id ?? null;
+  const divName = activeDiv?.name ?? season.name;
 
   useEffect(() => {
     setNewTeamAId("");
     setNewTeamBId("");
     setScoreDrafts({});
-  }, [season.id, activeDiv?.id]);
+  }, [season.id, divId]);
 
   const effectiveBracketScopeKey =
-    bracketScope === "all" && divisions.length > 1
+    isDivisionless || (bracketScope === "all" && divisions.length > 1)
       ? "all"
       : activeDiv?.id ?? "all";
   const isSeasonWideBracket = effectiveBracketScopeKey === "all";
-  const bracketScopeLabel = isSeasonWideBracket
+  const bracketScopeLabel = isDivisionless
+    ? season.name
+    : isSeasonWideBracket
     ? "Season-Wide (All Divisions)"
     : activeDiv?.name ?? "Division";
 
@@ -340,11 +345,10 @@ export const AdminSchedulePlayoffsTab = forwardRef<
   }, [season.id, season.default_best_of]);
 
   useEffect(() => {
-    if (!activeDiv) return;
     const divWithDates = matches.filter(
       (m) =>
         m.season_id === season.id &&
-        m.division_id === activeDiv.id &&
+        (isDivisionless ? m.division_id === null : m.division_id === divId) &&
         Boolean(m.scheduled_at)
     );
     const latest = divWithDates[divWithDates.length - 1];
@@ -354,14 +358,13 @@ export const AdminSchedulePlayoffsTab = forwardRef<
         : defaultEightPmLocalValue()
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season.id, activeDiv?.id]);
+  }, [season.id, divId, isDivisionless]);
 
   useEffect(() => {
-    if (!activeDiv) return;
     const roundExisting = matches.filter(
       (m) =>
         m.season_id === season.id &&
-        m.division_id === activeDiv.id &&
+        (isDivisionless ? m.division_id === null : m.division_id === divId) &&
         m.stage === newStage &&
         m.round_number === newRoundNum
     );
@@ -372,25 +375,21 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     }
     setNewBestOf(roundExisting[0].best_of);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [season.id, activeDiv?.id, newStage, newRoundNum]);
-
-  if (!activeDiv) {
-    return (
-      <div className="xp-panel p-6 text-center text-xs text-[#a6a89e]">
-        Add divisions to this season before configuring schedules or playoffs.
-      </div>
-    );
-  }
-
-  const divId = activeDiv.id;
-  const divName = activeDiv.name;
+  }, [season.id, divId, isDivisionless, newStage, newRoundNum]);
 
   const divNameById = new Map(divisions.map((d) => [d.id, d.name]));
   const seasonDivIdSet = new Set(divisions.map((d) => d.id));
   const seasonTeams = [...teams]
-    .filter((t) => seasonDivIdSet.has(t.division_id) && t.is_active)
+    .filter(
+      (t) =>
+        (t.season_id === season.id ||
+          (t.division_id ? seasonDivIdSet.has(t.division_id) : false)) &&
+        t.is_active
+    )
     .sort((a, b) => a.default_order - b.default_order || a.name.localeCompare(b.name));
-  const divTeams = seasonTeams.filter((t) => t.division_id === divId);
+  const divTeams = isDivisionless
+    ? seasonTeams
+    : seasonTeams.filter((t) => t.division_id === divId);
   const bracketEligibleTeams = isSeasonWideBracket ? seasonTeams : divTeams;
   const teamById = new Map(seasonTeams.map((t) => [t.id, t]));
 
@@ -398,7 +397,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     .filter(
       (m) =>
         m.season_id === season.id &&
-        (m.division_id === divId || m.division_id === null)
+        (isDivisionless || m.division_id === divId || m.division_id === null)
     )
     .sort((a, b) => {
       if (a.stage !== b.stage) return a.stage === "regular" ? -1 : 1;
@@ -409,8 +408,8 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     .filter(
       (b) =>
         b.season_id === season.id &&
-        (isSeasonWideBracket
-          ? b.division_id === null || b.division_id === divId
+        (isDivisionless || isSeasonWideBracket
+          ? b.division_id === null || (divId ? b.division_id === divId : true)
           : b.division_id === divId || b.division_id === null)
     )
     .slice(0, 10);
@@ -426,7 +425,9 @@ export const AdminSchedulePlayoffsTab = forwardRef<
     await supabase.from("season_config_backups").insert({
       season_id: season.id,
       division_id:
-        type === "playoff_bracket" && isSeasonWideBracket ? null : divId,
+        isDivisionless || (type === "playoff_bracket" && isSeasonWideBracket)
+          ? null
+          : divId,
       backup_type: type,
       label,
       payload,
@@ -436,7 +437,11 @@ export const AdminSchedulePlayoffsTab = forwardRef<
 
   async function handleGenerateRoundRobin() {
     if (divTeams.length < 2) {
-      onStatusMsg("Need at least 2 active teams in this division.");
+      onStatusMsg(
+        isDivisionless
+          ? "Need at least 2 active teams in this season."
+          : "Need at least 2 active teams in this division."
+      );
       return;
     }
     const regularExisting = divMatches.filter((m) => m.stage === "regular");
@@ -457,12 +462,14 @@ export const AdminSchedulePlayoffsTab = forwardRef<
           `Before Round Robin (${divName})`,
           regularExisting
         );
-        const { error: delErr } = await supabase
+        const delBase = supabase
           .from("season_matches")
           .delete()
           .eq("season_id", season.id)
-          .eq("division_id", divId)
           .eq("stage", "regular");
+        const { error: delErr } = divId
+          ? await delBase.eq("division_id", divId)
+          : await delBase.is("division_id", null);
         if (delErr) throw new Error(delErr.message);
       }
 
@@ -859,17 +866,21 @@ export const AdminSchedulePlayoffsTab = forwardRef<
       if (backup.backup_type === "playoff_bracket") {
         await onSavePlayoffBracket(
           season,
-          divId,
-          divName,
+          effectiveBracketScopeKey,
+          bracketScopeLabel,
           backup.payload as DivisionPlayoffBracket
         );
       } else if (backup.backup_type === "schedule" && Array.isArray(backup.payload)) {
-        await supabase
+        const delBase = supabase
           .from("season_matches")
           .delete()
           .eq("season_id", season.id)
-          .eq("division_id", divId)
           .eq("stage", "regular");
+        if (divId) {
+          await delBase.eq("division_id", divId);
+        } else {
+          await delBase.is("division_id", null);
+        }
         const restoreRows = (backup.payload as SeasonMatch[]).map((m) => ({
           season_id: season.id,
           division_id: divId,
@@ -1132,7 +1143,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                 {divisions
                   .filter(
                     (d) =>
-                      d.id !== activeDiv.id &&
+                      d.id !== divId &&
                       matches.some(
                         (m) =>
                           m.season_id === season.id && m.division_id === d.id
@@ -1334,6 +1345,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                   {t.name}
                   {newStage === "playoffs" &&
                   divisions.length > 1 &&
+                  t.division_id &&
                   divNameById.get(t.division_id)
                     ? ` (${divNameById.get(t.division_id)})`
                     : ""}
@@ -1381,6 +1393,7 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                   {t.name}
                   {newStage === "playoffs" &&
                   divisions.length > 1 &&
+                  t.division_id &&
                   divNameById.get(t.division_id)
                     ? ` (${divNameById.get(t.division_id)})`
                     : ""}
@@ -1844,16 +1857,16 @@ export const AdminSchedulePlayoffsTab = forwardRef<
         )}
       </div>
 
-      {/* Per-Division Week Groupings Section */}
+      {/* Week Groupings Section */}
       <div className="xp-panel p-4">
         <AdminWeekGroupsEditor
           ref={weekGroupsRef}
-          key={`${season.id}-${activeDiv.id}`}
+          key={`${season.id}-${divId ?? "all"}`}
           seasonId={season.id}
           initialGroups={season.stats_week_groups}
           onSaved={onWeekGroupsSaved}
           divisions={divisions}
-          activeDivId={activeDiv.id}
+          activeDivId={divId ?? undefined}
           activeDivName={divName}
           scheduleMatches={matches}
           hideSaveButton={hideSaveButtons}
@@ -1966,7 +1979,9 @@ export const AdminSchedulePlayoffsTab = forwardRef<
                     {bracketEligibleTeams.map((tm) => (
                       <option key={tm.id} value={tm.id}>
                         {tm.name}
-                        {isSeasonWideBracket && divNameById.get(tm.division_id)
+                        {isSeasonWideBracket &&
+                        tm.division_id &&
+                        divNameById.get(tm.division_id)
                           ? ` (${divNameById.get(tm.division_id)})`
                           : ""}
                       </option>

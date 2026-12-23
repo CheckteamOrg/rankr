@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Flame, Trophy } from "lucide-react";
 import { TeamGroupIcon } from "@/components/TeamGroupIcon";
 import { teamStatsHref } from "@/utils/statsLinks";
-import { resolveDivisionTheme } from "@/utils/themes";
+import { resolveEffectiveTheme } from "@/utils/themes";
 import type {
   AggregatedTeamStats,
   StatsStageBucket,
@@ -26,12 +26,14 @@ export interface StatsDivisionItem {
   name: string;
   slug: string;
   logo_url: string | null;
-  theme_key: string;
+  theme_key: string | null;
 }
 
 interface StatsTeamsTabProps {
   selectedDivision: StatsDivisionItem | null;
   divisions: StatsDivisionItem[];
+  seasonThemeKey?: string | null;
+  leagueThemeKey?: string | null;
   divisionThemes?: DivisionTheme[];
   filteredTeams: AggregatedTeamStats[];
   activeTeams: AggregatedTeamStats[];
@@ -50,6 +52,9 @@ interface StatsTeamsTabProps {
 
 export function StatsTeamsTab({
   selectedDivision,
+  divisions,
+  seasonThemeKey,
+  leagueThemeKey,
   divisionThemes,
   filteredTeams,
   activeTeams,
@@ -64,10 +69,11 @@ export function StatsTeamsTab({
   hidePlayerStats = false,
   enableScoutingLinks,
 }: StatsTeamsTabProps) {
+  const isDivisionless = divisions.length === 0;
   const canLinkTeams = enableScoutingLinks ?? !hidePlayerStats;
   const usingSeasonWideBracket = Boolean(
     stageBucket === "playoffs" &&
-      (!selectedDivision || !playoffBracket) &&
+      (isDivisionless || !selectedDivision || !playoffBracket) &&
       seasonPlayoffBracket &&
       seasonPlayoffBracket.matches.length > 0
   );
@@ -75,7 +81,7 @@ export function StatsTeamsTab({
     ? seasonPlayoffBracket
     : playoffBracket;
 
-  if (!selectedDivision && !usingSeasonWideBracket) {
+  if (!selectedDivision && !isDivisionless && !usingSeasonWideBracket) {
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
         Select a specific division above to view team standings and playoff
@@ -84,19 +90,22 @@ export function StatsTeamsTab({
     );
   }
 
-  const divTheme = resolveDivisionTheme(
-    selectedDivision?.theme_key ?? "scdl",
-    divisionThemes
-  );
-  const divPlayoffSeries = usingSeasonWideBracket
-    ? playoffSeries
-    : playoffSeries.filter(
-        (s) =>
-          s.divisionId === selectedDivision?.id ||
-          s.divisionId === "all" ||
-          s.teamADivisionId === selectedDivision?.id ||
-          s.teamBDivisionId === selectedDivision?.id
-      );
+  const divTheme = resolveEffectiveTheme({
+    divisionThemeKey: selectedDivision?.theme_key,
+    seasonThemeKey,
+    leagueThemeKey,
+    themes: divisionThemes,
+  });
+  const divPlayoffSeries =
+    usingSeasonWideBracket || isDivisionless
+      ? playoffSeries
+      : playoffSeries.filter(
+          (s) =>
+            s.divisionId === selectedDivision?.id ||
+            s.divisionId === "all" ||
+            s.teamADivisionId === selectedDivision?.id ||
+            s.teamBDivisionId === selectedDivision?.id
+        );
 
   if (stageBucket === "playoffs") {
     const seriesHref = (seriesKey: string) => {
@@ -631,7 +640,9 @@ export function StatsTeamsTab({
             <h2 className="text-base font-extrabold uppercase tracking-wider text-[#f0c020] flex items-center gap-2">
               <Trophy className="w-4 h-4" />
               <span>
-                {usingSeasonWideBracket
+                {isDivisionless
+                  ? "Playoff Bracket"
+                  : usingSeasonWideBracket
                   ? "Season Playoffs — All Divisions"
                   : `${selectedDivision?.name ?? "League"} Playoff Bracket`}
               </span>
@@ -684,7 +695,7 @@ export function StatsTeamsTab({
     );
   }
 
-  if (!selectedDivision) {
+  if (!selectedDivision && !isDivisionless) {
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
         Select a specific division above to view regular season standings.
@@ -696,6 +707,8 @@ export function StatsTeamsTab({
     return (
       <SwissStandingsView
         division={selectedDivision}
+        seasonThemeKey={seasonThemeKey}
+        leagueThemeKey={leagueThemeKey}
         divisionThemes={divisionThemes}
         teams={filteredTeams}
         swissConfig={swissConfig}
@@ -707,7 +720,17 @@ export function StatsTeamsTab({
   }
 
   const divisionGroups = [
-    { division: selectedDivision, list: filteredTeams, isSingle: true },
+    {
+      division: selectedDivision ?? {
+        id: "all",
+        name: "Season",
+        slug: "",
+        logo_url: null,
+        theme_key: null,
+      },
+      list: filteredTeams,
+      isSingle: true,
+    },
   ];
 
   const hasAnyTeamMatches = filteredTeams.some(
@@ -719,7 +742,10 @@ export function StatsTeamsTab({
     return (
       <div className="xp-panel p-6 text-center text-xs text-[#a6a89e] mb-6">
         No match history recorded for{" "}
-        <strong className="text-[#f0ede0]">{selectedDivision.name}</strong> yet.
+        <strong className="text-[#f0ede0]">
+          {selectedDivision?.name ?? "this season"}
+        </strong>{" "}
+        yet.
       </div>
     );
   }
@@ -727,7 +753,12 @@ export function StatsTeamsTab({
   return (
     <div className="space-y-5">
       {divisionGroups.map(({ division, list }) => {
-        const theme = resolveDivisionTheme(division.theme_key, divisionThemes);
+        const theme = resolveEffectiveTheme({
+          divisionThemeKey: division.theme_key,
+          seasonThemeKey,
+          leagueThemeKey,
+          themes: divisionThemes,
+        });
         return (
           <div
             key={division.id}
