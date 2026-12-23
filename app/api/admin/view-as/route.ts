@@ -3,6 +3,7 @@ import { parseJsonBody } from "@/utils/apiAuth";
 import {
   getServerAuthContext,
   VIEW_AS_COOKIE_NAME,
+  type ViewAsCreatorAccess,
   type ViewAsState,
 } from "@/utils/supabase/serverAuth";
 
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
     mode?: string;
     leagueId?: string;
     teamId?: string;
+    creatorAccess?: string;
     label?: string;
   }>(request, "admin/view-as");
 
@@ -57,8 +59,26 @@ export async function POST(request: Request) {
       );
     }
     viewAs = { mode: "captain", teamId, label };
+  } else if (mode === "banned") {
+    viewAs = { mode: "banned", label: label ?? "Banned User" };
   } else if (mode === "public") {
-    viewAs = { mode: "public", label: label ?? "Regular User" };
+    const rawAccess = body?.creatorAccess;
+    const creatorAccess: ViewAsCreatorAccess =
+      rawAccess === "league" || rawAccess === "global" ? rawAccess : "none";
+    const leagueId =
+      typeof body?.leagueId === "string" ? body.leagueId.trim() : "";
+    if (creatorAccess === "league" && !leagueId) {
+      return NextResponse.json(
+        { error: "leagueId is required for league creator preview." },
+        { status: 400 }
+      );
+    }
+    viewAs = {
+      mode: "public",
+      creatorAccess,
+      ...(creatorAccess === "league" ? { leagueId } : {}),
+      label: label ?? "Regular User (Signed-in)",
+    };
   } else {
     return NextResponse.json({ error: "Invalid preview mode." }, { status: 400 });
   }

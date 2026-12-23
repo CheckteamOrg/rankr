@@ -58,7 +58,8 @@ export default async function MyContentPage() {
     auth.isAdmin,
     auth.discordId,
     auth.operatorLeagueIds,
-    (leagues ?? []) as { id: string; require_allowlist?: boolean | null }[]
+    (leagues ?? []) as { id: string; require_allowlist?: boolean | null }[],
+    auth.viewAs
   );
 
   const canAccessCreator =

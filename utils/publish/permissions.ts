@@ -5,6 +5,7 @@ import {
   sendModerationWebhook,
 } from "@/utils/moderationServer";
 import type { tryCreateServiceClient } from "@/utils/supabase/server";
+import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import type {
   PlayerTierListPayload,
   RankingOverlay,
@@ -96,14 +97,18 @@ export async function checkCreatorPermission(
   if (!profile) {
     return { ok: false as const, status: 403, error: "Profile not found." };
   }
-  if (profile.is_banned) {
+  const auth = await getServerAuthContext();
+  const activeViewAs =
+    auth.realIsAdmin && auth.user?.id === userId ? auth.viewAs : null;
+
+  if (profile.is_banned || activeViewAs?.mode === "banned") {
     return {
       ok: false as const,
       status: 403,
       error: "Your account has been suspended from posting or editing.",
     };
   }
-  const isAdmin = Boolean(profile.is_admin);
+  const isAdmin = activeViewAs ? false : Boolean(profile.is_admin);
   if (settings?.maintenance_mode && !isAdmin) {
     return {
       ok: false as const,
@@ -113,6 +118,62 @@ export async function checkCreatorPermission(
   }
 
   const discordId = profile.discord_id ? String(profile.discord_id) : null;
+
+  if (activeViewAs) {
+    if (activeViewAs.mode === "captain") {
+      return {
+        ok: false as const,
+        status: 403,
+        error: "You do not have creator access for this league.",
+      };
+    }
+    if (activeViewAs.mode === "operator") {
+      if (!leagueId || leagueId !== activeViewAs.leagueId) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: "You do not have creator access for this league.",
+        };
+      }
+      return { ok: true as const, profile, discordId, isAdmin: false };
+    }
+    const creatorAccess = activeViewAs.creatorAccess ?? "none";
+    if (creatorAccess === "none") {
+      return {
+        ok: false as const,
+        status: 403,
+        error: "Rankr creator access is currently invite-only.",
+      };
+    }
+    if (creatorAccess === "league") {
+      if (!leagueId || leagueId !== activeViewAs.leagueId) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: "You do not have creator access for this league.",
+        };
+      }
+      return { ok: true as const, profile, discordId, isAdmin: false };
+    }
+    if (leagueId) {
+      const { data: league } = await adminDb
+        .from("leagues")
+        .select("id, require_allowlist")
+        .eq("id", leagueId)
+        .maybeSingle();
+      if (!league) {
+        return { ok: false as const, status: 404, error: "League not found." };
+      }
+      if (league.require_allowlist) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: "You do not have creator access for this league.",
+        };
+      }
+    }
+    return { ok: true as const, profile, discordId, isAdmin: false };
+  }
 
   if (!leagueId) {
     if (!isAdmin && settings?.require_allowlist) {

@@ -286,8 +286,11 @@ export function AdminDashboard({
     ModerationEventRow[]
   >([]);
   const [previewRole, setPreviewRole] = useState<
-    "operator" | "captain" | "public"
+    "operator" | "captain" | "public" | "banned"
   >("operator");
+  const [previewCreatorAccess, setPreviewCreatorAccess] = useState<
+    "none" | "league" | "global"
+  >("none");
   const [previewLeagueId, setPreviewLeagueId] = useState<string>(
     initialLeagues[0]?.id ?? ""
   );
@@ -596,8 +599,29 @@ export function AdminDashboard({
           label: team.name,
         };
         redirectTo = "/schedules";
+      } else if (previewRole === "banned") {
+        payload = { mode: "banned", label: "Banned User" };
+        redirectTo = "/";
       } else {
-        payload = { mode: "public", label: "Regular User (Signed-in)" };
+        if (previewCreatorAccess === "league") {
+          const league = leagues.find((l) => l.id === previewLeagueId);
+          if (!league) {
+            setStatusMsg("Select a league for league creator preview.");
+            return;
+          }
+          payload = {
+            mode: "public",
+            creatorAccess: "league",
+            leagueId: league.id,
+            label: league.short_name || league.name,
+          };
+        } else {
+          payload = {
+            mode: "public",
+            creatorAccess: previewCreatorAccess,
+            label: "Regular User (Signed-in)",
+          };
+        }
         redirectTo = "/";
       }
 
@@ -2770,7 +2794,7 @@ export function AdminDashboard({
               value={previewRole}
               onChange={(e) =>
                 setPreviewRole(
-                  e.target.value as "operator" | "captain" | "public"
+                  e.target.value as "operator" | "captain" | "public" | "banned"
                 )
               }
               className="xp-inset px-2 py-1 text-xs"
@@ -2778,8 +2802,11 @@ export function AdminDashboard({
               <option value="operator">League Operator</option>
               <option value="captain">Team Captain</option>
               <option value="public">Regular User (Signed-in)</option>
+              <option value="banned">Banned User</option>
             </select>
-            {previewRole === "operator" && (
+            {(previewRole === "operator" ||
+              (previewRole === "public" &&
+                previewCreatorAccess === "league")) && (
               <select
                 value={previewLeagueId}
                 onChange={(e) => setPreviewLeagueId(e.target.value)}
@@ -2790,6 +2817,22 @@ export function AdminDashboard({
                     {l.short_name ? `${l.short_name} — ${l.name}` : l.name}
                   </option>
                 ))}
+              </select>
+            )}
+            {previewRole === "public" && (
+              <select
+                aria-label="Creator access level for signed-in preview"
+                value={previewCreatorAccess}
+                onChange={(e) =>
+                  setPreviewCreatorAccess(
+                    e.target.value as "none" | "league" | "global"
+                  )
+                }
+                className="xp-inset px-2 py-1 text-xs"
+              >
+                <option value="none">No Creator Access</option>
+                <option value="league">League Creator Only</option>
+                <option value="global">Global Creator</option>
               </select>
             )}
             {previewRole === "captain" && (() => {

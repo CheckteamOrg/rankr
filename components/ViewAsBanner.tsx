@@ -25,7 +25,13 @@ export function ViewAsBanner({ viewAs }: { viewAs: ViewAsState }) {
       ? `League Operator (${viewAs.label ?? viewAs.leagueId})`
       : viewAs.mode === "captain"
       ? `Team Captain (${viewAs.label ?? viewAs.teamId})`
-      : "Regular User";
+      : viewAs.mode === "banned"
+      ? "Banned User"
+      : viewAs.creatorAccess === "global"
+      ? "Regular User (Global Creator)"
+      : viewAs.creatorAccess === "league"
+      ? `Regular User (League Creator: ${viewAs.label ?? viewAs.leagueId ?? ""})`
+      : "Regular User (No Creator Access)";
 
   return (
     <div className="bg-[#2a2210] border-b border-[#c89b3c] text-[#f0ede0] text-xs px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">

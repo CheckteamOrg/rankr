@@ -5,10 +5,18 @@ import { createClient } from "@/utils/supabase/server";
 
 export const VIEW_AS_COOKIE_NAME = "rankr_view_as";
 
+export type ViewAsCreatorAccess = "none" | "league" | "global";
+
 export type ViewAsState =
   | { mode: "operator"; leagueId: string; label?: string }
   | { mode: "captain"; teamId: string; label?: string }
-  | { mode: "public"; label?: string };
+  | { mode: "banned"; label?: string }
+  | {
+      mode: "public";
+      creatorAccess?: ViewAsCreatorAccess;
+      leagueId?: string;
+      label?: string;
+    };
 
 export interface ServerAuthContext {
   user: {
@@ -57,8 +65,25 @@ function parseViewAsCookie(raw: string | undefined): ViewAsState | null {
     ) {
       return { mode: "captain", teamId: parsed.teamId.trim(), label };
     }
+    if (parsed.mode === "banned") {
+      return { mode: "banned", label: label ?? "Banned User" };
+    }
     if (parsed.mode === "public") {
-      return { mode: "public", label: label ?? "Regular User" };
+      const ca = parsed.creatorAccess;
+      const creatorAccess: ViewAsCreatorAccess =
+        ca === "league" || ca === "global" ? ca : "none";
+      const leagueId =
+        creatorAccess === "league" &&
+        typeof parsed.leagueId === "string" &&
+        parsed.leagueId.trim()
+          ? parsed.leagueId.trim()
+          : undefined;
+      return {
+        mode: "public",
+        creatorAccess,
+        ...(leagueId ? { leagueId } : {}),
+        label: label ?? "Regular User (Signed-in)",
+      };
     }
     return null;
   } catch {
@@ -164,6 +189,26 @@ export const getServerAuthContext = cache(async (): Promise<ServerAuthContext> =
         captainTeamIds: [viewAs.teamId],
         isOperator: false,
         hasMatchHubAccess: true,
+      };
+    }
+    if (viewAs.mode === "banned") {
+      return {
+        user: {
+          id: user.id,
+          user_metadata: user.user_metadata as Record<string, unknown> | undefined,
+        },
+        profile: profile
+          ? { ...profile, is_admin: false, is_banned: true }
+          : null,
+        discordId,
+        isAdmin: false,
+        realIsAdmin: true,
+        viewAs,
+        isBanned: true,
+        operatorLeagueIds: [],
+        captainTeamIds: [],
+        isOperator: false,
+        hasMatchHubAccess: false,
       };
     }
     return {

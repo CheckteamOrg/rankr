@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ViewAsState } from "@/utils/supabase/serverAuth";
 
 /**
  * Checks whether the currently authenticated user is permitted to author/edit
@@ -47,8 +48,37 @@ export async function getCreatorAccessSummary(
   isAdmin: boolean,
   discordId: string | null,
   operatorLeagueIds: string[],
-  leagues: { id: string; require_allowlist?: boolean | null }[]
+  leagues: { id: string; require_allowlist?: boolean | null }[],
+  viewAs?: ViewAsState | null
 ): Promise<CreatorAccessSummary> {
+  if (viewAs) {
+    if (viewAs.mode === "banned" || viewAs.mode === "captain") {
+      return { canCreateUntaggedBlog: false, allowedLeagueIds: [] };
+    }
+    if (viewAs.mode === "operator") {
+      return {
+        canCreateUntaggedBlog: false,
+        allowedLeagueIds: [viewAs.leagueId],
+      };
+    }
+    const creatorAccess = viewAs.creatorAccess ?? "none";
+    if (creatorAccess === "global") {
+      return {
+        canCreateUntaggedBlog: true,
+        allowedLeagueIds: leagues
+          .filter((l) => !l.require_allowlist)
+          .map((l) => l.id),
+      };
+    }
+    if (creatorAccess === "league") {
+      return {
+        canCreateUntaggedBlog: false,
+        allowedLeagueIds: viewAs.leagueId ? [viewAs.leagueId] : [],
+      };
+    }
+    return { canCreateUntaggedBlog: false, allowedLeagueIds: [] };
+  }
+
   const canCreateUntaggedBlog = isAdmin
     ? true
     : await checkUserAllowlisted(supabase);

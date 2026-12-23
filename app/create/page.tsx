@@ -109,7 +109,8 @@ export default async function RankPage({
     auth.isAdmin,
     auth.discordId,
     auth.operatorLeagueIds,
-    (leagues ?? []) as { id: string; require_allowlist?: boolean | null }[]
+    (leagues ?? []) as { id: string; require_allowlist?: boolean | null }[],
+    auth.viewAs
   );
 
   const activeNonArchivedSeasons = (seasons ?? []).filter(

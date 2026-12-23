@@ -23,7 +23,6 @@ import {
   getServerAuthContext,
   type ServerAuthContext,
 } from "@/utils/supabase/serverAuth";
-import { checkUserAllowlistedForLeague } from "@/utils/allowlist";
 import { fetchPublicProfilesMap } from "@/utils/publicProfiles";
 import { resolveSeasonFeatures } from "@/utils/seasonFeatures";
 import {
@@ -1250,23 +1249,6 @@ export async function requirePickemParticipant(
     seasonId,
     cfgRes.data as Partial<PickemConfig> | null
   );
-
-  if (config.require_allowlist && !auth.isAdmin) {
-    const userSupabase = await createClient();
-    const allowed = await checkUserAllowlistedForLeague(
-      userSupabase,
-      season.league_id
-    );
-    if (!allowed) {
-      return {
-        ok: false,
-        response: NextResponse.json(
-          { error: "Pick'ems are restricted to approved members for this season." },
-          { status: 403 }
-        ),
-      };
-    }
-  }
 
   return {
     ok: true,
