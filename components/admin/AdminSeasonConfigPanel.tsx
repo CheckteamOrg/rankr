@@ -75,7 +75,7 @@ export function AdminSeasonConfigPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
           <div>
             <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
               Roster Type
@@ -103,7 +103,7 @@ export function AdminSeasonConfigPanel({
 
           <div>
             <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Season Structure
+              Structure
             </label>
             <select
               value={s.season_structure ?? "regular_playoffs"}
@@ -121,11 +121,9 @@ export function AdminSeasonConfigPanel({
               }
               className="w-full xp-inset px-2 py-1 text-xs"
             >
-              <option value="regular_playoffs">
-                Regular Season + Playoffs
-              </option>
-              <option value="regular_only">Regular Season Only</option>
-              <option value="bracket_only">Bracket / Playoffs Only</option>
+              <option value="regular_playoffs">Regular + Playoffs</option>
+              <option value="regular_only">Regular Only</option>
+              <option value="bracket_only">Playoffs Only</option>
             </select>
           </div>
 
@@ -183,15 +181,41 @@ export function AdminSeasonConfigPanel({
               }
               className="w-full xp-inset px-2 py-1 text-xs"
             >
-              <option value={1}>Best of 1</option>
-              <option value={3}>Best of 3</option>
-              <option value={5}>Best of 5</option>
+              <option value={1}>Bo1</option>
+              <option value={3}>Bo3</option>
+              <option value={5}>Bo5</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+              <span>Fearless Draft</span>
+              <InfoTooltip
+                text="Shows locked champions from earlier games in Bo3/Bo5 series and highlights champion pool depth in scouting."
+                label="Fearless Draft info"
+              />
+            </label>
+            <select
+              value={s.fearless_draft ? "on" : "off"}
+              onChange={(e) =>
+                setSeasons((prev) =>
+                  prev.map((item) =>
+                    item.id === s.id
+                      ? { ...item, fearless_draft: e.target.value === "on" }
+                      : item
+                  )
+                )
+              }
+              className="w-full xp-inset px-2 py-1 text-xs"
+            >
+              <option value="off">Off</option>
+              <option value="on">On</option>
             </select>
           </div>
 
           <div>
             <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Series / Round Term
+              Round Term
               {hasRoundLabel && (
                 <Check className="w-3 h-3 text-[#7cd438] inline ml-1" />
               )}
@@ -208,7 +232,7 @@ export function AdminSeasonConfigPanel({
                   )
                 )
               }
-              placeholder="e.g., Round, Week, Match"
+              placeholder="e.g., Round, Week"
               className={`w-full xp-inset px-2 py-1 text-xs ${
                 hasRoundLabel ? "!border-[#7cd438]/60" : ""
               }`}
@@ -216,35 +240,10 @@ export function AdminSeasonConfigPanel({
           </div>
         </div>
 
-        {/* Fearless Draft & Swiss Rules Strip */}
-        <div className="flex flex-wrap items-end gap-2.5 pt-1 text-xs">
-          <button
-            type="button"
-            aria-pressed={Boolean(s.fearless_draft)}
-            onClick={() =>
-              setSeasons((prev) =>
-                prev.map((item) =>
-                  item.id === s.id
-                    ? { ...item, fearless_draft: !Boolean(item.fearless_draft) }
-                    : item
-                )
-              )
-            }
-            className={`px-2.5 py-1.5 rounded border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-              s.fearless_draft
-                ? "border-[#f0c020]/70 bg-[#f0c020]/15 text-[#f0c020]"
-                : "border-white/15 bg-black/25 text-[#a6a89e] hover:text-[#f0ede0]"
-            }`}
-          >
-            <span>Fearless Draft: {s.fearless_draft ? "ON" : "OFF"}</span>
-            <InfoTooltip
-              text="Shows locked champions from earlier games in Bo3/Bo5 series and highlights champion pool depth in scouting."
-              label="Fearless Draft info"
-            />
-          </button>
-
-          {(s.season_structure ?? "regular_playoffs") !== "bracket_only" &&
-            s.regular_season_format === "swiss" && (
+        {/* Swiss Rules Strip (only when Swiss format is active) */}
+        {(s.season_structure ?? "regular_playoffs") !== "bracket_only" &&
+          s.regular_season_format === "swiss" && (
+            <div className="flex flex-wrap items-end gap-2.5 pt-1 text-xs">
               <div className="flex-1 min-w-[260px] grid grid-cols-2 sm:grid-cols-4 gap-2 xp-inset p-2">
                 <div>
                   <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
@@ -363,16 +362,19 @@ export function AdminSeasonConfigPanel({
                   </select>
                 </div>
               </div>
-            )}
-        </div>
+            </div>
+          )}
 
         {/* Modular Visibility Strip */}
         <div className="border-t border-white/10 pt-2.5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#c7c5b8]">
-              Enabled Modules
+              Modules
             </span>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#a6a89e]">
+                Presets:
+              </span>
               {SEASON_FEATURE_PRESETS.map((preset) => {
                 const isActive = activePreset === preset.key;
                 return (
