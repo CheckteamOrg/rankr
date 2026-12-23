@@ -37,7 +37,7 @@ export function ThemeColorControl({
           : "border-white/10"
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="min-w-0">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#f0ede0]">
             {label}

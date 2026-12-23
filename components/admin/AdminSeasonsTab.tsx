@@ -260,7 +260,7 @@ export function AdminSeasonsTab({
                           )
                         )
                       }
-                      className="w-40 max-w-[170px] xp-inset px-2 py-1 text-[11px]"
+                      className="w-36 max-w-[170px] sm:w-40 min-w-0 xp-inset px-2 py-1 text-[11px]"
                       aria-label={`Theme for ${l.name}`}
                     >
                       <option value="">Default</option>
@@ -560,7 +560,7 @@ export function AdminSeasonsTab({
                             )
                           )
                         }
-                        className="w-44 max-w-[190px] xp-inset px-2 py-1 text-[11px]"
+                        className="w-36 max-w-[190px] sm:w-44 min-w-0 xp-inset px-2 py-1 text-[11px]"
                         aria-label={`Theme for ${s.name}`}
                       >
                         <option value="">
@@ -662,7 +662,7 @@ export function AdminSeasonsTab({
                                       )
                                     )
                                   }
-                                  className="xp-inset px-2 py-0.5 text-[11px] w-36 max-w-[160px]"
+                                  className="xp-inset px-2 py-0.5 text-[11px] w-32 max-w-[160px] sm:w-36 min-w-0"
                                   aria-label={`Theme for ${div.name}`}
                                 >
                                   <option value="">Inherit</option>
@@ -781,7 +781,7 @@ export function AdminSeasonsTab({
                                   },
                                 }))
                               }
-                              className="xp-inset px-2 py-1 text-[11px] w-36 max-w-[160px]"
+                              className="xp-inset px-2 py-1 text-[11px] w-32 max-w-[160px] sm:w-36 min-w-0"
                             >
                               <option value="">Inherit</option>
                               {divThemeOptions.map((th) => (

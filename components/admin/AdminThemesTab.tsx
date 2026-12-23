@@ -464,7 +464,7 @@ export function AdminThemesTab({
         <div className="lg:col-span-8 space-y-4">
           <div className="xp-panel p-3.5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
                 <input
                   type="text"
                   value={activeTheme ? activeTheme.name : newDraft.name}
@@ -482,7 +482,7 @@ export function AdminThemesTab({
                   }}
                   maxLength={20}
                   placeholder="Theme Name (max 20)"
-                  className="flex-1 min-w-[140px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
+                  className="flex-1 min-w-[120px] xp-inset px-2.5 py-1.5 text-xs font-bold text-[#f0ede0]"
                 />
                 <select
                   aria-label="Theme scope"
@@ -563,7 +563,7 @@ export function AdminThemesTab({
             </div>
 
             {/* 3 Color Pickers */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <ThemeColorControl
                 label="Primary"
                 value={editorTheme.primary_color}
@@ -737,7 +737,7 @@ export function AdminThemesTab({
               <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-[#f0c020]">
                 Preview
               </h3>
-              <div className="flex items-center gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="text-[#a6a89e]">Accent Text Contrast:</span>
                 <span
                   className={`px-1.5 py-0.5 rounded font-bold text-[10px] border ${
