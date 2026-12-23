@@ -310,19 +310,9 @@ export function AdminThemesTab({
       <div className="xp-panel p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Palette className="w-4 h-4 text-[#f0c020]" />
-          <div>
-            <h2 className="font-bold text-xs uppercase text-[#f0c020]">
-              Themes Studio
-            </h2>
-            <p className="text-[11px] text-[#a6a89e]">
-              Create and customize color themes for leagues, seasons, and
-              divisions. Inheritance cascades{" "}
-              <strong className="text-[#f0ede0]">
-                Division → Season → League → Rankr Default
-              </strong>
-              .
-            </p>
-          </div>
+          <h2 className="font-bold text-xs uppercase text-[#f0c020]">
+            Themes Studio
+          </h2>
         </div>
         {leagues.length > 1 && (
           <div className="flex items-center gap-2">
@@ -615,24 +605,30 @@ export function AdminThemesTab({
                 placeholder="Optional Default Emblem / Logo URL (leave empty to use League/Division logo)"
                 className="flex-1 min-w-[200px] xp-inset px-2.5 py-1 text-[11px] text-[#c7c5b8]"
               />
-              {activeTheme && (
-                <label className="xp-btn text-[11px] px-2.5 py-1 cursor-pointer shrink-0">
-                  <Upload className="w-3 h-3" />
-                  <span>Upload Logo</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      void onThemeLogoUpload(activeTheme.key, f).then((url) => {
-                        if (url) setSamplerUrl(url);
-                      });
-                    }}
-                  />
-                </label>
-              )}
+              <label className="xp-btn text-[11px] px-2.5 py-1 cursor-pointer shrink-0">
+                <Upload className="w-3 h-3" />
+                <span>Upload Logo</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const uploadKey = activeTheme?.key ?? "draft";
+                    void onThemeLogoUpload(uploadKey, f).then((url) => {
+                      if (!url) return;
+                      if (!activeTheme) {
+                        setNewDraft((prev) => ({
+                          ...prev,
+                          default_logo_url: url,
+                        }));
+                      }
+                      setSamplerUrl(url);
+                    });
+                  }}
+                />
+              </label>
             </div>
 
             {/* 3 Color Pickers */}

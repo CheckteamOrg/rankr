@@ -93,8 +93,8 @@ export function ThemeColorControl({
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <div className="inline-flex rounded border border-white/15 bg-black/40 overflow-hidden text-[10px] font-bold">
+        <div className="flex flex-wrap items-center gap-1 min-w-0">
+          <div className="inline-flex rounded border border-white/15 bg-black/40 overflow-hidden text-[10px] font-bold shrink-0">
             {(["hex", "rgb", "hsl"] as const).map((m) => (
               <button
                 key={m}
@@ -116,7 +116,7 @@ export function ThemeColorControl({
               type="button"
               disabled={disabled}
               onClick={() => void handleNativeEyeDropper()}
-              className="xp-btn !px-1.5 !py-1 text-[10px]"
+              className="xp-btn !px-1.5 !py-1 text-[10px] shrink-0"
               title="Pick any color on screen with browser Eyedropper"
             >
               <Pipette className="w-3 h-3 text-[#f0c020]" />
@@ -127,7 +127,7 @@ export function ThemeColorControl({
               type="button"
               disabled={disabled}
               onClick={onSelectLogoSamplerTarget}
-              className={`xp-btn !px-1.5 !py-0.5 text-[10px] ${
+              className={`xp-btn !px-1.5 !py-0.5 text-[10px] whitespace-nowrap shrink-0 ${
                 isLogoSamplerTarget ? "xp-btn-gold" : ""
               }`}
               title="Target this slot when clicking colors in the Logo Sampler"
