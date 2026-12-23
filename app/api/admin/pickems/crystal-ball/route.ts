@@ -179,6 +179,7 @@ export async function POST(req: Request) {
 
   if (body.applyPreset) {
     if (
+      body.applyPreset !== "rankr_preset" &&
       body.applyPreset !== "scdl_standard" &&
       body.applyPreset !== "lol_esports_meta"
     ) {
@@ -460,11 +461,16 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: true, deletedAll: true });
   }
 
-  if (preset === "scdl_standard" || preset === "lol_esports_meta") {
-    const scdlTemplates = buildCrystalBallPreset("scdl_standard", 8);
+  if (
+    preset === "rankr_preset" ||
+    preset === "scdl_standard" ||
+    preset === "lol_esports_meta"
+  ) {
     const targetTemplates =
-      preset === "scdl_standard"
-        ? scdlTemplates
+      preset === "rankr_preset"
+        ? buildCrystalBallPreset("rankr_preset", 8)
+        : preset === "scdl_standard"
+        ? buildCrystalBallPreset("scdl_standard", 8)
         : buildCrystalBallPreset("lol_esports_meta", 8).filter(
             (t) => t.category === "champion_meta"
           );

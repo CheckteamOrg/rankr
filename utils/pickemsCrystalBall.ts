@@ -19,7 +19,10 @@ export interface CrystalBallQuestionTemplate {
   points_config: CrystalBallPointsConfig;
 }
 
-export type CrystalBallPresetKey = "scdl_standard" | "lol_esports_meta";
+export type CrystalBallPresetKey =
+  | "rankr_preset"
+  | "scdl_standard"
+  | "lol_esports_meta";
 
 export function buildCrystalBallPreset(
   preset: CrystalBallPresetKey,
@@ -148,11 +151,11 @@ export function buildCrystalBallPreset(
     },
   ];
 
+  // Combined Rankr Preset (matches LoL Esports Meta superset)
   if (preset === "scdl_standard") {
     return scdlCore;
   }
 
-  // LoL Esports Worlds Crystal Ball meta add-ons
   return [
     ...scdlCore,
     {

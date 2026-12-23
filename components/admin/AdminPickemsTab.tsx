@@ -434,7 +434,7 @@ export const AdminPickemsTab = forwardRef<
     }
   }
 
-  async function applyPreset(preset: "scdl_standard" | "lol_esports_meta") {
+  async function applyPreset(preset: "rankr_preset") {
     setMutating(true);
     setStatus(null);
     try {
@@ -461,7 +461,7 @@ export const AdminPickemsTab = forwardRef<
       if (added.length === 0) {
         setStatus({
           ok: true,
-          msg: "All questions from that preset are already added.",
+          msg: "All Rankr Preset questions are already added.",
         });
         return;
       }
@@ -475,10 +475,10 @@ export const AdminPickemsTab = forwardRef<
     }
   }
 
-  async function removePreset(preset: "scdl_standard" | "lol_esports_meta") {
-    const label =
-      preset === "scdl_standard" ? "SCDL Preset" : "LoL Esports Meta preset";
-    if (!confirm(`Remove all ${label} questions from this division?`)) return;
+  async function removePreset(preset: "rankr_preset") {
+    if (!confirm("Remove all Rankr Preset questions from this division?")) {
+      return;
+    }
     setMutating(true);
     setStatus(null);
     try {
@@ -498,7 +498,7 @@ export const AdminPickemsTab = forwardRef<
       updateQuestionsList((prev) => prev.filter((item) => !removed.has(item.id)));
       setStatus({
         ok: true,
-        msg: `Removed ${removed.size} questions from ${label}.`,
+        msg: `Removed ${removed.size} Rankr Preset questions.`,
       });
     } finally {
       setMutating(false);
@@ -568,35 +568,23 @@ export const AdminPickemsTab = forwardRef<
     }
   }
 
-  const scdlPresetCore = useMemo(
-    () => buildCrystalBallPreset("scdl_standard", Math.max(4, Math.min(8, divTeams.length || 8))),
+  const rankrPreset = useMemo(
+    () =>
+      buildCrystalBallPreset(
+        "rankr_preset",
+        Math.max(4, Math.min(8, divTeams.length || 8))
+      ),
     [divTeams.length]
   );
-  const metaPresetOnly = useMemo(
-    () =>
-      buildCrystalBallPreset("lol_esports_meta", 8).filter(
-        (t) => t.category === "champion_meta"
-      ),
-    []
-  );
-  const hasScdlPreset = useMemo(() => {
+  const hasRankrPreset = useMemo(() => {
     const prompts = new Set(questions.map((q) => q.prompt.trim().toLowerCase()));
     const metrics = new Set(questions.map((q) => q.stat_metric).filter(Boolean));
-    return scdlPresetCore.some(
+    return rankrPreset.some(
       (t) =>
         prompts.has(t.prompt.trim().toLowerCase()) ||
         (t.stat_metric && metrics.has(t.stat_metric))
     );
-  }, [questions, scdlPresetCore]);
-  const hasMetaPreset = useMemo(() => {
-    const prompts = new Set(questions.map((q) => q.prompt.trim().toLowerCase()));
-    const metrics = new Set(questions.map((q) => q.stat_metric).filter(Boolean));
-    return metaPresetOnly.some(
-      (t) =>
-        prompts.has(t.prompt.trim().toLowerCase()) ||
-        (t.stat_metric && metrics.has(t.stat_metric))
-    );
-  }, [questions, metaPresetOnly]);
+  }, [questions, rankrPreset]);
   async function persistQuestionOrder(ordered: CrystalBallQuestion[]) {
     const withSort = ordered.map((q, idx) => ({ ...q, sort_order: idx + 1 }));
     updateQuestionsList(() => withSort);
@@ -1026,46 +1014,25 @@ export const AdminPickemsTab = forwardRef<
 
           <div className="ml-auto flex flex-col items-end gap-1.5">
             <div className="flex flex-wrap items-center justify-end gap-1.5">
-              {hasScdlPreset ? (
+              {hasRankrPreset ? (
                 <button
                   type="button"
                   disabled={mutating}
-                  onClick={() => void removePreset("scdl_standard")}
+                  onClick={() => void removePreset("rankr_preset")}
                   className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
                 >
                   <Minus className="w-3 h-3" />
-                  <span>SCDL Preset</span>
+                  <span>Rankr Preset</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   disabled={mutating}
-                  onClick={() => void applyPreset("scdl_standard")}
-                  className="xp-btn text-[11px] px-2 py-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>SCDL Preset</span>
-                </button>
-              )}
-              {hasMetaPreset ? (
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => void removePreset("lol_esports_meta")}
-                  className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                >
-                  <Minus className="w-3 h-3" />
-                  <span>LoL Esports Preset</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => void applyPreset("lol_esports_meta")}
+                  onClick={() => void applyPreset("rankr_preset")}
                   className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
                 >
                   <Plus className="w-3 h-3" />
-                  <span>LoL Esports Preset</span>
+                  <span>Rankr Preset</span>
                 </button>
               )}
             </div>
