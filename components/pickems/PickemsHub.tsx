@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   Calendar,
   Flame,
   GitBranch,
+  Loader2,
   Share2,
   Shield,
   Sparkles,
@@ -128,6 +129,8 @@ export function PickemsHub({
     : availableTabs[0]?.key ?? "leaderboard";
   const [activeTab, setActiveTab] = useState<PickemsTabKey>(resolvedInitialTab);
   const [shareOpen, setShareOpen] = useState(false);
+  const [isNavigating, startTransition] = useTransition();
+  const [pendingScopeKey, setPendingScopeKey] = useState<string | null>(null);
 
   const teamsById = useMemo(
     () => new Map(teams.map((t) => [t.id, t])),
@@ -153,6 +156,8 @@ export function PickemsHub({
   const headerTitle = `${selectedSeason.leagueShortName || selectedSeason.leagueName} ${selectedSeason.name} • ${divisionLabel}`;
 
   function navigateScope(nextSeasonSlug: string, nextDivSlug?: string | null) {
+    const scopeKey = `${nextSeasonSlug}:${nextDivSlug ?? "__default__"}`;
+    setPendingScopeKey(scopeKey);
     const qs = new URLSearchParams();
     qs.set("season", nextSeasonSlug);
     if (nextDivSlug) {
@@ -160,7 +165,9 @@ export function PickemsHub({
       setPreferredDivisionCookie(nextDivSlug);
     }
     if (activeTab) qs.set("tab", activeTab);
-    router.push(`/pickems?${qs.toString()}`);
+    startTransition(() => {
+      router.push(`/pickems?${qs.toString()}`);
+    });
   }
 
   return (
@@ -231,9 +238,10 @@ export function PickemsHub({
               {seasons.length > 1 && (
                 <select
                   aria-label="Select season"
+                  disabled={isNavigating}
                   value={selectedSeason.slug}
                   onChange={(e) => navigateScope(e.target.value, null)}
-                  className="xp-inset px-2.5 py-1.5 text-xs font-bold text-[#e8e5d8]"
+                  className="xp-inset px-2.5 py-1.5 text-xs font-bold text-[#e8e5d8] disabled:opacity-60"
                 >
                   {seasons.map((s) => (
                     <option key={s.id} value={s.slug}>
@@ -248,28 +256,44 @@ export function PickemsHub({
                 <div className="flex flex-wrap items-center gap-1">
                   {divisions.map((div) => {
                     const active = selectedDivision?.id === div.id;
+                    const divPending =
+                      isNavigating &&
+                      pendingScopeKey === `${selectedSeason.slug}:${div.slug}`;
                     return (
                       <button
                         key={div.id}
                         type="button"
+                        disabled={isNavigating}
                         onClick={() => navigateScope(selectedSeason.slug, div.slug)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold border transition ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold border transition disabled:opacity-70 ${
                           active
                             ? "bg-[#2d5a3f] border-[#f0c020] text-[#ffe57f]"
+                            : divPending
+                            ? "bg-[#2d5a3f]/60 border-[#f0c020]/70 text-[#ffe57f]"
                             : "bg-[#1a221f] border-white/15 text-[#c7c5b8] hover:border-white/35"
                         }`}
                       >
-                        {div.logo_url && (
-                          <img
-                            src={div.logo_url}
-                            alt=""
-                            className="w-4 h-4 object-contain"
-                          />
+                        {divPending ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          div.logo_url && (
+                            <img
+                              src={div.logo_url}
+                              alt=""
+                              className="w-4 h-4 object-contain"
+                            />
+                          )
                         )}
                         <span>{div.name}</span>
                       </button>
                     );
                   })}
+                  {isNavigating && (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#f0c020] font-bold ml-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>Loading...</span>
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -321,6 +345,11 @@ export function PickemsHub({
           </div>
 
           {/* Active tab content */}
+          <div
+            className={`transition-opacity duration-150 ${
+              isNavigating ? "opacity-60 pointer-events-none" : ""
+            }`}
+          >
           {activeTab === "matches" && (
             <WeeklyPicksPanel
               seasonId={selectedSeason.id}
@@ -381,6 +410,7 @@ export function PickemsHub({
               highlights={publicPayload.highlights}
             />
           )}
+          </div>
         </div>
       </RetroWindow>
 

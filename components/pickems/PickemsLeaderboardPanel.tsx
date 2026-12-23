@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Check,
   Crown,
   Eye,
   Flame,
+  Loader2,
   Sparkles,
   Trophy,
   X,
@@ -46,7 +47,13 @@ export function PickemsLeaderboardPanel({
   const [subTab, setSubTab] = useState<LeaderboardTab>("combined");
   const [inspectCard, setInspectCard] =
     useState<LockedUserPickCardPayload | null>(null);
-  const [inspectLoading, setInspectLoading] = useState(false);
+  const [inspectLoadingUserId, setInspectLoadingUserId] = useState<
+    string | null
+  >(null);
+  const [inspectError, setInspectError] = useState<string | null>(null);
+  const cardCacheRef = useRef<Map<string, LockedUserPickCardPayload>>(
+    new Map()
+  );
 
   const sorted = useMemo(() => {
     const list = [...entries];
@@ -87,17 +94,30 @@ export function PickemsLeaderboardPanel({
   }, [entries, subTab]);
 
   async function openInspect(userId: string) {
-    setInspectLoading(true);
+    const cacheKey = `${seasonId}:${divisionId ?? "all"}:${userId}`;
+    const cached = cardCacheRef.current.get(cacheKey);
+    if (cached) {
+      setInspectError(null);
+      setInspectCard(cached);
+      return;
+    }
+    setInspectError(null);
+    setInspectLoadingUserId(userId);
     try {
       const qs = new URLSearchParams({ seasonId, userId });
       if (divisionId) qs.set("divisionId", divisionId);
       const res = await fetch(`/api/pickems/user-card?${qs.toString()}`);
       if (res.ok) {
         const json = (await res.json()) as LockedUserPickCardPayload;
+        cardCacheRef.current.set(cacheKey, json);
         setInspectCard(json);
+      } else {
+        setInspectError("Could not load picks for this participant.");
       }
+    } catch {
+      setInspectError("Could not load picks for this participant.");
     } finally {
-      setInspectLoading(false);
+      setInspectLoadingUserId(null);
     }
   }
 
@@ -195,6 +215,11 @@ export function PickemsLeaderboardPanel({
       </div>
 
       {/* Leaderboard table */}
+      {inspectError && (
+        <div className="px-3 py-1.5 rounded text-xs font-bold border bg-[#e84a1b]/20 border-[#e84a1b]/50 text-[#ff9f87]">
+          {inspectError}
+        </div>
+      )}
       {sorted.length === 0 ? (
         <div className="xp-panel p-6 text-center text-xs text-[#a6a89e]">
           No picks submitted yet.
@@ -384,12 +409,16 @@ export function PickemsLeaderboardPanel({
                     <td className="py-2 px-2 text-right">
                       <button
                         type="button"
-                        disabled={inspectLoading}
+                        disabled={inspectLoadingUserId !== null}
                         onClick={() => void openInspect(row.userId)}
                         className="xp-btn !px-1.5 !py-0.5 text-[10px]"
                         aria-label={`View ${row.username}'s locked picks`}
                       >
-                        <Eye className="w-3 h-3" />
+                        {inspectLoadingUserId === row.userId ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Eye className="w-3 h-3" />
+                        )}
                       </button>
                     </td>
                   </tr>

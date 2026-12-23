@@ -257,8 +257,8 @@ const loadDivisionPickemsPublicCached = unstable_cache(
 
     const [
       seasonRes,
+      allDivisionsRes,
       configRes,
-      teamsRes,
       playersRes,
       matchesRes,
       questionsRes,
@@ -273,15 +273,14 @@ const loadDivisionPickemsPublicCached = unstable_cache(
         .eq("id", seasonId)
         .maybeSingle(),
       sb
+        .from("divisions")
+        .select("id, name, slug")
+        .eq("season_id", seasonId),
+      sb
         .from("pickem_configs")
         .select("*")
         .eq("season_id", seasonId)
         .maybeSingle(),
-      sb
-        .from("teams")
-        .select("*")
-        .eq("is_active", true)
-        .order("default_order", { ascending: true }),
       sb
         .from("season_players")
         .select("*")
@@ -324,17 +323,22 @@ const loadDivisionPickemsPublicCached = unstable_cache(
       configRes.data as Partial<PickemConfig> | null
     );
 
-    const allDivisionsRes = await sb
-      .from("divisions")
-      .select("id, name, slug")
-      .eq("season_id", seasonId);
     const seasonDivIds = new Set(
       ((allDivisionsRes.data ?? []) as Pick<Division, "id">[]).map((d) => d.id)
     );
+    const seasonDivIdList = [...seasonDivIds];
 
-    const allSeasonTeams = ((teamsRes.data ?? []) as Team[]).filter((t) =>
-      seasonDivIds.has(t.division_id)
-    );
+    const teamsRes =
+      seasonDivIdList.length > 0
+        ? await sb
+            .from("teams")
+            .select("*")
+            .in("division_id", seasonDivIdList)
+            .eq("is_active", true)
+            .order("default_order", { ascending: true })
+        : { data: [] as Team[] };
+
+    const allSeasonTeams = (teamsRes.data ?? []) as Team[];
     const scopedTeams = divisionId
       ? allSeasonTeams.filter((t) => t.division_id === divisionId)
       : allSeasonTeams;
