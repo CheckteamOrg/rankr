@@ -105,8 +105,11 @@ export function buildCrystalBallPreset(
   const clampedTeams = Math.max(4, Math.min(8, teamCount));
   const ordinals = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
 
+  // Include top half by default (1st–4th for 8 teams) to avoid noisy bottom-half guesses;
+  // operators can still add final_rank_5..8 manually via Auto Grade.
+  const topHalfCount = Math.max(2, Math.min(4, Math.ceil(clampedTeams / 2)));
   const standingsTemplates: CrystalBallQuestionTemplate[] = [];
-  for (let i = 0; i < clampedTeams; i++) {
+  for (let i = 0; i < topHalfCount; i++) {
     standingsTemplates.push({
       category: "standings",
       prompt: `Finishes ${ordinals[i]} (Reg Season)`,

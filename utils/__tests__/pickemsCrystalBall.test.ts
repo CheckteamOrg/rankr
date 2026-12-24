@@ -95,10 +95,10 @@ describe("pickemsCrystalBall", () => {
   it("builds SCDL and LoL Esports presets cleanly", () => {
     const scdl = buildCrystalBallPreset("scdl_standard", 8);
     const lol = buildCrystalBallPreset("lol_esports_meta", 8);
-    // 8 standings + 1 champ (standings) + 5 team + 6 award + 10 player_stat = 30
-    expect(scdl.length).toBe(30);
-    // + 4 champion_meta = 34
-    expect(lol.length).toBe(34);
+    // 4 standings (top half) + 1 champ (standings) + 5 team + 6 award + 10 player_stat = 26
+    expect(scdl.length).toBe(26);
+    // + 4 champion_meta = 30
+    expect(lol.length).toBe(30);
     expect(scdl.find((q) => q.prompt === "Division Champion")?.category).toBe(
       "standings"
     );
