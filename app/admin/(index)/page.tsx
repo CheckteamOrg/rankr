@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { getServerAuthContext } from "@/utils/supabase/serverAuth";
 import { RetroWindow } from "@/components/RetroWindow";
 import { AdminDashboard } from "@/components/AdminDashboard";
+import { getChampionCatalog } from "@/utils/championData";
 import { ShieldAlert } from "lucide-react";
 
 import type { Metadata } from "next";
@@ -138,6 +139,10 @@ export default async function AdminPage() {
   const rawTeamCaptains = !teamCaptainsRes.error ? teamCaptainsRes.data ?? [] : [];
   const rawMatches = !seasonMatchesRes.error ? seasonMatchesRes.data ?? [] : [];
   const rawBackups = !backupsRes.error ? backupsRes.data ?? [] : [];
+  const champCatalog = await getChampionCatalog().catch(() => null);
+  const championNames = (champCatalog?.champions ?? [])
+    .map((c) => c.name)
+    .sort((a, b) => a.localeCompare(b));
 
   return (
     <AdminDashboard
@@ -195,6 +200,7 @@ export default async function AdminPage() {
       initialSeasonBackups={rawBackups.filter((b) =>
         allowedSeasonSet.has(b.season_id)
       )}
+      championNames={championNames}
     />
   );
 }

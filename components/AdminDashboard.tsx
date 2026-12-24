@@ -148,6 +148,7 @@ interface AdminDashboardProps {
   initialTeamCaptains: TeamCaptain[];
   initialSeasonMatches: SeasonMatch[];
   initialSeasonBackups: SeasonConfigBackup[];
+  championNames?: string[];
 }
 
 function slugify(value: string) {
@@ -178,6 +179,7 @@ export function AdminDashboard({
   initialTeamCaptains,
   initialSeasonMatches,
   initialSeasonBackups,
+  championNames = [],
 }: AdminDashboardProps) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -3465,6 +3467,7 @@ export function AdminDashboard({
           selectedDivId={selectedDivisionId}
           teams={seasonAllTeams}
           players={seasonPlayers}
+          championNames={championNames}
           cachedData={pickemsCache[selectedSeason.id]}
           onCacheUpdate={(seasonId, entry) =>
             setPickemsCache((prev) => ({ ...prev, [seasonId]: entry }))

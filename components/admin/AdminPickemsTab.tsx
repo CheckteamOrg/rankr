@@ -48,6 +48,7 @@ interface AdminPickemsTabProps {
   selectedDivId: string;
   teams: Team[];
   players: SeasonPlayer[];
+  championNames?: string[];
   cachedData?: PickemsCacheEntry;
   onCacheUpdate?: (seasonId: string, entry: PickemsCacheEntry) => void;
   onEnabledChange?: (enabled: boolean) => void;
@@ -135,6 +136,7 @@ export const AdminPickemsTab = forwardRef<
     selectedDivId,
     teams,
     players,
+    championNames = [],
     cachedData,
     onCacheUpdate,
     onEnabledChange,
@@ -1239,7 +1241,7 @@ export const AdminPickemsTab = forwardRef<
                       setDraggedQuestionId(null);
                       setDragOverQuestionId(null);
                     }}
-                    className={`py-2 flex flex-wrap items-center justify-between gap-2 transition-colors ${
+                    className={`py-2 flex flex-wrap items-center justify-between gap-2 md:grid md:grid-cols-[minmax(0,1fr)_92px_68px_168px_160px_auto] md:items-center md:gap-2.5 transition-colors ${
                       isDragging ? "opacity-45" : ""
                     } ${
                       isDragOver
@@ -1247,7 +1249,7 @@ export const AdminPickemsTab = forwardRef<
                         : ""
                     }`}
                   >
-                    <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                    <div className="min-w-0 flex-1 flex items-center gap-1.5">
                       <span
                         className="text-[#a6a89e] hover:text-[#f0c020] cursor-grab active:cursor-grabbing shrink-0"
                         title="Drag to reorder"
@@ -1257,20 +1259,23 @@ export const AdminPickemsTab = forwardRef<
                       <span className="font-bold text-[#e8e5d8] truncate">
                         {q.prompt}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-[#c7c5b8] shrink-0">
+                    </div>
+
+                    <div className="flex items-center gap-1.5 md:contents">
+                      <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-bold text-[#c7c5b8] text-center whitespace-nowrap shrink-0 md:w-full">
                         {formatCategoryLabel(q.category)}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#f0c020]/10 border border-[#f0c020]/25 text-[10px] font-bold text-[#ffe57f] shrink-0 tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded bg-[#f0c020]/10 border border-[#f0c020]/25 text-[10px] font-bold text-[#ffe57f] text-center whitespace-nowrap shrink-0 tabular-nums md:w-full">
                         {formatPointsLabel(q.points_config)}
                       </span>
-                      <span className="text-[10px] text-[#a6a89e] shrink-0">
+                      <span className="text-[10px] text-[#a6a89e] truncate hidden md:block">
                         {q.stat_metric
                           ? `Auto: ${q.stat_metric}`
                           : "Staff entry"}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="w-full sm:w-auto md:w-40">
                       {q.answer_type === "team" ||
                       q.answer_type === "standings_rank" ? (
                         <select
@@ -1282,7 +1287,7 @@ export const AdminPickemsTab = forwardRef<
                                 : null,
                             })
                           }
-                          className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
+                          className="xp-inset px-2 py-1 text-[11px] w-full sm:w-40"
                         >
                           <option value="">Auto / TBD</option>
                           {divTeams.map((t) => (
@@ -1301,7 +1306,7 @@ export const AdminPickemsTab = forwardRef<
                                 : null,
                             })
                           }
-                          className="xp-inset px-2 py-1 text-[11px] max-w-[160px]"
+                          className="xp-inset px-2 py-1 text-[11px] w-full sm:w-40"
                         >
                           <option value="">Auto / TBD</option>
                           {divPlayers.map((p) => (
@@ -1314,22 +1319,38 @@ export const AdminPickemsTab = forwardRef<
                           ))}
                         </select>
                       ) : (
-                        <input
-                          type="text"
-                          defaultValue={currentOverride}
-                          placeholder="Override champion..."
-                          onBlur={(e) => {
-                            const v = e.target.value.trim();
-                            if (v !== currentOverride) {
-                              void updateQuestion(q, {
-                                manual_answer: v ? { winners: [v] } : null,
-                              });
-                            }
-                          }}
-                          className="xp-inset px-2 py-1 text-[11px] w-36"
-                        />
+                        <select
+                          value={currentOverride}
+                          onChange={(e) =>
+                            void updateQuestion(q, {
+                              manual_answer: e.target.value
+                                ? { winners: [e.target.value] }
+                                : null,
+                            })
+                          }
+                          className="xp-inset px-2 py-1 text-[11px] w-full sm:w-40"
+                        >
+                          <option value="">Auto / TBD</option>
+                          {currentOverride &&
+                            !championNames.some(
+                              (c) =>
+                                c.toLowerCase() ===
+                                currentOverride.toLowerCase()
+                            ) && (
+                              <option value={currentOverride}>
+                                {currentOverride}
+                              </option>
+                            )}
+                          {championNames.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
                       )}
+                    </div>
 
+                    <div className="flex items-center justify-end gap-1.5 ml-auto md:ml-0">
                       <button
                         type="button"
                         onClick={() =>
@@ -1389,6 +1410,7 @@ export const AdminPickemsTab = forwardRef<
               className="w-full xp-inset px-2 py-1 text-xs"
             >
               <option value="award">Award</option>
+              <option value="standings">Standings</option>
               <option value="team">Team</option>
               <option value="player_stat">Player Stat</option>
               <option value="champion_meta">Champion</option>
