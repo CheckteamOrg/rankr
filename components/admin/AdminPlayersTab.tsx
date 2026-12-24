@@ -52,13 +52,6 @@ export function AdminPlayersTab({
             </div>
           )}
 
-          <div className="text-[11px] text-[#a6a89e]">
-            Include Riot <code className="text-[#f0ede0]">#TAG</code> (e.g.{" "}
-            <code className="text-[#f0ede0]">Player#NA1</code>) when adding
-            players for accurate API matching — taglines are stripped on public
-            displays.
-          </div>
-
           <div
             className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 ${
               !isDraftLeague ? "opacity-45 pointer-events-none select-none" : ""

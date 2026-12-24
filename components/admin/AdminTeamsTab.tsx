@@ -78,6 +78,13 @@ export function AdminTeamsTab({
 
   return (
     <div className="space-y-4">
+      <div className="text-[11px] text-[#a6a89e]">
+        Include Riot <code className="text-[#f0ede0]">#TAG</code> (e.g.{" "}
+        <code className="text-[#f0ede0]">Player#NA1</code>) for roster players
+        and alts so Riot API scouting links accurately (defaults to{" "}
+        <code className="text-[#f0ede0]">#NA1</code> if omitted). Taglines are
+        stripped on public displays.
+      </div>
       {!selectedSeasonId ? (
         <div className="xp-inset p-6 text-center text-xs text-[#a6a89e]">
           Select or create a season under &quot;Leagues &amp; Seasons&quot;
