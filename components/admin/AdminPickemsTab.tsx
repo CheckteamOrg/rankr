@@ -193,7 +193,13 @@ export const AdminPickemsTab = forwardRef<
     useState<CrystalBallQuestion["category"]>("award");
   const [newAnswerType, setNewAnswerType] =
     useState<CrystalBallQuestion["answer_type"]>("player");
+  const [newPointsMode, setNewPointsMode] = useState<
+    "exact" | "podium" | "anyMatch"
+  >("exact");
   const [newPoints, setNewPoints] = useState(2);
+  const [newPodium, setNewPodium] = useState<[number, number, number]>([
+    3, 2, 1,
+  ]);
   const [newMetric, setNewMetric] = useState<CrystalBallMetricKey | "">("");
   const [newRoleFilter, setNewRoleFilter] = useState<
     CrystalBallRoleFilter | ""
@@ -725,7 +731,18 @@ export const AdminPickemsTab = forwardRef<
               newRoleFilter
                 ? newRoleFilter
                 : null,
-            points_config: { exact: Math.max(1, newPoints) },
+            points_config:
+              newPointsMode === "podium"
+                ? {
+                    podium: [
+                      Math.max(1, newPodium[0]),
+                      Math.max(0, newPodium[1]),
+                      Math.max(0, newPodium[2]),
+                    ],
+                  }
+                : newPointsMode === "anyMatch"
+                ? { anyMatch: Math.max(1, newPoints) }
+                : { exact: Math.max(1, newPoints) },
             sort_order: questions.length + 1,
           },
         }),
@@ -1566,8 +1583,8 @@ export const AdminPickemsTab = forwardRef<
 
         {/* Quick add custom question */}
         <div className="pt-2.5 border-t border-white/10 space-y-2 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-            <div className="sm:col-span-5">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full sm:flex-1 sm:min-w-[220px]">
               <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                 Question
               </label>
@@ -1579,7 +1596,7 @@ export const AdminPickemsTab = forwardRef<
                 className="w-full xp-inset px-2 py-1 text-xs"
               />
             </div>
-            <div className="sm:col-span-2">
+            <div className="w-[calc(50%-4px)] sm:w-[116px] shrink-0">
               <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                 <span>Category</span>
                 <InfoTip text="Which section groups this question on the public Crystal Ball page." />
@@ -1598,7 +1615,7 @@ export const AdminPickemsTab = forwardRef<
                 <option value="champion_meta">Champion</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="w-[calc(50%-4px)] sm:w-[104px] shrink-0">
               <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                 <span>Answer Type</span>
                 <InfoTip text="Which dropdown users pick from when answering (Player, Team, or Champion)." />
@@ -1617,32 +1634,19 @@ export const AdminPickemsTab = forwardRef<
                 <option value="champion">Champion</option>
               </select>
             </div>
-            <div className="sm:col-span-1">
-              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-                Pts
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                value={newPoints}
-                onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
-                className="w-full xp-inset px-2 py-1 text-xs"
-              />
-            </div>
             <button
               type="button"
               disabled={mutating || !newPrompt.trim()}
               onClick={() => void addCustomQuestion()}
-              className="sm:col-span-2 xp-btn xp-btn-primary text-xs justify-center"
+              className="w-full sm:w-auto xp-btn xp-btn-primary text-xs justify-center shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-            <div className="sm:col-span-4">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full sm:w-[270px]">
               <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                 <span>Auto Grade</span>
                 <InfoTip text="Optionally tie this question to a live stats/standings metric so it grades automatically instead of requiring manual staff entry." />
@@ -1658,6 +1662,17 @@ export const AdminPickemsTab = forwardRef<
                   if (opt) {
                     setNewAnswerType(opt.answerType);
                     if (!opt.supportsRole) setNewRoleFilter("");
+                    if (val === "gets_pentakill") {
+                      setNewPointsMode("anyMatch");
+                    } else if (
+                      val.startsWith("final_rank_") ||
+                      val === "champion" ||
+                      val === "highest_rankr_rating"
+                    ) {
+                      setNewPointsMode("exact");
+                    } else {
+                      setNewPointsMode("podium");
+                    }
                   } else {
                     setNewRoleFilter("");
                   }
@@ -1683,7 +1698,7 @@ export const AdminPickemsTab = forwardRef<
             {newMetric &&
               CRYSTAL_BALL_METRIC_OPTIONS.find((o) => o.key === newMetric)
                 ?.supportsRole && (
-                <div className="sm:col-span-2">
+                <div className="w-full sm:w-[104px] shrink-0">
                   <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
                     Role Filter
                   </label>
@@ -1705,6 +1720,66 @@ export const AdminPickemsTab = forwardRef<
                   </select>
                 </div>
               )}
+            <div className="w-[calc(55%-4px)] sm:w-[132px] shrink-0">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Scoring</span>
+                <InfoTip text="Exact awards points only to 1st place. Podium scales points across 1st / 2nd / 3rd. Any Match awards points if the pick appears anywhere in the answer list (e.g. Pentakills)." />
+              </label>
+              <select
+                value={newPointsMode}
+                onChange={(e) =>
+                  setNewPointsMode(
+                    e.target.value as "exact" | "podium" | "anyMatch"
+                  )
+                }
+                className="w-full xp-inset px-2 py-1 text-xs"
+              >
+                <option value="exact">Exact (1st only)</option>
+                <option value="podium">Podium (1/2/3)</option>
+                <option value="anyMatch">Any Match</option>
+              </select>
+            </div>
+            {newPointsMode === "podium" ? (
+              <div className="flex items-end gap-1 shrink-0">
+                {(["1st", "2nd", "3rd"] as const).map((label, idx) => (
+                  <div key={label} className="w-12">
+                    <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                      {label}
+                    </label>
+                    <input
+                      type="number"
+                      min={idx === 0 ? 1 : 0}
+                      max={10}
+                      value={newPodium[idx]}
+                      onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        const val = Number.isFinite(raw) ? raw : 0;
+                        setNewPodium((prev) => {
+                          const next: [number, number, number] = [...prev];
+                          next[idx] = val;
+                          return next;
+                        });
+                      }}
+                      className="w-full xp-inset px-1.5 py-1 text-xs tabular-nums"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="w-16 shrink-0">
+                <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                  Pts
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={newPoints}
+                  onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
+                  className="w-full xp-inset px-2 py-1 text-xs tabular-nums"
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
