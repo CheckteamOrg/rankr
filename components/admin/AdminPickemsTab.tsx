@@ -351,6 +351,11 @@ export const AdminPickemsTab = forwardRef<
 
   async function saveConfig(): Promise<boolean> {
     if (!config) return false;
+    const derivedEnabled = Boolean(
+      config.match_pickems_enabled ||
+        config.bracket_enabled ||
+        config.crystal_ball_enabled
+    );
     setMutating(true);
     setStatus(null);
     try {
@@ -359,7 +364,7 @@ export const AdminPickemsTab = forwardRef<
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           seasonId: season.id,
-          enabled,
+          enabled: derivedEnabled,
           match_pickems_enabled: config.match_pickems_enabled,
           bracket_enabled: config.bracket_enabled,
           crystal_ball_enabled: config.crystal_ball_enabled,
@@ -385,13 +390,14 @@ export const AdminPickemsTab = forwardRef<
       }
       const savedConfig = j.config ?? config;
       setConfig(savedConfig);
-      setBaseline({ enabled, config: savedConfig });
+      setEnabled(derivedEnabled);
+      setBaseline({ enabled: derivedEnabled, config: savedConfig });
       onCacheUpdate?.(season.id, {
-        enabled,
+        enabled: derivedEnabled,
         config: savedConfig,
         questionsByDiv,
       });
-      onEnabledChange?.(enabled);
+      onEnabledChange?.(derivedEnabled);
       return true;
     } finally {
       setMutating(false);
@@ -751,6 +757,12 @@ export const AdminPickemsTab = forwardRef<
     );
   }
 
+  const isAnyModuleEnabled = Boolean(
+    config.match_pickems_enabled ||
+      config.bracket_enabled ||
+      config.crystal_ball_enabled
+  );
+
   return (
     <div className="space-y-4">
       {/* Main config card */}
@@ -762,32 +774,16 @@ export const AdminPickemsTab = forwardRef<
               Pick&apos;ems Settings
             </h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {enabled && (
-              <Link
-                href={`/pickems?season=${encodeURIComponent(season.slug)}`}
-                target="_blank"
-                className="xp-btn text-[11px] px-2 py-1"
-              >
-                <ExternalLink className="w-3 h-3" />
-                <span>View Public Page</span>
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={() => setEnabled((v) => !v)}
-              className={`xp-btn text-[11px] px-2.5 py-1 font-bold ${
-                enabled ? "" : "xp-btn-primary"
-              }`}
-              title={
-                enabled
-                  ? "Hide Pick'ems for this season"
-                  : "Enable the Pick'ems hub for this season"
-              }
+          {isAnyModuleEnabled && (
+            <Link
+              href={`/pickems?season=${encodeURIComponent(season.slug)}`}
+              target="_blank"
+              className="xp-btn text-[11px] px-2 py-1"
             >
-              <span>{enabled ? "Disable Pick'ems" : "Enable Pick'ems"}</span>
-            </button>
-          </div>
+              <ExternalLink className="w-3 h-3" />
+              <span>View Public Page</span>
+            </Link>
+          )}
         </div>
 
         {status && (
@@ -802,13 +798,8 @@ export const AdminPickemsTab = forwardRef<
           </div>
         )}
 
-        {/* Feature module toggles (Step 1 style) */}
-        <div
-          className={`space-y-3 transition-opacity ${
-            enabled ? "" : "opacity-45 pointer-events-none select-none"
-          }`}
-          aria-disabled={!enabled}
-        >
+        {/* Feature module toggles (Step 1 style) — always interactive */}
+        <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             {(
               [
