@@ -359,7 +359,7 @@ export const AdminWeekGroupsEditor = forwardRef<
               className="xp-inset px-2 py-1 text-[11px]"
               title="Copy week groupings from another division in this season"
             >
-              <option value="">Copy from Division...</option>
+              <option value="">Copy groupings from...</option>
               {divisions
                 .filter((d) => d.id !== activeDivId)
                 .map((d) => (
