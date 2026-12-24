@@ -554,26 +554,55 @@ const loadDivisionPickemsPublicCached = async (
     );
 
     const playerOptionsMap = new Map<string, PickemCrystalBallOption>();
-    for (const sp of statsPlayers) {
-      if (sp.isSub) continue;
-      playerOptionsMap.set(sp.playerKey, {
-        value: sp.playerKey,
-        label: sp.displayName,
-        sublabel: sp.teamName,
-        role: sp.role,
-      });
-    }
-    for (const rp of scopedPlayers) {
-      const matched = statsPlayerByLowerName.get(rp.name.trim().toLowerCase());
-      const key = matched?.playerKey ?? rp.name.trim().toLowerCase();
-      if (!playerOptionsMap.has(key)) {
-        const team = rp.team_id ? teamById.get(rp.team_id) : null;
-        playerOptionsMap.set(key, {
-          value: key,
-          label: rp.name,
-          sublabel: team?.name ?? undefined,
-          role: rp.role,
+    const nonSubStatsPlayers = statsPlayers.filter((sp) => !sp.isSub);
+
+    if (nonSubStatsPlayers.length > 0) {
+      // 1. Live stats players (active/rostered, excluding subs)
+      for (const sp of nonSubStatsPlayers) {
+        playerOptionsMap.set(sp.playerKey, {
+          value: sp.playerKey,
+          label: sp.displayName,
+          sublabel: sp.teamName,
+          role: sp.role,
         });
+      }
+    } else {
+      // 2. Actively rostered players on teams (no undrafted mix-ins)
+      for (const team of scopedTeams) {
+        const roster = Array.isArray(team.roster) ? team.roster : [];
+        for (const slot of roster) {
+          const name = String(
+            typeof slot === "string" ? slot : slot?.name ?? ""
+          ).trim();
+          if (!name) continue;
+          const displayName = name.replace(/\s*#.*$/, "").trim() || name;
+          const key = displayName.toLowerCase();
+          if (!playerOptionsMap.has(key)) {
+            playerOptionsMap.set(key, {
+              value: key,
+              label: displayName,
+              sublabel: team.name,
+              role: typeof slot === "string" ? undefined : slot?.role,
+            });
+          }
+        }
+      }
+
+      // 3. Fallback to Draft Pool only when no teams have rostered players yet
+      if (playerOptionsMap.size === 0) {
+        for (const rp of scopedPlayers) {
+          const displayName = rp.name.replace(/\s*#.*$/, "").trim() || rp.name;
+          const key = displayName.toLowerCase();
+          if (!playerOptionsMap.has(key)) {
+            const team = rp.team_id ? teamById.get(rp.team_id) : null;
+            playerOptionsMap.set(key, {
+              value: key,
+              label: displayName,
+              sublabel: team?.name ?? undefined,
+              role: rp.role,
+            });
+          }
+        }
       }
     }
     const playerOptions = Array.from(playerOptionsMap.values()).sort((a, b) =>
