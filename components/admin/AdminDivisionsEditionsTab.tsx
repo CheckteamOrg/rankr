@@ -356,8 +356,8 @@ export function AdminDivisionsEditionsTab({
                     }`}
                     title={
                       ed.is_players_only
-                        ? "Players-Only Edition (Player Tier Lists only using the all-divisions pre-team pool; Team Power Rankings disabled). Click to allow Teams & Players."
-                        : "All Rankings Edition (Teams & Players). Click to mark Players-Only."
+                        ? "Pre-Draft Edition: For draft leagues — restricted to only Player Tier Lists using the Draft Pool. Click to allow Teams & Players."
+                        : "All Rankings Edition (Teams & Players). Click to mark Pre-Draft."
                     }
                   >
                     {ed.is_players_only ? (
@@ -481,7 +481,7 @@ export function AdminDivisionsEditionsTab({
             />
             <label
               className="flex items-center gap-1.5 text-[11px] text-[#c7c5b8] cursor-pointer px-1.5 py-1 xp-inset select-none"
-              title="Restrict this edition to Player Tier Lists only (e.g. pre-draft before teams exist)"
+              title="For draft leagues: Restrict this edition to only Player Tier Lists using the Draft Pool (e.g. before teams have been assigned)."
             >
               <input
                 type="checkbox"
@@ -493,7 +493,7 @@ export function AdminDivisionsEditionsTab({
                 }}
               />
               <User className="w-3 h-3 text-[#f0c020]" />
-              <span>Players-Only</span>
+              <span>Pre-Draft</span>
             </label>
             <label
               className={`flex items-center gap-1.5 text-[11px] px-1.5 py-1 xp-inset select-none ${
