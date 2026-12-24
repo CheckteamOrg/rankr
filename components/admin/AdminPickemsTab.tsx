@@ -1111,86 +1111,80 @@ export const AdminPickemsTab = forwardRef<
             )}
           </div>
 
-          <div className="ml-auto flex flex-col items-end gap-1.5">
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              {hasRankrPreset ? (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            {divisions.length > 1 && cbDivId && (
+              <select
+                aria-label="Import questions from another division"
+                value=""
+                disabled={mutating}
+                onChange={(e) => {
+                  const src = e.target.value;
+                  if (src) void copyFromDivision(src);
+                }}
+                className="xp-inset px-2 py-1 text-[11px] text-[#e8e5d8]"
+              >
+                <option value="">Import from...</option>
+                {divisions
+                  .filter((d) => d.id !== cbDivId)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            )}
+            {hasRankrPreset ? (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => void removePreset("rankr_preset")}
+                className="xp-btn text-[11px] px-2 py-1"
+              >
+                <Minus className="w-3 h-3" />
+                <span>Rankr Preset</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => void applyPreset("rankr_preset")}
+                className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Rankr Preset</span>
+              </button>
+            )}
+            {questions.length > 0 && (
+              <>
                 <button
                   type="button"
                   disabled={mutating}
-                  onClick={() => void removePreset("rankr_preset")}
+                  onClick={() => void toggleLockAll(!allLocked)}
+                  className="xp-btn text-[11px] px-2 py-1"
+                  title={
+                    allLocked
+                      ? "Unlock all questions in this division"
+                      : "Lock all questions in this division"
+                  }
+                >
+                  {allLocked ? (
+                    <Unlock className="w-3 h-3 text-[#f0c020]" />
+                  ) : (
+                    <Lock className="w-3 h-3 text-[#a6a89e]" />
+                  )}
+                  <span>{allLocked ? "Unlock All" : "Lock All"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void deleteAllQuestions()}
                   className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
+                  title="Delete all questions in this division"
                 >
-                  <Minus className="w-3 h-3" />
-                  <span>Rankr Preset</span>
+                  <Trash2 className="w-3 h-3" />
+                  <span>Delete All</span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={mutating}
-                  onClick={() => void applyPreset("rankr_preset")}
-                  className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Rankr Preset</span>
-                </button>
-              )}
-            </div>
-            {(divisions.length > 1 || questions.length > 0) && (
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                {divisions.length > 1 && cbDivId && (
-                  <select
-                    aria-label="Import questions from another division"
-                    value=""
-                    disabled={mutating}
-                    onChange={(e) => {
-                      const src = e.target.value;
-                      if (src) void copyFromDivision(src);
-                    }}
-                    className="xp-inset px-2 py-1 text-[11px] text-[#e8e5d8]"
-                  >
-                    <option value="">Import from...</option>
-                    {divisions
-                      .filter((d) => d.id !== cbDivId)
-                      .map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                  </select>
-                )}
-                {questions.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={mutating}
-                      onClick={() => void toggleLockAll(!allLocked)}
-                      className="xp-btn text-[11px] px-2 py-1"
-                      title={
-                        allLocked
-                          ? "Unlock all questions in this division"
-                          : "Lock all questions in this division"
-                      }
-                    >
-                      {allLocked ? (
-                        <Unlock className="w-3 h-3 text-[#f0c020]" />
-                      ) : (
-                        <Lock className="w-3 h-3 text-[#a6a89e]" />
-                      )}
-                      <span>{allLocked ? "Unlock All" : "Lock All"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={mutating}
-                      onClick={() => void deleteAllQuestions()}
-                      className="xp-btn xp-btn-danger text-[11px] px-2 py-1"
-                      title="Delete all questions in this division"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Delete All</span>
-                    </button>
-                  </>
-                )}
-              </div>
+              </>
             )}
           </div>
         </div>
