@@ -52,6 +52,11 @@ export function AdminPlayersTab({
             </div>
           )}
 
+          <div className="text-[11px] text-[#a6a89e]">
+            Only for use in tier lists and pick&apos;ems before the draft has
+            been completed and team rosters are assigned.
+          </div>
+
           <div
             className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 ${
               !isDraftLeague ? "opacity-45 pointer-events-none select-none" : ""
