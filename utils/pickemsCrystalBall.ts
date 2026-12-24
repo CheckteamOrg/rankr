@@ -273,6 +273,22 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
+      prompt: "Highest Turret Damage per Minute",
+      answer_type: "player",
+      stat_metric: "highest_turret_dpm",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "player_stat",
+      prompt: "Highest Objective Damage per Minute",
+      answer_type: "player",
+      stat_metric: "highest_objective_dpm",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "player_stat",
       prompt: "Gets a Pentakill",
       answer_type: "player",
       stat_metric: "gets_pentakill",
