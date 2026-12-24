@@ -9,19 +9,28 @@ import React, {
 } from "react";
 import {
   Calendar,
+  Check,
   GitBranch,
   GripVertical,
   HelpCircle,
   Lock,
   Minus,
+  Pencil,
   Plus,
   Pointer,
   Sparkles,
   Trash2,
   Unlock,
+  X,
 } from "lucide-react";
-import { buildCrystalBallPreset } from "@/utils/pickemsCrystalBall";
+import {
+  buildCrystalBallPreset,
+  CRYSTAL_BALL_METRIC_OPTIONS,
+  formatCrystalBallMetricLabel,
+  type CrystalBallRoleFilter,
+} from "@/utils/pickemsCrystalBall";
 import type {
+  CrystalBallMetricKey,
   CrystalBallQuestion,
   Division,
   PickemConfig,
@@ -185,6 +194,18 @@ export const AdminPickemsTab = forwardRef<
   const [newAnswerType, setNewAnswerType] =
     useState<CrystalBallQuestion["answer_type"]>("player");
   const [newPoints, setNewPoints] = useState(2);
+  const [newMetric, setNewMetric] = useState<CrystalBallMetricKey | "">("");
+  const [newRoleFilter, setNewRoleFilter] = useState<
+    CrystalBallRoleFilter | ""
+  >("");
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(
+    null
+  );
+  const [editPrompt, setEditPrompt] = useState("");
+  const [editMetric, setEditMetric] = useState<CrystalBallMetricKey | "">("");
+  const [editRoleFilter, setEditRoleFilter] = useState<
+    CrystalBallRoleFilter | ""
+  >("");
   const [sortMode, setSortMode] = useState<"custom" | "alpha" | "recent">(
     "custom"
   );
@@ -696,6 +717,14 @@ export const AdminPickemsTab = forwardRef<
             category: newCategory,
             prompt: newPrompt.trim(),
             answer_type: newAnswerType,
+            stat_metric: newMetric || null,
+            role_filter:
+              newMetric &&
+              CRYSTAL_BALL_METRIC_OPTIONS.find((o) => o.key === newMetric)
+                ?.supportsRole &&
+              newRoleFilter
+                ? newRoleFilter
+                : null,
             points_config: { exact: Math.max(1, newPoints) },
             sort_order: questions.length + 1,
           },
@@ -708,6 +737,8 @@ export const AdminPickemsTab = forwardRef<
       if (res.ok && j.question) {
         updateQuestionsList((prev) => [...prev, j.question!]);
         setNewPrompt("");
+        setNewMetric("");
+        setNewRoleFilter("");
         setStatus({ ok: true, msg: "Question added." });
       } else {
         setStatus({ ok: false, msg: j.error ?? "Could not add question." });
@@ -719,7 +750,12 @@ export const AdminPickemsTab = forwardRef<
 
   async function updateQuestion(
     q: CrystalBallQuestion,
-    patch: Partial<Pick<CrystalBallQuestion, "manual_answer" | "is_locked">>
+    patch: Partial<
+      Pick<
+        CrystalBallQuestion,
+        "manual_answer" | "is_locked" | "prompt" | "stat_metric" | "role_filter"
+      >
+    >
   ) {
     const res = await fetch("/api/admin/pickems/crystal-ball", {
       method: "PUT",
@@ -735,8 +771,33 @@ export const AdminPickemsTab = forwardRef<
       updateQuestionsList((prev) =>
         prev.map((item) => (item.id === q.id ? j.question : item))
       );
-      setStatus({ ok: true, msg: `Updated "${q.prompt}".` });
+      setStatus({ ok: true, msg: `Updated "${j.question.prompt}".` });
     }
+  }
+
+  function startEditingQuestion(q: CrystalBallQuestion) {
+    setEditingQuestionId(q.id);
+    setEditPrompt(q.prompt);
+    setEditMetric(q.stat_metric ?? "");
+    setEditRoleFilter(q.role_filter ?? "");
+  }
+
+  async function saveEditingQuestion(q: CrystalBallQuestion) {
+    const trimmed = editPrompt.trim();
+    if (!trimmed) {
+      setEditingQuestionId(null);
+      return;
+    }
+    const metricOpt = editMetric
+      ? CRYSTAL_BALL_METRIC_OPTIONS.find((o) => o.key === editMetric)
+      : undefined;
+    await updateQuestion(q, {
+      prompt: trimmed,
+      stat_metric: editMetric || null,
+      role_filter:
+        metricOpt?.supportsRole && editRoleFilter ? editRoleFilter : null,
+    });
+    setEditingQuestionId(null);
   }
 
   async function deleteQuestion(qId: string) {
@@ -1257,9 +1318,29 @@ export const AdminPickemsTab = forwardRef<
                       >
                         <GripVertical className="w-3.5 h-3.5" />
                       </span>
-                      <span className="font-bold text-[#e8e5d8] truncate">
-                        {q.prompt}
-                      </span>
+                      {editingQuestionId === q.id ? (
+                        <input
+                          type="text"
+                          value={editPrompt}
+                          onChange={(e) => setEditPrompt(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void saveEditingQuestion(q);
+                            if (e.key === "Escape") setEditingQuestionId(null);
+                          }}
+                          autoFocus
+                          maxLength={180}
+                          className="xp-inset px-2 py-0.5 text-xs font-bold w-full min-w-0"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startEditingQuestion(q)}
+                          className="font-bold text-[#e8e5d8] hover:text-[#ffe57f] truncate text-left cursor-pointer"
+                          title="Click to edit question & auto-grading"
+                        >
+                          {q.prompt}
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 md:contents">
@@ -1269,11 +1350,82 @@ export const AdminPickemsTab = forwardRef<
                       <span className="px-1.5 py-0.5 rounded bg-[#f0c020]/10 border border-[#f0c020]/25 text-[10px] font-bold text-[#ffe57f] text-center whitespace-nowrap shrink-0 tabular-nums md:w-full">
                         {formatPointsLabel(q.points_config)}
                       </span>
-                      <span className="text-[10px] text-[#a6a89e] truncate hidden md:block">
-                        {q.stat_metric
-                          ? `Auto: ${q.stat_metric}`
-                          : "Staff entry"}
-                      </span>
+                      {editingQuestionId === q.id ? (
+                        <div className="flex flex-col gap-1 md:w-full">
+                          <select
+                            value={editMetric}
+                            onChange={(e) => {
+                              const val = e.target.value as
+                                | CrystalBallMetricKey
+                                | "";
+                              setEditMetric(val);
+                              const opt = CRYSTAL_BALL_METRIC_OPTIONS.find(
+                                (o) => o.key === val
+                              );
+                              if (!opt?.supportsRole) setEditRoleFilter("");
+                            }}
+                            className="xp-inset px-1.5 py-0.5 text-[10px] w-full"
+                          >
+                            <option value="">Manual (Staff entry)</option>
+                            {(
+                              [
+                                "Standings",
+                                "Team",
+                                "Player Stats",
+                                "Champions",
+                              ] as const
+                            ).map((grp) => (
+                              <optgroup key={grp} label={grp}>
+                                {CRYSTAL_BALL_METRIC_OPTIONS.filter(
+                                  (o) => o.group === grp
+                                ).map((o) => (
+                                  <option key={o.key} value={o.key}>
+                                    {o.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </select>
+                          {editMetric &&
+                            CRYSTAL_BALL_METRIC_OPTIONS.find(
+                              (o) => o.key === editMetric
+                            )?.supportsRole && (
+                              <select
+                                value={editRoleFilter}
+                                onChange={(e) =>
+                                  setEditRoleFilter(
+                                    e.target.value as CrystalBallRoleFilter | ""
+                                  )
+                                }
+                                className="xp-inset px-1.5 py-0.5 text-[10px] w-full"
+                              >
+                                <option value="">Any Role</option>
+                                <option value="Top">Top</option>
+                                <option value="Jungle">Jungle</option>
+                                <option value="Mid">Mid</option>
+                                <option value="Bot">Bot</option>
+                                <option value="Support">Support</option>
+                              </select>
+                            )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startEditingQuestion(q)}
+                          className="text-[10px] text-[#a6a89e] hover:text-[#e8e5d8] truncate hidden md:block text-left cursor-pointer"
+                          title={formatCrystalBallMetricLabel(
+                            q.stat_metric,
+                            q.role_filter
+                          )}
+                        >
+                          {q.stat_metric
+                            ? `Auto: ${formatCrystalBallMetricLabel(
+                                q.stat_metric,
+                                q.role_filter
+                              )}`
+                            : "Staff entry"}
+                        </button>
+                      )}
                     </div>
 
                     <div className="w-full sm:w-auto md:w-40">
@@ -1352,6 +1504,35 @@ export const AdminPickemsTab = forwardRef<
                     </div>
 
                     <div className="flex items-center justify-end gap-1.5 ml-auto md:ml-0">
+                      {editingQuestionId === q.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void saveEditingQuestion(q)}
+                            className="xp-btn xp-btn-primary !px-1.5 !py-1"
+                            title="Save question"
+                          >
+                            <Check className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingQuestionId(null)}
+                            className="xp-btn !px-1.5 !py-1"
+                            title="Cancel edit"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startEditingQuestion(q)}
+                          className="xp-btn !px-1.5 !py-1"
+                          title="Edit question & auto-grading"
+                        >
+                          <Pencil className="w-3 h-3 text-[#c7c5b8]" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() =>
@@ -1385,79 +1566,147 @@ export const AdminPickemsTab = forwardRef<
         )}
 
         {/* Quick add custom question */}
-        <div className="pt-2.5 border-t border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
-          <div className="sm:col-span-5">
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Question
-            </label>
-            <input
-              type="text"
-              value={newPrompt}
-              onChange={(e) => setNewPrompt(e.target.value)}
-              placeholder="Custom Crystal Ball question..."
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              <span>Category</span>
-              <InfoTip text="Which section groups this question on the public Crystal Ball page." />
-            </label>
-            <select
-              value={newCategory}
-              onChange={(e) =>
-                setNewCategory(e.target.value as CrystalBallQuestion["category"])
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
+        <div className="pt-2.5 border-t border-white/10 space-y-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+            <div className="sm:col-span-5">
+              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                Question
+              </label>
+              <input
+                type="text"
+                value={newPrompt}
+                onChange={(e) => setNewPrompt(e.target.value)}
+                placeholder="Custom Crystal Ball question..."
+                className="w-full xp-inset px-2 py-1 text-xs"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Category</span>
+                <InfoTip text="Which section groups this question on the public Crystal Ball page." />
+              </label>
+              <select
+                value={newCategory}
+                onChange={(e) =>
+                  setNewCategory(e.target.value as CrystalBallQuestion["category"])
+                }
+                className="w-full xp-inset px-2 py-1 text-xs"
+              >
+                <option value="award">Award</option>
+                <option value="standings">Standings</option>
+                <option value="team">Team</option>
+                <option value="player_stat">Player Stat</option>
+                <option value="champion_meta">Champion</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Answer Type</span>
+                <InfoTip text="Which dropdown users pick from when answering (Player, Team, or Champion)." />
+              </label>
+              <select
+                value={newAnswerType}
+                onChange={(e) =>
+                  setNewAnswerType(
+                    e.target.value as CrystalBallQuestion["answer_type"]
+                  )
+                }
+                className="w-full xp-inset px-2 py-1 text-xs"
+              >
+                <option value="player">Player</option>
+                <option value="team">Team</option>
+                <option value="champion">Champion</option>
+              </select>
+            </div>
+            <div className="sm:col-span-1">
+              <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                Pts
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={newPoints}
+                onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
+                className="w-full xp-inset px-2 py-1 text-xs"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={mutating || !newPrompt.trim()}
+              onClick={() => void addCustomQuestion()}
+              className="sm:col-span-2 xp-btn xp-btn-primary text-xs justify-center"
             >
-              <option value="award">Award</option>
-              <option value="standings">Standings</option>
-              <option value="team">Team</option>
-              <option value="player_stat">Player Stat</option>
-              <option value="champion_meta">Champion</option>
-            </select>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add</span>
+            </button>
           </div>
-          <div className="sm:col-span-2">
-            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              <span>Answer Type</span>
-              <InfoTip text="Which dropdown users pick from when answering (Player, Team, or Champion)." />
-            </label>
-            <select
-              value={newAnswerType}
-              onChange={(e) =>
-                setNewAnswerType(
-                  e.target.value as CrystalBallQuestion["answer_type"]
-                )
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
-            >
-              <option value="player">Player</option>
-              <option value="team">Team</option>
-              <option value="champion">Champion</option>
-            </select>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+            <div className="sm:col-span-4">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Auto Grade</span>
+                <InfoTip text="Optionally tie this question to a live stats/standings metric so it grades automatically instead of requiring manual staff entry." />
+              </label>
+              <select
+                value={newMetric}
+                onChange={(e) => {
+                  const val = e.target.value as CrystalBallMetricKey | "";
+                  setNewMetric(val);
+                  const opt = CRYSTAL_BALL_METRIC_OPTIONS.find(
+                    (o) => o.key === val
+                  );
+                  if (opt) {
+                    setNewAnswerType(opt.answerType);
+                    if (!opt.supportsRole) setNewRoleFilter("");
+                  } else {
+                    setNewRoleFilter("");
+                  }
+                }}
+                className="w-full xp-inset px-2 py-1 text-xs"
+              >
+                <option value="">Manual (Staff entry)</option>
+                {(
+                  ["Standings", "Team", "Player Stats", "Champions"] as const
+                ).map((grp) => (
+                  <optgroup key={grp} label={grp}>
+                    {CRYSTAL_BALL_METRIC_OPTIONS.filter(
+                      (o) => o.group === grp
+                    ).map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            {newMetric &&
+              CRYSTAL_BALL_METRIC_OPTIONS.find((o) => o.key === newMetric)
+                ?.supportsRole && (
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                    Role Filter
+                  </label>
+                  <select
+                    value={newRoleFilter}
+                    onChange={(e) =>
+                      setNewRoleFilter(
+                        e.target.value as CrystalBallRoleFilter | ""
+                      )
+                    }
+                    className="w-full xp-inset px-2 py-1 text-xs"
+                  >
+                    <option value="">Any Role</option>
+                    <option value="Top">Top</option>
+                    <option value="Jungle">Jungle</option>
+                    <option value="Mid">Mid</option>
+                    <option value="Bot">Bot</option>
+                    <option value="Support">Support</option>
+                  </select>
+                </div>
+              )}
           </div>
-          <div className="sm:col-span-1">
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Pts
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={10}
-              value={newPoints}
-              onChange={(e) => setNewPoints(Number(e.target.value) || 2)}
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-          <button
-            type="button"
-            disabled={mutating || !newPrompt.trim()}
-            onClick={() => void addCustomQuestion()}
-            className="sm:col-span-2 xp-btn xp-btn-primary text-xs justify-center"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add</span>
-          </button>
         </div>
       </div>
     </div>

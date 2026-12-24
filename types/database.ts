@@ -590,6 +590,7 @@ export type CrystalBallMetricKey =
   | "final_rank_7"
   | "final_rank_8"
   | "champion"
+  | "highest_rankr_rating"
   | "most_solo_kills_pg"
   | "highest_dpm"
   | "most_kills_pg"

@@ -291,6 +291,8 @@ interface PutCrystalBallBody {
   lockAll?: boolean;
   reorderIds?: string[];
   prompt?: string;
+  stat_metric?: CrystalBallMetricKey | null;
+  role_filter?: "Top" | "Jungle" | "Mid" | "Bot" | "Support" | null;
   manual_answer?: CrystalBallManualAnswer | null;
   is_locked?: boolean;
   points_config?: CrystalBallPointsConfig;
@@ -385,6 +387,12 @@ export async function PUT(req: Request) {
   };
   if (typeof body.prompt === "string" && body.prompt.trim()) {
     patch.prompt = body.prompt.trim().slice(0, 180);
+  }
+  if (body.stat_metric !== undefined) {
+    patch.stat_metric = body.stat_metric || null;
+  }
+  if (body.role_filter !== undefined) {
+    patch.role_filter = body.role_filter || null;
   }
   if (body.manual_answer !== undefined) {
     patch.manual_answer = body.manual_answer;

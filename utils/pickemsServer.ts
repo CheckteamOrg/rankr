@@ -57,6 +57,10 @@ import {
   type CrystalBallQuestionSummary,
   type UserCrystalBallScore,
 } from "@/utils/pickemsCrystalBall";
+import {
+  computeRoleNormalizedRatings,
+  filterPlayersByStage,
+} from "@/utils/riotStatsAggregation";
 
 // Lightweight per-process rate limiter (SEC-RATE-001)
 const RATE_WINDOW_MS = 60_000;
@@ -712,9 +716,26 @@ const loadDivisionPickemsPublicCached = async (
       nowMs,
     });
 
+    const allRegularRoster = filterPlayersByStage(
+      (sheetSummary?.players ?? []).filter((p) => !p.isSub),
+      "regular"
+    );
+    const scopedRegularRoster = allRegularRoster.filter(
+      (p) => !divisionId || p.divisionId === divisionId
+    );
+    const regularRatedPlayers = computeRoleNormalizedRatings(
+      scopedRegularRoster,
+      {
+        anchorPool: allRegularRoster,
+        anchorMeanWeight: 0.25,
+        anchorSdWeight: 0.35,
+      }
+    );
+
     const resolvedCbAnswers = resolveCrystalBallAnswers({
       questions: scopedQuestions,
       players: statsPlayers,
+      regularSeasonPlayers: regularRatedPlayers,
       standings,
       playoffSeries: divisionPlayoffSeries,
       championMeta: Array.from(champMetaMap.values()),

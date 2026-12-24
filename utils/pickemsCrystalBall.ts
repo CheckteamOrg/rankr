@@ -10,12 +10,63 @@ import type { PlayoffSeriesMatchup } from "@/utils/leagueStatsTypes";
 import type { AggregatedPlayerStats } from "@/utils/riotStatsAggregation";
 import type { FinalStandingEntry } from "@/utils/receiptsEngine";
 
+export type CrystalBallRoleFilter =
+  | "Top"
+  | "Jungle"
+  | "Mid"
+  | "Bot"
+  | "Support";
+
+export interface CrystalBallMetricOption {
+  key: CrystalBallMetricKey;
+  label: string;
+  group: "Standings" | "Team" | "Player Stats" | "Champions";
+  answerType: CrystalBallAnswerType;
+  supportsRole?: boolean;
+}
+
+export const CRYSTAL_BALL_METRIC_OPTIONS: CrystalBallMetricOption[] = [
+  { key: "final_rank_1", label: "Finishes 1st (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_2", label: "Finishes 2nd (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_3", label: "Finishes 3rd (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_4", label: "Finishes 4th (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_5", label: "Finishes 5th (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_6", label: "Finishes 6th (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_7", label: "Finishes 7th (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_8", label: "Finishes 8th (Standings)", group: "Standings", answerType: "standings_rank" },
+  { key: "champion", label: "Division Champion (Playoffs)", group: "Team", answerType: "team" },
+  { key: "highest_rankr_rating", label: "Highest Rankr Rating (Reg Season)", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "most_solo_kills_pg", label: "Most Solo Kills / Game", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_dpm", label: "Highest DPM", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "most_kills_pg", label: "Most Kills / Game", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "most_assists_pg", label: "Most Assists / Game", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "most_unique_champs", label: "Most Unique Champions", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_fb_pct", label: "Highest First Blood %", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "gets_pentakill", label: "Gets a Pentakill", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "most_picked_champ", label: "Most Picked Champion", group: "Champions", answerType: "champion" },
+  { key: "most_banned_champ", label: "Most Banned Champion", group: "Champions", answerType: "champion" },
+  { key: "highest_wr_champ", label: "Highest Win Rate Champ (4+ games)", group: "Champions", answerType: "champion" },
+];
+
+export function formatCrystalBallMetricLabel(
+  metric: CrystalBallMetricKey | null | undefined,
+  roleFilter?: CrystalBallRoleFilter | null
+): string {
+  if (!metric) return "Staff entry";
+  const opt = CRYSTAL_BALL_METRIC_OPTIONS.find((o) => o.key === metric);
+  const base = opt ? opt.label : metric;
+  if (roleFilter && opt?.supportsRole) {
+    return `${base} • ${roleFilter}`;
+  }
+  return base;
+}
+
 export interface CrystalBallQuestionTemplate {
   category: CrystalBallCategory;
   prompt: string;
   answer_type: CrystalBallAnswerType;
   stat_metric: CrystalBallMetricKey | null;
-  role_filter: "Top" | "Jungle" | "Mid" | "Bot" | "Support" | null;
+  role_filter: CrystalBallRoleFilter | null;
   points_config: CrystalBallPointsConfig;
 }
 
@@ -55,41 +106,41 @@ export function buildCrystalBallPreset(
     },
     {
       category: "award",
-      prompt: "Best Top",
+      prompt: "Best Top (Reg Season)",
       answer_type: "player",
-      stat_metric: null,
+      stat_metric: "highest_rankr_rating",
       role_filter: "Top",
       points_config: { exact: 2 },
     },
     {
       category: "award",
-      prompt: "Best Jungle",
+      prompt: "Best Jungle (Reg Season)",
       answer_type: "player",
-      stat_metric: null,
+      stat_metric: "highest_rankr_rating",
       role_filter: "Jungle",
       points_config: { exact: 2 },
     },
     {
       category: "award",
-      prompt: "Best Mid",
+      prompt: "Best Mid (Reg Season)",
       answer_type: "player",
-      stat_metric: null,
+      stat_metric: "highest_rankr_rating",
       role_filter: "Mid",
       points_config: { exact: 2 },
     },
     {
       category: "award",
-      prompt: "Best Bot",
+      prompt: "Best Bot (Reg Season)",
       answer_type: "player",
-      stat_metric: null,
+      stat_metric: "highest_rankr_rating",
       role_filter: "Bot",
       points_config: { exact: 2 },
     },
     {
       category: "award",
-      prompt: "Best Support",
+      prompt: "Best Support (Reg Season)",
       answer_type: "player",
-      stat_metric: null,
+      stat_metric: "highest_rankr_rating",
       role_filter: "Support",
       points_config: { exact: 2 },
     },
@@ -270,6 +321,7 @@ export function rankTopThreeTiers(
 export function resolveCrystalBallAnswers(params: {
   questions: CrystalBallQuestion[];
   players: AggregatedPlayerStats[];
+  regularSeasonPlayers?: AggregatedPlayerStats[];
   standings: FinalStandingEntry[];
   playoffSeries: PlayoffSeriesMatchup[];
   championMeta?: ChampionMetaStatInput[];
@@ -280,6 +332,7 @@ export function resolveCrystalBallAnswers(params: {
   const {
     questions,
     players,
+    regularSeasonPlayers,
     standings,
     playoffSeries,
     championMeta = [],
@@ -300,6 +353,21 @@ export function resolveCrystalBallAnswers(params: {
       : allActivePlayers.length > 0
       ? allActivePlayers
       : anyPlayersWithGames;
+
+  const regBase =
+    regularSeasonPlayers && regularSeasonPlayers.length > 0
+      ? regularSeasonPlayers
+      : players;
+  const regQualified = regBase.filter(
+    (p) => !p.isSub && p.games >= minGamesForRateStats
+  );
+  const regActive = regBase.filter((p) => !p.isSub && p.games > 0);
+  const regularPlayerPool =
+    regQualified.length > 0
+      ? regQualified
+      : regActive.length > 0
+      ? regActive
+      : playerPool;
 
   const grandFinals = [...playoffSeries]
     .filter((s) => s.winnerTeamName)
@@ -434,10 +502,43 @@ export function resolveCrystalBallAnswers(params: {
       continue;
     }
 
+    const matchesRole = (p: AggregatedPlayerStats) => {
+      if (!q.role_filter) return true;
+      const target = q.role_filter.toLowerCase();
+      const playerRole = (p.role ?? "").trim().toLowerCase();
+      if (target === "bot") {
+        return playerRole === "bot" || playerRole === "adc" || playerRole === "bottom";
+      }
+      if (target === "jungle") {
+        return playerRole === "jungle" || playerRole === "jg" || playerRole === "jng";
+      }
+      if (target === "support") {
+        return playerRole === "support" || playerRole === "sup" || playerRole === "supp";
+      }
+      return playerRole === target;
+    };
+    const scopedPlayerPool = q.role_filter
+      ? playerPool.filter(matchesRole)
+      : playerPool;
+    const scopedRegularPool = q.role_filter
+      ? regularPlayerPool.filter(matchesRole)
+      : regularPlayerPool;
+
     let tiers: CrystalBallAnswerTier[] = [];
-    if (metric === "most_solo_kills_pg") {
+    if (metric === "highest_rankr_rating") {
       tiers = rankTopThreeTiers(
-        playerPool
+        scopedRegularPool
+          .filter((p) => p.leagueRating > 0)
+          .map((p) => ({
+            value: p.playerKey,
+            label: p.displayName,
+            score: p.leagueRating,
+            display: `${p.leagueRating.toFixed(1)} rating`,
+          }))
+      );
+    } else if (metric === "most_solo_kills_pg") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool
           .filter((p) => p.hasSoloKillsData && p.games > 0)
           .map((p) => {
             const val = p.soloKills / p.games;
@@ -451,7 +552,7 @@ export function resolveCrystalBallAnswers(params: {
       );
     } else if (metric === "highest_dpm") {
       tiers = rankTopThreeTiers(
-        playerPool.map((p) => ({
+        scopedPlayerPool.map((p) => ({
           value: p.playerKey,
           label: p.displayName,
           score: p.dpm,
@@ -460,7 +561,7 @@ export function resolveCrystalBallAnswers(params: {
       );
     } else if (metric === "most_kills_pg") {
       tiers = rankTopThreeTiers(
-        playerPool.map((p) => ({
+        scopedPlayerPool.map((p) => ({
           value: p.playerKey,
           label: p.displayName,
           score: p.killsPerGame,
@@ -469,7 +570,7 @@ export function resolveCrystalBallAnswers(params: {
       );
     } else if (metric === "most_assists_pg") {
       tiers = rankTopThreeTiers(
-        playerPool.map((p) => ({
+        scopedPlayerPool.map((p) => ({
           value: p.playerKey,
           label: p.displayName,
           score: p.assistsPerGame,
@@ -478,7 +579,7 @@ export function resolveCrystalBallAnswers(params: {
       );
     } else if (metric === "most_unique_champs") {
       tiers = rankTopThreeTiers(
-        playerPool.map((p) => {
+        scopedPlayerPool.map((p) => {
           const uniqueCount = new Set(
             p.topChampions.map((c) => c.name.toLowerCase())
           ).size;
@@ -492,7 +593,7 @@ export function resolveCrystalBallAnswers(params: {
       );
     } else if (metric === "highest_fb_pct") {
       tiers = rankTopThreeTiers(
-        playerPool
+        scopedPlayerPool
           .filter((p) => p.firstBloodPct != null)
           .map((p) => ({
             value: p.playerKey,
