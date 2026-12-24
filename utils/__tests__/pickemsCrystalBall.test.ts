@@ -95,8 +95,83 @@ describe("pickemsCrystalBall", () => {
   it("builds SCDL and LoL Esports presets cleanly", () => {
     const scdl = buildCrystalBallPreset("scdl_standard", 8);
     const lol = buildCrystalBallPreset("lol_esports_meta", 8);
-    expect(scdl.length).toBe(21);
-    expect(lol.length).toBe(24);
+    // 8 standings + 1 champ (standings) + 5 team + 6 award + 8 player_stat = 28
+    expect(scdl.length).toBe(28);
+    // + 4 champion_meta = 32
+    expect(lol.length).toBe(32);
+    expect(scdl.find((q) => q.prompt === "Division Champion")?.category).toBe(
+      "standings"
+    );
+  });
+
+  it("grades team stats, role-filtered Rankr Rating, and champion presence", () => {
+    const players = [
+      makePlayer("p1", "TopA", {
+        teamId: "t1",
+        teamName: "Alpha",
+        role: "Top",
+        avgGameMinutes: 27,
+        deathsPerGame: 2,
+        leagueRating: 88,
+      }),
+      makePlayer("p2", "TopB", {
+        teamId: "t2",
+        teamName: "Beta",
+        role: "Top",
+        avgGameMinutes: 35,
+        deathsPerGame: 4,
+        leagueRating: 72,
+      }),
+      makePlayer("p3", "MidA", {
+        teamId: "t1",
+        teamName: "Alpha",
+        role: "Mid",
+        leagueRating: 95,
+      }),
+    ];
+
+    const answers = resolveCrystalBallAnswers({
+      questions: [
+        makeQuestion({
+          id: "q-fast",
+          category: "team",
+          answer_type: "team",
+          stat_metric: "team_fastest_avg_game",
+        }),
+        makeQuestion({
+          id: "q-clean",
+          category: "team",
+          answer_type: "team",
+          stat_metric: "team_fewest_deaths_pg",
+        }),
+        makeQuestion({
+          id: "q-top-rating",
+          category: "award",
+          answer_type: "player",
+          stat_metric: "highest_rankr_rating",
+          role_filter: "Top",
+          points_config: { exact: 2 },
+        }),
+        makeQuestion({
+          id: "q-pres",
+          category: "champion_meta",
+          answer_type: "champion",
+          stat_metric: "highest_presence_champ",
+        }),
+      ],
+      players,
+      standings: [],
+      playoffSeries: [],
+      championMeta: [
+        { champion: "Ahri", picks: 4, bans: 6, wins: 3 },
+        { champion: "Azir", picks: 5, bans: 2, wins: 2 },
+      ],
+    });
+
+    expect(answers["q-fast"].winners).toEqual(["t1"]);
+    expect(answers["q-clean"].winners).toEqual(["t1"]);
+    expect(answers["q-top-rating"].winners).toEqual(["p1"]);
+    expect(answers["q-pres"].winners).toEqual(["Ahri"]);
   });
 
   it("handles multi-way ties in podium ranking accurately", () => {

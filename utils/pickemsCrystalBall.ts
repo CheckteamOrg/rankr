@@ -26,26 +26,49 @@ export interface CrystalBallMetricOption {
 }
 
 export const CRYSTAL_BALL_METRIC_OPTIONS: CrystalBallMetricOption[] = [
-  { key: "final_rank_1", label: "Finishes 1st (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_2", label: "Finishes 2nd (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_3", label: "Finishes 3rd (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_4", label: "Finishes 4th (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_5", label: "Finishes 5th (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_6", label: "Finishes 6th (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_7", label: "Finishes 7th (Standings)", group: "Standings", answerType: "standings_rank" },
-  { key: "final_rank_8", label: "Finishes 8th (Standings)", group: "Standings", answerType: "standings_rank" },
+  // Standings
+  { key: "final_rank_1", label: "Finishes 1st (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_2", label: "Finishes 2nd (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_3", label: "Finishes 3rd (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_4", label: "Finishes 4th (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_5", label: "Finishes 5th (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_6", label: "Finishes 6th (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_7", label: "Finishes 7th (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  { key: "final_rank_8", label: "Finishes 8th (Reg Season)", group: "Standings", answerType: "standings_rank" },
+  // Team
   { key: "champion", label: "Division Champion (Playoffs)", group: "Team", answerType: "team" },
+  { key: "team_fastest_avg_game", label: "Fastest Avg Game Time", group: "Team", answerType: "team" },
+  { key: "team_longest_avg_game", label: "Longest Avg Game Time", group: "Team", answerType: "team" },
+  { key: "team_most_kills_pg", label: "Most Kills / Game (Team)", group: "Team", answerType: "team" },
+  { key: "team_fewest_deaths_pg", label: "Fewest Deaths / Game (Cleanest Team)", group: "Team", answerType: "team" },
+  { key: "team_highest_fb_pct", label: "Highest First Blood % (Team)", group: "Team", answerType: "team" },
+  { key: "team_most_unique_champs", label: "Deepest Champion Pool (Team)", group: "Team", answerType: "team" },
+  { key: "team_highest_dpm", label: "Highest DPM (Team)", group: "Team", answerType: "team" },
+  { key: "team_highest_kda", label: "Highest KDA (Team)", group: "Team", answerType: "team" },
+  { key: "team_highest_avg_rating", label: "Highest Avg Rankr Rating (Team)", group: "Team", answerType: "team" },
+  // Player Stats
   { key: "highest_rankr_rating", label: "Highest Rankr Rating (Reg Season)", group: "Player Stats", answerType: "player", supportsRole: true },
-  { key: "most_solo_kills_pg", label: "Most Solo Kills / Game", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_kda", label: "Highest KDA", group: "Player Stats", answerType: "player", supportsRole: true },
   { key: "highest_dpm", label: "Highest DPM", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_cspm", label: "Highest CS / Min", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_vspm", label: "Highest Vision Score / Min", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_gpm", label: "Highest Gold / Min", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_kp_pct", label: "Highest Kill Participation %", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_turret_dpm", label: "Highest Turret Damage / Min", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_objective_dpm", label: "Highest Objective Damage / Min", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_cc_pm", label: "Highest CC Score / Min", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "highest_gd15", label: "Highest Gold Diff @ 15", group: "Player Stats", answerType: "player", supportsRole: true },
+  { key: "most_solo_kills_pg", label: "Most Solo Kills / Game", group: "Player Stats", answerType: "player", supportsRole: true },
   { key: "most_kills_pg", label: "Most Kills / Game", group: "Player Stats", answerType: "player", supportsRole: true },
   { key: "most_assists_pg", label: "Most Assists / Game", group: "Player Stats", answerType: "player", supportsRole: true },
   { key: "most_unique_champs", label: "Most Unique Champions", group: "Player Stats", answerType: "player", supportsRole: true },
   { key: "highest_fb_pct", label: "Highest First Blood %", group: "Player Stats", answerType: "player", supportsRole: true },
   { key: "gets_pentakill", label: "Gets a Pentakill", group: "Player Stats", answerType: "player", supportsRole: true },
+  // Champions
   { key: "most_picked_champ", label: "Most Picked Champion", group: "Champions", answerType: "champion" },
   { key: "most_banned_champ", label: "Most Banned Champion", group: "Champions", answerType: "champion" },
-  { key: "highest_wr_champ", label: "Highest Win Rate Champ (4+ games)", group: "Champions", answerType: "champion" },
+  { key: "highest_presence_champ", label: "Highest Presence % (Pick + Ban)", group: "Champions", answerType: "champion" },
+  { key: "highest_wr_champ", label: "Highest Win Rate Champ (5+ games)", group: "Champions", answerType: "champion" },
 ];
 
 export function formatCrystalBallMetricLabel(
@@ -86,21 +109,69 @@ export function buildCrystalBallPreset(
   for (let i = 0; i < clampedTeams; i++) {
     standingsTemplates.push({
       category: "standings",
-      prompt: `Finishes ${ordinals[i]}`,
+      prompt: `Finishes ${ordinals[i]} (Reg Season)`,
       answer_type: "standings_rank",
       stat_metric: `final_rank_${i + 1}` as CrystalBallMetricKey,
       role_filter: null,
-      points_config: { exact: 1 },
+      points_config: { exact: i === 0 ? 2 : 1 },
     });
   }
 
   const scdlCore: CrystalBallQuestionTemplate[] = [
     ...standingsTemplates,
     {
-      category: "team",
+      category: "standings",
       prompt: "Division Champion",
       answer_type: "team",
       stat_metric: "champion",
+      role_filter: null,
+      points_config: { exact: 4 },
+    },
+    {
+      category: "team",
+      prompt: "Fastest Avg Game Time",
+      answer_type: "team",
+      stat_metric: "team_fastest_avg_game",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "team",
+      prompt: "Longest Avg Game Time",
+      answer_type: "team",
+      stat_metric: "team_longest_avg_game",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "team",
+      prompt: "Most Kills per Game (Team)",
+      answer_type: "team",
+      stat_metric: "team_most_kills_pg",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "team",
+      prompt: "Cleanest Team (Fewest Deaths/G)",
+      answer_type: "team",
+      stat_metric: "team_fewest_deaths_pg",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "team",
+      prompt: "Deepest Champion Pool (Team)",
+      answer_type: "team",
+      stat_metric: "team_most_unique_champs",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "award",
+      prompt: "Season MVP (Reg Season)",
+      answer_type: "player",
+      stat_metric: "highest_rankr_rating",
       role_filter: null,
       points_config: { exact: 3 },
     },
@@ -162,17 +233,17 @@ export function buildCrystalBallPreset(
     },
     {
       category: "player_stat",
-      prompt: "Gets a Pentakill",
+      prompt: "Highest CS per Minute",
       answer_type: "player",
-      stat_metric: "gets_pentakill",
+      stat_metric: "highest_cspm",
       role_filter: null,
-      points_config: { anyMatch: 2 },
+      points_config: { podium: [3, 2, 1] },
     },
     {
       category: "player_stat",
-      prompt: "Most Kills per Game",
+      prompt: "Highest Vision Score per Minute",
       answer_type: "player",
-      stat_metric: "most_kills_pg",
+      stat_metric: "highest_vspm",
       role_filter: null,
       points_config: { podium: [3, 2, 1] },
     },
@@ -199,6 +270,14 @@ export function buildCrystalBallPreset(
       stat_metric: "highest_fb_pct",
       role_filter: null,
       points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "player_stat",
+      prompt: "Gets a Pentakill",
+      answer_type: "player",
+      stat_metric: "gets_pentakill",
+      role_filter: null,
+      points_config: { anyMatch: 2 },
     },
   ];
 
@@ -227,7 +306,15 @@ export function buildCrystalBallPreset(
     },
     {
       category: "champion_meta",
-      prompt: "Highest Win Rate Champion (Min 4 Games)",
+      prompt: "Highest Presence % (Pick + Ban)",
+      answer_type: "champion",
+      stat_metric: "highest_presence_champ",
+      role_filter: null,
+      points_config: { podium: [3, 2, 1] },
+    },
+    {
+      category: "champion_meta",
+      prompt: "Highest Win Rate Champion (Min 5 Games)",
       answer_type: "champion",
       stat_metric: "highest_wr_champ",
       role_filter: null,
@@ -368,6 +455,65 @@ export function resolveCrystalBallAnswers(params: {
       : regActive.length > 0
       ? regActive
       : playerPool;
+
+  // Aggregate team-level stats from active player pool
+  const teamStatsMap = new Map<
+    string,
+    {
+      teamId: string;
+      teamName: string;
+      weightedGames: number;
+      weightedDuration: number;
+      totalKills: number;
+      totalDeaths: number;
+      totalAssists: number;
+      totalDpmWeighted: number;
+      fbWeightedSum: number;
+      fbWeightedGames: number;
+      ratingWeightedSum: number;
+      ratingWeightedGames: number;
+      uniqueChamps: Set<string>;
+    }
+  >();
+  for (const p of playerPool) {
+    if (!p.teamId || p.games <= 0) continue;
+    const cur = teamStatsMap.get(p.teamId) ?? {
+      teamId: p.teamId,
+      teamName: p.teamName || labelLookup.get(p.teamId) || p.teamId,
+      weightedGames: 0,
+      weightedDuration: 0,
+      totalKills: 0,
+      totalDeaths: 0,
+      totalAssists: 0,
+      totalDpmWeighted: 0,
+      fbWeightedSum: 0,
+      fbWeightedGames: 0,
+      ratingWeightedSum: 0,
+      ratingWeightedGames: 0,
+      uniqueChamps: new Set<string>(),
+    };
+    cur.weightedGames += p.games;
+    if (p.avgGameMinutes > 0) {
+      cur.weightedDuration += p.avgGameMinutes * p.games;
+    }
+    cur.totalKills += p.killsPerGame * p.games;
+    cur.totalDeaths += p.deathsPerGame * p.games;
+    cur.totalAssists += p.assistsPerGame * p.games;
+    cur.totalDpmWeighted += p.dpm * p.games;
+    if (p.firstBloodPct != null) {
+      cur.fbWeightedSum += p.firstBloodPct * p.games;
+      cur.fbWeightedGames += p.games;
+    }
+    if (p.leagueRating > 0) {
+      cur.ratingWeightedSum += p.leagueRating * p.games;
+      cur.ratingWeightedGames += p.games;
+    }
+    for (const c of p.topChampions) {
+      cur.uniqueChamps.add(c.name.toLowerCase());
+    }
+    teamStatsMap.set(p.teamId, cur);
+  }
+  const teamStatsList = Array.from(teamStatsMap.values());
 
   const grandFinals = [...playoffSeries]
     .filter((s) => s.winnerTeamName)
@@ -525,7 +671,136 @@ export function resolveCrystalBallAnswers(params: {
       : regularPlayerPool;
 
     let tiers: CrystalBallAnswerTier[] = [];
-    if (metric === "highest_rankr_rating") {
+    if (metric === "team_fastest_avg_game") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.weightedDuration > 0 && t.weightedGames > 0)
+          .map((t) => {
+            const avgMin = t.weightedDuration / t.weightedGames;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              // Lower game time is better, so negate for descending sort
+              score: -avgMin,
+              display: `${avgMin.toFixed(1)}m`,
+            };
+          })
+      );
+    } else if (metric === "team_longest_avg_game") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.weightedDuration > 0 && t.weightedGames > 0)
+          .map((t) => {
+            const avgMin = t.weightedDuration / t.weightedGames;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              score: avgMin,
+              display: `${avgMin.toFixed(1)}m`,
+            };
+          })
+      );
+    } else if (metric === "team_most_kills_pg") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.weightedGames > 0)
+          .map((t) => {
+            // Multiply by 5 players per team-game
+            const teamKillsPg = (t.totalKills / t.weightedGames) * 5;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              score: teamKillsPg,
+              display: `${teamKillsPg.toFixed(1)}/g`,
+            };
+          })
+      );
+    } else if (metric === "team_fewest_deaths_pg") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.weightedGames > 0)
+          .map((t) => {
+            const teamDeathsPg = (t.totalDeaths / t.weightedGames) * 5;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              // Fewer deaths is better
+              score: -teamDeathsPg,
+              display: `${teamDeathsPg.toFixed(1)}/g`,
+            };
+          })
+      );
+    } else if (metric === "team_highest_fb_pct") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.fbWeightedGames > 0)
+          .map((t) => {
+            const fbPct = t.fbWeightedSum / t.fbWeightedGames;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              score: fbPct,
+              display: `${Math.round(fbPct)}%`,
+            };
+          })
+      );
+    } else if (metric === "team_most_unique_champs") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.uniqueChamps.size > 0)
+          .map((t) => ({
+            value: t.teamId,
+            label: t.teamName,
+            score: t.uniqueChamps.size,
+            display: `${t.uniqueChamps.size} champs`,
+          }))
+      );
+    } else if (metric === "team_highest_dpm") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.weightedGames > 0)
+          .map((t) => {
+            const dpm = t.totalDpmWeighted / t.weightedGames;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              score: dpm,
+              display: `${Math.round(dpm)} DPM`,
+            };
+          })
+      );
+    } else if (metric === "team_highest_kda") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.weightedGames > 0)
+          .map((t) => {
+            const kda =
+              t.totalDeaths > 0
+                ? (t.totalKills + t.totalAssists) / t.totalDeaths
+                : t.totalKills + t.totalAssists;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              score: kda,
+              display: `${kda.toFixed(2)} KDA`,
+            };
+          })
+      );
+    } else if (metric === "team_highest_avg_rating") {
+      tiers = rankTopThreeTiers(
+        teamStatsList
+          .filter((t) => t.ratingWeightedGames > 0)
+          .map((t) => {
+            const avgRating = t.ratingWeightedSum / t.ratingWeightedGames;
+            return {
+              value: t.teamId,
+              label: t.teamName,
+              score: avgRating,
+              display: `${avgRating.toFixed(1)} rating`,
+            };
+          })
+      );
+    } else if (metric === "highest_rankr_rating") {
       tiers = rankTopThreeTiers(
         scopedRegularPool
           .filter((p) => p.leagueRating > 0)
@@ -534,6 +809,97 @@ export function resolveCrystalBallAnswers(params: {
             label: p.displayName,
             score: p.leagueRating,
             display: `${p.leagueRating.toFixed(1)} rating`,
+          }))
+      );
+    } else if (metric === "highest_kda") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool.map((p) => ({
+          value: p.playerKey,
+          label: p.displayName,
+          score: p.kda,
+          display: `${p.kda.toFixed(2)} KDA`,
+        }))
+      );
+    } else if (metric === "highest_cspm") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool.map((p) => ({
+          value: p.playerKey,
+          label: p.displayName,
+          score: p.csPerMin,
+          display: `${p.csPerMin.toFixed(1)} CS/m`,
+        }))
+      );
+    } else if (metric === "highest_vspm") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool.map((p) => ({
+          value: p.playerKey,
+          label: p.displayName,
+          score: p.visionPerMin,
+          display: `${p.visionPerMin.toFixed(2)} VS/m`,
+        }))
+      );
+    } else if (metric === "highest_gpm") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool.map((p) => ({
+          value: p.playerKey,
+          label: p.displayName,
+          score: p.gpm,
+          display: `${Math.round(p.gpm)} GPM`,
+        }))
+      );
+    } else if (metric === "highest_kp_pct") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool.map((p) => ({
+          value: p.playerKey,
+          label: p.displayName,
+          score: p.kpPct,
+          display: `${Math.round(p.kpPct)}% KP`,
+        }))
+      );
+    } else if (metric === "highest_turret_dpm") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool
+          .filter((p) => p.turretDpm > 0)
+          .map((p) => ({
+            value: p.playerKey,
+            label: p.displayName,
+            score: p.turretDpm,
+            display: `${Math.round(p.turretDpm)}/m`,
+          }))
+      );
+    } else if (metric === "highest_objective_dpm") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool
+          .filter((p) => p.objectiveDpm > 0)
+          .map((p) => ({
+            value: p.playerKey,
+            label: p.displayName,
+            score: p.objectiveDpm,
+            display: `${Math.round(p.objectiveDpm)}/m`,
+          }))
+      );
+    } else if (metric === "highest_cc_pm") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool
+          .filter((p) => p.ccPerMin > 0)
+          .map((p) => ({
+            value: p.playerKey,
+            label: p.displayName,
+            score: p.ccPerMin,
+            display: `${p.ccPerMin.toFixed(1)}/m`,
+          }))
+      );
+    } else if (metric === "highest_gd15") {
+      tiers = rankTopThreeTiers(
+        scopedPlayerPool
+          .filter((p) => p.avgGoldDiff15 != null)
+          .map((p) => ({
+            value: p.playerKey,
+            label: p.displayName,
+            score: p.avgGoldDiff15 ?? 0,
+            display: `${(p.avgGoldDiff15 ?? 0) >= 0 ? "+" : ""}${Math.round(
+              p.avgGoldDiff15 ?? 0
+            )}g`,
           }))
       );
     } else if (metric === "most_solo_kills_pg") {
@@ -624,10 +990,21 @@ export function resolveCrystalBallAnswers(params: {
             display: `${c.bans} ban${c.bans === 1 ? "" : "s"}`,
           }))
       );
+    } else if (metric === "highest_presence_champ") {
+      tiers = rankTopThreeTiers(
+        championMeta
+          .filter((c) => c.picks + c.bans > 0)
+          .map((c) => ({
+            value: c.champion,
+            label: c.champion,
+            score: c.picks + c.bans,
+            display: `${c.picks + c.bans} (${c.picks}P/${c.bans}B)`,
+          }))
+      );
     } else if (metric === "highest_wr_champ") {
       tiers = rankTopThreeTiers(
         championMeta
-          .filter((c) => c.picks >= 4)
+          .filter((c) => c.picks >= 5)
           .map((c) => {
             const wr = (c.wins / c.picks) * 100;
             return {
