@@ -9,14 +9,16 @@ import React, {
 } from "react";
 import Link from "next/link";
 import {
-  Check,
+  Calendar,
   ExternalLink,
+  GitBranch,
   GripVertical,
   HelpCircle,
   Lock,
   Minus,
   Plus,
   Pointer,
+  Sparkles,
   Trash2,
   Unlock,
 } from "lucide-react";
@@ -760,16 +762,32 @@ export const AdminPickemsTab = forwardRef<
               Pick&apos;ems Settings
             </h3>
           </div>
-          {enabled && (
-            <Link
-              href={`/pickems?season=${encodeURIComponent(season.slug)}`}
-              target="_blank"
-              className="xp-btn text-[11px] px-2 py-1"
+          <div className="flex flex-wrap items-center gap-2">
+            {enabled && (
+              <Link
+                href={`/pickems?season=${encodeURIComponent(season.slug)}`}
+                target="_blank"
+                className="xp-btn text-[11px] px-2 py-1"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>View Public Page</span>
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setEnabled((v) => !v)}
+              className={`xp-btn text-[11px] px-2.5 py-1 font-bold ${
+                enabled ? "" : "xp-btn-primary"
+              }`}
+              title={
+                enabled
+                  ? "Hide Pick'ems for this season"
+                  : "Enable the Pick'ems hub for this season"
+              }
             >
-              <ExternalLink className="w-3 h-3" />
-              <span>View Public Page</span>
-            </Link>
-          )}
+              <span>{enabled ? "Disable Pick'ems" : "Enable Pick'ems"}</span>
+            </button>
+          </div>
         </div>
 
         {status && (
@@ -784,240 +802,288 @@ export const AdminPickemsTab = forwardRef<
           </div>
         )}
 
-        {/* Feature toggles */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          {[
-            {
-              label: "Enable Pick'ems Hub",
-              checked: enabled,
-              onToggle: () => setEnabled((v) => !v),
-            },
-            {
-              label: "Weekly Match Picks",
-              checked: config.match_pickems_enabled,
-              onToggle: () =>
-                setConfig((c) =>
-                  c
-                    ? { ...c, match_pickems_enabled: !c.match_pickems_enabled }
-                    : c
-                ),
-            },
-            {
-              label: "Playoff Bracket",
-              checked: config.bracket_enabled,
-              onToggle: () =>
-                setConfig((c) =>
-                  c ? { ...c, bracket_enabled: !c.bracket_enabled } : c
-                ),
-            },
-            {
-              label: "Crystal Ball",
-              checked: config.crystal_ball_enabled,
-              onToggle: () =>
-                setConfig((c) =>
-                  c
-                    ? { ...c, crystal_ball_enabled: !c.crystal_ball_enabled }
-                    : c
-                ),
-            },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.onToggle}
-              className={`px-2.5 py-2 rounded border text-left font-bold flex items-center justify-between gap-2 transition ${
-                item.checked
-                  ? "bg-[#2d5a3f]/55 border-[#7cd438]/65 text-[#ffe57f]"
-                  : "bg-[#121615] border-white/15 text-[#a6a89e]"
-              }`}
-            >
-              <span className="truncate">{item.label}</span>
-              {item.checked && <Check className="w-3.5 h-3.5 shrink-0" />}
-            </button>
-          ))}
-        </div>
+        {/* Feature module toggles (Step 1 style) */}
+        <div
+          className={`space-y-3 transition-opacity ${
+            enabled ? "" : "opacity-45 pointer-events-none select-none"
+          }`}
+          aria-disabled={!enabled}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            {(
+              [
+                {
+                  key: "match",
+                  label: "Weekly Match Picks",
+                  sub: "Predict winners & series scores",
+                  icon: Calendar,
+                  on: config.match_pickems_enabled,
+                  onToggle: () =>
+                    setConfig((c) =>
+                      c
+                        ? {
+                            ...c,
+                            match_pickems_enabled: !c.match_pickems_enabled,
+                          }
+                        : c
+                    ),
+                },
+                {
+                  key: "bracket",
+                  label: "Playoff Bracket",
+                  sub: "Pick winners through Grand Finals",
+                  icon: GitBranch,
+                  on: config.bracket_enabled,
+                  onToggle: () =>
+                    setConfig((c) =>
+                      c ? { ...c, bracket_enabled: !c.bracket_enabled } : c
+                    ),
+                },
+                {
+                  key: "crystal",
+                  label: "Crystal Ball",
+                  sub: "Preseason awards, standings & stats",
+                  icon: Sparkles,
+                  on: config.crystal_ball_enabled,
+                  onToggle: () =>
+                    setConfig((c) =>
+                      c
+                        ? {
+                            ...c,
+                            crystal_ball_enabled: !c.crystal_ball_enabled,
+                          }
+                        : c
+                    ),
+                },
+              ] as const
+            ).map(({ key, label, sub, icon: Icon, on, onToggle }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={on}
+                onClick={onToggle}
+                className={`text-left px-2.5 py-2 rounded border transition cursor-pointer flex items-start gap-2 ${
+                  on
+                    ? "border-[#7cd438]/60 bg-[#7cd438]/10 text-[#f0ede0]"
+                    : "border-white/10 bg-black/25 text-[#8a8f84] hover:border-white/25"
+                }`}
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 mt-0.5 ${
+                    on ? "text-[#7cd438]" : "text-[#6b7068]"
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-bold text-[11px] truncate">
+                      {label}
+                    </span>
+                    <span
+                      className={`text-[9px] font-bold uppercase shrink-0 ${
+                        on ? "text-[#7cd438]" : "text-[#6b7068]"
+                      }`}
+                    >
+                      {on ? "ON" : "OFF"}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-[#a6a89e] leading-snug mt-0.5">
+                    {sub}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
 
-        {/* Lock mode & deadlines */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div>
-            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              <span>Match Lock Mode</span>
-              <InfoTip text="Controls when users can no longer change weekly match picks: before each individual match, before the round's first match, or before the preseason deadline." />
-            </label>
-            <select
-              value={config.lock_mode}
-              onChange={(e) =>
-                setConfig((c) =>
-                  c ? { ...c, lock_mode: e.target.value as PickemLockMode } : c
-                )
-              }
-              className="w-full xp-inset px-2 py-1.5 text-xs"
-            >
-              <option value="per_match">Per Match (at start time)</option>
-              <option value="per_round">Per Round (at first match)</option>
-              <option value="preseason">All Preseason (SCDL style)</option>
-            </select>
-          </div>
-          <div>
-            <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              <span>Preseason / Crystal Ball Lock</span>
-              <InfoTip text="Deadline when all Crystal Ball predictions (and preseason-mode match picks) automatically lock for everyone." />
-            </label>
-            <input
-              type="datetime-local"
-              value={toDatetimeLocal(config.preseason_lock_at)}
-              onChange={(e) =>
-                setConfig((c) =>
-                  c
-                    ? {
-                        ...c,
-                        preseason_lock_at: e.target.value
-                          ? new Date(e.target.value).toISOString()
-                          : null,
-                      }
-                    : c
-                )
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Playoff Bracket Lock
-            </label>
-            <input
-              type="datetime-local"
-              value={toDatetimeLocal(config.bracket_lock_at)}
-              onChange={(e) =>
-                setConfig((c) =>
-                  c
-                    ? {
-                        ...c,
-                        bracket_lock_at: e.target.value
-                          ? new Date(e.target.value).toISOString()
-                          : null,
-                      }
-                    : c
-                )
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-        </div>
-
-        {/* Scoring & Privacy */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Match Winner Pts
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={10}
-              value={config.scoring_rules.matchWinner}
-              onChange={(e) =>
-                setConfig((c) =>
-                  c
-                    ? {
-                        ...c,
-                        scoring_rules: {
-                          ...c.scoring_rules,
-                          matchWinner: Math.max(0, Number(e.target.value) || 0),
-                        },
-                      }
-                    : c
-                )
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Exact Bo3/Bo5 Bonus
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={10}
-              value={config.scoring_rules.exactSeriesScore}
-              onChange={(e) =>
-                setConfig((c) =>
-                  c
-                    ? {
-                        ...c,
-                        scoring_rules: {
-                          ...c.scoring_rules,
-                          exactSeriesScore: Math.max(
-                            0,
-                            Number(e.target.value) || 0
-                          ),
-                        },
-                      }
-                    : c
-                )
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] font-bold text-[#c7c5b8] mb-0.5">
-              Min Entries for Split %
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={50}
-              value={config.min_entries_for_split}
-              onChange={(e) =>
-                setConfig((c) =>
-                  c
-                    ? {
-                        ...c,
-                        min_entries_for_split: Math.max(
-                          1,
-                          Math.min(50, Number(e.target.value) || 5)
-                        ),
-                      }
-                    : c
-                )
-              }
-              className="w-full xp-inset px-2 py-1 text-xs"
-            />
-          </div>
-          <div className="flex flex-col justify-end gap-1">
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#e8e5d8] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={config.show_prelock_split}
+          {/* Lock mode & deadlines */}
+          <div className="flex flex-wrap items-end gap-3 text-xs pt-1 border-t border-white/10">
+            <div className="w-full sm:w-52">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Match Lock Mode</span>
+                <InfoTip text="Controls when users can no longer change weekly match picks: before each individual match, before the round's first match, or before the preseason deadline." />
+              </label>
+              <select
+                value={config.lock_mode}
                 onChange={(e) =>
                   setConfig((c) =>
-                    c ? { ...c, show_prelock_split: e.target.checked } : c
+                    c ? { ...c, lock_mode: e.target.value as PickemLockMode } : c
                   )
                 }
-              />
-              <span>Show pre-lock %</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#e8e5d8] cursor-pointer">
+                className="w-full xp-inset px-2 py-1.5 text-xs"
+              >
+                <option value="per_match">Per Match (at start time)</option>
+                <option value="per_round">Per Round (at first match)</option>
+                <option value="preseason">All Preseason (SCDL style)</option>
+              </select>
+            </div>
+            <div className="w-full sm:w-52">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Preseason / Crystal Ball Lock</span>
+                <InfoTip text="Deadline when all Crystal Ball predictions (and preseason-mode match picks) automatically lock for everyone." />
+              </label>
               <input
-                type="checkbox"
-                checked={Boolean(config.crystal_ball_finalized_at)}
+                type="datetime-local"
+                value={toDatetimeLocal(config.preseason_lock_at)}
                 onChange={(e) =>
                   setConfig((c) =>
                     c
                       ? {
                           ...c,
-                          crystal_ball_finalized_at: e.target.checked
-                            ? new Date().toISOString()
+                          preseason_lock_at: e.target.value
+                            ? new Date(e.target.value).toISOString()
                             : null,
                         }
                       : c
                   )
                 }
+                className="w-full xp-inset px-2 py-1 text-xs"
               />
-              <span>Crystal Ball finalized</span>
-              <InfoTip text="Marks Crystal Ball answers as final so scores count as locked/official on the leaderboard." />
-            </label>
+            </div>
+            <div className="w-full sm:w-52">
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Playoff Bracket Lock</span>
+                <InfoTip text="Deadline when Playoff Bracket picks automatically lock. Usually set right before Round 1 of playoffs starts." />
+              </label>
+              <input
+                type="datetime-local"
+                value={toDatetimeLocal(config.bracket_lock_at)}
+                onChange={(e) =>
+                  setConfig((c) =>
+                    c
+                      ? {
+                          ...c,
+                          bracket_lock_at: e.target.value
+                            ? new Date(e.target.value).toISOString()
+                            : null,
+                        }
+                      : c
+                  )
+                }
+                className="w-full xp-inset px-2 py-1 text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Scoring & Privacy */}
+          <div className="flex flex-wrap items-end gap-4 text-xs pt-1 border-t border-white/10">
+            <div>
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Winner Pts</span>
+                <InfoTip text="Points awarded for correctly predicting a match winner." />
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                value={config.scoring_rules.matchWinner}
+                onChange={(e) =>
+                  setConfig((c) =>
+                    c
+                      ? {
+                          ...c,
+                          scoring_rules: {
+                            ...c.scoring_rules,
+                            matchWinner: Math.max(
+                              0,
+                              Number(e.target.value) || 0
+                            ),
+                          },
+                        }
+                      : c
+                  )
+                }
+                className="w-20 xp-inset px-2 py-1 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Exact Score</span>
+                <InfoTip text="Bonus points for predicting the exact Bo3/Bo5 series score (e.g. 2-1)." />
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                value={config.scoring_rules.exactSeriesScore}
+                onChange={(e) =>
+                  setConfig((c) =>
+                    c
+                      ? {
+                          ...c,
+                          scoring_rules: {
+                            ...c.scoring_rules,
+                            exactSeriesScore: Math.max(
+                              0,
+                              Number(e.target.value) || 0
+                            ),
+                          },
+                        }
+                      : c
+                  )
+                }
+                className="w-20 xp-inset px-2 py-1 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="flex items-center gap-1 text-[10px] font-bold text-[#c7c5b8] mb-0.5">
+                <span>Min Split %</span>
+                <InfoTip text="Minimum number of user picks required before community pick-split percentages appear on matches." />
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={config.min_entries_for_split}
+                onChange={(e) =>
+                  setConfig((c) =>
+                    c
+                      ? {
+                          ...c,
+                          min_entries_for_split: Math.max(
+                            1,
+                            Math.min(50, Number(e.target.value) || 5)
+                          ),
+                        }
+                      : c
+                  )
+                }
+                className="w-20 xp-inset px-2 py-1 text-xs tabular-nums"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-4 pb-1 sm:ml-auto">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#e8e5d8] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.show_prelock_split}
+                  onChange={(e) =>
+                    setConfig((c) =>
+                      c ? { ...c, show_prelock_split: e.target.checked } : c
+                    )
+                  }
+                />
+                <span>Show pre-lock %</span>
+                <InfoTip text="If checked, shows community pick percentages before a match locks (once Min Split % is reached)." />
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#e8e5d8] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.crystal_ball_finalized_at)}
+                  onChange={(e) =>
+                    setConfig((c) =>
+                      c
+                        ? {
+                            ...c,
+                            crystal_ball_finalized_at: e.target.checked
+                              ? new Date().toISOString()
+                              : null,
+                          }
+                        : c
+                    )
+                  }
+                />
+                <span>Crystal Ball finalized</span>
+                <InfoTip text="Marks Crystal Ball answers as final so scores count as locked/official on the leaderboard." />
+              </label>
+            </div>
           </div>
         </div>
       </div>
