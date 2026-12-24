@@ -1248,8 +1248,8 @@ export const AdminPickemsTab = forwardRef<
               <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline. Drag rows to reorder." />
               <span>Grading &amp; locks</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#7cd438] shrink-0" />
                 <span>Question edits save automatically</span>
               </div>
@@ -1261,7 +1261,7 @@ export const AdminPickemsTab = forwardRef<
                     e.target.value as "custom" | "alpha" | "recent"
                   )
                 }
-                className="xp-inset px-2 py-0.5 text-[11px] text-[#e8e5d8]"
+                className="xp-inset px-2 py-0.5 text-[11px] text-[#e8e5d8] max-w-full"
               >
                 <option value="custom">Order: Custom</option>
                 <option value="alpha">Order: A–Z</option>
@@ -1351,7 +1351,7 @@ export const AdminPickemsTab = forwardRef<
                         <button
                           type="button"
                           onClick={() => startEditingQuestion(q)}
-                          className="font-bold text-[#e8e5d8] hover:text-[#ffe57f] truncate text-left cursor-pointer"
+                          className="font-bold text-[#e8e5d8] hover:text-[#ffe57f] whitespace-normal break-words leading-snug md:truncate text-left cursor-pointer"
                           title="Click to edit question & auto-grading"
                         >
                           {q.prompt}
@@ -1444,7 +1444,7 @@ export const AdminPickemsTab = forwardRef<
                       )}
                     </div>
 
-                    <div className="w-full sm:w-auto md:w-40">
+                    <div className="flex items-center justify-end gap-1.5 flex-1 min-w-0 md:flex-none md:w-40">
                       {q.answer_type === "team" ||
                       q.answer_type === "standings_rank" ? (
                         <select
@@ -1456,7 +1456,7 @@ export const AdminPickemsTab = forwardRef<
                                 : null,
                             })
                           }
-                          className="xp-inset px-2 py-1 text-[11px] w-full sm:w-40"
+                          className="xp-inset px-2 py-1 text-[11px] w-40 max-w-full"
                         >
                           <option value="">Auto / TBD</option>
                           {divTeams.map((t) => (
@@ -1475,7 +1475,7 @@ export const AdminPickemsTab = forwardRef<
                                 : null,
                             })
                           }
-                          className="xp-inset px-2 py-1 text-[11px] w-full sm:w-40"
+                          className="xp-inset px-2 py-1 text-[11px] w-40 max-w-full"
                         >
                           <option value="">Auto / TBD</option>
                           {divPlayers.map((p) => (
@@ -1497,7 +1497,7 @@ export const AdminPickemsTab = forwardRef<
                                 : null,
                             })
                           }
-                          className="xp-inset px-2 py-1 text-[11px] w-full sm:w-40"
+                          className="xp-inset px-2 py-1 text-[11px] w-40 max-w-full"
                         >
                           <option value="">Auto / TBD</option>
                           {currentOverride &&
