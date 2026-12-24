@@ -1132,7 +1132,6 @@ export const AdminPickemsTab = forwardRef<
               <Sparkles className="w-4 h-4 text-[#f0c020]" />
               Crystal Ball Questions ({questions.length})
             </h3>
-            <InfoTip text="Questions are scoped per division because standings, champions, players, and stats differ by division (and divisions can have different team counts)." />
             {divisions.length > 1 && (
               <select
                 value={cbDivId}
@@ -1160,7 +1159,7 @@ export const AdminPickemsTab = forwardRef<
                 }}
                 className="xp-inset px-2 py-1 text-[11px] text-[#e8e5d8]"
               >
-                <option value="">Import from...</option>
+                <option value="">Copy questions from...</option>
                 {divisions
                   .filter((d) => d.id !== cbDivId)
                   .map((d) => (
