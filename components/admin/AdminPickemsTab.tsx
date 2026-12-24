@@ -1243,12 +1243,12 @@ export const AdminPickemsTab = forwardRef<
         </div>
 
         {questions.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#a6a89e]">
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5 text-[11px] text-[#a6a89e]">
             <div className="flex items-center gap-1.5">
-              <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions (e.g. Best Top) always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline. Drag rows to reorder." />
+              <InfoTip text="Leave 'Auto / TBD' selected on Auto questions to grade automatically from live stats/standings. Picking a value manually overrides the auto winner. 'Staff entry' questions always need a manual pick. The padlock manually locks/unlocks an individual question regardless of the global deadline. Drag rows to reorder." />
               <span>Grading &amp; locks</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#7cd438] shrink-0" />
                 <span>Question edits save automatically</span>
