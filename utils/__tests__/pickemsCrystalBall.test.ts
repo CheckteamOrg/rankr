@@ -99,6 +99,14 @@ describe("pickemsCrystalBall", () => {
     expect(scdl.length).toBe(26);
     // + 4 champion_meta = 30
     expect(lol.length).toBe(30);
+    const noStats = buildCrystalBallPreset("rankr_no_stats", 8);
+    // 4 standings + 1 champ + 6 staff-entry awards = 11
+    expect(noStats.length).toBe(11);
+    expect(
+      noStats
+        .filter((q) => q.category === "award")
+        .every((q) => q.stat_metric === null)
+    ).toBe(true);
     expect(scdl.find((q) => q.prompt === "Division Champion")?.category).toBe(
       "standings"
     );

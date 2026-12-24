@@ -180,6 +180,7 @@ export async function POST(req: Request) {
   if (body.applyPreset) {
     if (
       body.applyPreset !== "rankr_preset" &&
+      body.applyPreset !== "rankr_no_stats" &&
       body.applyPreset !== "scdl_standard" &&
       body.applyPreset !== "lol_esports_meta"
     ) {
@@ -471,12 +472,15 @@ export async function DELETE(req: Request) {
 
   if (
     preset === "rankr_preset" ||
+    preset === "rankr_no_stats" ||
     preset === "scdl_standard" ||
     preset === "lol_esports_meta"
   ) {
     const targetTemplates =
       preset === "rankr_preset"
         ? buildCrystalBallPreset("rankr_preset", 8)
+        : preset === "rankr_no_stats"
+        ? buildCrystalBallPreset("rankr_no_stats", 8)
         : preset === "scdl_standard"
         ? buildCrystalBallPreset("scdl_standard", 8)
         : buildCrystalBallPreset("lol_esports_meta", 8).filter(

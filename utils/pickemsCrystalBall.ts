@@ -95,6 +95,7 @@ export interface CrystalBallQuestionTemplate {
 
 export type CrystalBallPresetKey =
   | "rankr_preset"
+  | "rankr_no_stats"
   | "scdl_standard"
   | "lol_esports_meta";
 
@@ -118,6 +119,68 @@ export function buildCrystalBallPreset(
       role_filter: null,
       points_config: { exact: i === 0 ? 2 : 1 },
     });
+  }
+
+  if (preset === "rankr_no_stats") {
+    return [
+      ...standingsTemplates,
+      {
+        category: "standings",
+        prompt: "Division Champion",
+        answer_type: "team",
+        stat_metric: "champion",
+        role_filter: null,
+        points_config: { exact: 4 },
+      },
+      {
+        category: "award",
+        prompt: "Season MVP",
+        answer_type: "player",
+        stat_metric: null,
+        role_filter: null,
+        points_config: { exact: 3 },
+      },
+      {
+        category: "award",
+        prompt: "Best Top",
+        answer_type: "player",
+        stat_metric: null,
+        role_filter: "Top",
+        points_config: { exact: 2 },
+      },
+      {
+        category: "award",
+        prompt: "Best Jungle",
+        answer_type: "player",
+        stat_metric: null,
+        role_filter: "Jungle",
+        points_config: { exact: 2 },
+      },
+      {
+        category: "award",
+        prompt: "Best Mid",
+        answer_type: "player",
+        stat_metric: null,
+        role_filter: "Mid",
+        points_config: { exact: 2 },
+      },
+      {
+        category: "award",
+        prompt: "Best Bot",
+        answer_type: "player",
+        stat_metric: null,
+        role_filter: "Bot",
+        points_config: { exact: 2 },
+      },
+      {
+        category: "award",
+        prompt: "Best Support",
+        answer_type: "player",
+        stat_metric: null,
+        role_filter: "Support",
+        points_config: { exact: 2 },
+      },
+    ];
   }
 
   const scdlCore: CrystalBallQuestionTemplate[] = [

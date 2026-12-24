@@ -502,7 +502,7 @@ export const AdminPickemsTab = forwardRef<
     }
   }
 
-  async function applyPreset(preset: "rankr_preset") {
+  async function applyPreset(preset: "rankr_preset" | "rankr_no_stats") {
     setMutating(true);
     setStatus(null);
     try {
@@ -543,7 +543,7 @@ export const AdminPickemsTab = forwardRef<
     }
   }
 
-  async function removePreset(preset: "rankr_preset") {
+  async function removePreset(preset: "rankr_preset" | "rankr_no_stats") {
     if (!confirm("Remove all Rankr Preset questions from this division?")) {
       return;
     }
@@ -644,15 +644,38 @@ export const AdminPickemsTab = forwardRef<
       ),
     [divTeams.length]
   );
+  const rankrNoStatsPreset = useMemo(
+    () =>
+      buildCrystalBallPreset(
+        "rankr_no_stats",
+        Math.max(4, Math.min(8, divTeams.length || 8))
+      ),
+    [divTeams.length]
+  );
   const hasRankrPreset = useMemo(() => {
     const prompts = new Set(questions.map((q) => q.prompt.trim().toLowerCase()));
     const metrics = new Set(questions.map((q) => q.stat_metric).filter(Boolean));
-    return rankrPreset.some(
+    // Detect full Rankr Preset via its stat/champion questions (or any overlap when not strictly no-stats)
+    const statItems = rankrPreset.filter(
+      (t) =>
+        t.category === "team" ||
+        t.category === "player_stat" ||
+        t.category === "champion_meta" ||
+        t.stat_metric === "highest_rankr_rating"
+    );
+    return statItems.some(
       (t) =>
         prompts.has(t.prompt.trim().toLowerCase()) ||
         (t.stat_metric && metrics.has(t.stat_metric))
     );
   }, [questions, rankrPreset]);
+  const hasNoStatsPreset = useMemo(() => {
+    if (hasRankrPreset) return false;
+    const prompts = new Set(questions.map((q) => q.prompt.trim().toLowerCase()));
+    return rankrNoStatsPreset.some((t) =>
+      prompts.has(t.prompt.trim().toLowerCase())
+    );
+  }, [questions, rankrNoStatsPreset, hasRankrPreset]);
   async function persistQuestionOrder(ordered: CrystalBallQuestion[]) {
     const withSort = ordered.map((q, idx) => ({ ...q, sort_order: idx + 1 }));
     updateQuestionsList(() => withSort);
@@ -1196,16 +1219,38 @@ export const AdminPickemsTab = forwardRef<
                 <Minus className="w-3 h-3" />
                 <span>Rankr Preset</span>
               </button>
-            ) : (
+            ) : hasNoStatsPreset ? (
               <button
                 type="button"
                 disabled={mutating}
-                onClick={() => void applyPreset("rankr_preset")}
-                className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+                onClick={() => void removePreset("rankr_no_stats")}
+                className="xp-btn text-[11px] px-2 py-1"
               >
-                <Plus className="w-3 h-3" />
-                <span>Rankr Preset</span>
+                <Minus className="w-3 h-3" />
+                <span>No-Stats Preset</span>
               </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void applyPreset("rankr_preset")}
+                  className="xp-btn xp-btn-primary text-[11px] px-2 py-1"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Rankr Preset</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={mutating}
+                  onClick={() => void applyPreset("rankr_no_stats")}
+                  className="xp-btn text-[11px] px-2 py-1"
+                  title="Standings + playoffs + staff-entered awards (for seasons without Riot/Sheet stats)"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>No-Stats Preset</span>
+                </button>
+              </>
             )}
             {questions.length > 0 && (
               <>
