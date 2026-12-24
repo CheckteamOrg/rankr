@@ -4,10 +4,10 @@ import React, { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Award,
   BarChart3,
   Calendar,
   Flame,
-  GitBranch,
   Loader2,
   Share2,
   Shield,
@@ -107,7 +107,7 @@ export function PickemsHub({
       list.push({
         key: "bracket",
         label: "Playoff Bracket",
-        icon: <GitBranch className="w-3.5 h-3.5 shrink-0" />,
+        icon: <Award className="w-3.5 h-3.5 shrink-0" />,
       });
     }
     if (config.crystal_ball_enabled) {

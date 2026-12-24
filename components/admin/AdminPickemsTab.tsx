@@ -8,9 +8,9 @@ import React, {
   useState,
 } from "react";
 import {
+  Award,
   Calendar,
   Check,
-  GitBranch,
   GripVertical,
   HelpCircle,
   Lock,
@@ -885,7 +885,7 @@ export const AdminPickemsTab = forwardRef<
                   key: "bracket",
                   label: "Playoff Bracket",
                   sub: "Pick winners through Grand Finals",
-                  icon: GitBranch,
+                  icon: Award,
                   on: config.bracket_enabled,
                   onToggle: () =>
                     setConfig((c) =>
