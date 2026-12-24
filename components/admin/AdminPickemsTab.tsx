@@ -81,13 +81,13 @@ function formatCategoryLabel(category: CrystalBallQuestion["category"]): string 
     case "standings":
       return "Standings";
     case "team":
-      return "Team";
+      return "Team Stat";
     case "award":
       return "Award";
     case "player_stat":
       return "Player Stat";
     case "champion_meta":
-      return "Champion";
+      return "Champion Stat";
     default:
       return category;
   }
@@ -1610,9 +1610,9 @@ export const AdminPickemsTab = forwardRef<
               >
                 <option value="award">Award</option>
                 <option value="standings">Standings</option>
-                <option value="team">Team</option>
+                <option value="team">Team Stat</option>
                 <option value="player_stat">Player Stat</option>
-                <option value="champion_meta">Champion</option>
+                <option value="champion_meta">Champion Stat</option>
               </select>
             </div>
             <div className="w-[calc(50%-4px)] sm:w-[104px] shrink-0">

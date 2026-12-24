@@ -36,10 +36,10 @@ interface CrystalBallPanelProps {
 
 const CATEGORY_ORDER: Array<{ key: CrystalBallCategory; label: string }> = [
   { key: "standings", label: "Final Standings" },
-  { key: "team", label: "Championship" },
+  { key: "team", label: "Team Stats" },
   { key: "award", label: "Season Awards" },
   { key: "player_stat", label: "Player Stat Leaders" },
-  { key: "champion_meta", label: "Champion Meta" },
+  { key: "champion_meta", label: "Champion Stats" },
 ];
 
 function formatPointsBadge(q: CrystalBallQuestion): string {
