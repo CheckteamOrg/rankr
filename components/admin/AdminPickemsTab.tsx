@@ -7,10 +7,8 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import Link from "next/link";
 import {
   Calendar,
-  ExternalLink,
   GitBranch,
   GripVertical,
   HelpCircle,
@@ -757,12 +755,6 @@ export const AdminPickemsTab = forwardRef<
     );
   }
 
-  const isAnyModuleEnabled = Boolean(
-    config.match_pickems_enabled ||
-      config.bracket_enabled ||
-      config.crystal_ball_enabled
-  );
-
   return (
     <div className="space-y-4">
       {/* Main config card */}
@@ -774,16 +766,6 @@ export const AdminPickemsTab = forwardRef<
               Pick&apos;ems Settings
             </h3>
           </div>
-          {isAnyModuleEnabled && (
-            <Link
-              href={`/pickems?season=${encodeURIComponent(season.slug)}`}
-              target="_blank"
-              className="xp-btn text-[11px] px-2 py-1"
-            >
-              <ExternalLink className="w-3 h-3" />
-              <span>View Public Page</span>
-            </Link>
-          )}
         </div>
 
         {status && (
